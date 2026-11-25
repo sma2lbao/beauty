@@ -367,7 +367,9 @@ services:
     depends_on: *db-depends
     healthcheck:
       disable: true
-    restart: unless-stopped
+    # 保留期关闭（EVAL__RETENTION_DAYS=0）时清理进程会正常退出，
+    # 用 on-failure 避免容器反复重启；异常退出仍会自动拉起。
+    restart: on-failure
 
   api-gateway:
     build:
