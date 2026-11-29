@@ -1,287 +1,284 @@
 # 学习博客与案例实验室设计
 
-> 状态：已定稿（2026-11-18）；P0–P2 已落地（`apps/blog` 骨架与页面、`labs/` 围栏与 `check-labs.sh`），P3 待排期 · 范围：独立博客应用、一次性案例项目隔离；评论后置
-> 关联：[architecture.md](../architecture.md)、[hybrid-deployment.md](./hybrid-deployment.md)、[local-dev.md](../local-dev.md)、[observability.md](../observability.md)、[tool-service.md](./tool-service.md)（服务骨架参照）
-> 定位：本文是「博客 + 案例实验室」的单一设计稿。评论只保留未来契约，不在本期实施；架构层面的服务边界仍以 [architecture.md](../architecture.md) 为准。
+> 状态：已定稿并落地（2026-11-29）· 范围：`apps/blog` SSR/ISR、`services/blog-service`、api-gateway 的博客只读代理与博客 MCP；评论后置
+> 关联：[architecture.md](../architecture.md)、[hybrid-deployment.md](./hybrid-deployment.md)、[local-dev.md](../local-dev.md)、[mcp-dual-stack.md](./mcp-dual-stack.md)、[tool-service.md](./tool-service.md)
+> 定位：本文是「博客 + 案例实验室」的单一设计稿。历史版本（2026-11-18）曾把博客定为纯静态导出、无后端；2026-11-29 改为 SSR + blog-service + 网关代理，并新增博客 MCP。
 
 ## 1. 决策记录
 
-2026-11-18 已拍板：
+| #   | 决策                                                         | 落地影响                                                                               |
+| --- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| D1  | 博客做成**独立应用 `apps/blog`**，不塞进 `apps/site`         | 独立 Nx 应用 + 独立 Vercel 项目/子域；内容、构建、发版与官网解耦                       |
+| D2  | 案例项目放**主仓 `labs/`**，用围栏隔离                       | `.nxignore`、gitignore、ESLint/Prettier 忽略、workspace/锁文件断言                     |
+| D3  | **本期不做评论**                                             | 不新建 comment-service、不改网关评论面、不动 account-service                           |
+| D4  | 未来评论**必须登录**，不做匿名                               | 未来契约按「登录写、公开读」设计；当前没有评论代码                                     |
+| D5  | 文章**全部公开**                                             | 无 `visibility` 字段；草稿/归档/软删只在管理面可见                                     |
+| D6  | **暂不改 account-service**                                   | 不新增 scope、不改 introspect；MCP 认证复用现有 API Key/OAuth                          |
+| D7  | 内容真源迁到 **`services/blog-service`（库 `beauty_blog`）** | `apps/blog` 不再读 `content/*.mdx`，改为构建/渲染期调 API；MDX 正文存库、渲染仍归 Next |
+| D8  | **不建独立 blog-mcp 服务**，MCP 放进 **api-gateway**         | 新增 `POST /api/mcp/blog`；工具名 `mcp__blog__*`；认证仍由 account-service 完成        |
+| D9  | `apps/blog` 改 **SSR/ISR**（去掉 `output: 'export'`）        | 文章发布不需要重新部署；发布时按 tag 精确失效 ISR 缓存                                 |
 
-| #   | 决策                                                 | 落地影响                                                                |
-| --- | ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| D1  | 博客做成**独立应用 `apps/blog`**，不塞进 `apps/site` | 新建 Nx 应用 + 独立 Vercel 项目/子域；内容、构建、发版与官网解耦        |
-| D2  | 案例项目放**主仓 `labs/`**，用围栏隔离               | 需要 `.nxignore`、gitignore、ESLint/Prettier 忽略、workspace/锁文件断言 |
-| D3  | **本期不做评论**                                     | 不新建 comment-service、不改网关、不动 account-service                  |
-| D4  | 未来评论**必须登录**，不做匿名                       | 未来契约按「登录写、公开读」设计；当前没有评论代码                      |
-| D5  | 文章**先全部公开**                                   | frontmatter 不设 `visibility`；草稿只在本地 dev 可见                    |
-| D6  | **暂不改 account-service**                           | 不新增 scope、不改 introspect；未来做评论时再单独评估                   |
+由 D1–D9 衍生的约束：
 
-由 D1–D6 衍生的约束：
-
-- 博客域名用 `blog.beautymoon.cn`（子域），官网 `site.beautymoon.cn` 导航加「博客」入口；不在官网做 `/blog` 反代。
-- `apps/blog` 是纯静态站（`output: 'export'`），无服务端运行时、无数据库、无 `/api` 依赖。
+- 博客域名 `blog.beautymoon.cn`（子域），官网 `site.beautymoon.cn` 导航保留「博客」入口。
+- **浏览器与 Next 服务端都不直连 blog-service**：统一经 api-gateway 的 `/api/blog/*`（匿名只读），管理写与 MCP 经网关认证后转发。
+- 写入是「编辑动作」而非「部署动作」：写库成功即可见（受 ISR 缓存窗口影响），不需要 git 提交或重新构建。
 - `labs/` 默认**不被 git 跟踪**，是一次性本地草稿；案例截图复制到博客自己的 `public/` 后再发布。
-- 评论保留设计摘要（§7），但标记「未排期」；启动前需要重新确认 D3/D6。
+- 评论保留设计摘要（§8），但标记「未排期」。
 
 ## 2. 目标与非目标
 
 ### 2.1 目标
 
 - 用 MDX 记录学习笔记：长文、TIL 短笔记、带可运行案例的实验记录。
-- 博客独立构建/部署，文章数量增长不影响官网发布；视觉与官网同源但不共享代码生命周期。
+- 内容与代码解耦：文章存数据库，发布/下线通过 API 或 MCP 完成；同一套内容同时服务网页、RSS 与 AI 工具。
+- 博客独立构建/部署；文章数量增长不影响官网发布。
 - 案例项目可在本机快速创建、运行、丢弃，**不进入** npm workspaces、uv members、Nx 项目图、根锁文件、根 lint/格式化、CI affected 集合。
-- 博客能引用案例的元数据与截图，但**构建不依赖**案例目录存在。
 - 为未来评论留出清晰接口，但本期零评论代码、零账号改动。
 
 ### 2.2 非目标
 
 - 评论、登录、审核、反垃圾（全部后置）。
-- 在线 CMS/编辑器、多作者、团队协作、付费订阅、newsletter。
-- 评论图片/视频、私信、实时推送、邮件通知。
+- 在线 CMS/可视化编辑器、多作者协作、付费订阅、newsletter。
+- 图片上传/媒体库（当前图片仍随应用静态资源发布）。
+- 草稿预览（P5 可选：签名链接 + Next Draft Mode）。
 - 博客 i18n（先中文）、全文搜索集群（> 30 篇再评估 Pagefind）。
 - 把 `labs/` 变成正式 workspace 或共享依赖源。
 
-## 3. 参考系统
-
-### 3.1 内容平台
-
-| 系统              | 形态                        | 可借鉴                           | 不适合本案的原因                           |
-| ----------------- | --------------------------- | -------------------------------- | ------------------------------------------ |
-| Docusaurus        | 文档 + 博客，MDX，版本化    | frontmatter、tags、RSS、系列     | React 文档重；博客是附属能力，独立应用更轻 |
-| Astro Starlight   | 文件路由 + MDX，静态        | content collections + zod、零 JS | 新框架；与现有 React/设计体系重复          |
-| Nextra / Fumadocs | Next 文档/博客，MDX         | 与 Next 生态贴合                 | 定制层与本案重叠，等于再包一层             |
-| Hugo / Jekyll     | 静态生成，Markdown          | 构建快、部署简单                 | 组件化/交互弱，TS/Python 案例展示不便      |
-| Ghost / WordPress | 自托管 CMS + 会员/插件      | 写作/发布体验                    | 重、运维成本高；会员体系与主仓账号冲突     |
-| Hashnode / Dev.to | 托管社区                    | 分发、canonical                  | 数据/设计不可控，无法复用主仓账号          |
-| Quartz            | Obsidian 数字花园           | `stage`、更新时间、双链          | 图谱可视化信息密度低；定制受限             |
-| **Next 独立应用** | MDX + React 组件 + 静态导出 | 设计自由、案例组件、SEO          | 自己维护内容管线（本文工作量）             |
-
-### 3.2 借鉴清单
-
-- **借**：Docusaurus 的 frontmatter/tags/RSS/系列；Astro 的构建期 schema 校验；Quartz 的 `stage` 与「最后更新」；Dev.to 的 series/canonical；Simon Willison TIL 的短笔记形态。
-- **不借**：数字花园的图谱可视化；CMS 在线编辑器；任何自带账号体系的评论后端。
-
-### 3.3 为什么最终选独立应用
-
-| 维度         | 官网内嵌 `/blog`       | **独立 `apps/blog`（选定）**      | 托管博客        |
-| ------------ | ---------------------- | --------------------------------- | --------------- |
-| 首次上线     | 1.5–2 人日             | 4–6 人日                          | 0.5 人日        |
-| 与主仓隔离   | 中                     | 高                                | 无              |
-| 设计一致性   | 高                     | 中高（复用令牌/组件）             | 低              |
-| 独立发版     | 否                     | 是                                | 是              |
-| 长期内容规模 | < 100 篇舒适           | 无上限                            | 无上限          |
-| 结论         | 最省事，但博客绑死官网 | **内容与官网解耦，值得多花 2 天** | 账号/数据不可控 |
-
-独立应用的代价是「多一个应用、多一个部署、多一套导航」；换来的是博客可以独立迭代、独立扩容、未来独立接评论，不会因为一次官网改版而回滚文章。
-
-## 4. 架构总览
+## 3. 架构总览
 
 ```text
-site.beautymoon.cn   apps/site   (Next 静态导出, Vercel)  ──导航链接──▶  blog.beautymoon.cn
-                                                                        apps/blog (Next 静态导出, Vercel)
-                                                                          ├─ content/*.mdx
-                                                                          ├─ public/blog/<slug>/*  (截图/GIF)
-                                                                          └─ scripts/blog-feed.mjs → out/feed.xml
+Browser
+├── blog.beautymoon.cn   Vercel: apps/blog (Next 16 App Router, SSR + ISR)
+│     └── 服务端 fetch   https://api.beautymoon.cn/api/blog/*
+│                        └── api-gateway :8007（匿名只读代理、独立限流 600/min/IP）
+│                              └── blog-service :8010（/v1/blog/*，库 beauty_blog）
+└── api.beautymoon.cn/api/mcp/blog    AI/工具调用（API Key 或 OAuth 2.1）
+      └── api-gateway :8007（MCP 双栈协议） → blog-service /v1/blog/admin/*（内部密钥）
 
-主仓 beauty/
-  apps/blog/            博客（workspace 成员，进 Nx 图/CI）
-  labs/<slug>/          一次性案例（gitignored、.nxignore、不在 workspaces/uv members）
-  docs/design/blog.md   本文
+发布链路
+  MCP/管理 API 写库（同事务写 outbox）
+    → outbox dispatcher → POST https://blog.beautymoon.cn/api/revalidate
+    → Next revalidateTag（精确失效 ISR）
 ```
 
-- 两个站点之间只用普通链接，不共享 Cookie、不共享 `/api`。
-- 博客没有后端；将来评论上线时再加 `comment-service` 与站点 rewrite（§7），不影响当前静态架构。
-- `labs/` 与 `apps/blog` 是**两个独立关注点**：labs 不参与构建，博客只消费截图与元数据。
+请求规则：
 
-## 5. `apps/blog` 设计
+- 公开读：`GET/HEAD /api/blog/*` 不需要 cookie/CSRF，路径首段白名单 `posts|tags|series|archive|feed.xml`，其余（含 `admin`）404，写方法 405。
+- 写：只经 `/api/mcp/blog`（或内网直连 blog-service 管理面）；网关校验账号与写白名单后，带 `X-Internal-Secret` + `X-Account-Id` + `X-Api-Key-Id` 调管理 API。
+- 服务间禁止跨库；blog-service 不校验用户 JWT（`BLOG__AUTH_ENABLED=false`），管理面只认内部密钥，留空即 401（fail closed）。
 
-### 5.1 应用骨架
+## 4. `services/blog-service`
+
+### 4.1 职责与骨架
 
 ```text
-apps/blog/
-  app/
-    layout.tsx
-    page.tsx                 # 首页/文章列表
-    posts/[slug]/page.tsx
-    tags/[tag]/page.tsx
-    series/[name]/page.tsx
-    archive/page.tsx
-    sitemap.ts
-    robots.ts
-    globals.css
-  components/
-    site-header.tsx
-    site-footer.tsx
-    post-card.tsx
-    post-layout.tsx
-    toc.tsx
-    demo-card.tsx
-    mdx-components.tsx
-    copy-button.tsx
-  content/*.mdx
-  lib/blog/
-    schema.ts
-    posts.ts
-    mdx.tsx
-    toc.ts
-    seo.ts
-  public/blog/<slug>/*
-  public/og.png
-  scripts/blog-feed.mjs
-  blog.config.ts
-  next.config.ts
-  project.json
-  package.json
-  tsconfig.json
-  vitest.config.mts
+services/blog-service/
+  blog/
+    main.py                 # create_service_app + outbox dispatcher + revalidate consumer
+    core/config.py          # Settings(env_prefix="BLOG__")
+    models/blog.py          # Post / Tag / Series / PostRevision
+    repositories.py         # PostRepository / TagRepository / SeriesRepository
+    services/
+      posts.py              # 公开查询：list_published / adjacent / tags / series / archive
+      editorial.py          # 写编排：create/update/publish/unpublish/archive/delete/restore/rollback
+      feed.py               # RSS 2.0 渲染
+      revalidate.py         # outbox 消费者：POST Next /api/revalidate
+    api/v1/public.py        # /v1/blog/*
+    api/v1/admin.py         # /v1/blog/admin/*
+    importer/mdx.py         # MDX ↔ frontmatter 解析/序列化
+    cli.py                  # python -m blog.cli import|export
+  alembic/versions/0001_blog.py
+  tests/
 ```
 
-- 包名 `@beauty/blog`（遵循 `@beauty/<目录名>`），`private: true`。
-- Nx 项目沿用 `apps/site` 的 target 形态：`dev`（`next dev`，端口 3001，避开 site 的 3000）、`build`（`next build`，输出 `out`）、`typecheck`（`tsc --noEmit`）、`test`（`vitest run`）、`lint`。
-- `next.config.ts`：`output: 'export'`、`images.unoptimized: true`、`trailingSlash: false`、`transpilePackages: ['@beauty/design']`。
-- 样式：Tailwind CSS v4 + `@beauty/design` 令牌；复用官网的 `--ha-*` 主题变量与 `bd-` 组件，博客只新增文章排版类（`blog-prose`），不复制一套设计系统。
-- 依赖（实施时按需精简）：`next`、`react`、`react-dom`、`@beauty/design`、`next-mdx-remote`、`gray-matter`、`zod`、`remark-gfm`、`rehype-pretty-code`、`shiki`、`rehype-slug`、`rehype-autolink-headings`；dev：`vitest`、`jsdom`、`@testing-library/react`。
-- `apps/blog` 自动成为 npm workspace 成员（根 glob `apps/*`），**无需改根 workspaces**；但要在根 `vitest.config.mts` 的 `thresholds` 增加 `@beauty/blog` 键，并在 Nx 图中出现。
+- 端口 `8010`，Nx 项目名 `blog-service`，健康检查 `/healthz`；镜像复用 `deploy/docker/python-service.Dockerfile`。
+- 依赖：`fastapi`、`uvicorn`、`sqlalchemy`/`asyncpg`、`alembic`、`common`、`database`、`events`、`PyYAML`。
+- 配置前缀 `BLOG__`：`DATABASE_URL`、`AUTH_ENABLED=false`、`INTERNAL_SECRET`、`SITE_URL/SITE_TITLE/SITE_DESCRIPTION/SITE_LANGUAGE`、`REVALIDATE_URL/REVALIDATE_SECRET/REVALIDATE_TIMEOUT_SECONDS`、`OUTBOX_ENABLED/OUTBOX_DISPATCH_INTERVAL_SECONDS/OUTBOX_BATCH_SIZE/OUTBOX_MAX_ATTEMPTS`。
+
+### 4.2 数据模型
+
+```text
+blog_posts(UUIDMixin, AccountMixin, TimestampMixin)
+  slug            varchar(120) unique, 不可改
+  title           varchar(80)
+  description     varchar(200)
+  body_mdx        text
+  published_on    date           # frontmatter date
+  updated_on      date null
+  status          varchar(16)    # draft | published | archived
+  version         int            # 乐观锁，每次写 +1
+  reading_minutes int
+  lang            varchar(16)    # ts | python | mixed
+  demo            json null      # {repo,path,commit,language,runtime,run,port,status,live}
+  series_id       uuid null → blog_series.id
+  series_order    int null
+  published_at / archived_at / deleted_at   timestamptz null
+  account_id      varchar(32)    # 作者/导入来源（导入默认 "import"）
+
+blog_tags(name varchar(24) unique)
+blog_series(name varchar(40) unique)
+blog_post_tags(post_id, tag_id) 主键联合
+blog_post_revisions(id, post_id, version, snapshot json, actor_account_id, api_key_id, note)
+  unique(post_id, version)
+outbox_events / processed_events  # events 库，事务性 outbox
+```
+
+- 关系表与标签在文章写入时按名 ensure（不预置）。
+- 状态机：`draft → published → archived`；`unpublish` 回 `draft`；`delete` 落 `deleted_at` 软删（slug 仍占用，`restore` 恢复）；`rollback` 新建版本而非改写历史。
+
+### 4.3 公共只读 API（`/v1/blog/*`，匿名）
+
+| 方法/路径                    | 说明                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `GET /posts`                 | 已发布列表；`tag`/`series`/`year`/`lang`/`q`，`limit` 默认 20（≤100）、`offset` |
+| `GET /posts/{slug}`          | 文章详情（含 `content`）；草稿/归档/删除 → 404                                  |
+| `GET /posts/{slug}/adjacent` | `{newer, older}`，按 `published_on` 倒序                                        |
+| `GET /tags`                  | `[{tag,count}]`（仅已发布文章的标签）                                           |
+| `GET /tags/{tag}/posts`      | 标签下文章                                                                      |
+| `GET /series`                | `[{name,posts,latestDate}]`，系列内按 `series_order`                            |
+| `GET /series/{name}/posts`   | 系列文章                                                                        |
+| `GET /archive`               | `[{year,posts}]`                                                                |
+| `GET /feed.xml`              | RSS 2.0（标题/链接/摘要/日期）                                                  |
+
+响应字段与旧前端保持一致：`PostMeta{slug, frontmatter{title,description,date,updated,tags,series,seriesOrder,draft,lang,demo}, readingMinutes}`，详情再加 `content`。
+
+### 4.4 管理写 API（`/v1/blog/admin/*`）
+
+双门槛：`X-Internal-Secret` 必须等于 `BLOG__INTERNAL_SECRET`；`X-Account-Id` 必须存在（由网关完成认证与写白名单）。`X-Api-Key-Id` 可选，写入修订记录。
+
+| 方法/路径                     | 说明                                               |
+| ----------------------------- | -------------------------------------------------- |
+| `GET /posts`                  | 管理列表；`status`、`include_deleted`、分页        |
+| `GET /posts/{slug}`           | 详情（含草稿/归档/软删）                           |
+| `POST /posts`                 | 新建；body 含 `slug/content/status/...`，201       |
+| `PATCH /posts/{slug}`         | 局部更新，需 `expected_version`                    |
+| `POST /posts/{slug}/publish   | unpublish                                          | archive`  | 状态迁移，body `{expected_version}` |
+| `POST /posts/{slug}/delete    | restore`                                           | 软删/恢复 |
+| `POST /posts/{slug}/rollback` | body `{version, expected_version}`，按快照新建版本 |
+| `GET /posts/{slug}/revisions` | 修订列表                                           |
+
+- 并发冲突统一 409 `blog.version_conflict`，details 带当前 `version`。
+- 发布前校验：title/description/date/1–6 个 tag；`series` 与 `series_order` 必须成对。
+- 每次成功写入同事务落 outbox 事件 `blog.post`（`record_events=True`），dispatcher 至少一次投递。
+
+### 4.5 ISR 失效链路
+
+1. 写操作提交时 outbox 记 `blog.post`（payload 带 `slug`、动作、受影响 tag）。
+2. `OutboxDispatcher` 轮询 → `RevalidateConsumer` POST `BLOG__REVALIDATE_URL`，头 `x-revalidate-secret`，body `{tags:[...]}`。
+3. `apps/blog/app/api/revalidate/route.ts` 校验 secret，只接受 `blog-*` 白名单（`blog-posts|blog-taxonomy|blog-series|blog-archive|blog-feed|blog-sitemap|blog-post:<slug>`，≤50 个），逐个 `revalidateTag(tag,'max')`。
+4. 失败按 outbox 退避重试，超 `OUTBOX_MAX_ATTEMPTS` 落 `failed`；未配置 `REVALIDATE_URL` 时只落库不投递（本地/测试默认）。
+
+### 4.6 内容迁移与 CLI
+
+```sh
+cd services/blog-service
+uv run python -m blog.cli import --content-dir ../../apps/blog/content [--dry-run] [--update] [--account-id import]
+uv run python -m blog.cli export --output-dir /tmp/blog-export
+```
+
+- 导入是**幂等 upsert**：默认按 slug 跳过已存在；`--update` 覆盖并升版+落修订；`draft: true` 以草稿入库，其余直接发布。
+- 导入**不写 outbox**（避免一次触发几十次 ISR 失效）；`--dry-run` 只解析校验。
+- 阅读时长沿用前端算法：中文 350 字/分、英文 220 词/分，至少 1 分钟。
+- 迁移完成后 `apps/blog/content/` 只读保留一个版本，确认线上稳定后删除；之后内容只存在于 `beauty_blog`。
+
+## 5. `apps/blog`（SSR/ISR）
+
+### 5.1 数据层
+
+`apps/blog/lib/blog/api.ts`：
+
+- `BLOG_API_BASE` 默认 `http://127.0.0.1:8007/api/blog`（生产配 `https://api.beautymoon.cn/api/blog`）。
+- 只允许在 Server Component / Route Handler 使用；显式 `cache:'force-cache'` + `next:{revalidate,tags}`（Next 15+ 默认 no-store，不能省略）。
+- `blogGet` 非 2xx 抛 `BlogApiError`；`blogGetOptional` 把 404 当 null（文章不存在）。
+
+缓存策略：
+
+| 数据           | revalidate | tags                                                         |
+| -------------- | ---------- | ------------------------------------------------------------ |
+| 列表/详情      | 60s        | `blog-posts`、`blog-post:<slug>`                             |
+| 标签/系列/归档 | 300s       | `blog-posts`、`blog-taxonomy`、`blog-series`、`blog-archive` |
+| feed/sitemap   | 3600s      | `blog-feed`、`blog-sitemap`                                  |
+
+页面均为 `force-dynamic`（配合 fetch 级缓存与 tag 失效）；不再有 `generateStaticParams`/`dynamicParams`。
 
 ### 5.2 路由
 
-| 路由             | 渲染     | 说明                                                    |
-| ---------------- | -------- | ------------------------------------------------------- |
-| `/`              | SSG      | 文章列表：置顶/最新、标签筛选、系列入口、案例区         |
-| `/posts/[slug]`  | SSG      | 文章详情；`generateStaticParams` 全量预渲染             |
-| `/tags/[tag]`    | SSG      | 按标签聚合                                              |
-| `/series/[name]` | SSG      | 系列目录（按 `series.order`）                           |
-| `/archive`       | SSG      | 按年月归档                                              |
-| `/feed.xml`      | 构建产物 | 构建后脚本生成，规避静态导出下 route handler 的版本差异 |
-| `/search`        | 延后     | > 30 篇再上 Pagefind；v1 用标签/归档                    |
+| 路由                          | 说明                                       |
+| ----------------------------- | ------------------------------------------ |
+| `/`                           | 文章列表                                   |
+| `/posts/[slug]`               | 详情（MDX 服务端编译）                     |
+| `/tags/[tag]`                 | 标签聚合                                   |
+| `/series/[name]`              | 系列目录                                   |
+| `/archive`                    | 年月归档                                   |
+| `/feed.xml`                   | Route Handler 转发 blog-service 的 RSS     |
+| `/api/revalidate`             | 发布回调（secret + tag 白名单）            |
+| `/sitemap.xml`、`/robots.txt` | 仍由 `app/sitemap.ts`/`app/robots.ts` 生成 |
 
-- slug 一经发布**不可改**；确需改名时在 `apps/blog/lib/blog/redirects.ts` 维护映射，Vercel `redirects` 出 301（静态导出无服务端）。
-- 站内相对链接在构建期校验目标存在；外链不校验（构建不依赖网络）。
-- 官网 `apps/site` 的 `NAV` 增加外链 `{ href: BLOG_URL, label: '博客' }`，页脚同步；博客 header 反向链接回官网。两处都用绝对 URL，避免跨域相对路径错误。
+- slug 一经发布不可改（服务端唯一约束）；改名需在网关或 Vercel 配 301。
+- MDX 渲染仍在 Next：`next-mdx-remote/rsc` + `remark-gfm` + `rehype-slug` + `rehype-autolink-headings` + `rehype-pretty-code`；TOC 仍由 `lib/blog/toc.ts` 从正文抽取，锚点与旧站一致。
+- `next.config.ts` 移除 `output:'export'` 与 `images.unoptimized`（若要继续用静态图可保留）；`transpilePackages:['@beauty/design']` 保留。
+- 依赖移除 `gray-matter`、`scripts/blog-feed.mjs`；feed 改由 Route Handler 提供。
 
-### 5.3 内容模型
+### 5.3 部署
 
-frontmatter（zod 单一真源，`lib/blog/schema.ts`）：
+- Vercel 独立项目，Root Directory `apps/blog`；需要 Node 运行时（SSR/ISR），不能再按纯静态托管。
+- 环境变量：`BLOG_API_BASE=https://api.beautymoon.cn/api/blog`、`BLOG_REVALIDATE_SECRET=<与 blog-service 同值>`。
+- 版本回滚只回滚 Next 代码；文章内容在数据库，回滚代码不会回滚文章（需要时用修订 `rollback`）。
+- 缓存兜底：即使 revalidate 回调失败，页面最多 60/300/3600 秒后自然过期，不会永久陈旧。
 
-```yaml
----
-title: 用 200 行写一个可中断的 Agent 循环
-slug: tiny-agent-loop
-date: 2026-11-18
-updated: 2026-11-20
-summary: 从状态机到中断恢复，记录一次最小实现的取舍。
-type: article # article | til | lab
-stage: growing # seedling | growing | evergreen（可选）
-tags: [agent, typescript, 架构]
-series:
-  name: agent-basics
-  order: 2
-draft: false
-cover: /blog/tiny-agent-loop/cover.png
-demo:
-  path: labs/tiny-agent-loop
-  language: ts # ts | python | mixed
-  runtime: node22 # node22 | python3.12
-  run: pnpm install && pnpm dev
-  port: 4101
-  status: archived # archived | live | wip
-  repo: https://github.com/<owner>/beauty-labs # 可选：代码另行推送时
-  screenshots:
-    - /blog/tiny-agent-loop/demo-1.png
----
-```
+## 6. api-gateway 的博客面
 
-规则：
+### 6.1 公开只读代理
 
-- `slug` 必须等于文件名（去 `.mdx`），`^[a-z0-9]+(?:-[a-z0-9]+)*$`，全站唯一。
-- `summary` 必填（10–280 字），用于列表/SEO/RSS，不靠截断正文。
-- `type: lab` 必须有 `demo`；`type: til` 可省略 `series`，详情页不渲染目录。
-- `draft: true` 只在 dev 可见；生产构建排除。**不设 `visibility`**（D5 全公开）。
-- `tags` ≤ 8，`series.order` 非负整数；同系列重复 order 构建失败。
-- `updated` 缺省等于 `date`；列表显示「更新于」。
-- `demo.path` 指向主仓 `labs/<slug>`（默认不跟踪）；`demo.repo` 仅当代码另行推送时填写。
+- 路由 `GET/HEAD /api/blog/{path}` → `blog-service /v1/blog/{path}`；`feed.xml` 特判。
+- 首段白名单 `posts|tags|series|archive|feed.xml`；`admin`、`..`、编码穿越一律 404；`POST/PUT/PATCH/DELETE` → 405。
+- 不要求 session/CSRF，不放行任何写；独立限流桶 `API_GATEWAY__BLOG_RATE_LIMIT_PER_MINUTE`（默认 600/min/IP）。
+- 必须注册在通用 `/api/{path}` 代理**之前**；路由顺序：health → auth → mcp_oauth → connector_oauth → **blog_public** → **mcp_blog** → proxy。
+- 配置：`API_GATEWAY__BLOG_BASE_URL`（默认 `http://127.0.0.1:8010`）。
 
-### 5.4 内容管线
+### 6.2 博客 MCP（`POST /api/mcp/blog`）
 
-```text
-content/*.mdx
-  → gray-matter 解析 frontmatter
-  → zod 校验（失败：文件 + 字段 + 期望值）
-  → next-mdx-remote/rsc 编译（remark-gfm / rehype-pretty-code / rehype-slug / rehype-autolink-headings）
-  → React Server Component 渲染
-  → next build 静态导出到 out/**
-  → 后置脚本生成 out/feed.xml
-```
+- 协议与现有公开 MCP 一致（见 [mcp-dual-stack.md](./mcp-dual-stack.md)）：`2026-07-28` 无状态栈 + `2025-03-26` legacy；方法 `initialize/ping/server/discover/tools/list/tools/call/resources/list/resources/read`，其余 `-32601`；`GET` 405、`DELETE` 204；请求体上限 1MB；支持单帧 SSE。
+- 认证：`Authorization: Bearer`，API Key（`bm_live_` 前缀）走 account-service `POST /v1/api-keys/verify`，或 OAuth 2.1 introspect；scope 继续用 `mcp:tools:read`/`mcp:tools:call`。
+- 写授权：再校验 `API_GATEWAY__BLOG_MCP_WRITER_ACCOUNT_IDS`（逗号分隔）；**空表示禁止写（fail closed）**，读工具始终可用。
+- 服务端识别名 `Blog`，工具在平台内命名为 `mcp__blog__<tool>`：
 
-- **不引 `rehype-raw`**：作者不写原始 HTML，减少 XSS 面。
-- **代码高亮**：`rehype-pretty-code` + Shiki，构建期出 HTML，运行时零高亮 JS；单暗色主题，避免闪白。
-- **组件白名单**：`Callout`、`Figure`、`DemoCard`、`Steps`、`FileTree`、`Kbd`、`Badge`；全部服务端组件，只有「复制代码」是客户端小组件。
-- **目录**：编译时抽取 `h2/h3`，生成右侧 sticky TOC；移动端折叠。
-- **阅读时长**：中文 300 字/分钟、英文 200 词/分钟，展示「约 N 分钟」。
-- **RSS**：`scripts/blog-feed.mjs` 在 `next build` 后读取 MDX，写 `out/feed.xml`（标题/链接/摘要/日期），并做 XML 合法性校验。
-- **sitemap**：`app/sitemap.ts` 用 `force-static`，从 `lib/blog/posts` 读取文章/标签/系列页，`lastModified` 用 `updated`。
-- **JSON-LD**：详情页注入 `BlogPosting`（headline/datePublished/dateModified/author/image），作者来自 `blog.config.ts`。
-- **OG**：优先 `cover`，缺省 `/og.png`；v1 不做动态 OG 图。
+| 工具             | 类型 | 说明                                           |
+| ---------------- | ---- | ---------------------------------------------- |
+| `list_posts`     | 读   | 分页/标签/系列/年份/语言/关键词                |
+| `get_post`       | 读   | 按 slug 取详情（含正文）                       |
+| `list_taxonomy`  | 读   | 标签/系列/归档三合一                           |
+| `create_post`    | 写   | 新建草稿或直接发布                             |
+| `update_post`    | 写   | 局部更新，必须带 `expected_version`            |
+| `publish_post`   | 写   | 发布                                           |
+| `unpublish_post` | 写   | 下线回草稿                                     |
+| `archive_post`   | 写   | 归档                                           |
+| `delete_post`    | 破坏 | 软删；必须传 `confirm_slug` 且与 slug 完全一致 |
+| `restore_post`   | 写   | 恢复软删                                       |
+| `list_revisions` | 读   | 修订列表                                       |
+| `rollback_post`  | 写   | 按历史版本回滚（生成新版本）                   |
 
-### 5.5 视觉与交互
+- 工具 annotations 按读写分级；`delete_post` 标 destructive，平台侧仍会走人工确认。
+- 网关内部用 `API_GATEWAY__BLOG_INTERNAL_SECRET` 调 blog-service 管理面；该密钥与 `BLOG__INTERNAL_SECRET` 必须同值，各环境独立。
 
-- 列表：首篇 featured 大卡 + 纵向列表；显示日期、阅读时长、标签、`stage` 徽标、系列。
-- 详情：标题/摘要/元信息/正文（`max-width: 70ch`）/标签/上下篇；右侧 TOC（≥ xl）。
-- 案例卡：截图、语言/运行时/端口、运行命令（一键复制）、`status` 徽标；不嵌 iframe（案例在本机跑）。
-- 代码块：暗色、文件名标题、复制按钮、横向滚动不换行。
-- 可访问性：跳转正文、焦点环、对比度、`aria-current`。
-- 空态：无文章/无标签/无系列各有文案。
+### 6.3 agent-orchestrator 接入
 
-### 5.6 配置与部署
+- 不新增 MCP 预设：博客 MCP 用 **API Key** 认证（不是 OAuth DCR 一键授权），在 `/connectors` 手动添加 HTTP transport 即可，URL 用公网 `https://api.beautymoon.cn/api/mcp/blog`。
+- 若坚持走内网地址 `http://api-gateway:8007/api/mcp/blog`，需把 **host** `api-gateway`（不是整条 URL）加进 `AGENT_ORCHESTRATOR__MCP_ALLOWED_HOSTS`，否则出站 SSRF 校验会拒绝私网目标。
+- 工具缓存刷新后以 `mcp__blog__*` 出现在工具目录；写工具按 annotations 触发人工确认。
 
-`blog.config.ts`：
+## 7. 测试与门禁
 
-```ts
-export const blogConfig = {
-  title: 'beauty moon · 学习笔记',
-  description: '记录 TypeScript、Python 与 agent 工程的学习过程。',
-  author: { name: '<作者名>', url: 'https://site.beautymoon.cn/about' },
-  siteUrl: process.env.NEXT_PUBLIC_BLOG_URL ?? 'https://blog.beautymoon.cn',
-  siteHome: 'https://site.beautymoon.cn',
-};
-```
+- `services/blog-service`：`cd services/blog-service && uv run pytest tests/ -q`，aiosqlite + MockTransport，零网络；覆盖率门槛 85。重点覆盖：公共查询过滤、状态迁移、版本冲突 409、修订/回滚、feed、revalidate 消费者、导入幂等。
+- `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、写白名单 fail closed。
+- `apps/blog`：`npx nx test @beauty/blog -- --run`（posts 聚合测试改为对 API 客户端打桩）、`npx nx typecheck @beauty/blog`、`npx nx build @beauty/blog`。
+- 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/22 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
+- 迁移检查：改表必须配 alembic 迁移；服务目录内 `uv run alembic check`。
 
-Vercel：
+## 8. `labs/` 案例隔离
 
-- 新建独立项目，Root Directory `apps/blog`，Framework 选 Next.js。
-- 仓库根有 `nx.json`，Vercel 会按 Nx monorepo 改写 install/build；新建项目时**显式覆盖**：Install Command 从仓库根安装（`npm ci`），Build Command 用 `npx nx build @beauty/blog` 或 `next build`（以预览环境实测为准）。这一步必须在上线前验证，不能沿用默认值。
-- 域名 `blog.beautymoon.cn`（CNAME 到 Vercel）；`NEXT_PUBLIC_BLOG_URL=https://blog.beautymoon.cn`。
-- 无 `vercel.json` 需求（无 rewrite、无服务端 API）；若未来加评论，再按 §7 增加 `/api` rewrite。
-- 回滚：Vercel 直接回滚到上一个 deployment；内容在 git，回滚即回滚文章。
-
-本地：
-
-```sh
-npx nx run @beauty/blog:dev     # http://localhost:3001
-npx nx build @beauty/blog       # 产出 apps/blog/out
-```
-
-### 5.7 测试与 CI
-
-`npx nx test @beauty/blog -- --run`：
-
-- frontmatter 合法/非法、slug 与文件名不一致、重复 slug、`lab` 缺 `demo`、系列 order 冲突。
-- 草稿过滤、标签/系列/归档聚合、上下篇。
-- MDX 引用的本地图片/站内链接存在。
-- sitemap 含全部公开文章。
-- 构建后断言 `out/posts/<slug>/index.html`、`out/feed.xml` 存在。
-
-CI：
-
-- `affected-js` 自动覆盖 `apps/blog`（lint/typecheck/test/build）。
-- 根 `vitest.config.mts` 增加 `@beauty/blog` 阈值键。
-- `scripts/check-workspace.sh` 增加 `labs` 断言（§6.4）。
-- 博客构建**不访问网络**，不依赖案例目录。
-
-## 6. `labs/` 案例隔离
-
-### 6.1 为什么需要围栏
+### 8.1 为什么需要围栏
 
 主仓有四道自动发现机制，任何一道被案例触发都会产生依赖/构建影响：
 
@@ -292,9 +289,9 @@ CI：
 | Nx 项目推断    | `@nx/js/typescript` 会从 `tsconfig.json` 推断项目        | `labs/*/tsconfig.json` 可能进项目图与 affected             |
 | 根工具链       | Prettier/ESLint/check-workspace/CI 默认扫全仓            | 案例代码被格式化/lint/门禁误伤                             |
 
-`labs/` 在仓库根，天然不在 npm workspaces 的 `apps|packages|tools` glob 内；但 Nx 推断与根工具链仍需显式关闭。围栏的目标是：**即使有人误放 `tsconfig.json`/`package.json`，案例也不会进入项目图、锁文件、lint 与 CI。**
+围栏目标是：**即使有人误放 `tsconfig.json`/`package.json`，案例也不会进入项目图、锁文件、lint 与 CI。**
 
-### 6.2 目录约定
+### 8.2 目录约定
 
 ```text
 labs/
@@ -315,120 +312,62 @@ labs/
 - 端口 4100–4199；数据库名 `lab_<slug>`；Compose 项目名 `lab-<slug>`；环境变量只读自己的 `.env`，不碰主仓 `.env`。
 - `labs/` 默认**整体 gitignored**，是一次性本地草稿；发布到博客只复制截图与元数据。
 
-### 6.3 围栏清单（缺一不可）
+### 8.3 围栏清单（缺一不可）
 
 1. 根 `.gitignore` 增加 `/labs/`；案例内 `.venv/`、`node_modules/`、`artifacts/` 仍各自忽略。
 2. 根 `.nxignore` 写入 `labs`（项目推断/缓存/依赖图都不看）。
 3. 根 ESLint flat config 增加 `labs/**` 忽略；`.prettierignore` 增加 `/labs`。
 4. 不修改根 `package.json` 的 workspaces、根 `pyproject.toml` 的 members/dependencies/sources。
 5. 每个案例自带锁文件与 `.venv`；不执行根 `npm install`/`uv sync` 来装案例依赖。
-6. 校验脚本断言（§6.4），并接入 `check-workspace.sh` 或 CI setup。
+6. `scripts/check-labs.sh` 断言（git 忽略、无跟踪、Nx 图不含、锁文件不含、workspaces 未改写），接入 `check-workspace.sh` 与 CI。
 
-> 说明：`labs/` 被 gitignore 后，案例不会进 clone、不会进安全扫描、不会进 CI；这是「零影响」的关键，而不是靠约定。
-
-### 6.4 校验脚本
-
-新增 `scripts/check-labs.sh`（或并入 `check-workspace.sh`），至少断言：
-
-```sh
-# 1. labs 被忽略
-git check-ignore -q labs
-
-# 2. labs 无被跟踪文件
-test -z "$(git ls-files labs)"
-
-# 3. Nx 项目图不含 labs
-! npx nx show projects | grep -q '^labs'
-
-# 4. 根锁文件不含 labs 引用
-! grep -q 'labs/' package-lock.json uv.lock
-
-# 5. 根 workspaces/members 未被改写
-node -e "const p=require('./package.json'); if((p.workspaces||[]).some(w=>w.startsWith('labs'))) process.exit(1)"
-```
-
-任一条失败即 CI 红；这样「临时放进去忘了清」会在合并前暴露。
-
-> 实现：`scripts/check-labs.sh` 已按上述断言落地，并作为 `scripts/check-workspace.sh` 的检查 4/4 接入 CI 的 docs-check job（`labs/` 不存在时跳过 Nx 图检查以保持本地速度）。
-
-### 6.5 生命周期
+### 8.4 生命周期
 
 - **创建**：`mkdir labs/<slug>`，写 README，按语言初始化独立项目；跑通后把截图放 `labs/<slug>/artifacts/`。
-- **记录**：博客 frontmatter 写 `demo.path: labs/<slug>`、运行命令、端口、`status`；截图复制到 `apps/blog/public/blog/<slug>/`。
-- **退役**：`rm -rf labs/<slug>`，博客 `status` 改 `archived`、移除 `live`；截图留在博客仓，文章不失效。
-- **可选发布代码**：如果希望公开源码，推送到独立仓 `beauty-labs` 并在 frontmatter 填 `demo.repo`；**不要**为了让博客引用而把 `labs/` 提交进主仓。
+- **记录**：文章 frontmatter 的 `demo.path` 写 `labs/<slug>`、运行命令、端口、`status`；截图复制到 `apps/blog/public/blog/<slug>/`。
+- **退役**：`rm -rf labs/<slug>`，文章 `demo.status` 改 `archived`；截图留在博客仓，文章不失效。
+- **可选发布代码**：推送到独立仓 `beauty-labs` 并填 `demo.repo`；**不要**把 `labs/` 提交进主仓。
 
-### 6.6 备选（未选）
+## 9. 评论（后置，未排期）
 
-独立仓 `beauty-labs` 是更彻底的隔离，但用户选择主仓 `labs/` + 围栏。若未来出现「案例需要长期维护/多人协作/公开源码」，再迁到独立仓；迁移成本主要是重写 frontmatter 的 `demo.repo/path`，博客本身不受影响。
-
-## 7. 评论（后置，未排期）
-
-### 7.1 当前状态
-
-- 本期**不写任何评论代码**：不建 `comment-service`、不改 `api-gateway`、不动 `account-service`。
-- 博客详情页不预留评论区 DOM；未来上线时加一个客户端组件即可，不影响现有静态页。
+- 本期**不写任何评论代码**：不建 comment-service、不改网关评论面、不动 account-service。
 - 未来硬约束（D4）：**必须登录才能评论，不做匿名**；公开读。
+- 未来形态（摘要）：`services/comment-service`（:8011，`COMMENT__` 前缀，库 `beauty_comment`），公开读、登录写；鉴权复用 account-service 的 OAuth 2.1（授权码 + PKCE），comment-service 做 BFF；届时评估新增 `blog:comments:write` scope、`introspect` 返回展示名、`beauty-blog` 客户端。
+- 数据：`comments`、`comment_sessions`、`oauth_flows`、`comment_reports`；审核状态机 `visible/pending/hidden/spam/deleted`、限流、举报、HTML 白名单清洗。
+- 部署：blog 站加 `/api` rewrite → 网关 → comment-service；Vercel + 1 容器 + 1 库。
+- 启动前检查：确认 D3/D4/D6 仍成立；评估 Cookie 域/CORS/CSRF；确认审核人与隐私声明（存 account_id + 展示名快照，不存邮箱）。
 
-### 7.2 未来形态（摘要）
+## 10. 运维与回滚
 
-- 新服务 `services/comment-service`（:8009，`COMMENT__` 前缀），独立库 `beauty_comment`；公开读、登录写。
-- 鉴权复用 account-service 的 OAuth 2.1（授权码 + PKCE），comment-service 做 **BFF**：浏览器只拿 HttpOnly 会话 cookie，access/refresh token 不出服务端。
-- 需要 account-service 配套改动（届时单独评估）：新增 `profile:read`、`blog:comments:write` scope；`introspect` 返回可选 `display_name`；预置 `beauty-blog` 客户端。
-- 数据：`comments`（`post_slug`、`account_id`、`author_name` 快照、`parent_id`、`depth`、`body_md/body_html`、`status`、`report_count`）、`blog_sessions`、`oauth_flows`、`comment_reports`。
-- 审核：`visible/pending/hidden/spam/deleted` 状态机、限流、举报、nh3 白名单清洗、可选 Turnstile。
-- 部署：站点加 `/api` rewrite → 网关 → comment-service；Vercel + 1 容器 + 1 库。
+- **发布失败**：MCP 返回 409 表示版本冲突——重新 `get_post` 取当前版本再改；5xx 看 api-gateway 与 blog-service 日志的 `request_id`。
+- **页面不更新**：确认 blog-service 的 `REVALIDATE_URL` 指向 `https://blog.beautymoon.cn/api/revalidate`、两侧 secret 相同；否则等自然过期（≤60s）。
+- **文章写坏**：`GET /posts/{slug}/revisions` 找版本 → `rollback_post`，或 `delete_post` 下线；修订历史不删。
+- **MCP 403/401**：确认 API Key 有 `mcp:tools:call`、账号在 `BLOG_MCP_WRITER_ACCOUNT_IDS`、网关与 blog-service 的 internal secret 一致。
+- **回滚代码**：api-gateway/blog-service 回滚镜像 tag；apps/blog 回滚 Vercel deployment。数据库迁移只前进（必要时补 down 迁移并演练）。
+- **备份**：`beauty_blog` 随 Postgres 常规备份；`blog.cli export` 可随时导出 MDX 到对象存储做内容级快照。
 
-完整接口、数据模型与风控细节不在本期展开；启动评论时按那时点的账号服务与部署形态重新评审，不直接照搬旧结论。
+## 11. 分期与验收
 
-### 7.3 启动前检查清单
+| 期  | 内容                                                                    | 状态 |
+| --- | ----------------------------------------------------------------------- | ---- |
+| P1  | blog-service：骨架/模型/迁移/公共读 API/管理写 API/outbox/feed/导入 CLI | ✅   |
+| P2  | api-gateway 公开只读代理 + 独立限流                                     | ✅   |
+| P3  | apps/blog 改 SSR/ISR：API 客户端、页面 async、feed/revalidate 路由      | ✅   |
+| P4  | api-gateway 博客 MCP：12 工具、双栈协议、写白名单                       | ✅   |
+| P5  | 仓库登记（compose/CI/脚本/文档）、41 篇导入、端到端验收                 | ✅   |
 
-- [ ] 确认 D3/D4/D6 仍然成立（是否仍要登录、是否接受 account-service 改动）。
-- [ ] 评估评论对静态站的影响：`/api` rewrite、Cookie 域、CORS、CSRF。
-- [ ] 确认审核人名单与隐私声明（存 `account_id` + 展示名快照，不存邮箱）。
-- [ ] 预估成本：后端 3–4 人日 + 前端 2–3 人日 + 部署 1 人日。
+验收标准：
 
-## 8. 分期与工作量
+- `curl https://api.beautymoon.cn/api/blog/posts` 返回已发布文章；`/api/blog/admin/*` 404；`POST /api/blog/posts` 405。
+- MCP `tools/list` 返回 12 个 `mcp__blog__*`；读工具匿名 key 可用，写工具在非白名单账号下 403。
+- 发布一篇新文章后 60 秒内详情/列表可见，且无需部署。
+- `nx build @beauty/blog` 通过；博客站首屏来自 SSR（HTML 含文章正文）。
+- 导入后文章数、标签数、系列数与 `content/*.mdx` 一致。
 
-| 期   | 内容                                                                              | 人日  | 退出标准                                           |
-| ---- | --------------------------------------------------------------------------------- | ----- | -------------------------------------------------- |
-| P0   | `apps/blog` 骨架：Nx 项目/依赖/布局、`lib/blog`、列表/详情、3 篇样例、sitemap/RSS | 2–3   | `nx build @beauty/blog` 产出页面与 feed；测试绿    |
-| P1   | 体验：标签/系列/归档/TOC/上下篇/OG/校验/重定向                                    | 1.5–2 | 导航可用；坏 frontmatter 构建失败并定位            |
-| P2   | `labs/` 围栏：gitignore/.nxignore/ESLint/Prettier/校验脚本 + 文档                 | 0.5–1 | `check-labs.sh` 全绿；`nx show projects` 不含 labs |
-| P3   | 部署/CI/观测/回滚演练 + 官网导航/文档                                             | 1     | Vercel 子域上线；官网可跳转；回滚验证              |
-| P4   | 评论（未排期）                                                                    | 5–7   | 另行立项；含 account-service 改动                  |
-| 合计 | 本期（P0–P3）                                                                     | 5–7   | 博客可发布、案例零污染                             |
+导入已在临时 SQLite 上验证：41 篇解析通过、全部入库、导出 41 篇。生产环境对 `beauty_blog` 执行同一命令即可（`BLOG__DATABASE_URL` 指向 Postgres）：
 
-> 估算不含内容写作；不含 Pagefind/通知/双链等后续项。
-
-## 9. 风险
-
-| #   | 风险                                                    | 影响         | 缓解                                                             |
-| --- | ------------------------------------------------------- | ------------ | ---------------------------------------------------------------- |
-| R1  | Vercel 把新项目识别为 Nx monorepo，install/build 被改写 | 首次部署失败 | 新建项目时显式覆盖 install/build；先用预览环境验证               |
-| R2  | `next-mdx-remote` 与 Next 16/React 19 兼容问题          | P0 返工      | 先做 1 个 spike；备选 `@next/mdx`/`mdx-bundler`                  |
-| R3  | 独立应用复制设计令牌导致视觉漂移                        | 品牌不一致   | 只引 `@beauty/design` 与 `--ha-*` 令牌；抽取 `blog-prose` 排版层 |
-| R4  | `labs/` 被误加入 workspace/Nx/锁文件                    | 主仓依赖污染 | §6.3 围栏 + §6.4 校验脚本 + CI 阻断                              |
-| R5  | 文章含雇主/客户敏感信息                                 | 合规         | 发布前 checklist；`draft`；私有仓/延迟发布                       |
-| R6  | 子域拆分导致 SEO 权重分散                               | 搜索表现     | 官网首页/关于页加入口；博客 canonical 自指；必要时 sitemap 互链  |
-| R7  | 评论后置导致未来改造成本                                | 返工         | 本文保留契约摘要；博客详情页不写死评论 DOM                       |
-| R8  | 案例截图/内容与代码脱节                                 | 阅读体验     | `status: archived`、日期、运行命令；季度巡检                     |
-
-## 10. 验收标准
-
-- [ ] `npx nx build @beauty/blog` 产出 `/`、`/posts/<slug>`、标签/系列/归档、`feed.xml`、sitemap。
-- [ ] 新增文章只需加 1 个 MDX + 图片；坏 frontmatter/重复 slug/缺图构建失败并给出文件路径。
-- [ ] `apps/site` 导航与页脚出现「博客」外链，博客 header 可回官网。
-- [ ] `labs/` 满足 §6.4 全部断言：gitignored、无跟踪文件、不在 Nx 图、不在根锁文件。
-- [ ] 博客构建在断网、`labs/` 不存在时仍成功。
-- [ ] 无评论代码、无 account-service 改动、无新增 Python 服务/数据库。
-- [ ] Vercel 子域可访问；回滚到上一 deployment 可用；CI affected 能正确覆盖 `@beauty/blog`。
-- [ ] 文档：本文、`docs/README.md` 索引、`apps/blog/README.md`、部署说明同步。
-
-## 11. 参考
-
-- [Docusaurus Blog](https://docusaurus.io/docs/blog)：frontmatter、tags、RSS、series 的成熟约定。
-- [Astro Content Collections](https://docs.astro.build/en/guides/content-collections/)：构建期 schema 校验的思路。
-- [Quartz](https://quartz.jzhao.xyz/)：数字花园的 `stage`、更新时间。
-- [Simon Willison's TIL](https://til.simonwillison.net/)：短笔记型学习博客的组织方式。
-- [Next.js Static Exports](https://nextjs.org/docs/app/building-your-application/deploying/static-exports)：`output: 'export'` 的能力边界。
+```sh
+cd services/blog-service
+uv run alembic upgrade head
+uv run python -m blog.cli import --content-dir ../../apps/blog/content
+```

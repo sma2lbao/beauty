@@ -8,8 +8,10 @@ export const metadata: Metadata = {
   description: '按学习路径组织的笔记系列。',
 };
 
-export default function SeriesPage() {
-  const series = getAllSeries();
+export const dynamic = 'force-dynamic';
+
+export default async function SeriesPage() {
+  const series = await getAllSeries();
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-14 sm:px-8 sm:py-20">

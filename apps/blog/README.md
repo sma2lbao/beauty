@@ -1,43 +1,86 @@
 # @beauty/blog
 
-学习博客,独立于官网的 Next.js 静态站。
+学习博客:Next.js App Router 前端 + blog-service 内容服务。
+
+## 架构
+
+- `apps/blog`:Next.js 服务端渲染层(原静态导出已移除),页面数据全部来自 api-gateway 的 `/api/blog/*`;
+- `services/blog-service`:文章/标签/系列/归档的存储与聚合(:8010,库 `beauty_blog`);
+- 浏览器不直连 blog-service:所有请求同源经过 api-gateway(`https://api.beautymoon.cn/api/blog/*`);
+- 写操作走 blog-service 管理 API / MCP(`POST /api/mcp/blog`),不再改仓库里的 MDX 文件。
 
 ## 开发
 
+先起依赖服务(仓库根):
+
 ```sh
-npx nx run @beauty/blog:dev     # http://localhost:3001
-npx nx run @beauty/blog:build   # 静态导出到 apps/blog/out
+npm run dev                        # 九个业务服务 + 网关 + web(含 blog-service)
+# 或单独:
+npx nx run blog-service:serve      # :8010
+npx nx run api-gateway:serve       # :8007
+npx nx run @beauty/blog:dev        # http://localhost:3001
+```
+
+```sh
+npx nx run @beauty/blog:build      # next build(SSR 产物,不再导出 out/)
 npx nx run @beauty/blog:test
 npx nx run @beauty/blog:typecheck
 ```
 
-## 结构
+### 环境变量
 
-- `content/*.mdx`:文章与 frontmatter(zod 校验在 `lib/blog/schema.ts`);
-- `lib/blog/`:内容读取、聚合、TOC、MDX 编译;
-- `app/`:列表、详情、标签、系列、归档、sitemap/robots;
-- `scripts/blog-feed.mjs`:构建后生成 `out/feed.xml`(静态导出没有 server route)。
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `BLOG_API_BASE` | `http://127.0.0.1:8007/api/blog` | 网关公开读地址;生产设 `https://api.beautymoon.cn/api/blog` |
+| `BLOG_REVALIDATE_SECRET` | 空(禁用) | `POST /api/revalidate` 的共享密钥,必须与 blog-service `BLOG__REVALIDATE_SECRET` 一致 |
+
+## 缓存与失效
+
+- 页面使用 `dynamic = 'force-dynamic'`,构建期不依赖 blog-service(CI 无服务也能 build);
+- 数据缓存由 fetch 层负责:列表/详情 60s,标签/系列/归档 300s,feed/sitemap 3600s;
+- 缓存标签:`blog-posts`、`blog-post:<slug>`、`blog-taxonomy`、`blog-series`、`blog-archive`、`blog-feed`、`blog-sitemap`;
+- blog-service 发布/下线后,outbox dispatcher 回调 `/api/revalidate` 精确失效对应标签。
+
+## 路由
+
+- `/`:最新笔记、系列、标签;
+- `/posts/[slug]`:正文(MDX 在服务端编译,语法高亮不进浏览器)、目录、上下篇;
+- `/tags`、`/tags/[tag]`、`/series`、`/series/[series]`、`/archive`;
+- `/feed.xml`:转发 blog-service 生成的 RSS;`/sitemap.xml`、`/robots.txt`;
+- `/api/revalidate`:发布回调(需密钥)。
 
 ## 写一篇笔记
 
-在 `content/` 新建 `<slug>.mdx`,`slug` 只允许小写字母、数字和连字符:
+内容写入 blog-service(管理 API 需 `X-Internal-Secret` + `X-Account-Id`),不再直接改 `content/`:
 
-```yaml
----
-title: '标题'
-description: '列表页摘要,200 字以内'
-date: '2026-11-18'
-tags: ['typescript', '工程化']
-series: 'TypeScript 进阶' # 可选
-seriesOrder: 1 # 可选
-draft: false # true 时只在 dev 可见
-lang: ts # ts | python | mixed
-demo: # 可选,实验项目元信息
-  path: labs/ts/port-scanner
-  run: npm run lab:dev
-  port: 4100
-  status: runnable
----
+```sh
+curl -X POST http://127.0.0.1:8010/v1/blog/admin/posts \
+  -H 'content-type: application/json' \
+  -H 'x-internal-secret: <BLOG__INTERNAL_SECRET>' \
+  -H 'x-account-id: <account>' \
+  -d '{
+    "slug": "my-note",
+    "title": "标题",
+    "description": "列表页摘要,200 字以内",
+    "date": "2026-11-18",
+    "tags": ["typescript", "工程化"],
+    "series": "TypeScript 进阶",
+    "seriesOrder": 1,
+    "status": "published",
+    "content": "## 小节\n\n正文"
+  }'
+```
+
+也可以经 MCP 工具(`create_post` / `update_post` / `publish_post`)操作,见 `docs/design/blog.md`。
+
+### 从 MDX 导入(一次性)
+
+`content/*.mdx` 作为历史内容保留一个版本,导入命令:
+
+```sh
+cd services/blog-service
+uv run python -m blog.cli import --content-dir ../../apps/blog/content --update
+uv run python -m blog.cli export --output-dir /tmp/blog-export   # 校验往返
 ```
 
 ## 设计

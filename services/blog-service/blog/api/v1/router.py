@@ -1,0 +1,10 @@
+"""v1 路由汇总:公开只读 + 管理写。"""
+
+from fastapi import APIRouter
+
+from blog.api.v1.admin import router as admin_router
+from blog.api.v1.public import router as public_router
+
+api_router = APIRouter()
+api_router.include_router(public_router)
+api_router.include_router(admin_router)

@@ -8,8 +8,10 @@ export const metadata: Metadata = {
   description: '按主题浏览学习笔记。',
 };
 
-export default function TagsPage() {
-  const tags = getAllTags();
+export const dynamic = 'force-dynamic';
+
+export default async function TagsPage() {
+  const tags = await getAllTags();
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-14 sm:px-8 sm:py-20">

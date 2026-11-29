@@ -3,13 +3,15 @@ import type { MetadataRoute } from 'next';
 import { blogConfig } from '@/blog.config';
 import { getAllPosts, getAllSeries, getAllTags } from '@/lib/blog/posts';
 
-export const dynamic = 'force-static';
+export const dynamic = 'force-dynamic';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = blogConfig.siteUrl;
-  const posts = getAllPosts();
-  const tags = getAllTags(posts);
-  const series = getAllSeries(posts);
+  const [posts, tags, series] = await Promise.all([
+    getAllPosts(),
+    getAllTags(),
+    getAllSeries(),
+  ]);
 
   return [
     {

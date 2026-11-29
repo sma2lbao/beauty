@@ -8,7 +8,7 @@
 | ----------------------------- | ----------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                    | `@beauty/web`           | React 应用        | React 19 + react-router v8 + @tanstack/react-query + Tailwind CSS v4 + `@beauty/design` 组件库,Vite 8                                                                                                                                              |
 | `apps/site`                   | `@beauty/site`          | Next.js 官网      | Next.js App Router + Tailwind CSS v4 + `@beauty/design` 令牌;静态导出(`output: 'export'`),部署 Vercel                                                                                                                                              |
-| `apps/blog`                   | `@beauty/blog`          | Next.js 学习博客  | Next.js App Router + MDX(`content/*.mdx`, zod 校验 frontmatter) + Tailwind CSS v4 + `@beauty/design` 令牌;静态导出,构建后脚本生成 RSS,部署 Vercel                                                                                                  |
+| `apps/blog`                   | `@beauty/blog`          | Next.js 学习博客  | Next.js App Router + MDX 渲染 + Tailwind CSS v4 + `@beauty/design` 令牌;**SSR/ISR**(不再静态导出),页面数据经 api-gateway `/api/blog/*` 取自 blog-service;RSS 由服务端生成;部署 Vercel |
 | `apps/desktop`                | `@beauty/desktop`       | Electron 桌面应用 | Electron 44 + React 19 + Tailwind CSS v4 + `@beauty/design`;**本地电脑模式**:会话/文件/命令都在本机执行,主进程运行时在 `src/main/local/`,与 `apps/web` 云端模式并存可切换;详见其 README                                                            |
 | `packages/design`             | `@beauty/design`        | React 组件库      | 纯 CSS + `bd-` 前缀 BEM 类名 + `--bd-*` 设计令牌;rspress 文档站                                                                                                                                                                                    |
 | `packages/common`             | `common`                | Python 库         | 服务基础设施:统一错误模型、配置基类、结构化日志、JWT 鉴权基座(JWKS)、交付物存储抽象;hatchling + pytest + ruff                                                                                                                                      |
@@ -23,7 +23,8 @@
 | `services/workspace-service`  | `workspace-service`     | Python 服务       | FastAPI + uvicorn(:8005):工作区/交付物元数据/对象存储(沙箱生命周期阶段 B)                                                                                                                                                                          |
 | `services/tool-service`       | `tool-service`          | Python 服务       | FastAPI + uvicorn(:8008):内置工具服务(catalog/执行/审计/ask_question;沙箱经 workspace-service 创建);设计见 `docs/design/tool-service.md`                                                                                                           |
 | `services/eval-service`       | `eval-service`          | Python 服务       | FastAPI + uvicorn(:8009):评测运行索引/摘要/用例分页/单用例/基线批准;报告超 64KB 转对象存储并可配保留期常驻清理,下载报告写审计,可下发 COS 生命周期规则,CI 用内部密钥上报,读取在鉴权开启时校验账号 JWT、关闭时匿名只读                               |
-| `services/api-gateway`        | `api-gateway`           | Python 服务       | FastAPI + uvicorn(:8007):同源 `/api` 门面;M0-05/06 承载 Cookie 会话、代理、限流、下载、stream token                                                                                                                                                |
+| `services/blog-service`       | `blog-service`          | Python 服务       | FastAPI + uvicorn(:8010):博客文章/标签/系列/归档存储与聚合,公共只读 API + 内部管理写 API,事务性 outbox 在发布后回调 Next 失效 ISR;库 `beauty_blog`                                                                                                |
+| `services/api-gateway`        | `api-gateway`           | Python 服务       | FastAPI + uvicorn(:8007):同源 `/api` 门面;Cookie 会话、代理、限流、下载、stream token;`/api/blog/*` 博客匿名只读代理与 `POST /api/mcp/blog` 博客 MCP(认证仍走 account-service) |
 | `tools/eslint-config`         | `@beauty/eslint-config` | 共享工具包        | ESLint 10 flat config(`base`/`react` 工厂);eslint 插件依赖收敛于此                                                                                                                                                                                 |
 
 微服务架构设计(定稿)见 `docs/architecture.md`:微服务放 `services/`(部署单元),共享库实名命名(不用 `py-` 前缀),新 Python 项目必须在根 `pyproject.toml` 登记 uv workspace members。
@@ -40,11 +41,11 @@ npx nx run-many -t lint     # 全仓库 lint(JS/TS 用 ESLint,Python 用 ruff)
 npx nx run-many -t build    # 构建所有可构建项目
 npx nx graph                # 打开项目依赖关系图
 
-npm run dev                 # 本地一键启动(八个业务服务 + API 网关 + web;详见 docs/local-dev.md)
+npm run dev                 # 本地一键启动(九个业务服务 + API 网关 + web;详见 docs/local-dev.md)
 npm run dev:status          # 本地健康检查
 npm run dev:migrate         # 本地数据库(默认 compose Postgres)迁移到 alembic head(dev 启动前自动执行)
 npm run dev:seed            # 写入演示数据
-npm run dev:reset           # 重置本地 Postgres 库(7 个)与 SQLite/产物
+npm run dev:reset           # 重置本地 Postgres 库(8 个)与 SQLite/产物
 ```
 
 ### TypeScript / React
@@ -60,7 +61,7 @@ npx nx build @beauty/web               # tsc --noEmit + vite 生产构建
 npx nx run @beauty/site:dev            # Next.js 官网 dev(3000 端口)
 npx nx build @beauty/site              # Next.js 静态导出(产物 apps/site/out)
 npx nx run @beauty/blog:dev            # 学习博客 dev(3001 端口)
-npx nx build @beauty/blog              # 静态导出(产物 apps/blog/out,含 feed.xml)
+npx nx build @beauty/blog              # next build(SSR 产物;feed.xml 由 /feed.xml 路由转发)
 npx nx typecheck @beauty/web           # 仅类型检查(web/design 同名)
 npx nx lint @beauty/web                # ESLint(共享配置 tools/eslint-config)
 npx nx lint @beauty/web -- --fix       # ESLint 自动修复
@@ -79,7 +80,7 @@ bash scripts/check-docs.sh                  # docs prettier + 相对链接/锚�
 node scripts/check-doc-drift.cjs            # 单独跑文档漂移门禁(被 check-docs.sh 调用)
 bash scripts/check-workspace.sh             # 未跟踪产物/归档注记/索引覆盖/labs 围栏四查
 bash scripts/check-labs.sh                  # labs 案例围栏独立校验（忽略/无跟踪/Nx/锁文件/workspaces）
-bash scripts/check-versions.sh              # 21 处版本字段 + CHANGELOG + release 配置一致性
+bash scripts/check-versions.sh              # 22 处版本字段 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/check-audit-allowlist.cjs      # 安全豁免到期校验(allowlist 必须带 owner+expires)
 npm run docs:check                          # = bash scripts/check-docs.sh
@@ -87,11 +88,11 @@ docker compose -f deploy/docker-compose.yml config -q   # 部署编排静态校�
 npx nx release --dry-run                    # 发布流程预演(不落改动;实际发版由维护者执行)
 ```
 
-覆盖率阈值:Python 13 个项目在各自 `pyproject.toml` 的 addopts 里带 `--cov-fail-under`(common 84 / database 88 / events 96 / evalkit 85 / agent-orchestrator 82 / llm-gateway 95 / connector 91 / knowledge 90 / account 77 / workspace 81 / tool-service 82 / api-gateway 81 / eval-service 80);TS 5 个包的 v8 thresholds 单源在根 `vitest.config.mts` 的 `export const thresholds`。改门禁数字时两处一起改。
+覆盖率阈值:Python 14 个项目在各自 `pyproject.toml` 的 addopts 里带 `--cov-fail-under`(common 84 / database 88 / events 96 / evalkit 85 / agent-orchestrator 82 / llm-gateway 95 / connector 91 / knowledge 90 / account 77 / workspace 81 / tool-service 82 / api-gateway 81 / eval-service 80 / blog-service 85);TS 5 个包的 v8 thresholds 单源在根 `vitest.config.mts` 的 `export const thresholds`。改门禁数字时两处一起改。
 
-CI(`.github/workflows/ci.yml`)共 10 job:setup / docs-check / security-audit / affected-js / python-lint×13 / python-test×13 / lock-check / alembic-check×7(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
+CI(`.github/workflows/ci.yml`)共 10 job:setup / docs-check / security-audit / affected-js / python-lint×14 / python-test×14 / lock-check / alembic-check×8(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
 
-### Python(common / database / events / evalkit / agent-orchestrator / llm-gateway / connector-service / knowledge-service / account-service / workspace-service / tool-service / eval-service / api-gateway)
+### Python(common / database / events / evalkit / agent-orchestrator / llm-gateway / connector-service / knowledge-service / account-service / workspace-service / tool-service / eval-service / blog-service / api-gateway)
 
 ```sh
 npx nx run common:sync  # uv sync:同步仓库根共享 .venv(依赖变更后必跑)
@@ -108,16 +109,17 @@ npx nx run workspace-service:serve   # uvicorn :8005(工作区/交付物)
 npx nx run tool-service:serve        # uvicorn :8008(内置工具服务:工具目录/执行/审计)
 npx nx run eval-service:serve        # uvicorn :8009(评测服务:运行索引/摘要/用例分页/基线批准)
 npx nx run eval-service:maintenance  # 保留期 purge/loop 与 COS 生命周期 lifecycle
+npx nx run blog-service:serve        # uvicorn :8010(博客内容服务)
 npx nx run api-gateway:serve         # uvicorn :8007(FastAPI 网关,同源 /api)
 npx nx run evalkit:eval              # 统一评测平台:跑全部套件并与基线比对
 npx nx run evalkit:eval-baseline     # 人工更新 evals/baselines/*.json
 ```
 
-`common`/`database`/`events`/`evalkit` 是共享库,含 lint/format/test/build/sync/add/remove;`agent-orchestrator`/`llm-gateway`/`connector-service`/`knowledge-service`/`account-service`/`workspace-service`/`tool-service`/`eval-service`/`api-gateway` 是应用(无 build target):`agent-orchestrator` 测试走 aiosqlite 文件库,不依赖外部 DB(含对话内写操作确认链路);`llm-gateway` 测试对 litellm 全打桩,不发真实请求;`connector-service` 测试全 MockTransport、零网络(授权/刷新/执行/巡检/outbox/账号应用凭证);`knowledge-service` 默认用本地词法嵌入提供方,网关提供方用 httpx.MockTransport 打桩,零网络;`account-service`/`workspace-service` 测试走 aiosqlite 文件库 + 临时对象目录;`tool-service` 测试对 workspace-service 沙箱与知识服务全打桩(FakeSandboxClient/FakeToolClient),零网络;`eval-service` 测试走 aiosqlite 文件库 + 直接调用服务层(pytest-asyncio),零网络;MCP 预设与工具 annotations 风险分级由 `agent-orchestrator` 测试覆盖(HTTP 全打桩)。
+`common`/`database`/`events`/`evalkit` 是共享库,含 lint/format/test/build/sync/add/remove;`agent-orchestrator`/`llm-gateway`/`connector-service`/`knowledge-service`/`account-service`/`workspace-service`/`tool-service`/`eval-service`/`blog-service`/`api-gateway` 是应用(无 build target):`agent-orchestrator` 测试走 aiosqlite 文件库,不依赖外部 DB(含对话内写操作确认链路);`llm-gateway` 测试对 litellm 全打桩,不发真实请求;`connector-service` 测试全 MockTransport、零网络(授权/刷新/执行/巡检/outbox/账号应用凭证);`knowledge-service` 默认用本地词法嵌入提供方,网关提供方用 httpx.MockTransport 打桩,零网络;`account-service`/`workspace-service` 测试走 aiosqlite 文件库 + 临时对象目录;`tool-service` 测试对 workspace-service 沙箱与知识服务全打桩(FakeSandboxClient/FakeToolClient),零网络;`eval-service` 测试走 aiosqlite 文件库 + 直接调用服务层(pytest-asyncio),零网络;`blog-service` 测试走 aiosqlite 文件库 + httpx MockTransport(outbox 回调),零网络;MCP 预设与工具 annotations 风险分级由 `agent-orchestrator` 测试覆盖(HTTP 全打桩)。
 
 **注意**:`npx nx sync <项目>` 会被 Nx 内置的 sync-generators 命令抢占而不执行 uv sync,必须用 `npx nx run <项目>:sync` 显式形式。
 
-**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/design/hybrid-deployment.md`):Vercel 只承载 `apps/web` / `apps/site` 静态层与 `/api` rewrite,9 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/check-workspace.sh` 收敛为四查（含 labs 围栏）。
+**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/design/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/check-workspace.sh` 收敛为四查（含 labs 围栏）。
 
 ### 依赖管理
 
@@ -147,7 +149,7 @@ npx nx run common:sync                              # 变更后同步 .venv
   品牌变量 `--logo-moon` 定义在 `apps/web/src/index.css`(亮色取品牌暖玫瑰,暗色取官方月光米),
   字标月相与标识共用该色,形成呼应。
 - **`packages/design`**:组件样式是普通 CSS + `bd-` 前缀 BEM 语义类名(如 `.bd-button--primary`),颜色/圆角/字体只读 `--bd-*` 令牌;组件源码里**不使用** Tailwind 工具类。
-- **Python**:ruff 统一 lint + format;`common`、`database`、`events`、`evalkit`、`agent-orchestrator`、`llm-gateway`、`connector-service`、`knowledge-service`、`account-service`、`workspace-service`、`tool-service`、`eval-service`、`api-gateway` line-length 88(各自 `pyproject.toml`)。
+- **Python**:ruff 统一 lint + format;`common`、`database`、`events`、`evalkit`、`agent-orchestrator`、`llm-gateway`、`connector-service`、`knowledge-service`、`account-service`、`workspace-service`、`tool-service`、`eval-service`、`blog-service`、`api-gateway` line-length 88(各自 `pyproject.toml`)。
 
 ## 关键机制(改代码前必读)
 
@@ -184,7 +186,7 @@ npx nx run common:sync                              # 变更后同步 .venv
 ## 修改后的验证清单
 
 - **TS/React 代码**:`npx nx typecheck <项目>` + `npx nx test <项目> -- --run` + `npx nx lint <项目>`;改动包公共 API 时再 `npx nx build <项目>`。
-- **Python 代码**:`npx nx lint <项目>` + `npx nx format <项目>`;`common`/`database`/`events`/`evalkit`/`agent-orchestrator`/`llm-gateway`/`connector-service`/`knowledge-service`/`account-service`/`workspace-service`/`tool-service`/`eval-service` 另跑 `npx nx test <项目>`。
+- **Python 代码**:`npx nx lint <项目>` + `npx nx format <项目>`;`common`/`database`/`events`/`evalkit`/`agent-orchestrator`/`llm-gateway`/`connector-service`/`knowledge-service`/`account-service`/`workspace-service`/`tool-service`/`eval-service`/`blog-service` 另跑 `npx nx test <项目>`。
 - **模型/迁移(易踩坑)**:改 ORM 表结构必须配 alembic 迁移——服务默认 `AUTO_CREATE_TABLES=false`,
   而测试走 `create_all` 会自动建表,**缺迁移在测试里看不出来、真实库上直接 500**;
   本地默认库是 compose Postgres(每服务独立库),`scripts/migrate-local.sh` 在 dev 启动前自动升级;

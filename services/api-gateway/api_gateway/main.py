@@ -20,8 +20,10 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from api_gateway.api.auth import router as auth_router
+from api_gateway.api.blog_public import router as blog_public_router
 from api_gateway.api.connector_oauth import router as connector_oauth_router
 from api_gateway.api.health import health_router
+from api_gateway.api.mcp_blog import router as mcp_blog_router
 from api_gateway.api.mcp_oauth import router as mcp_oauth_router
 from api_gateway.api.proxy import router as proxy_router
 from api_gateway.core.config import Settings
@@ -45,8 +47,10 @@ async def _shutdown(app: FastAPI) -> None:
     client: httpx.AsyncClient | None = getattr(app.state, "upstream_client", None)
     if client is not None:
         await client.aclose()
-    limiter = getattr(app.state, "rate_limiter", None)
-    if limiter is not None:
+    for attr in ("rate_limiter", "blog_rate_limiter"):
+        limiter = getattr(app.state, attr, None)
+        if limiter is None:
+            continue
         try:
             await limiter.aclose()
         except Exception:  # noqa: BLE001 - 回收失败不应阻止进程退出
@@ -67,8 +71,14 @@ async def _rate_limit(request: Request, call_next: RequestResponseEndpoint) -> R
     )
     account = (state or {}).get("user", {}).get("account_id")
     client_host = request.client.host if request.client else "unknown"
-    group = "/".join(path.split("/")[:4])
-    if not await app.state.rate_limiter.allow(f"{account or client_host}:{group}"):
+    if path.startswith("/api/blog/"):
+        # 博客公开读是匿名流量(SSR/ISR),用独立的高额度桶,不占登录用户的额度
+        limiter = app.state.blog_rate_limiter
+        key = f"{account or client_host}:blog"
+    else:
+        limiter = app.state.rate_limiter
+        key = f"{account or client_host}:" + "/".join(path.split("/")[:4])
+    if not await limiter.allow(key):
         return JSONResponse(
             status_code=429,
             headers={"Retry-After": "60"},
@@ -85,6 +95,7 @@ def create_app(
     settings: Settings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     rate_limiter: Any = None,
+    blog_rate_limiter: Any = None,
 ) -> FastAPI:
     """测试注入:transport(假上游 HTTP)、rate_limiter(假限流器)。"""
     settings = settings or Settings()
@@ -99,6 +110,10 @@ def create_app(
             # 必须在通用 /api/{path} 代理之前注册,否则会被代理 401 掉
             (mcp_oauth_router, ""),
             (connector_oauth_router, ""),
+            # 博客公开只读(不要求会话),同样必须在通用代理之前
+            (blog_public_router, ""),
+            # 博客 MCP(自带 API Key/OAuth 鉴权),先于通用 /api 代理注册
+            (mcp_blog_router, ""),
             (proxy_router, ""),
         ],
         state={
@@ -109,6 +124,12 @@ def create_app(
                 limit=settings.rate_limit_per_minute,
                 redis_url=settings.redis_url,
                 namespace="api-gateway",
+            ),
+            "blog_rate_limiter": blog_rate_limiter
+            or build_rate_limiter(
+                limit=settings.blog_rate_limit_per_minute,
+                redis_url=settings.redis_url,
+                namespace="api-gateway-blog",
             ),
         },
         cors_origins=[settings.app_origin],

@@ -7,16 +7,16 @@
 #   docker compose -f deploy/docker-compose.yml up -d postgres redis
 # 停止/重置数据:
 #   docker compose -f deploy/docker-compose.yml down        # 保留数据卷
-#   docker compose -f deploy/docker-compose.yml down -v     # 连数据卷一起删(重建 7 个库)
+#   docker compose -f deploy/docker-compose.yml down -v     # 连数据卷一起删(重建 8 个库)
 #
 # 设计要点:
-# - 9 个 Python 服务复用同一个镜像(deploy/docker/python-service.Dockerfile,靠 SERVICE 选入口);
-#   另有 eval-retention 用同一镜像跑常驻保留期清理（无 HTTP 端口，不参与 9 端口统计）;
-# - 7 个有 alembic 迁移的服务各自一个库,由 initdb 脚本建库 + migrate 一次性作业升级;
+# - 10 个 Python 服务复用同一个镜像(deploy/docker/python-service.Dockerfile,靠 SERVICE 选入口);
+#   另有 eval-retention 用同一镜像跑常驻保留期清理（无 HTTP 端口，不参与 10 端口统计）;
+# - 8 个有 alembic 迁移的服务各自一个库,由 initdb 脚本建库 + migrate 一次性作业升级;
 #   原因见 deploy/postgres/initdb/01-create-databases.sql(alembic_version 表名冲突);
 # - web 容器(nginx)同源托管 SPA 并反代 /api → api-gateway:8007;浏览器只访问 :8080 一个入口;
 # - 健康探针一律打 /healthz(进程存活,不依赖数据库);/readyz 是给编排层的就绪建议;
-#   9 个 Python 服务的探针由镜像 HEALTHCHECK 提供(deploy/docker/python-service.Dockerfile:71,
+#   10 个 Python 服务的探针由镜像 HEALTHCHECK 提供(deploy/docker/python-service.Dockerfile:71,
 #   端口按 SERVICE 映射),compose 仅在 pg/redis 上显式声明 healthcheck;
 # - 所有演示用密钥可用宿主机环境变量覆盖(见 deploy/web/README.md「生产差异」),
 #   默认值只用于本机演示,禁止直接用于生产。
@@ -60,7 +60,7 @@ services:
       - '5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # 仅首次初始化数据卷时执行:建 7 个服务库(beauty_account 等)。
+      # 仅首次初始化数据卷时执行:建 8 个服务库(beauty_account 等)。
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U beauty']
@@ -103,7 +103,8 @@ services:
         cd ../workspace-service && alembic upgrade head
         cd ../tool-service && alembic upgrade head
         cd ../eval-service && alembic upgrade head
-        echo "migrations: all 7 databases at head"
+        cd ../blog-service && alembic upgrade head
+        echo "migrations: all 8 databases at head"
     environment:
       ACCOUNT__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_account
       AGENT_ORCHESTRATOR__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_agent
@@ -112,6 +113,7 @@ services:
       WORKSPACE__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_workspace
       TOOL__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_tool
       EVAL__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_eval
+      BLOG__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_blog
     depends_on:
       postgres:
         condition: service_healthy
@@ -346,6 +348,27 @@ services:
     depends_on: *db-depends
     restart: unless-stopped
 
+  blog-service:
+    build:
+      <<: *python-build
+      args:
+        SERVICE: blog-service
+    image: beauty-moon/blog-service:local
+    environment:
+      BLOG__DATABASE_URL: postgresql+asyncpg://beauty:beauty@postgres:5432/beauty_blog
+      BLOG__AUTO_CREATE_TABLES: 'false'
+      # 浏览器只经 api-gateway 的 /api/blog/* 匿名只读访问;本服务不校验 JWT,
+      # 管理写接口只认 X-Internal-Secret(与网关 BLOG_INTERNAL_SECRET 同值)。
+      BLOG__AUTH_ENABLED: 'false'
+      BLOG__INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+      BLOG__SITE_URL: ${BLOG_SITE_URL:-https://blog.beautymoon.cn}
+      # 发布后经 outbox dispatcher POST 到 Next 的 /api/revalidate 失效 ISR 标签;
+      # 本地 compose 没有 Next 运行时,默认留空(不触发回调)。
+      BLOG__REVALIDATE_URL: ${BLOG_REVALIDATE_URL:-}
+      BLOG__REVALIDATE_SECRET: ${BLOG_REVALIDATE_SECRET:-}
+    depends_on: *db-depends
+    restart: unless-stopped
+
   # 保留期常驻清理:与 eval-service 同镜像/同存储卷，不暴露 HTTP，
   # 因此禁用镜像自带的 /healthz 探针（该进程没有 web 端口）。
   eval-retention:
@@ -386,6 +409,13 @@ services:
       API_GATEWAY__CONNECTOR_BASE_URL: http://connector-service:8004
       API_GATEWAY__LLM_GATEWAY_BASE_URL: http://llm-gateway:8003
       API_GATEWAY__EVAL_BASE_URL: http://eval-service:8009
+      # 博客只读代理(/api/blog/*)与博客 MCP(/api/mcp/blog)的上游
+      API_GATEWAY__BLOG_BASE_URL: http://blog-service:8010
+      # 博客管理写接口密钥,须与 blog-service 的 BLOG__INTERNAL_SECRET 同值;
+      # 为空时 MCP 写工具一律拒绝(读工具仍可用)。
+      API_GATEWAY__BLOG_INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+      # 允许写博客的账号 id(逗号/空格分隔);留空 = 所有账号只能读。
+      API_GATEWAY__BLOG_MCP_WRITER_ACCOUNT_IDS: ${BLOG_MCP_WRITER_ACCOUNT_IDS:-}
       API_GATEWAY__RUNTIME_PUBLIC_URL: http://localhost:8080
       # 不能用 API 网关内置的 dev 默认值:否则 /readyz 会 503(见 services/api-gateway/api_gateway/api/health.py)。
       API_GATEWAY__SESSION_SECRET: ${API_GATEWAY_SESSION_SECRET:-compose-demo-session-secret-change-me}
@@ -415,6 +445,8 @@ services:
       workspace-service:
         condition: service_healthy
       eval-service:
+        condition: service_healthy
+      blog-service:
         condition: service_healthy
     restart: unless-stopped
 

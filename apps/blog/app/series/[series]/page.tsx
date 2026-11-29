@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { PostCard } from '@/components/post-card';
 import { getAllSeries } from '@/lib/blog/posts';
 
-export const dynamicParams = false;
+export const dynamic = 'force-dynamic';
 
 function safeDecode(value: string): string {
   try {
@@ -12,10 +12,6 @@ function safeDecode(value: string): string {
   } catch {
     return value;
   }
-}
-
-export function generateStaticParams() {
-  return getAllSeries().map(({ name }) => ({ series: name }));
 }
 
 export async function generateMetadata({
@@ -37,7 +33,8 @@ export default async function SeriesDetailPage({
   params: Promise<{ series: string }>;
 }) {
   const name = safeDecode((await params).series);
-  const item = getAllSeries().find((entry) => entry.name === name);
+  const series = await getAllSeries();
+  const item = series.find((entry) => entry.name === name);
 
   if (!item) {
     notFound();

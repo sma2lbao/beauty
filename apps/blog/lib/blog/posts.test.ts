@@ -1,6 +1,4 @@
-import path from 'node:path';
-
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   estimateReadingMinutes,
@@ -14,87 +12,210 @@ import {
 } from './posts';
 import { extractToc } from './toc';
 
-const contentDir = path.join(process.cwd(), 'content');
-const fixtureDir = path.join(process.cwd(), 'lib/blog/__fixtures__/invalid');
+interface RawFrontmatter {
+  title: string;
+  description: string;
+  date: string;
+  updated?: string | null;
+  tags: string[];
+  series?: string | null;
+  seriesOrder?: number | null;
+  draft: boolean;
+  lang: 'ts' | 'python' | 'mixed';
+  demo?: Record<string, unknown> | null;
+}
+
+function rawFrontmatter(
+  overrides: Partial<RawFrontmatter> = {},
+): RawFrontmatter {
+  return {
+    title: '标题',
+    description: '摘要',
+    date: '2026-01-01',
+    tags: ['typescript'],
+    draft: false,
+    lang: 'ts',
+    ...overrides,
+  };
+}
+
+function rawPost(slug: string, overrides: Partial<RawFrontmatter> = {}) {
+  return {
+    slug,
+    frontmatter: rawFrontmatter(overrides),
+    readingMinutes: 2,
+  };
+}
+
+interface Call {
+  url: URL;
+  init?: RequestInit;
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function stubFetch(handler: (url: URL) => Response | Promise<Response>): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      calls.push({ url, init });
+      return handler(url);
+    }),
+  );
+  return calls;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('getAllPosts', () => {
-  it('默认只返回已发布笔记,并按日期倒序', () => {
-    const posts = getAllPosts({ contentDir });
-
-    expect(posts.length).toBeGreaterThanOrEqual(3);
-    const dates = posts.map((post) => post.frontmatter.date);
-    expect(dates).toEqual([...dates].sort((a, b) => b.localeCompare(a)));
-    expect(posts.every((post) => !post.frontmatter.draft)).toBe(true);
-  });
-
-  it('includeDrafts 时把草稿排进时间线', () => {
-    const posts = getAllPosts({ contentDir, includeDrafts: true });
-
-    const published = getAllPosts({ contentDir });
-    expect(posts).toHaveLength(published.length + 1);
-    const drafts = posts.filter((post) => post.frontmatter.draft);
-    expect(drafts.map((post) => post.slug)).toEqual(['draft-agent-memory']);
-  });
-
-  it('缺少内容目录时返回空数组', () => {
-    expect(
-      getAllPosts({ contentDir: path.join(process.cwd(), 'content-missing') }),
-    ).toEqual([]);
-  });
-
-  it('frontmatter 不合法时带文件名报错', () => {
-    expect(() => getAllPosts({ contentDir: fixtureDir })).toThrow(
-      /content\/bad\.mdx frontmatter 无效/,
+  it('请求 /posts 并按接口返回顺序映射 frontmatter', async () => {
+    const calls = stubFetch(() =>
+      json([
+        rawPost('newer', { date: '2026-02-01', series: null, seriesOrder: null }),
+        rawPost('older', { date: '2026-01-01', updated: null, demo: null }),
+      ]),
     );
+
+    const posts = await getAllPosts();
+
+    expect(posts.map((post) => post.slug)).toEqual(['newer', 'older']);
+    expect(posts[0]?.frontmatter.series).toBeUndefined();
+    expect(posts[1]?.frontmatter.updated).toBeUndefined();
+    expect(posts[1]?.readingMinutes).toBe(2);
+    expect(calls[0]?.url.pathname).toBe('/api/blog/posts');
+    expect(calls[0]?.url.searchParams.get('limit')).toBe('100');
+    expect(calls[0]?.url.searchParams.get('offset')).toBe('0');
+    expect(calls[0]?.init?.cache).toBe('force-cache');
+    expect(calls[0]?.init?.next).toEqual({
+      revalidate: 60,
+      tags: ['blog-posts'],
+    });
+  });
+
+  it('丢弃 demo 中显式为 null 的可选字段', async () => {
+    stubFetch(() =>
+      json([
+        rawPost('demo-post', {
+          demo: { repo: 'beauty', commit: null, live: null, status: 'runnable' },
+        }),
+      ]),
+    );
+
+    const posts = await getAllPosts();
+
+    expect(posts[0]?.frontmatter.demo).toEqual({
+      repo: 'beauty',
+      status: 'runnable',
+    });
+  });
+
+  it('满 100 篇时继续翻页直到取完', async () => {
+    const calls = stubFetch((url) => {
+      const offset = Number(url.searchParams.get('offset') ?? '0');
+      if (offset === 0) {
+        return json(
+          Array.from({ length: 100 }, (_, index) =>
+            rawPost(`post-${String(index).padStart(3, '0')}`),
+          ),
+        );
+      }
+      return json([rawPost('last')]);
+    });
+
+    const posts = await getAllPosts();
+
+    expect(posts).toHaveLength(101);
+    expect(posts.at(-1)?.slug).toBe('last');
+    expect(calls.map((call) => call.url.searchParams.get('offset'))).toEqual([
+      '0',
+      '100',
+    ]);
+  });
+
+  it('服务端 frontmatter 不合法时抛错', async () => {
+    stubFetch(() => json([rawPost('bad', { title: '' })]));
+
+    await expect(getAllPosts()).rejects.toThrow(
+      /服务端返回的 frontmatter 无效/,
+    );
+  });
+
+  it('接口 5xx 时抛 BlogApiError', async () => {
+    stubFetch(() => json({ code: 'boom' }, 500));
+
+    await expect(getAllPosts()).rejects.toThrow(/GET \/posts\?limit=100/);
   });
 });
 
 describe('getPostBySlug', () => {
-  it('返回正文与阅读时长', () => {
-    const post = getPostBySlug('typescript-type-level-notes', { contentDir });
+  it('返回正文与阅读时长', async () => {
+    const calls = stubFetch(() =>
+      json({ ...rawPost('hello'), content: '## 小节\n\n正文' }),
+    );
 
-    expect(post?.frontmatter.title).toContain('类型');
-    expect(post?.content).toContain('DeepPartial');
-    expect(post?.readingMinutes).toBeGreaterThan(0);
+    const post = await getPostBySlug('hello');
+
+    expect(post?.content).toContain('## 小节');
+    expect(post?.frontmatter.title).toBe('标题');
+    expect(calls[0]?.url.pathname).toBe('/api/blog/posts/hello');
+    expect(calls[0]?.init?.next).toEqual({
+      revalidate: 60,
+      tags: ['blog-post:hello', 'blog-posts'],
+    });
   });
 
-  it('拒绝路径穿越与不存在的 slug', () => {
-    expect(getPostBySlug('../package', { contentDir })).toBeNull();
-    expect(getPostBySlug('missing-post', { contentDir })).toBeNull();
+  it('404 返回 null', async () => {
+    stubFetch(() => json({ code: 'blog.post_not_found' }, 404));
+
+    await expect(getPostBySlug('missing')).resolves.toBeNull();
   });
 
-  it('草稿默认不可见,显式包含时可读', () => {
-    expect(getPostBySlug('draft-agent-memory', { contentDir })).toBeNull();
-    expect(
-      getPostBySlug('draft-agent-memory', {
-        contentDir,
-        includeDrafts: true,
-      })?.frontmatter.draft,
-    ).toBe(true);
+  it('拒绝路径穿越且不发请求', async () => {
+    const calls = stubFetch(() => json(rawPost('x')));
+
+    await expect(getPostBySlug('../package')).resolves.toBeNull();
+    expect(calls).toHaveLength(0);
   });
 });
 
 describe('getAdjacentPosts', () => {
-  it('按时间线给出更新/更早的邻居', () => {
-    const posts = getAllPosts({ contentDir });
-    const index = posts.findIndex(
-      (post) => post.slug === 'typescript-type-level-notes',
+  it('透传 newer/older', async () => {
+    stubFetch(() =>
+      json({ newer: rawPost('newer'), older: rawPost('older') }),
     );
-    const adjacent = getAdjacentPosts(posts[index]!.slug, { contentDir });
 
-    expect(adjacent.newer?.slug).toBe(posts[index - 1]?.slug);
-    expect(adjacent.older?.slug).toBe(posts[index + 1]?.slug);
+    const adjacent = await getAdjacentPosts('current');
+
+    expect(adjacent.newer?.slug).toBe('newer');
+    expect(adjacent.older?.slug).toBe('older');
   });
 
-  it('首尾与未知 slug 的边界', () => {
-    const posts = getAllPosts({ contentDir });
-    const newest = posts[0]?.slug;
-    const oldest = posts.at(-1)?.slug;
-    expect(newest).toBeDefined();
-    expect(oldest).toBeDefined();
-    expect(getAdjacentPosts(newest!, { contentDir }).newer).toBeNull();
-    expect(getAdjacentPosts(oldest!, { contentDir }).older).toBeNull();
-    expect(getAdjacentPosts('missing', { contentDir })).toEqual({
+  it('首尾与未知 slug 返回 null', async () => {
+    stubFetch(() => json({ newer: null, older: null }));
+
+    expect(await getAdjacentPosts('only')).toEqual({
+      newer: null,
+      older: null,
+    });
+    expect(await getAdjacentPosts('../bad')).toEqual({
+      newer: null,
+      older: null,
+    });
+  });
+
+  it('相邻接口 404 时退化为空邻居', async () => {
+    stubFetch(() => json({ code: 'blog.post_not_found' }, 404));
+
+    expect(await getAdjacentPosts('missing')).toEqual({
       newer: null,
       older: null,
     });
@@ -102,71 +223,61 @@ describe('getAdjacentPosts', () => {
 });
 
 describe('聚合', () => {
-  it('标签按出现次数排序并统计', () => {
-    const tags = getAllTags(getAllPosts({ contentDir }));
-
-    const posts = getAllPosts({ contentDir });
-    const uniqueTags = new Set(posts.flatMap((post) => post.frontmatter.tags));
-    const countTag = (tag: string) =>
-      posts.filter((post) => post.frontmatter.tags.includes(tag)).length;
-    expect(tags).toContainEqual({
-      tag: 'typescript',
-      count: countTag('typescript'),
-    });
-    expect(tags).toContainEqual({ tag: 'labs', count: countTag('labs') });
-    expect(tags).toContainEqual({ tag: 'http', count: countTag('http') });
-    expect(tags).toHaveLength(uniqueTags.size);
-  });
-
-  it('按标签过滤', () => {
-    const posts = getPostsByTag('python', { contentDir });
-
-    expect(posts).toHaveLength(1);
-    expect(posts[0]?.slug).toBe('python-asyncio-notes');
-  });
-
-  it('系列按 seriesOrder 排序', () => {
-    const series = getAllSeries(getAllPosts({ contentDir }));
-
-    expect(series.map((item) => item.name)).toEqual(
-      expect.arrayContaining([
-        'TypeScript 进阶',
-        'Python 工程习惯',
-        'HTTP 基础',
-        'JavaScript 核心',
-        '浏览器机制',
-        'Web 安全',
-        'SQL 基础',
-        '大数据开发',
+  it('标签直接使用服务端计数', async () => {
+    const calls = stubFetch(() =>
+      json([
+        { tag: 'typescript', count: 3 },
+        { tag: 'labs', count: 1 },
       ]),
     );
-    const bigdataSeries = series.find((item) => item.name === '大数据开发');
-    expect(
-      bigdataSeries?.posts.map((post) => post.frontmatter.seriesOrder),
-    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    const httpSeries = series.find((item) => item.name === 'HTTP 基础');
-    expect(httpSeries?.posts.map((post) => post.slug)).toEqual([
-      'http-caching',
-      'http-cookie',
-      'set-cookie',
-      'http2',
+
+    await expect(getAllTags()).resolves.toEqual([
+      { tag: 'typescript', count: 3 },
+      { tag: 'labs', count: 1 },
     ]);
+    expect(calls[0]?.url.pathname).toBe('/api/blog/tags');
+    expect(calls[0]?.init?.next).toEqual({
+      revalidate: 300,
+      tags: ['blog-posts', 'blog-taxonomy', 'blog-series', 'blog-archive'],
+    });
   });
 
-  it('归档按年份分组', () => {
-    const archive = getArchive(getAllPosts({ contentDir }));
+  it('按标签取文章并对标签做 URL 编码', async () => {
+    const calls = stubFetch(() => json([rawPost('python-asyncio-notes')]));
 
-    const posts = getAllPosts({ contentDir });
-    const years = [
-      ...new Set(posts.map((post) => post.frontmatter.date.slice(0, 4))),
-    ].sort((a, b) => b.localeCompare(a));
-    expect(archive.map((item) => item.year)).toEqual(years);
-    for (const item of archive) {
-      expect(item.posts).toHaveLength(
-        posts.filter((post) => post.frontmatter.date.startsWith(item.year))
-          .length,
-      );
-    }
+    const posts = await getPostsByTag('C++ 笔记');
+
+    expect(posts.map((post) => post.slug)).toEqual(['python-asyncio-notes']);
+    expect(calls[0]?.url.pathname).toBe(
+      `/api/blog/tags/${encodeURIComponent('C++ 笔记')}/posts`,
+    );
+  });
+
+  it('系列与归档保持服务端顺序', async () => {
+    const calls = stubFetch((url) => {
+      if (url.pathname === '/api/blog/series') {
+        return json([
+          {
+            name: 'HTTP 基础',
+            posts: [rawPost('http-caching'), rawPost('http-cookie')],
+            latestDate: '2026-03-01',
+          },
+        ]);
+      }
+      return json([{ year: '2026', posts: [rawPost('http-caching')] }]);
+    });
+
+    const series = await getAllSeries();
+    const archive = await getArchive();
+
+    expect(series[0]?.name).toBe('HTTP 基础');
+    expect(series[0]?.posts.map((post) => post.slug)).toEqual([
+      'http-caching',
+      'http-cookie',
+    ]);
+    expect(series[0]?.latestDate).toBe('2026-03-01');
+    expect(archive[0]?.year).toBe('2026');
+    expect(calls).toHaveLength(2);
   });
 });
 

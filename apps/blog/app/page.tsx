@@ -3,12 +3,15 @@ import Link from 'next/link';
 import { PostCard } from '@/components/post-card';
 import { getAllPosts, getAllSeries, getAllTags } from '@/lib/blog/posts';
 
-export default function HomePage() {
-  const posts = getAllPosts({
-    includeDrafts: process.env.NODE_ENV !== 'production',
-  });
-  const tags = getAllTags(posts).slice(0, 8);
-  const series = getAllSeries(posts);
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  const [posts, allTags, series] = await Promise.all([
+    getAllPosts(),
+    getAllTags(),
+    getAllSeries(),
+  ]);
+  const tags = allTags.slice(0, 8);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 sm:px-8">

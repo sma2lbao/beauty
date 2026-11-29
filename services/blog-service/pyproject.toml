@@ -1,0 +1,68 @@
+[project]
+name = "blog-service"
+version = "0.1.0"
+description = "学习博客服务:文章/标签/系列/归档的存储、发布与 RSS(架构 §9)"
+readme = "README.md"
+requires-python = ">=3.11,<4"
+dependencies = [
+    "alembic>=1.20.0",
+    # 共享库(uv workspace,本地 editable)
+    "asyncpg>=0.32.0",
+    "common",
+    "database",
+    "events",
+    "fastapi>=0.143.0",
+    "httpx>=0.28.1",
+    "pyyaml>=6.0.2",
+    "uvicorn>=0.53.0",
+]
+
+[tool.uv.sources]
+common = { workspace = true }
+database = { workspace = true }
+events = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+    "pytest-asyncio>=1.4.0",
+    "pytest-socket>=0.8.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["blog"]
+
+[tool.coverage.run]
+branch = true
+source = ["blog"]
+
+[tool.coverage.report]
+exclude_lines = ["if TYPE_CHECKING:"]
+show_missing = true
+
+[tool.pytest.ini_options]
+addopts = """
+ --cov
+ --cov-report html:'../../coverage/services/blog-service/html'
+ --cov-report xml:'../../coverage/services/blog-service/coverage.xml'
+ --html='../../reports/services/blog-service/unittests/html/index.html'
+ --junitxml='../../reports/services/blog-service/unittests/junit.xml'
+ --cov-fail-under=85
+ --disable-socket --allow-unix-socket
+"""
+asyncio_mode = "auto"
+
+[tool.ruff]
+exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B", "SIM", "I"]
+ignore = []
+fixable = ["ALL"]
+unfixable = []

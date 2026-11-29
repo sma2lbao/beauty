@@ -18,7 +18,8 @@ for svc in \
   knowledge-service \
   workspace-service \
   tool-service \
-  eval-service; do
+  eval-service \
+  blog-service; do
   if [ ! -f "services/$svc/.env" ] && [ -f "services/$svc/.env.example" ]; then
     cp "services/$svc/.env.example" "services/$svc/.env"
     echo "  已创建 services/$svc/.env"

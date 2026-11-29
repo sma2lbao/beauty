@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { PostCard } from '@/components/post-card';
-import { getAllTags, getPostsByTag } from '@/lib/blog/posts';
+import { getPostsByTag } from '@/lib/blog/posts';
 
-export const dynamicParams = false;
+export const dynamic = 'force-dynamic';
 
 function safeDecode(value: string): string {
   try {
@@ -12,10 +12,6 @@ function safeDecode(value: string): string {
   } catch {
     return value;
   }
-}
-
-export function generateStaticParams() {
-  return getAllTags().map(({ tag }) => ({ tag }));
 }
 
 export async function generateMetadata({
@@ -37,7 +33,7 @@ export default async function TagPage({
   params: Promise<{ tag: string }>;
 }) {
   const tag = safeDecode((await params).tag);
-  const posts = getPostsByTag(tag);
+  const posts = await getPostsByTag(tag);
 
   if (posts.length === 0) {
     notFound();

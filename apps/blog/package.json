@@ -5,14 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "next build && node scripts/blog-feed.mjs",
+    "build": "next build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@beauty/design": "*",
     "github-slugger": "^2.0.0",
-    "gray-matter": "^4.0.3",
     "next": "^16.4.6",
     "next-mdx-remote": "^6.0.0",
     "react": "^19.3.1",

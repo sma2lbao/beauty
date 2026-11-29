@@ -23,6 +23,8 @@ class Settings(BaseAppSettings):
     connector_base_url: str = "http://127.0.0.1:8004"
     llm_gateway_base_url: str = "http://127.0.0.1:8003"
     eval_base_url: str = "http://127.0.0.1:8009"
+    # 博客服务(apps/blog 的 SSR 数据源;公开只读经 /api/blog/* 转发)
+    blog_base_url: str = "http://127.0.0.1:8010"
     # 浏览器直连 SSE 的公开 runtime 地址(M0-06 stream token)
     runtime_public_url: str = "http://127.0.0.1:8002"
     # M0-05 Cookie 会话:值必须用环境变量覆盖;默认仅供本地
@@ -36,6 +38,13 @@ class Settings(BaseAppSettings):
     # 每账号/IP 每分钟请求数;配置 REDIS_URL 后走 Redis 固定窗口(多副本共享
     # 计数),未配置回退进程内滑动窗口(单副本,见 docs/design/rate-limiting.md)
     rate_limit_per_minute: int = 120
+    # 博客公开只读接口的独立限流桶:SSR/ISR 每次构建会批量取数
+    blog_rate_limit_per_minute: int = 600
+    # 网关调 blog-service 管理写 API 的内部密钥(对应 BLOG__INTERNAL_SECRET);
+    # 为空时 MCP 写工具一律拒绝,不会泄漏到公开读面
+    blog_internal_secret: str = ""
+    # 允许经 MCP 写博客的账号白名单(逗号/空格分隔);为空 = 所有写工具 fail closed
+    blog_mcp_writer_account_ids: str = ""
     redis_url: str | None = None
     # /readyz 可选上游探测:默认关闭,避免上游抖动把 API 网关级联打成不就绪(R-37)
     ready_probe_upstreams: bool = False

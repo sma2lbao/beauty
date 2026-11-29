@@ -130,6 +130,26 @@ def handler(request: httpx.Request) -> httpx.Response:
         suffix = path.removeprefix("/api/v1/runs/")
         if len(suffix) == 32 and all(char in "0123456789abcdef" for char in suffix):
             return httpx.Response(200, json={"id": suffix})
+    if path.startswith("/v1/blog/"):
+        # 公开读:只应有 request-id/traceparent 等观测头;带 Authorization 说明
+        # 网关把登录态泄漏给了匿名博客接口,测试直接判失败。
+        if request.headers.get("authorization"):
+            return httpx.Response(400, json={"code": "unexpected_auth"})
+        if path == "/v1/blog/posts":
+            return httpx.Response(
+                200,
+                json={"items": [{"slug": "hello"}], "query": dict(request.url.params)},
+                headers={"etag": '"v1"', "cache-control": "public, max-age=60"},
+            )
+        if path == "/v1/blog/posts/hello":
+            if request.headers.get("if-none-match") == '"v1"':
+                return httpx.Response(304, headers={"etag": '"v1"'})
+            return httpx.Response(200, json={"slug": "hello"}, headers={"etag": '"v1"'})
+        if path == "/v1/blog/feed.xml":
+            return httpx.Response(
+                200, headers={"content-type": "application/rss+xml"}, text="<rss/>"
+            )
+        return httpx.Response(404, json={"code": "blog.post_not_found"})
     if path == "/api/v1/notifications/stream":
         return httpx.Response(
             200,

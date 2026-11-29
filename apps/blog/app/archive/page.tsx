@@ -9,8 +9,10 @@ export const metadata: Metadata = {
   description: '按年份浏览全部学习笔记。',
 };
 
-export default function ArchivePage() {
-  const years = getArchive();
+export const dynamic = 'force-dynamic';
+
+export default async function ArchivePage() {
+  const years = await getArchive();
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-14 sm:px-8 sm:py-20">

@@ -5,21 +5,12 @@ import { notFound } from 'next/navigation';
 import { PostToc } from '@/components/post-toc';
 import { renderMdx } from '@/lib/blog/mdx';
 import { formatDateLong } from '@/lib/blog/format';
-import { getAdjacentPosts, getAllPosts, getPostBySlug } from '@/lib/blog/posts';
+import { getAdjacentPosts, getPostBySlug } from '@/lib/blog/posts';
 import { extractToc } from '@/lib/blog/toc';
 import { blogConfig } from '@/blog.config';
 
-export const dynamicParams = false;
-
-function includeDrafts() {
-  return process.env.NODE_ENV !== 'production';
-}
-
-export function generateStaticParams() {
-  return getAllPosts({ includeDrafts: includeDrafts() }).map((post) => ({
-    slug: post.slug,
-  }));
-}
+/** 内容来自 blog-service,按请求渲染,fetch 层负责缓存与失效。 */
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
@@ -27,7 +18,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = getPostBySlug(slug, { includeDrafts: includeDrafts() });
+  const post = await getPostBySlug(slug);
   if (!post) {
     return {};
   }
@@ -54,14 +45,14 @@ export default async function PostPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug, { includeDrafts: includeDrafts() });
+  const post = await getPostBySlug(slug);
 
   if (!post) {
     notFound();
   }
 
   const toc = extractToc(post.content);
-  const adjacent = getAdjacentPosts(slug, { includeDrafts: includeDrafts() });
+  const adjacent = await getAdjacentPosts(slug);
   const content = await renderMdx(post.content);
   const { frontmatter } = post;
   const canonical = `${blogConfig.siteUrl}/posts/${slug}`;
