@@ -1,6 +1,6 @@
 # 腾讯云轻量（首尔）部署
 
-Vercel（Web 静态）+ 腾讯云应用机（8 个 Python 服务 + Caddy）+ 基础设施机（PostgreSQL 15 / Redis / sandboxd）。
+Vercel（Web 静态）+ 腾讯云应用机（10 个 Python 服务 + Caddy + eval-retention）+ 基础设施机（PostgreSQL 15 / Redis / sandboxd）。
 设计取舍与逐项分析见 [docs/design/hybrid-deployment.md](../../docs/design/hybrid-deployment.md)。
 
 ## 1. 机器与系统

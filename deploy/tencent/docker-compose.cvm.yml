@@ -5,7 +5,8 @@
 #   docker compose -f deploy/tencent/docker-compose.cvm.yml --env-file deploy/tencent/.env run --rm migrate
 #
 # 设计要点：
-# - 8 个 Python 服务复用同一个镜像（deploy/docker/python-service.Dockerfile，靠 SERVICE 选入口），
+# - 10 个 Python 服务复用同一个镜像（deploy/docker/python-service.Dockerfile，靠 SERVICE 选入口），
+#   另有 eval-retention 用同一镜像跑常驻保留期清理（无 HTTP 端口）；
 #   生产只 pull 不 build；镜像由本地/CI 以 --platform linux/amd64 构建后推 TCR；
 # - 只有 api-gateway 绑 127.0.0.1:8007，公网流量经 Caddy 反代；其余服务只走 compose 内网，
 #   服务间地址一律用服务名（http://agent-orchestrator:8002 等），不再用 127.0.0.1；
@@ -14,7 +15,7 @@
 # - 内存上限按 2C4G 机型调（合计约 3.5G + 系统）；升到 4C8G 后可整体上调；
 # - 沙箱不落本机：轻量没有 /dev/kvm，microsandbox 不可用，见 README「沙箱」一节；
 # - 同一个镜像内 ENV SERVICE 会被 compose 的 `environment.SERVICE` 覆盖：每个服务必须显式指定，
-#   否则 8 个容器都会跑镜像构建时选定的那个入口。
+#   否则 10 个容器都会跑镜像构建时选定的那个入口。
 name: beauty-prod
 
 x-common: &common
@@ -80,6 +81,19 @@ services:
       SERVICE: tool-service
     mem_limit: 380m
 
+
+  eval-service:
+    <<: *common
+    environment:
+      SERVICE: eval-service
+    mem_limit: 300m
+
+  blog-service:
+    <<: *common
+    environment:
+      SERVICE: blog-service
+    mem_limit: 260m
+
   api-gateway:
     <<: *common
     environment:
@@ -101,6 +115,10 @@ services:
       workspace-service:
         condition: service_healthy
       tool-service:
+        condition: service_healthy
+      eval-service:
+        condition: service_healthy
+      blog-service:
         condition: service_healthy
 
   # ── 入口：Caddy 自动 HTTPS + SSE 不缓冲 ──────────────────────────────────
@@ -128,7 +146,20 @@ services:
         max-size: '20m'
         max-file: '3'
 
-  # ── 一次性迁移：6 个库按依赖顺序 alembic upgrade head ─────────────────────
+
+  # 保留期常驻清理:与 eval-service 同镜像,无 HTTP 端口,因此禁用镜像自带的 /healthz 探针。
+  # 保留期设为 0 时进程正常退出,用 on-failure 避免反复重启;异常退出仍会自动拉起。
+  eval-retention:
+    <<: *common
+    command: ['python', '-m', 'eval_service.maintenance', 'loop']
+    environment:
+      SERVICE: eval-service
+    mem_limit: 120m
+    healthcheck:
+      disable: true
+    restart: on-failure
+
+  # ── 一次性迁移：8 个库按依赖顺序 alembic upgrade head ─────────────────────
   migrate:
     <<: *common
     profiles: ['migrate']
@@ -145,7 +176,9 @@ services:
         cd ../knowledge-service && alembic upgrade head
         cd ../workspace-service && alembic upgrade head
         cd ../tool-service && alembic upgrade head
-        echo "migrations: all 6 databases at head"
+        cd ../eval-service && alembic upgrade head
+        cd ../blog-service && alembic upgrade head
+        echo "migrations: all 8 databases at head"
 
 networks:
   beauty: {}

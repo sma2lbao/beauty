@@ -1,6 +1,6 @@
 # 混合部署落地：Vercel + 腾讯云应用机（首尔）+ 基础设施机（PostgreSQL / Redis / sandboxd）
 
-> 状态：落地定稿（2026-11-11，2026-11-21 更新为双机，2026-11-22 交付物切 COS）。本文是**当前部署主线**：Web 静态层放 Vercel，8 个 Python 服务跑在腾讯云轻量应用服务器（首尔）的 Docker Compose 上；PostgreSQL / Redis / sandboxd 都在**同 VPC 的另一台基础设施机**（`10.8.0.14`），不再依赖 Neon/云 Redis/托管沙箱。
+> 状态：落地定稿（2026-11-11，2026-11-21 更新为双机，2026-11-22 交付物切 COS）。本文是**当前部署主线**：Web 静态层放 Vercel，10 个 Python 服务跑在腾讯云轻量应用服务器（首尔）的 Docker Compose 上；PostgreSQL / Redis / sandboxd 都在**同 VPC 的另一台基础设施机**（`10.8.0.14`），不再依赖 Neon/云 Redis/托管沙箱。
 > 关联文档：[serverless-deployment.md](./serverless-deployment.md)（平台横向对比与 Fly / Cloud Run 细节，决策背景）、[architecture.md](../architecture.md)（§10 部署与迁移、ADR-012）、[deploy/tencent/README.md](../../deploy/tencent/README.md)（运维手册）。
 
 ## 1. 结论与范围
@@ -8,7 +8,7 @@
 | 层         | 选型                                                | 说明                                                                                                                           |
 | ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Web / 官网 | Vercel                                              | 现状不动；`/api/:path*` rewrite 到公网 API 网关                                                                                |
-| 计算       | 腾讯云轻量（首尔）2C4G 30M，Docker Compose          | 应用机：8 个 Python 服务 + Caddy；升配 4C8G                                                                                    |
+| 计算       | 腾讯云轻量（首尔）2C4G 30M，Docker Compose          | 应用机：10 个 Python 服务 + Caddy + eval-retention；升配 4C8G                                                                  |
 | 入口       | Caddy 自动 HTTPS，仅暴露 `api.beautymoon.cn`        | 只反代 api-gateway:8007，其余服务仅内网                                                                                        |
 | 数据库     | 基础设施机自建 PostgreSQL 15（含 pgvector），6 个库 | 一服务一库 + 每服务独立 alembic 版本表；knowledge-service 需要 `vector`/`pg_trgm` 扩展；同 VPC 内网 RTT < 1ms（当前经公网 IP） |
 | 缓存/限流  | 基础设施机 Redis（requirepass）                     | account 动态注册限流、gateway 固定窗口限流；未配置时回退进程内                                                                 |
