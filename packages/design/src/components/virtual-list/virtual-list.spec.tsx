@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { VirtualList } from './virtual-list.js';
@@ -84,6 +84,81 @@ describe('VirtualList', () => {
       'translateY(80px)',
       'translateY(120px)',
     ]);
+  });
+
+  it('有 ResizeObserver 时按真实视口高度重算窗口,卸载时断开观察', () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    let notify: (() => void) | undefined;
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe = observe;
+      disconnect = disconnect;
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+
+    try {
+      const { container, unmount } = render(
+        <VirtualList
+          items={ITEMS}
+          itemHeight={40}
+          overscan={0}
+          renderItem={(item) => <span>{item}</span>}
+        />,
+      );
+      expect(observe).toHaveBeenCalledWith(scroller(container));
+
+      Object.defineProperty(scroller(container), 'clientHeight', {
+        configurable: true,
+        value: 40,
+      });
+      act(() => {
+        notify?.();
+      });
+      expect(renderedIndexes(container)).toEqual([0]);
+
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('数据变少时把越界的滚动位置收回', () => {
+    const renderList = (count: number) => (
+      <VirtualList
+        items={ITEMS.slice(0, count)}
+        itemHeight={40}
+        renderItem={(item) => <span>{item}</span>}
+      />
+    );
+    const { container, rerender } = render(renderList(100));
+    const node = scroller(container);
+    node.scrollTop = 9999;
+
+    rerender(renderList(2));
+    expect(node.scrollTop).toBe(80);
+  });
+
+  it('非法行高按 0 处理,支持自定义 key', () => {
+    const getKey = vi.fn((item: string) => item);
+    const { container } = render(
+      <VirtualList
+        items={['a', 'b']}
+        itemHeight={() => Number.NaN}
+        getKey={getKey}
+        renderItem={(item) => <span>{item}</span>}
+      />,
+    );
+
+    const items = container.querySelectorAll<HTMLElement>(
+      '[data-slot="virtual-list-item"]',
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0].style.height).toBe('0px');
+    expect(getKey).toHaveBeenCalled();
   });
 
   it('空数据只保留占位层,并把滚动事件透传给调用方', () => {

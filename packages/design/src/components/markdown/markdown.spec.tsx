@@ -92,6 +92,77 @@ describe('Markdown', () => {
     ).toContain('// note');
   });
 
+  it('渲染二/三/四级标题、有序列表、分割线、斜体与图片', () => {
+    const { container } = render(
+      <Markdown
+        content={[
+          '## 二级',
+          '### 三级',
+          '#### 四级',
+          '',
+          '1. 第一步',
+          '2. 第二步',
+          '',
+          '---',
+          '',
+          '*斜体*',
+          '',
+          '![架构图](https://example.com/arch.png)',
+        ].join('\n')}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 2, name: '二级' })).toHaveClass(
+      'bd-markdown__h2',
+    );
+    expect(screen.getByRole('heading', { level: 3, name: '三级' })).toHaveClass(
+      'bd-markdown__h3',
+    );
+    expect(screen.getByRole('heading', { level: 4, name: '四级' })).toHaveClass(
+      'bd-markdown__h4',
+    );
+    expect(container.querySelector('ol.bd-markdown__ol')).not.toBeNull();
+    expect(container.querySelector('hr.bd-markdown__hr')).not.toBeNull();
+    expect(screen.getByText('斜体').tagName).toBe('EM');
+    const image = screen.getByRole('img', { name: '架构图' });
+    expect(image).toHaveAttribute('src', 'https://example.com/arch.png');
+    expect(image).toHaveAttribute('loading', 'lazy');
+    expect(image).toHaveClass('bd-markdown__img');
+  });
+
+  it('相对链接与锚点保留 href,只有 http(s) 才新开窗口', () => {
+    render(
+      <Markdown
+        content={[
+          '[相对](/docs/guide)',
+          '',
+          '[锚点](#part)',
+          '',
+          '[邮件](mailto:hi@example.com)',
+        ].join('\n')}
+      />,
+    );
+
+    const relative = screen.getByRole('link', { name: '相对' });
+    expect(relative).toHaveAttribute('href', '/docs/guide');
+    expect(relative).not.toHaveAttribute('target');
+
+    const anchor = screen.getByRole('link', { name: '锚点' });
+    expect(anchor).toHaveAttribute('href', '#part');
+    expect(anchor).not.toHaveAttribute('target');
+
+    const mail = screen.getByRole('link', { name: '邮件' });
+    expect(mail).toHaveAttribute('href', 'mailto:hi@example.com');
+    expect(mail).not.toHaveAttribute('target');
+  });
+
+  it('行内代码不带语言时按内联样式渲染', () => {
+    const { container } = render(<Markdown content={'运行 `npm run dev` 启动'} />);
+    const code = container.querySelector('code');
+    expect(code).toHaveClass('bd-markdown__code', 'bd-markdown__code--inline');
+    expect(code?.textContent).toBe('npm run dev');
+  });
+
   it('未知语言代码块原样渲染,不产生高亮片段', () => {
     const { container } = render(
       <Markdown content={[fence + 'sql', 'select 1;', fence].join('\n')} />,

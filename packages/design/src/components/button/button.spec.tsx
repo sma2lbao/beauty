@@ -150,6 +150,27 @@ describe('Button', () => {
     expect(spinner?.parentElement?.tagName).toBe('A');
   });
 
+  it('asChild 时父级与子元素同名 onClick 链式调用', () => {
+    const parentClick = vi.fn();
+    const childClick = vi.fn();
+    render(
+      <Button asChild onClick={parentClick}>
+        <a href="/runs" onClick={childClick}>
+          链接按钮
+        </a>
+      </Button>,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: '链接按钮' }));
+    expect(parentClick).toHaveBeenCalledTimes(1);
+    expect(childClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('asChild 子元素不是合法元素时不渲染任何内容', () => {
+    const { container } = render(<Button asChild>纯文本</Button>);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('透传其余原生属性与 className', () => {
     render(
       <Button data-testid="cta" className="custom" form="login">

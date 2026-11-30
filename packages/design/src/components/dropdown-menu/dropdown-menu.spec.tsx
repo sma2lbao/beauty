@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createRef, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -285,6 +285,67 @@ describe('DropdownMenu', () => {
 
     fireEvent.click(item);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('脱离 DropdownMenu 使用时抛错', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <DropdownMenuContent>
+          <DropdownMenuItem>重命名</DropdownMenuItem>
+        </DropdownMenuContent>,
+      ),
+    ).toThrow('DropdownMenuContent 必须渲染在 <DropdownMenu> 内');
+    vi.restoreAllMocks();
+  });
+
+  it('面板内按 Escape 收起并把焦点还给触发器', () => {
+    render(<BasicMenu />);
+
+    const trigger = screen.getByRole('button', { name: '更多' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+
+    fireEvent.keyDown(menu, { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('面板内未知按键保持展开且不阻止默认行为', () => {
+    render(<BasicMenu />);
+
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    const menu = screen.getByRole('menu');
+    const event = new KeyboardEvent('keydown', {
+      key: 'a',
+      bubbles: true,
+      cancelable: true,
+    });
+    menu.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('asChild 触发器合并对象 ref', () => {
+    const ref = createRef<HTMLAnchorElement>();
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <a ref={ref} href="/runs" onClick={(event) => event.preventDefault()}>
+            运行
+          </a>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>重命名</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    expect(ref.current).toBe(
+      screen.getByRole('link', { name: '运行' }),
+    );
   });
 
   it('关闭后焦点被选中项卸载时回到触发器', () => {

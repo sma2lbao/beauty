@@ -63,6 +63,27 @@ describe('Tabs', () => {
     );
   });
 
+  it('Home/End 跳到首尾页签', () => {
+    render(
+      <Tabs
+        items={[
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+          { value: 'c', label: 'C' },
+        ]}
+      />,
+    );
+
+    const tabs = screen.getAllByRole('tab');
+    fireEvent.keyDown(tabs[1], { key: 'Home' });
+    expect(tabs[0]).toHaveFocus();
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(tabs[0], { key: 'End' });
+    expect(tabs[2]).toHaveFocus();
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('block 时页签条撑满容器', () => {
     render(<Tabs block items={items} />);
 

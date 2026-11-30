@@ -344,4 +344,224 @@ describe('Resizable', () => {
     // 外层分隔条不受内层操作影响
     expect(handles[1]).toHaveAttribute('aria-valuenow', '30');
   });
+  it('面板与分隔条脱离分组时直接抛错', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<ResizablePanel>孤立面板</ResizablePanel>)).toThrow(
+      'ResizablePanel 必须放在 ResizablePanelGroup 内使用',
+    );
+    expect(() => render(<ResizableHandle />)).toThrow(
+      'ResizableHandle 必须放在 ResizablePanelGroup 内使用',
+    );
+    vi.restoreAllMocks();
+  });
+
+  it('非法 defaultSize 回退到 0,minSize 大于 maxSize 时以 minSize 为准', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={Number.NaN} minSize={-10} maxSize={150}>
+          A
+        </ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel defaultSize={50} minSize={80} maxSize={20}>
+          B
+        </ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const panels = [
+      ...container.querySelectorAll('[data-slot="resizable-panel"]'),
+    ].map((panel) => Number(panel.getAttribute('data-size')));
+    expect(panels).toEqual([20, 80]);
+  });
+
+  it('两个面板都占满 100% 时收敛到均分', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={100}>A</ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel defaultSize={100}>B</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const panels = [
+      ...container.querySelectorAll('[data-slot="resizable-panel"]'),
+    ].map((panel) => Number(panel.getAttribute('data-size')));
+    expect(panels).toEqual([50, 50]);
+  });
+
+  it('minSize 之和超过 100% 时不再强求总和为 100', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel minSize={60}>A</ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel minSize={60}>B</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const panels = [
+      ...container.querySelectorAll('[data-slot="resizable-panel"]'),
+    ].map((panel) => Number(panel.getAttribute('data-size')));
+    expect(panels).toEqual([60, 60]);
+  });
+
+  it('面板实测宽度为 0 时退回分组矩形计算可分配空间', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={30}>左侧</ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel>右侧</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const group = container.querySelector<HTMLElement>(
+      '[data-slot="resizable-panel-group"]',
+    )!;
+    setRect(group, 1000, 200);
+    const panels = container.querySelectorAll<HTMLElement>(
+      '[data-slot="resizable-panel"]',
+    );
+    setRect(panels[0], 0, 0);
+    setRect(panels[1], 0, 0);
+
+    const handle = screen.getByRole('separator');
+    drag(handle, { x: 100, y: 20 }, { x: 150, y: 20 });
+    // 分组宽 1000px,向右 50px = +5%
+    expect(handle).toHaveAttribute('aria-valuenow', '35');
+  });
+
+  it('非左键、禁用状态与无效指针位移都不改变布局', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={30}>左侧</ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel>右侧</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const panels = container.querySelectorAll<HTMLElement>(
+      '[data-slot="resizable-panel"]',
+    );
+    setRect(panels[0], 300, 200);
+    setRect(panels[1], 700, 200);
+
+    const handle = screen.getByRole('separator');
+    fireEvent.pointerDown(handle, {
+      button: 2,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 20,
+    });
+    fireEvent(
+      window,
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerId: 1,
+        clientX: 150,
+        clientY: 20,
+      }),
+    );
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(handle).toHaveAttribute('aria-valuenow', '30');
+
+    fireEvent.pointerDown(handle, {
+      button: 0,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 20,
+    });
+    fireEvent(
+      window,
+      new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }),
+    );
+    expect(handle).toHaveAttribute('aria-valuenow', '30');
+  });
+
+  it('禁用时分隔条忽略指针拖拽', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={30}>左侧</ResizablePanel>
+        <ResizableHandle disabled />
+        <ResizablePanel>右侧</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const panels = container.querySelectorAll<HTMLElement>(
+      '[data-slot="resizable-panel"]',
+    );
+    setRect(panels[0], 300, 200);
+    setRect(panels[1], 700, 200);
+
+    const handle = screen.getByRole('separator');
+    drag(handle, { x: 100, y: 20 }, { x: 150, y: 20 });
+    expect(handle).toHaveAttribute('aria-valuenow', '30');
+  });
+
+  it('双击时子元素阻止默认行为则不重置布局', () => {
+    render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={30}>左侧</ResizablePanel>
+        <ResizableHandle
+          onDoubleClick={(event) => {
+            event.preventDefault();
+          }}
+        />
+        <ResizablePanel>右侧</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const handle = screen.getByRole('separator');
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(handle).toHaveAttribute('aria-valuenow', '40');
+
+    fireEvent.doubleClick(handle);
+    expect(handle).toHaveAttribute('aria-valuenow', '40');
+  });
+
+  it('分隔条前后没有成对面板时调整无效', () => {
+    const { container } = render(
+      <ResizablePanelGroup>
+        <ResizableHandle />
+        <ResizablePanel defaultSize={30}>唯一面板</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const handle = screen.getByRole('separator');
+    expect(handle).not.toHaveAttribute('aria-valuenow');
+    expect(handle).toHaveAttribute('aria-valuemin', '0');
+    expect(handle).toHaveAttribute('aria-valuemax', '100');
+
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(handle).not.toHaveAttribute('aria-valuenow');
+    const panel = container.querySelector('[data-slot="resizable-panel"]');
+    expect(panel).toHaveAttribute('data-size', '100');
+  });
+
+  it('拖拽中途卸载会移除窗口监听且不报错', () => {
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = render(
+      <ResizablePanelGroup>
+        <ResizablePanel defaultSize={30}>左侧</ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel>右侧</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+
+    const panels = document.querySelectorAll<HTMLElement>(
+      '[data-slot="resizable-panel"]',
+    );
+    setRect(panels[0], 300, 200);
+    setRect(panels[1], 700, 200);
+
+    const handle = screen.getByRole('separator');
+    fireEvent.pointerDown(handle, {
+      button: 0,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 20,
+    });
+    unmount();
+    expect(removeSpy).toHaveBeenCalledWith('pointermove', expect.any(Function));
+    expect(removeSpy).toHaveBeenCalledWith('pointerup', expect.any(Function));
+    removeSpy.mockRestore();
+  });
 });

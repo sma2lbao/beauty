@@ -95,6 +95,40 @@ describe('Dialog', () => {
     expect(dialog).toHaveAttribute('aria-describedby', description.id);
   });
 
+  it('原生 showModal/close 可用时走原生开关并锁滚动', () => {
+    const proto = HTMLDialogElement.prototype as unknown as Record<
+      string,
+      unknown
+    >;
+    const originalShow = proto.showModal;
+    const originalClose = proto.close;
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    const close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+    proto.showModal = showModal;
+    proto.close = close;
+
+    try {
+      const { rerender } = render(
+        <Dialog open onOpenChange={() => {}} title="标题" />,
+      );
+      expect(showModal).toHaveBeenCalledTimes(1);
+      expect(document.body.style.overflow).toBe('hidden');
+
+      rerender(<Dialog open={false} onOpenChange={() => {}} title="标题" />);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(document.body.style.overflow).toBe('');
+    } finally {
+      if (originalShow) proto.showModal = originalShow;
+      else delete proto.showModal;
+      if (originalClose) proto.close = originalClose;
+      else delete proto.close;
+    }
+  });
+
   it('closable=false 时不渲染关闭按钮', () => {
     render(
       <Dialog open onOpenChange={() => {}} title="标题" closable={false} />,
