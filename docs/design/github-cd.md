@@ -16,8 +16,9 @@
 
 ### 1.1 前置条件（blocker，必须先解决）
 
-1. **CI 必须绿才允许发**。当前 `main` 最新 CI（run `46415387054`，2026-11-30 12:06Z）有 4 个 job 失败：`docs-check` / `affected-js` / `alembic-check (knowledge-service)` / `python-test (common)`。
-   自动部署的门禁是「CI success」，所以**先把 CI 修绿**，否则 CD 要么永远不触发（白建），要么只能绕过门禁（等于没有门禁）。
+1. **CI 必须绿才允许发**。原 4 处失败（run `46415387054`：`docs-check` / `affected-js` / `alembic-check (knowledge-service)` / `python-test (common)`）**已于 2026-11-30 修复**：`main` 上 run [`46427881714`](https://github.com/sma2lbao/beauty/actions/runs/46427881714)（`5bb228e`）43 个 job 全绿。
+   修复同时补上 W5 遗留的 Python 体量 ratchet：16 个 500 行以上文件以「基线行数」登入 `scripts/check-python-size.sh` 白名单（只许缩不许涨，见其脚本头注释）。
+   自动部署的门禁是「CI success」，这个前提现在已经成立。
 2. **服务器侧待确认**（本机 `ssh 43.166.21.230` 返回 `Permission denied (publickey,password)`，无法远程核对）：`docker compose version`（本文用到的多 `--env-file` 需 ≥ 2.24）、`/srv/beauty` 是否为 git 检出。见 §10。
 
 ## 2. 现状盘点
