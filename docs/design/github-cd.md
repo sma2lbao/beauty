@@ -14,12 +14,13 @@
 | 主要风险   | 单机发布必然断 SSE（现状已如此）；迁移不可回滚（只能靠 expand/contract）；2C4G 余量小（拉镜像时磁盘/IO 峰值）        |
 | 工期       | P0（可发布 + 可回滚）约 1 人日；P1（自动触发 + 审批 + 通知）约 0.5 人日；P2（staging / 镜像瘦身 / 通道加固）1–2 人日 |
 
-### 1.1 前置条件（blocker，必须先解决）
+### 1.1 前置条件（blocker，已于 G0 解决）
 
 1. **CI 必须绿才允许发**。原 4 处失败（run `46415387054`：`docs-check` / `affected-js` / `alembic-check (knowledge-service)` / `python-test (common)`）**已于 2026-11-30 修复**：`main` 上 run [`46427881714`](https://github.com/sma2lbao/beauty/actions/runs/46427881714)（`5bb228e`）43 个 job 全绿。
    修复同时补上 W5 遗留的 Python 体量 ratchet：16 个 500 行以上文件以「基线行数」登入 `scripts/check-python-size.sh` 白名单（只许缩不许涨，见其脚本头注释）。
    自动部署的门禁是「CI success」，这个前提现在已经成立。
-2. **服务器侧待确认**（本机 `ssh 43.166.21.230` 返回 `Permission denied (publickey,password)`，无法远程核对）：`docker compose version`（本文用到的多 `--env-file` 需 ≥ 2.24）、`/srv/beauty` 是否为 git 检出。见 §10。
+2. **服务器侧已确认**（2026-11-30 由维护者核对）：`docker compose` 为 **v5.7.1**（≥ 2.24，§6.4 的多 `--env-file` 方案可直接用，退化方案不需要）；`/srv/beauty` **不是 git 检出**。
+   因此 `release.sh` 与 `docker-compose.cvm.yml` 由部署机拷贝（§7.3），并在每次发布时用**编排指纹**（compose 文件的 `sha256`）校验服务器副本与仓库一致（§6.3 步骤 1、§7.2）——没有 git 的服务器上，「线上跑的编排是哪一份」必须能回答，且不一致时宁可不发。
 
 ## 2. 现状盘点
 
@@ -161,17 +162,20 @@ on:
 
 `release.sh` 是**唯一**改线上状态的入口：CI 调它、人也可以 SSH 手动调它。它不依赖 GitHub，输入只有 tag。
 
-| #   | 步骤     | 动作                                                                                              | 失败处理                                                    |
-| --- | -------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| 0   | 参数与锁 | 校验 tag 正则 `^[0-9a-f]{7,40}$`；`flock` 单实例；`df` 剩余 ≥ 3GB                                 | 直接退出 2（参数错）/ 1（被占用、磁盘不足）                 |
-| 1   | 预检     | `docker compose version` ≥ 2.24；`.env` 存在且无 `change-me`；记录 `release.env` 当前值到 `.prev` | 退出 1，不动线上                                            |
-| 2   | 写入 tag | 原子写 `release.env`（`.tmp` + `mv`），不动 `.env`                                                | —                                                           |
-| 3   | 拉镜像   | `compose pull`（10 服务同镜像，实际只拉一份层集合）                                               | 本地已有该 tag 则继续并告警（见 §6.6 场景 4）               |
-| 4   | 迁移     | `compose run --rm migrate`（8 库串行 `alembic upgrade head`）                                     | 退出 1；**此时旧代码仍在跑**，未切版本，损失最小            |
-| 5   | 切版本   | `compose up -d --wait --wait-timeout 180`                                                         | 失败 → 自动回滚（步骤 8）                                   |
-| 6   | 自检     | 回环 `/healthz` + 公网 `https://$API_HOST/healthz`（6 次 × 10s）+ `compose ps` 无 `unhealthy`     | 失败 → 自动回滚                                             |
-| 7   | 记录     | `releases.log` 追加 TSV；`docker image prune --filter until=168h` 保留一周回滚余量                | 记录失败不阻塞发布，但打警告                                |
-| 8   | 回滚     | 回写 `.prev` 的 tag → `up -d --wait` → 再自检 → `releases.log` 记 `rollback`                      | 回滚也失败：保留现场，打印 `compose ps`/`logs` 尾部，退出 2 |
+| #   | 步骤     | 动作                                                                                                                                                   | 失败处理                                                    |
+| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| 0   | 参数与锁 | 校验 tag 正则 `^[0-9a-f]{7,40}$`；`flock` 单实例；`df` 剩余 ≥ 3GB                                                                                      | 直接退出 2（参数错）/ 1（被占用、磁盘不足）                 |
+| 1   | 预检     | `docker compose version` ≥ 2.24；`docker-compose.cvm.yml` 的 sha256 与 CI 传入值一致；`.env` 存在且无 `change-me`；记录 `release.env` 当前值到 `.prev` | 退出 1（版本/配置）或 3（编排指纹不符）                     |
+| 2   | 写入 tag | 原子写 `release.env`（`.tmp` + `mv`），不动 `.env`                                                                                                     | —                                                           |
+| 3   | 拉镜像   | `compose pull`（10 服务同镜像，实际只拉一份层集合）                                                                                                    | 本地已有该 tag 则继续并告警（见 §6.6 场景 4）               |
+| 4   | 迁移     | `compose run --rm migrate`（8 库串行 `alembic upgrade head`）                                                                                          | 退出 1；**此时旧代码仍在跑**，未切版本，损失最小            |
+| 5   | 切版本   | `compose up -d --wait --wait-timeout 180`                                                                                                              | 失败 → 自动回滚（步骤 8）                                   |
+| 6   | 自检     | 回环 `/healthz` + 公网 `https://$API_HOST/healthz`（6 次 × 10s）+ `compose ps` 无 `unhealthy`                                                          | 失败 → 自动回滚                                             |
+| 7   | 记录     | `releases.log` 追加 TSV；`docker image prune --filter until=168h` 保留一周回滚余量                                                                     | 记录失败不阻塞发布，但打警告                                |
+| 8   | 回滚     | 回写 `.prev` 的 tag → `up -d --wait` → 再自检 → `releases.log` 记 `rollback`                                                                           | 回滚也失败：保留现场，打印 `compose ps`/`logs` 尾部，退出 2 |
+
+**为什么校验编排指纹**：应用机上的 `/srv/beauty` 不是 git 检出（§1.1），`docker-compose.cvm.yml` 只能靠人拷贝，没有 git 就没有「服务器上的编排是哪个版本」的可信答案。CI 发布时把仓库里该文件的 `sha256` 作为第三个参数传给 `release.sh`，服务器比对不符即 **exit 3** 且不动线上：要么有人改了编排没同步，要么服务器被手改过，两种情况都必须人工看一眼再发。反过来也保证了「发布过程中悄悄换编排」不可能发生（§7.2 备注）。
+每一次成功发布都把编排 sha 写进 `releases.log`（`ok tag=<tag> compose=<sha>`），事后能对着仓库反查。
 
 **为什么迁移在切版本之前、却不回滚迁移**：`alembic downgrade` 会真的删列删数据，「回滚」会变成二次事故。因此纪律是**迁移只前滚**，靠下面的 expand/contract 让旧代码能在新 schema 上活。
 
@@ -286,12 +290,14 @@ jobs:
 
       - name: Release on host
         run: |
+          COMPOSE_SHA="$(sha256sum deploy/tencent/docker-compose.cvm.yml | awk '{print $1}')"
+          echo "compose sha: $COMPOSE_SHA"
           ssh -i ~/.ssh/deploy_key \
               -o IdentitiesOnly=yes -o BatchMode=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
               -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
               "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
-              -- "release ${{ needs.gate.outputs.tag }}" 2>&1 | tee release.log
+              -- "release ${{ needs.gate.outputs.tag }} $COMPOSE_SHA" 2>&1 | tee release.log
 
       - name: Summary
         if: always()
@@ -321,6 +327,7 @@ jobs:
 - 回滚走 `workflow_dispatch` + `tag` 输入：跳过构建，直接 SSH 让服务器拉旧 tag，因此回滚不需要等 5 分钟构建。
 - `ref:` 用三元表达式取 `head_sha`；`fetch-depth: 0` 仅为标签信息完整（构建本身不依赖 git 历史）。
 - 失败时 `release.log` 仍会进 Step Summary（`if: always()`），排障不用回 SSH。
+- `Release on host` 把 `docker-compose.cvm.yml` 的 sha256 作为第三个参数传给 `release.sh`（编排指纹，§6.3）；服务器侧不一致直接 `exit 3`，不发、不改线上。
 
 ### 7.2 `deploy/tencent/scripts/release.sh`（服务器端）
 
@@ -339,8 +346,10 @@ cd "$ROOT"
 REQ="${SSH_ORIGINAL_COMMAND:-}"
 if [ -n "$REQ" ]; then
   TAG="$(printf '%s' "$REQ" | awk '{print $2}')"
+  WANT_COMPOSE_SHA="$(printf '%s' "$REQ" | awk '{print $3}')"
 else
   TAG="${1:-}"
+  WANT_COMPOSE_SHA="${2:-}"
 fi
 
 log() { printf '%s %s\n' "$(date -Is)" "$*" >>"$LOG"; }
@@ -360,6 +369,12 @@ docker compose version --short \
 COMPOSE=(docker compose -f docker-compose.cvm.yml --env-file .env --env-file release.env)
 PREV_TAG="$(sed -n 's/^TAG=//p' release.env 2>/dev/null | head -1 || true)"
 API_HOST="$(sed -n 's/^API_HOST=//p' .env | head -1)"
+COMPOSE_SHA="$(sha256sum docker-compose.cvm.yml | awk '{print $1}')"
+if [ -n "$WANT_COMPOSE_SHA" ] && [ "$WANT_COMPOSE_SHA" != "$COMPOSE_SHA" ]; then
+  echo "compose file drift: server=$COMPOSE_SHA repo=$WANT_COMPOSE_SHA" >&2
+  log "abort compose-drift server=$COMPOSE_SHA repo=$WANT_COMPOSE_SHA"
+  exit 3
+fi
 
 write_tag() {
   printf 'TAG=%s\n' "$1" >release.env.tmp
@@ -394,7 +409,7 @@ done
 [ "$ok" = 1 ] || { echo "public healthz failed" >&2; false; }
 
 trap - ERR
-log "ok tag=$TAG"
+log "ok tag=$TAG compose=$COMPOSE_SHA"
 docker image prune -f --filter until=168h >/dev/null 2>&1 || true
 ```
 
@@ -402,7 +417,7 @@ docker image prune -f --filter until=168h >/dev/null 2>&1 || true
 
 - `ERR` trap 让任何一步失败都走同一个回滚分支；`migrate` 失败时容器还跑着旧版本，回滚只是把 `release.env` 换回去（`up -d` 无变化不重建）。
 - 自检只打公网 `/healthz`：回环健康不代表 Caddy/TLS/安全组通。要更严可加 `/readyz` 与单服务抽查（在 `verify.sh` 里已有）。
-- 脚本**不做 git 操作**：脚本与 `compose` 文件的变更走独立 PR + 手工同步（频率极低），避免「发布过程中偷偷换了编排文件」导致不可复现。
+- 脚本**不做 git 操作**：应用机不是 git 检出，`release.sh` 与 `docker-compose.cvm.yml` 只能由人拷贝（§7.3，频率极低）。为了不让「线上编排」与「仓库编排」悄悄分叉，脚本比对 CI 传来的 compose sha，不符 `exit 3`（`compose-drift` 写入 `releases.log`）——即「改变了编排却没同步」在发布这一关必被发现，也不会出现发布中途换编排的不可复现。
 - 落库前需 `shellcheck` 一遍；`flock` 依赖 `/var/lock` 可写（`deploy` 用户需在 `lock` 组或改用 `/tmp`）。
 - `/srv/beauty`（含 `releases.log`、`release.env`、`release.env.tmp`）必须 `deploy` 可写，`chown -R deploy:deploy /srv/beauty`；`.env` 保持 600 且属主为 `deploy`，脚本只读。
 
@@ -413,10 +428,10 @@ docker image prune -f --filter until=168h >/dev/null 2>&1 || true
 useradd -m -s /bin/bash deploy && usermod -aG docker deploy
 install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
 
-# 2) 发布脚本与配置（假设 /srv/beauty 已是仓库检出）
+# 2) 发布脚本与配置（/srv/beauty 不是 git 检出，由部署机拷贝）
 install -d -m 700 /srv/beauty/deploy/tencent/scripts
-install -m 755 deploy/tencent/scripts/release.sh /srv/beauty/deploy/tencent/scripts/release.sh
-install -m 644 deploy/tencent/docker-compose.cvm.yml /srv/beauty/deploy/tencent/docker-compose.cvm.yml
+scp -p deploy/tencent/scripts/release.sh root@43.166.21.230:/srv/beauty/deploy/tencent/scripts/release.sh
+scp -p deploy/tencent/docker-compose.cvm.yml root@43.166.21.230:/srv/beauty/deploy/tencent/docker-compose.cvm.yml
 printf 'TAG=d13333e\n' > /srv/beauty/deploy/tencent/release.env && chmod 600 /srv/beauty/deploy/tencent/release.env
 
 # 3) 强制命令 + 限制（在 CI 侧生成密钥对后，把公钥写进去）
@@ -430,41 +445,42 @@ chmod 600 /home/deploy/.ssh/authorized_keys
 
 ## 8. 实施计划
 
-| 阶段 | 内容                                                                                      | 产出                                       | 人日  |
-| ---- | ----------------------------------------------------------------------------------------- | ------------------------------------------ | ----- |
-| G0   | 修复 `main` 上 4 个红 job（`docs-check`/`affected-js`/`alembic-check`/`python-test`）     | `main` CI 全绿，CD 才有触发源              | 0.5–1 |
-| P0   | 服务器侧：`deploy` 用户、强制命令、compose 升级到 ≥2.24、`release.env`、`release.sh` 落库 | 人工 `./release.sh d13333e` 能跑通且能回滚 | 0.5   |
-| P0   | GitHub 侧：4 secrets + 2 vars + `environment: production` + `release.yml`                 | `workflow_dispatch` 发一次真实版本成功     | 0.5   |
-| P0′  | 回滚演练：故意用不存在的 tag、故意让健康检查失败                                          | 自动回滚被真实验证；退出码符合约定         | 0.5   |
-| P1   | 打开 `workflow_run` 自动触发 + 指定审批人 + 失败通知                                      | 「合并即待发布」，一次审批完成上线         | 0.25  |
-| P1   | 把 §6.3 三条迁移纪律写进 `hybrid-deployment.md`，PR 模板加「迁移是否只做加法」勾选        | 纪律有落点，而非只活在本文档               | 0.25  |
-| P2   | staging 第二台 / `GET /api/version` / 安全组同步 workflow / 镜像瘦身                      | 上线前可验证迁移、公网可核对版本           | 1–2   |
+| 阶段 | 内容                                                                                                              | 产出                                       | 人日  |
+| ---- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----- |
+| G0   | 修复 `main` 上 4 个红 job（`docs-check`/`affected-js`/`alembic-check`/`python-test`）                             | `main` CI 全绿，CD 才有触发源              | 0.5–1 |
+| P0   | 服务器侧：`deploy` 用户、强制命令、编排/脚本拷贝到 `/srv/beauty`（非 git 检出）、`release.env`、`release.sh` 落库 | 人工 `./release.sh d13333e` 能跑通且能回滚 | 0.5   |
+| P0   | GitHub 侧：4 secrets + 2 vars + `environment: production` + `release.yml`                                         | `workflow_dispatch` 发一次真实版本成功     | 0.5   |
+| P0′  | 回滚演练：故意用不存在的 tag、故意让健康检查失败                                                                  | 自动回滚被真实验证；退出码符合约定         | 0.5   |
+| P1   | 打开 `workflow_run` 自动触发 + 指定审批人 + 失败通知                                                              | 「合并即待发布」，一次审批完成上线         | 0.25  |
+| P1   | 把 §6.3 三条迁移纪律写进 `hybrid-deployment.md`，PR 模板加「迁移是否只做加法」勾选                                | 纪律有落点，而非只活在本文档               | 0.25  |
+| P2   | staging 第二台 / `GET /api/version` / 安全组同步 workflow / 镜像瘦身                                              | 上线前可验证迁移、公网可核对版本           | 1–2   |
 
 合计：P0 约 1 人日（含演练），P0+P1 约 1.5 人日，含 P2 约 2.5–3.5 人日。**G0 是一切的前提**，不建议在 CI 红的前提下先搭管道。
 
 ## 9. 风险与对策
 
-| 风险                         | 影响                         | 对策                                                                  |
-| ---------------------------- | ---------------------------- | --------------------------------------------------------------------- |
-| CI 长期红                    | CD 永不触发，或被迫绕过门禁  | G0 先行；门禁只认 `success`，不提供「强制发布」按钮                   |
-| SSH 私钥泄露                 | 攻击者可反复发布恶意 tag     | 非 root + 强制命令 + tag 必须已在 TCR + 轮换流程；可选换 Tailscale    |
-| 22 端口对 `0.0.0.0/0` 开放   | 被爆破、被扫描               | 安全组只放 GitHub `actions` 段并每日同步；仅密钥登录；`fail2ban`      |
-| 迁移不可回滚                 | 回滚后旧代码 500，或数据丢失 | expand/contract 三纪律 + 评审勾选；发布前确认 PG 有当日备份           |
-| 镜像占满磁盘                 | `pull`/`up` 失败，服务起不来 | `df` 预检 ≥3GB + `prune until=168h` + 监控磁盘告警                    |
-| 拉镜像 IO 峰值拖慢服务       | 发布窗口内接口变慢           | 低峰发布；保留近一周镜像层；单镜像已是最小拉取面                      |
-| SSH 断连导致状态不明         | CI 报失败但线上已切          | 脚本幂等 + `releases.log` 为准；重跑同 tag 安全；P2 加 `/api/version` |
-| compose < 2.24               | 发布脚本直接失败             | 预检明确报错并给出升级命令；退化方案已备                              |
-| 审批流形同虚设（自己批自己） | 门禁退化为「点一下」         | 单人仓库可接受；有第二人时把 reviewer 换成对方                        |
-| 与 Vercel 前端节奏错位       | 后端破坏性变更导致页面 500   | 后端保留 N-1 兼容一个发布周期（§6.7）                                 |
+| 风险                         | 影响                         | 对策                                                                    |
+| ---------------------------- | ---------------------------- | ----------------------------------------------------------------------- |
+| CI 长期红                    | CD 永不触发，或被迫绕过门禁  | G0 先行；门禁只认 `success`，不提供「强制发布」按钮                     |
+| SSH 私钥泄露                 | 攻击者可反复发布恶意 tag     | 非 root + 强制命令 + tag 必须已在 TCR + 轮换流程；可选换 Tailscale      |
+| 22 端口对 `0.0.0.0/0` 开放   | 被爆破、被扫描               | 安全组只放 GitHub `actions` 段并每日同步；仅密钥登录；`fail2ban`        |
+| 迁移不可回滚                 | 回滚后旧代码 500，或数据丢失 | expand/contract 三纪律 + 评审勾选；发布前确认 PG 有当日备份             |
+| 镜像占满磁盘                 | `pull`/`up` 失败，服务起不来 | `df` 预检 ≥3GB + `prune until=168h` + 监控磁盘告警                      |
+| 拉镜像 IO 峰值拖慢服务       | 发布窗口内接口变慢           | 低峰发布；保留近一周镜像层；单镜像已是最小拉取面                        |
+| SSH 断连导致状态不明         | CI 报失败但线上已切          | 脚本幂等 + `releases.log` 为准；重跑同 tag 安全；P2 加 `/api/version`   |
+| 服务器编排与仓库漂移         | 线上跑的编排不是仓库那份     | 发布时校验 compose 指纹，不符 `exit 3`；`releases.log` 记录每次编排 sha |
+| 审批流形同虚设（自己批自己） | 门禁退化为「点一下」         | 单人仓库可接受；有第二人时把 reviewer 换成对方                          |
+| 与 Vercel 前端节奏错位       | 后端破坏性变更导致页面 500   | 后端保留 N-1 兼容一个发布周期（§6.7）                                   |
 
-## 10. 待确认（阻塞 P0 的三项在前）
+## 10. 待确认（剩余）
 
-1. **应用机 `docker compose` 版本**是否 ≥ 2.24（决定用双文件还是退化方案）。本机 `ssh 43.166.21.230` 返回 `Permission denied (publickey,password)`，无法核对。
-2. **`/srv/beauty` 是否为 git 检出**：决定 `release.sh`/`compose` 文件变更怎么同步（本文假设手工同步，不引入发布期 git 操作）。
-3. **PostgreSQL 是否已有自动备份**（每日 dump + 保留天数）：迁移与回滚的最后一道保险；如果没有，P0 应顺手加上。
-4. **审批人**：单人维护阶段可先关闭 required reviewers，只保留 CI 门禁；有协作者后再开。
-5. **TCR 命名空间权限**：CI 用的账号是否能推 `beauty/python-service`，以及是否已开启 tag 不可变。
-6. **告警渠道**：`docs/observability.md` 里是否已有 webhook/邮件；没有则发布失败只靠 GitHub 通知。
+已在 G0 确认（2026-11-30）：应用机 `docker compose` = **v5.7.1**（≥ 2.24）；`/srv/beauty` **不是** git 检出（编排/脚本由部署机拷贝 + 发布时指纹校验）。原「阻塞 P0 的三项」只剩备份一项。
+
+1. **PostgreSQL 是否已有自动备份**（每日 dump + 保留天数）：迁移与回滚的最后一道保险；如果没有，P0 应顺手加上。
+2. **服务器上现有 `.env` 的实际路径**：`release.sh` 的 `ROOT=/srv/beauty/deploy/tencent` 要求 `.env` 与 compose 文件同目录；接入时先 `ls` 现状，不同就对齐路径（或改 `ROOT`）。
+3. **审批人**：单人维护阶段可先关闭 required reviewers，只保留 CI 门禁；有协作者后再开。
+4. **TCR 命名空间权限**：CI 用的账号是否能推 `beauty/python-service`，以及是否已开启 tag 不可变。
+5. **告警渠道**：`docs/observability.md` 里是否已有 webhook/邮件；没有则发布失败只靠 GitHub 通知。
 
 ## 11. 验收清单
 
@@ -474,6 +490,7 @@ chmod 600 /home/deploy/.ssh/authorized_keys
 - [ ] 强制命令生效：`ssh deploy@host -- "cat /etc/passwd"` 被拒（只能发 `release <tag>`）。
 - [ ] 回滚：`workflow_dispatch` 填上一版 tag，≤2 分钟回到旧版本，且 `releases.log` 记录 `rollback`。
 - [ ] 失败注入：用一个 TCR 里不存在的 tag 触发，脚本以 2 退出、线上版本不变。
+- [ ] 编排漂移：在服务器副本上改一个字节的 `docker-compose.cvm.yml` 后发布，脚本以 3 退出且线上不变；同步回仓库版本后发布通过。
 - [ ] 本地门禁：`bash scripts/check-docs.sh`、`bash scripts/check-workspace.sh`、`node scripts/check-doc-drift.cjs` 全绿。
 
 ## 12. 与现有文档的关系
