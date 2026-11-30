@@ -61,3 +61,5 @@ class OAuthIntrospectRead(BaseModel):
     client_id: str | None = None
     scope: str | None = None
     exp: int | None = None
+    #: 有效角色(admin/user);inactive 时为 None,调用方应按最小权限处理
+    role: str | None = None

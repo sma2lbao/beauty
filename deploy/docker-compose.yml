@@ -431,8 +431,7 @@ services:
       # 博客管理写接口密钥,须与 blog-service 的 BLOG__INTERNAL_SECRET 同值;
       # 为空时 MCP 写工具一律拒绝(读工具仍可用)。
       API_GATEWAY__BLOG_INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
-      # 允许写博客的账号 id(逗号/空格分隔);留空 = 所有账号只能读。
-      API_GATEWAY__BLOG_MCP_WRITER_ACCOUNT_IDS: ${BLOG_MCP_WRITER_ACCOUNT_IDS:-}
+      # 写/管理工具按账号有效角色鉴权(account-service 判定 admin);普通账号只读。
       API_GATEWAY__RUNTIME_PUBLIC_URL: http://localhost:8080
       # 不能用 API 网关内置的 dev 默认值:否则 /readyz 会 503(见 services/api-gateway/api_gateway/api/health.py)。
       API_GATEWAY__SESSION_SECRET: ${API_GATEWAY_SESSION_SECRET:-compose-demo-session-secret-change-me}

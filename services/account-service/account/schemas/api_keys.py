@@ -40,3 +40,5 @@ class ApiKeyVerifyRead(BaseModel):
     account_id: str
     api_key_id: str
     scopes: list[str]
+    #: 有效角色(admin/user):由 account-service 读 users.role + ADMIN_EMAILS 判定
+    role: str = "user"

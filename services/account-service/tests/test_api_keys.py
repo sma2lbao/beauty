@@ -8,7 +8,14 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from account.main import create_app
-from tests.conftest import _IDP, ACCOUNT, OTHER_ACCOUNT, _settings
+from tests.conftest import (
+    _IDP,
+    ACCOUNT,
+    OTHER_ACCOUNT,
+    _register_account,
+    _settings,
+    self_verified_client,
+)
 
 
 def _client(tmp_path: Path) -> TestClient:
@@ -63,6 +70,8 @@ def test_verify_rotate_and_revoke(tmp_path: Path) -> None:
         assert verified.status_code == 200
         assert verified.json()["account_id"]
         assert "mcp:tools:call" in verified.json()["scopes"]
+        # 该用例只有 token、没有 users 行:有效角色按最小权限回落 user
+        assert verified.json()["role"] == "user"
 
         rotated = client.post(f"/v1/api-keys/{created['id']}/rotate", headers=ACCOUNT)
         assert rotated.status_code == 200
@@ -99,6 +108,30 @@ def test_verify_rotate_and_revoke(tmp_path: Path) -> None:
             ).status_code
             == 401
         )
+
+
+def test_verify_reports_effective_admin_role(tmp_path: Path) -> None:
+    """API Key 校验返回有效角色:ADMIN_EMAILS 或 users.role=admin → admin。"""
+    with self_verified_client(
+        tmp_path,
+        internal_secret="internal-secret",
+        admin_emails=["admin@example.com"],
+    ) as client:
+        account = _register_account(client, email="admin@example.com")
+        created = client.post(
+            "/v1/api-keys",
+            json={"name": "mcp", "scopes": ["mcp:tools:call"]},
+            headers={"Authorization": f"Bearer {account['access_token']}"},
+        )
+        assert created.status_code == 201
+
+        verified = client.post(
+            "/v1/api-keys/verify",
+            json={"key": created.json()["key"]},
+            headers={"X-Internal-Secret": "internal-secret"},
+        )
+        assert verified.status_code == 200
+        assert verified.json()["role"] == "admin"
 
 
 def test_internal_verify_requires_secret_and_account_isolation(

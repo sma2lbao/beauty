@@ -13,8 +13,10 @@ from datetime import UTC, datetime
 from common.errors import AppError, UnauthorizedError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from account.core.config import Settings
+from account.core.roles import effective_role
 from account.models.account import ApiKey
-from account.repositories import ApiKeyRepository
+from account.repositories import ApiKeyRepository, UserRepository
 from account.schemas.api_keys import (
     ALLOWED_SCOPES,
     ApiKeyCreate,
@@ -107,13 +109,17 @@ async def revoke_key(session: AsyncSession, account_id: str, key_id: str) -> Non
         record.revoked_at = datetime.now(UTC)
 
 
-async def verify_key(session: AsyncSession, plaintext: str) -> ApiKeyVerifyRead:
+async def verify_key(
+    session: AsyncSession, plaintext: str, *, settings: Settings
+) -> ApiKeyVerifyRead:
     record = await ApiKeyRepository(session).find_by_hash(_hash_key(plaintext))
     if record is None or record.revoked_at is not None:
         raise UnauthorizedError("api_key.invalid", "API Key 无效或已吊销")
     record.last_used_at = datetime.now(UTC)
+    user = await UserRepository(session).get(record.account_id)
     return ApiKeyVerifyRead(
         account_id=record.account_id,
         api_key_id=record.id,
         scopes=list(record.scopes or []),
+        role=effective_role(settings, user),
     )

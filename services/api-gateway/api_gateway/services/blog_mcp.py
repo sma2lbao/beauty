@@ -8,8 +8,9 @@
   `POST /v1/api-keys/verify`,其余按 OAuth 2.1 access token 内省
   `POST /v1/oauth/introspect`;
 - scope:`mcp:tools:read` / `mcp:tools:call` / `artifacts:read`;
-- 写工具额外要求账号在 `API_GATEWAY__BLOG_MCP_WRITER_ACCOUNT_IDS` 白名单内,
-  未配置即 fail closed;真正的写权限边界仍在 blog-service 管理 API 的内部密钥。
+- 写/管理工具要求账号角色为 `admin`(由 account-service 按 `users.role`
+  与 `ADMIN_EMAILS` 判定);非管理员只能读,真正的写权限边界仍在
+  blog-service 管理 API 的内部密钥。
 
 工具统一以 `mcp__blog__` 前缀暴露,读工具走 blog-service 公开 API(只返回已发布),
 写工具走管理 API 并透传账号与 API Key id,便于审计。
@@ -46,7 +47,7 @@ SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION_STATELESS, PROTOCOL_VERSION_LEGA
 SERVER_INFO: dict[str, str] = {"name": "blog", "version": "0.1.0"}
 SERVER_CAPABILITIES: dict[str, Any] = {"tools": {}, "resources": {}}
 SERVER_INSTRUCTIONS = (
-    "博客读写 MCP:读工具对任意有效凭证开放;写工具仅白名单账号可用,"
+    "博客读写 MCP:读工具对任意有效凭证开放;写/管理工具仅管理员账号可用,"
     "写操作须带 expected_version 乐观锁,发布/下线/归档/删除/恢复均为幂等操作。"
 )
 
@@ -74,11 +75,20 @@ class ToolFailure(Exception):
     """工具级失败:转成 tools/call 的 isError 结果,不升级为协议错误。"""
 
 
+#: account-service 返回的有效角色;未知/缺失一律按普通用户处理(fail closed)
+ADMIN_ROLE = "admin"
+
+
 @dataclass(frozen=True)
 class MCPPrincipal:
     account_id: str
     api_key_id: str
     scopes: frozenset[str]
+    role: str = "user"
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == ADMIN_ROLE
 
 
 def discover_result() -> dict[str, Any]:
@@ -94,15 +104,6 @@ def discover_result() -> dict[str, Any]:
 
 def _base(url: str) -> str:
     return url.rstrip("/")
-
-
-def writers(settings: Settings) -> frozenset[str]:
-    """解析写白名单(逗号/空白分隔);空配置 = 谁都不能写。"""
-    return frozenset(
-        part
-        for part in re.split(r"[,\s]+", settings.blog_mcp_writer_account_ids)
-        if part
-    )
 
 
 async def authenticate(
@@ -125,6 +126,7 @@ async def authenticate(
                 account_id=str(body["account_id"]),
                 api_key_id=str(body.get("api_key_id") or ""),
                 scopes=frozenset(body.get("scopes") or []),
+                role=str(body.get("role") or "user"),
             )
         response = await client.post(
             _base(settings.account_base_url) + "/v1/oauth/introspect",
@@ -138,6 +140,7 @@ async def authenticate(
             account_id=str(body["account_id"]),
             api_key_id=str(body.get("client_id") or "oauth"),
             scopes=frozenset(str(body.get("scope") or "").split()),
+            role=str(body.get("role") or "user"),
         )
     except httpx.HTTPError as exc:
         raise UpstreamError("mcp.auth_unavailable", f"鉴权服务不可达:{exc}") from exc
@@ -450,7 +453,7 @@ HANDLERS: dict[str, ToolHandler] = {
     "upload_image": _upload_image,
 }
 
-#: 写工具:除 scope 外还要命中账号白名单
+#: 写工具:除 scope 外还要求账号有效角色为 admin
 WRITE_TOOLS = frozenset(
     {
         "create_post",
@@ -465,6 +468,9 @@ WRITE_TOOLS = frozenset(
         "upload_image",
     }
 )
+
+#: 需要管理员角色的工具:全部写工具 + 含草稿快照的修订历史
+ADMIN_TOOLS = WRITE_TOOLS | {"list_revisions"}
 
 _SLUG_SCHEMA = {
     "type": "string",
@@ -668,7 +674,6 @@ def tool_catalog() -> list[dict[str, Any]]:
 
 async def call_tool(
     blog: BlogClient,
-    settings: Settings,
     principal: MCPPrincipal,
     name: str,
     arguments: dict[str, Any],
@@ -680,8 +685,10 @@ async def call_tool(
     handler = HANDLERS.get(short)
     if handler is None:
         return _tool_result(f"未知工具:{name}", is_error=True)
-    if short in WRITE_TOOLS and principal.account_id not in writers(settings):
-        raise PermissionDeniedError("mcp.writer_forbidden", "当前账号没有博客写权限")
+    if short in ADMIN_TOOLS and not principal.is_admin:
+        raise PermissionDeniedError(
+            "mcp.writer_forbidden", "仅管理员账号可以写/管理博客"
+        )
     try:
         result = await handler(blog, principal, arguments)
     except ToolFailure as exc:
@@ -758,7 +765,7 @@ async def handle_jsonrpc(
         arguments = params.get("arguments") or {}
         if not isinstance(arguments, dict):
             return _tool_result("arguments 必须是对象", is_error=True)
-        return await call_tool(blog, settings, principal, name, arguments)
+        return await call_tool(blog, principal, name, arguments)
     if method == "resources/list":
         _require_scope(principal, RESOURCE_SCOPE)
         return {"resources": await list_resources(blog)}

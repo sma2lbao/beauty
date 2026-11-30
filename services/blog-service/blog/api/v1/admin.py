@@ -3,7 +3,7 @@
 双重门槛:
 
 1. `X-Internal-Secret` 必须匹配 `BLOG__INTERNAL_SECRET`(common 中间件);
-2. `X-Account-Id` 必须存在(网关已用它完成 API Key/OAuth 认证与写白名单)。
+2. `X-Account-Id` 必须存在(网关已用它完成 API Key/OAuth 认证与管理员角色鉴权)。
 
 写并发用 `expected_version` 乐观锁,失败 409 `blog.version_conflict`。
 """

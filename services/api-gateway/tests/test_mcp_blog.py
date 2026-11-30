@@ -1,7 +1,7 @@
 """博客 MCP:/api/mcp/blog 的 JSON-RPC 协议、工具面与鉴权。
 
 覆盖点:双栈版本分流、account-service 认证(API Key/OAuth)、scope 校验、
-写白名单 fail closed、14 个工具目录、工具参数透传与业务错误的 isError 语义、
+管理员角色鉴权 fail closed、14 个工具目录、工具参数透传与业务错误的 isError 语义、
 资源读取、GET/DELETE 语义、8MB 请求体上限与单帧 SSE。
 """
 
@@ -39,9 +39,9 @@ POST = {
 
 SCOPES = ["mcp:tools:read", "mcp:tools:call", "artifacts:read"]
 API_KEYS = {
-    "bm_live_writer": ("writer-account", SCOPES),
-    "bm_live_reader": ("reader-account", SCOPES),
-    "bm_live_noscope": ("reader-account", []),
+    "bm_live_writer": ("writer-account", SCOPES, "admin"),
+    "bm_live_reader": ("reader-account", SCOPES, "user"),
+    "bm_live_noscope": ("reader-account", [], "user"),
 }
 
 
@@ -52,10 +52,15 @@ def mcp_handler(request: httpx.Request) -> httpx.Response:
         entry = API_KEYS.get(body.get("key"))
         if entry is None:
             return httpx.Response(401, json={"code": "account.key_invalid"})
-        account_id, scopes = entry
+        account_id, scopes, role = entry
         return httpx.Response(
             200,
-            json={"account_id": account_id, "api_key_id": "key-1", "scopes": scopes},
+            json={
+                "account_id": account_id,
+                "api_key_id": "key-1",
+                "scopes": scopes,
+                "role": role,
+            },
         )
     if path == "/v1/oauth/introspect":
         body = json.loads(request.content)
@@ -68,6 +73,7 @@ def mcp_handler(request: httpx.Request) -> httpx.Response:
                 "account_id": "writer-account",
                 "client_id": "oauth-client",
                 "scope": " ".join(SCOPES),
+                "role": "admin",
             },
         )
     if path == "/v1/blog/posts":
@@ -107,7 +113,6 @@ def client() -> TestClient:
         settings(
             blog_base_url="http://blog",
             blog_internal_secret="blog-secret",
-            blog_mcp_writer_account_ids="writer-account",
         ),
         transport=httpx.MockTransport(mcp_handler),
     )
@@ -281,7 +286,7 @@ def test_writer_creates_post_with_internal_secret(client: TestClient) -> None:
     assert payload["api_key_id"] == "key-1"
 
 
-def test_non_writer_is_forbidden(client: TestClient) -> None:
+def test_non_admin_is_forbidden(client: TestClient) -> None:
     response = rpc(
         client,
         "tools/call",
@@ -299,7 +304,21 @@ def test_non_writer_is_forbidden(client: TestClient) -> None:
     )
     assert response.status_code == 200
     assert response.json()["error"]["code"] == -32000
-    assert "没有博客写权限" in response.json()["error"]["message"]
+    assert "仅管理员" in response.json()["error"]["message"]
+
+
+def test_non_admin_cannot_read_revisions(client: TestClient) -> None:
+    response = rpc(
+        client,
+        "tools/call",
+        {
+            "name": "mcp__blog__list_revisions",
+            "arguments": {"slug": "hello"},
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["error"]["code"] == -32000
+    assert "仅管理员" in response.json()["error"]["message"]
 
 
 def test_write_tools_validate_arguments_and_confirm_slug(client: TestClient) -> None:

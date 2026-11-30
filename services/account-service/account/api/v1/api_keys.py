@@ -70,4 +70,4 @@ async def verify_api_key(
         or not secrets.compare_digest(x_internal_secret, expected)
     ):
         raise UnauthorizedError("api_key.internal_forbidden", "内部校验未开放")
-    return await api_keys_service.verify_key(session, body.key)
+    return await api_keys_service.verify_key(session, body.key, settings=settings)

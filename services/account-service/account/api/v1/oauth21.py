@@ -124,7 +124,9 @@ async def introspect(
     ):
         raise UnauthorizedError("oauth.internal_forbidden", "内部 introspect 未开放")
     body: dict[str, Any] = await request.json()
-    return await oauth_service.introspect(session, str(body.get("token") or ""))
+    return await oauth_service.introspect(
+        session, str(body.get("token") or ""), settings=settings
+    )
 
 
 @router.post("/revoke")

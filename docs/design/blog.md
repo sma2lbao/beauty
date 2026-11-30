@@ -64,7 +64,7 @@ Browser
 请求规则：
 
 - 公开读：`GET/HEAD /api/blog/*` 不需要 cookie/CSRF，路径首段白名单 `posts|tags|series|archive|media|preview|feed.xml`，其余（含 `admin`）404，写方法 405。`preview` 的鉴权在签名 token，`media` 是不可变对象。
-- 写：只经 `/api/mcp/blog`（或内网直连 blog-service 管理面）；网关校验账号与写白名单后，带 `X-Internal-Secret` + `X-Account-Id` + `X-Api-Key-Id` 调管理 API。
+- 写：只经 `/api/mcp/blog`（或内网直连 blog-service 管理面）；网关校验账号与有效角色（仅 `admin` 可写）后，带 `X-Internal-Secret` + `X-Account-Id` + `X-Api-Key-Id` 调管理 API。
 - 服务间禁止跨库；blog-service 不校验用户 JWT（`BLOG__AUTH_ENABLED=false`），管理面只认内部密钥，留空即 401（fail closed）。
 
 ## 4. `services/blog-service`
@@ -158,7 +158,7 @@ outbox_events / processed_events  # events 库，事务性 outbox
 
 ### 4.4 管理写 API（`/v1/blog/admin/*`）
 
-双门槛：`X-Internal-Secret` 必须等于 `BLOG__INTERNAL_SECRET`；`X-Account-Id` 必须存在（由网关完成认证与写白名单）。`X-Api-Key-Id` 可选，写入修订记录。
+双门槛：`X-Internal-Secret` 必须等于 `BLOG__INTERNAL_SECRET`；`X-Account-Id` 必须存在（由网关完成认证与管理员角色鉴权）。`X-Api-Key-Id` 可选，写入修订记录。
 
 | 方法/路径                         | 说明                                               |
 | --------------------------------- | -------------------------------------------------- |
@@ -278,7 +278,7 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 
 - 协议与现有公开 MCP 一致（见 [mcp-dual-stack.md](./mcp-dual-stack.md)）：`2026-07-28` 无状态栈 + `2025-03-26` legacy；方法 `initialize/ping/server/discover/tools/list/tools/call/resources/list/resources/read`，其余 `-32601`；`GET` 405、`DELETE` 204；请求体上限 **8MB**（容纳图片 Base64）；支持单帧 SSE。
 - 认证：`Authorization: Bearer`，API Key（`bm_live_` 前缀）走 account-service `POST /v1/api-keys/verify`，或 OAuth 2.1 introspect；scope 继续用 `mcp:tools:read`/`mcp:tools:call`。
-- 写授权：再校验 `API_GATEWAY__BLOG_MCP_WRITER_ACCOUNT_IDS`（逗号分隔）；**空表示禁止写（fail closed）**，读工具始终可用。
+- 写/管理授权：account-service 在 verify/introspect 响应返回有效角色 `role`（`users.role=admin` 或邮箱命中 `ADMIN_EMAILS`；停用/缺行按 `user`）；仅 `admin` 可调用写工具与 `list_revisions`，普通账号只读。网关不维护账号名单，角色缺失一律按 `user`（fail closed）。
 - 服务端识别名 `Blog`，工具在平台内命名为 `mcp__blog__<tool>`：
 
 | 工具                  | 类型 | 说明                                                    |
@@ -293,7 +293,7 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 | `archive_post`        | 写   | 归档                                                    |
 | `delete_post`         | 破坏 | 软删；必须传 `confirm_slug` 且与 slug 完全一致          |
 | `restore_post`        | 写   | 恢复软删                                                |
-| `list_revisions`      | 读   | 修订列表                                                |
+| `list_revisions`      | 管理 | 修订列表（含草稿快照，仅 admin）                        |
 | `rollback_post`       | 写   | 按历史版本回滚（生成新版本）                            |
 | `create_preview_link` | 写   | 签发草稿预览链接（返回 url/token/expires_at）           |
 | `upload_image`        | 写   | Base64 上传 png/jpeg/gif/webp，返回 url 与正文 Markdown |
@@ -310,7 +310,7 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 ## 7. 测试与门禁
 
 - `services/blog-service`：`cd services/blog-service && uv run pytest tests/ -q`，aiosqlite + MockTransport，零网络；覆盖率门槛 85。重点覆盖：公共查询过滤、状态迁移、版本冲突 409、修订/回滚、feed、revalidate 消费者、导入幂等；预览（签名/过期/绑定 slug/禁用 fail closed/软删 404）与图片（1x1 PNG 往返、ETag/304、魔数、大小 413、无 store 503、返回 Markdown/alt 转义）。当前 71 passed，覆盖率 91.85%。
-- `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、写白名单 fail closed。
+- `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、管理员角色 fail closed。
 - `apps/blog`：`npx nx test @beauty/blog -- --run`（posts 聚合测试改为对 API 客户端打桩）、`npx nx typecheck @beauty/blog`、`npx nx build @beauty/blog`。
 - 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/22 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
 - 迁移检查：改表必须配 alembic 迁移；服务目录内 `uv run alembic check`。
@@ -381,7 +381,7 @@ labs/
 - **发布失败**：MCP 返回 409 表示版本冲突——重新 `get_post` 取当前版本再改；5xx 看 api-gateway 与 blog-service 日志的 `request_id`。
 - **页面不更新**：确认 blog-service 的 `REVALIDATE_URL` 指向 `https://blog.beautymoon.cn/api/revalidate`、两侧 secret 相同；否则等自然过期（≤60s）。
 - **文章写坏**：`GET /posts/{slug}/revisions` 找版本 → `rollback_post`，或 `delete_post` 下线；修订历史不删。
-- **MCP 403/401**：确认 API Key 有 `mcp:tools:call`、账号在 `BLOG_MCP_WRITER_ACCOUNT_IDS`、网关与 blog-service 的 internal secret 一致。
+- **MCP 403/401**：确认 API Key 有 `mcp:tools:call`、账号有效角色为 admin（管理面改 `users.role` 或 `ADMIN_EMAILS`）、网关与 blog-service 的 internal secret 一致。
 - **预览链接打不开**：先看 `BLOG__PREVIEW_SECRET` 是否为空（空则 503）、链接是否超过 `PREVIEW_TTL_SECONDS`（403 `expired:true`）、token 是否属于该 slug（403）；重新签发即可。预览链接等同临时凭证，不要贴到公开渠道。
 - **图片 404/503**：404 多为 key 已被软删或写入了非 `media/` 前缀；503 是存储后端运行期不可用（COS 网络/权限）。默认 COS 缺配置会在启动期直接失败，而不是 503；本地用 `filesystem` 回退时容器重建丢卷也会 404。上传成功但库回滚会留孤儿对象，可按 key 清理。
 - **上传 413**：`MEDIA_MAX_BYTES` 是解码后字节数，MCP 侧 8MB 是 Base64 编码后长度；两边要留出 ≈33% 余量。
@@ -395,14 +395,14 @@ labs/
 | P1  | blog-service：骨架/模型/迁移/公共读 API/管理写 API/outbox/feed/导入 CLI    | ✅   |
 | P2  | api-gateway 公开只读代理 + 独立限流                                        | ✅   |
 | P3  | apps/blog 改 SSR/ISR：API 客户端、页面 async、feed/revalidate 路由         | ✅   |
-| P4  | api-gateway 博客 MCP：12 工具、双栈协议、写白名单                          | ✅   |
+| P4  | api-gateway 博客 MCP：12 工具、双栈协议、管理员角色鉴权                    | ✅   |
 | P5  | 仓库登记（compose/CI/脚本/文档）、41 篇导入、端到端验收                    | ✅   |
 | P6  | 草稿预览（HMAC 链接）与图片上传（对象存储 + `blog_media` + 2 个 MCP 工具） | ✅   |
 
 验收标准：
 
 - `curl https://api.beautymoon.cn/api/blog/posts` 返回已发布文章；`/api/blog/admin/*` 404；`POST /api/blog/posts` 405。
-- MCP `tools/list` 返回 14 个 `mcp__blog__*`；读工具匿名 key 可用，写工具在非白名单账号下 403。
+- MCP `tools/list` 返回 14 个 `mcp__blog__*`；读工具匿名 key 可用，写/管理工具在非 admin 账号下 403。
 - 发布一篇新文章后 60 秒内详情/列表可见，且无需部署。
 - `nx build @beauty/blog` 通过；博客站首屏来自 SSR（HTML 含文章正文）。
 - 导入后文章数、标签数、系列数与 `content/*.mdx` 一致。

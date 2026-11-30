@@ -9,7 +9,14 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from account.main import create_app
-from tests.conftest import _IDP, ACCOUNT, ACCOUNT_ID, _settings
+from tests.conftest import (
+    _IDP,
+    ACCOUNT,
+    ACCOUNT_ID,
+    _register_account,
+    _settings,
+    self_verified_client,
+)
 
 
 def _client(tmp_path: Path) -> TestClient:
@@ -43,7 +50,12 @@ def _register(client: TestClient) -> dict:
     return response.json()
 
 
-def _authorize(client: TestClient, registered: dict, challenge: str):
+def _authorize(
+    client: TestClient,
+    registered: dict,
+    challenge: str,
+    headers: dict[str, str] | None = None,
+):
     return client.post(
         "/v1/oauth/authorize/approve",
         json={
@@ -54,8 +66,48 @@ def _authorize(client: TestClient, registered: dict, challenge: str):
             "code_challenge": challenge,
             "code_challenge_method": "S256",
         },
-        headers=ACCOUNT,
+        headers=headers or ACCOUNT,
     )
+
+
+def test_introspect_reports_effective_admin_role(tmp_path: Path) -> None:
+    """OAuth introspect 返回有效角色:ADMIN_EMAILS 或 users.role=admin → admin。"""
+    with self_verified_client(
+        tmp_path,
+        internal_secret="internal-secret",
+        admin_emails=["admin@example.com"],
+    ) as client:
+        account = _register_account(client, email="admin@example.com")
+        registered = _register(client)
+        verifier, challenge = _pkce()
+        authorized = _authorize(
+            client,
+            registered,
+            challenge,
+            headers={"Authorization": f"Bearer {account['access_token']}"},
+        )
+        assert authorized.status_code == 200
+        code = authorized.json()["redirect_to"].split("code=", 1)[1].split("&", 1)[0]
+        token = client.post(
+            "/v1/oauth/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "client_id": registered["client_id"],
+                "redirect_uri": registered["redirect_uris"][0],
+                "code_verifier": verifier,
+            },
+        )
+        assert token.status_code == 200
+
+        introspected = client.post(
+            "/v1/oauth/introspect",
+            json={"token": token.json()["access_token"]},
+            headers={"X-Internal-Secret": "internal-secret"},
+        )
+        assert introspected.status_code == 200
+        assert introspected.json()["active"] is True
+        assert introspected.json()["role"] == "admin"
 
 
 def test_metadata_and_registration(tmp_path: Path) -> None:
@@ -121,6 +173,8 @@ def test_pkce_code_exchange_introspect_and_rotation(tmp_path: Path) -> None:
         assert introspected.json()["active"] is True
         assert introspected.json()["scope"] == "mcp:tools:read"
         assert introspected.json()["account_id"] == ACCOUNT_ID
+        # 只有 token、没有 users 行:有效角色按最小权限回落 user
+        assert introspected.json()["role"] == "user"
 
         refreshed = client.post(
             "/v1/oauth/token",

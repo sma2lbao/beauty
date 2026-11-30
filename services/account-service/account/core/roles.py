@@ -7,7 +7,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from account.core.config import Settings
+
+if TYPE_CHECKING:
+    from account.models.account import User
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"
@@ -28,3 +33,19 @@ def is_admin_email(settings: Settings, email: str | None) -> bool:
 def role_for_email(settings: Settings, email: str | None) -> str:
     """新账号的初始角色:命中名单即 admin,否则 user。"""
     return ROLE_ADMIN if is_admin_email(settings, email) else ROLE_USER
+
+
+def effective_role(settings: Settings, user: User | None) -> str:
+    """对外返回账号的有效角色。
+
+    - 账号不存在或已停用:一律 ``user``(内部校验端点不因缺行放大权限);
+    - ``users.role=admin`` 或邮箱命中 ``ADMIN_EMAILS``:``admin``。
+
+    与 ``require_admin`` 的判定保持一致,但用于 API Key / OAuth 这类
+    没有 JWT claim 的内部鉴权路径。
+    """
+    if user is None or user.status != "active":
+        return ROLE_USER
+    if user.role == ROLE_ADMIN or is_admin_email(settings, user.email):
+        return ROLE_ADMIN
+    return ROLE_USER

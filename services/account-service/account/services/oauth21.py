@@ -16,11 +16,13 @@ from common.errors import AppError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from account.core.config import Settings
+from account.core.roles import effective_role
 from account.models.account import OAuthAuthorizationCode, OAuthClient, OAuthToken
 from account.repositories import (
     OAuthClientRepository,
     OAuthCodeRepository,
     OAuthTokenRepository,
+    UserRepository,
 )
 from account.schemas.oauth21 import (
     DEFAULT_OAUTH21_SCOPES,
@@ -245,19 +247,23 @@ async def refresh_tokens(
     )
 
 
-async def introspect(session: AsyncSession, token: str) -> OAuthIntrospectRead:
+async def introspect(
+    session: AsyncSession, token: str, *, settings: Settings
+) -> OAuthIntrospectRead:
     record = await OAuthTokenRepository(session).find_by_access_hash(_hash(token))
     if record is None or record.revoked_at is not None:
         return OAuthIntrospectRead(active=False)
     expires_at = _aware(record.access_expires_at)
     if expires_at <= _now():
         return OAuthIntrospectRead(active=False)
+    user = await UserRepository(session).get(record.account_id)
     return OAuthIntrospectRead(
         active=True,
         account_id=record.account_id,
         client_id=record.client_id,
         scope=" ".join(record.scopes or []),
         exp=int(expires_at.timestamp()),
+        role=effective_role(settings, user),
     )
 
 

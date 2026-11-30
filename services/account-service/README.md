@@ -96,8 +96,10 @@ append-only:服务只追加与分页读取,不提供改/删。
 - `POST /v1/api-keys/{id}/rotate`:轮换(旧 key 立即失效);
 - `DELETE /v1/api-keys/{id}`:删除;
 - `POST /v1/api-keys/verify`:**内部**(`X-Internal-Secret`)校验 key 的
-  sha256,响应 `ApiKeyVerifyRead{account_id,api_key_id,scopes}`——调用方据
-  `account_id` 决定以哪个账号身份继续。
+  sha256,响应 `ApiKeyVerifyRead{account_id,api_key_id,scopes,role}`——调用方据
+  `account_id` 决定以哪个账号身份继续;`role` 是有效角色(`admin`/`user`,
+  由 `users.role` 与 `ADMIN_EMAILS` 判定,账号缺失/停用回落 `user`),
+  供 MCP 等内部调用方做写权限判定。
 
 ## 用量与配额
 

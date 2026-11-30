@@ -43,8 +43,7 @@ class Settings(BaseAppSettings):
     # 网关调 blog-service 管理写 API 的内部密钥(对应 BLOG__INTERNAL_SECRET);
     # 为空时 MCP 写工具一律拒绝,不会泄漏到公开读面
     blog_internal_secret: str = ""
-    # 允许经 MCP 写博客的账号白名单(逗号/空格分隔);为空 = 所有写工具 fail closed
-    blog_mcp_writer_account_ids: str = ""
+    # 写/管理授权按账号有效角色判定(account-service 返回 role),网关不维护名单
     redis_url: str | None = None
     # /readyz 可选上游探测:默认关闭,避免上游抖动把 API 网关级联打成不就绪(R-37)
     ready_probe_upstreams: bool = False

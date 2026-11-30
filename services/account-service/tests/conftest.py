@@ -6,6 +6,12 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import httpx
+from common.auth import JwtVerifier
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
 from fastapi.testclient import TestClient
@@ -27,6 +33,28 @@ def verifier():
 
 
 _settings = settings_factory(Settings)
+
+
+@contextmanager
+def self_verified_client(tmp_path, **overrides) -> Iterator[TestClient]:
+    """本 app 签发 + 本 app JWKS 验签:需要登录态账号的用例用它。
+
+    `_IDP` verifier 只认 TestIdP 直接签的 token,注册流程拿到的
+    access_token 必须由服务自己的 verifier 校验(经 ASGITransport,零网络)。
+    """
+    settings = _settings(tmp_path, **overrides)
+    app = create_app(settings)
+    verifier = JwtVerifier(
+        issuer=settings.auth_issuer,
+        audience=settings.auth_audience,
+        transport=httpx.ASGITransport(app=app),
+    )
+    app.state.token_verifier = verifier
+    with TestClient(app) as test_client:
+        yield test_client
+    asyncio.run(verifier.aclose())
+
+
 client = client_fixture(
     create_app,
     _settings,
