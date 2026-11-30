@@ -1,7 +1,7 @@
 """博客公开只读代理:/api/blog/* 匿名转发到 blog-service。
 
 覆盖点:匿名可读、只转发 GET/HEAD、admin/穿越路径 404、304/ETag/Cache-Control
-透传、以及独立限流桶(博客流量不占登录用户额度)。
+透传、图片/预览链接、以及独立限流桶(博客流量不占登录用户额度)。
 """
 
 from __future__ import annotations
@@ -109,6 +109,20 @@ def test_feed_is_forwarded_as_rss(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("application/rss+xml")
 
 
+@pytest.mark.parametrize("client", [blog_settings()], indirect=True)
+def test_media_and_preview_are_forwarded(client: TestClient) -> None:
+    key = "media/" + "a" * 32 + ".png"
+    image = client.get("/api/blog/media/" + key)
+    assert image.status_code == 200
+    assert image.content == b"\x89PNG\r\n\x1a\n"
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+    preview = client.get("/api/blog/preview/posts/hello?token=1.abc")
+    assert preview.status_code == 200
+    assert preview.json()["query"] == {"token": "1.abc"}
+
+
 def test_resolve_blog_upstream_whitelist_and_encoding() -> None:
     s = settings(**blog_settings())
     assert resolve_blog_upstream(s, "feed.xml").url == "http://blog/v1/blog/feed.xml"
@@ -122,6 +136,14 @@ def test_resolve_blog_upstream_whitelist_and_encoding() -> None:
     )
     assert resolve_blog_upstream(s, "admin/posts") is None
     assert resolve_blog_upstream(s, "posts/admin") is None
+    assert (
+        resolve_blog_upstream(s, "media/media/" + "a" * 32 + ".png").url
+        == "http://blog/v1/blog/media/media/" + "a" * 32 + ".png"
+    )
+    assert (
+        resolve_blog_upstream(s, "preview/posts/hello").url
+        == "http://blog/v1/blog/preview/posts/hello"
+    )
     assert resolve_blog_upstream(s, "posts/../admin") is None
     assert resolve_blog_upstream(s, "posts//hello") is None
     assert resolve_blog_upstream(s, "unknown") is None

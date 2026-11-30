@@ -142,6 +142,7 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 | account-service    | `AUTH_ISSUER`、`SIGNING_KEY_PATH`、`INTERNAL_SECRET`、`OAUTH21_WEB_ORIGIN`                                                                                     |
 | agent-orchestrator | `AUTH_ISSUER`、`INTERNAL_AUTH_SECRET`、`LLM_GATEWAY_URL`、`TOOL/KNOWLEDGE/WORKSPACE_ENABLED=true`、`OUTBOX_ENABLED=true`                                       |
 | workspace-service  | `ARTIFACT_STORE=cos`、`ARTIFACT_COS_BUCKET/REGION/SECRET_ID/SECRET_KEY`、`SANDBOX_PROVIDER`、`SANDBOX_REAPER_ENABLED`                                          |
+| blog-service       | `BLOG__ARTIFACT_STORE=cos`、`BLOG__ARTIFACT_COS_BUCKET/REGION/SECRET_ID/SECRET_KEY`、`BLOG__PUBLIC_MEDIA_BASE_URL`、`BLOG__PREVIEW_SECRET`                     |
 | connector-service  | `CREDENTIAL_SECRET`、`INTERNAL_SECRET`、`OAUTH_REDIRECT_BASE`                                                                                                  |
 | tool-service       | `WORKSPACE_SERVICE_URL`、`CONNECTOR_BASE_URL`、`CONNECTOR_INTERNAL_SECRET`、`AUTH_ISSUER`                                                                      |
 | knowledge-service  | `EMBEDDING_PROVIDER=gateway`、`EMBEDDING_MODEL`、`RERANK_PROVIDER`、`RERANK_MODEL`、`LLM_GATEWAY_URL`、`INTERNAL_SECRET`                                       |

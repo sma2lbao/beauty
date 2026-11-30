@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from blog.api.health import health_router
 from blog.api.v1.router import api_router
 from blog.core.config import Settings
+from blog.core.storage import build_store
 from blog.services.revalidate import RevalidateConsumer
 
 
@@ -27,6 +28,9 @@ def _build_startup(settings: Settings, event_bus: InMemoryEventBus | None):
     async def startup(app: FastAPI) -> None:
         await install_database(app)
         factory: async_sessionmaker[AsyncSession] = app.state.session_factory
+        # 图片对象存储必须在 outbox 的 early return 之前装配:即使关掉 outbox,
+        # 上传/读取接口也要能工作。配置非法(未知后端/COS 缺字段)在此快速失败。
+        app.state.artifact_store = build_store(settings)
         app.state.outbox_dispatcher = None
         app.state.outbox_stop = None
         app.state.revalidate_consumer = None

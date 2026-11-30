@@ -149,6 +149,20 @@ def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(
                 200, headers={"content-type": "application/rss+xml"}, text="<rss/>"
             )
+        if path == "/v1/blog/media/media/" + "a" * 32 + ".png":
+            return httpx.Response(
+                200,
+                content=b"\x89PNG\r\n\x1a\n",
+                headers={
+                    "content-type": "image/png",
+                    "etag": '"sha"',
+                    "cache-control": "public, max-age=31536000, immutable",
+                },
+            )
+        if path == "/v1/blog/preview/posts/hello":
+            return httpx.Response(
+                200, json={"slug": "hello", "query": dict(request.url.params)}
+            )
         return httpx.Response(404, json={"code": "blog.post_not_found"})
     if path == "/api/v1/notifications/stream":
         return httpx.Response(

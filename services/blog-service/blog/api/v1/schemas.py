@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from blog.models.blog import Post, PostRevision
+from blog.models.blog import Media, Post, PostRevision
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -195,6 +195,31 @@ class AdjacentOut(APIModel):
     older: PostMetaOut | None
 
 
+class PreviewLinkOut(APIModel):
+    slug: str
+    token: str
+    url: str
+    expires_at: datetime
+
+
+class MediaUploadIn(APIModel):
+    filename: str = Field(default="image", max_length=255)
+    content_type: str = Field(min_length=1, max_length=120)
+    content_base64: str = Field(min_length=1)
+    alt: str | None = Field(default=None, max_length=200)
+
+
+class MediaOut(APIModel):
+    key: str
+    url: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    sha256: str
+    alt: str
+    markdown: str
+
+
 class RevisionOut(APIModel):
     id: str
     version: int
@@ -306,6 +331,27 @@ def revision_out(revision: PostRevision) -> RevisionOut:
         api_key_id=revision.api_key_id,
         note=revision.note,
         snapshot=revision.snapshot,
+    )
+
+
+def _escape_markdown_alt(value: str) -> str:
+    """Markdown 图片说明里的 [] 与反斜杠必须转义,换行压成空格。"""
+    text = " ".join(value.split())
+    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+
+
+def media_out(record: Media, url: str, alt: str | None = None) -> MediaOut:
+    label = (alt or record.filename).strip() or record.filename
+    escaped = _escape_markdown_alt(label)
+    return MediaOut(
+        key=record.key,
+        url=url,
+        filename=record.filename,
+        content_type=record.content_type,
+        size_bytes=record.size_bytes,
+        sha256=record.sha256,
+        alt=label,
+        markdown=f"![{escaped}]({url})",
     )
 
 

@@ -1,6 +1,8 @@
 import {
+  BlogApiError,
   blogGet,
   blogGetOptional,
+  blogGetPreview,
   type ApiAdjacent,
   type ApiArchiveYear,
   type ApiFrontmatter,
@@ -116,15 +118,47 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
     return null;
   }
 
-  const raw = await blogGetOptional<ApiPost>(`/posts/${encodeURIComponent(slug)}`, {
-    revalidate: CONTENT_POLICY.revalidate,
-    tags: [`blog-post:${slug}`, 'blog-posts'],
-  });
+  const raw = await blogGetOptional<ApiPost>(
+    `/posts/${encodeURIComponent(slug)}`,
+    {
+      revalidate: CONTENT_POLICY.revalidate,
+      tags: [`blog-post:${slug}`, 'blog-posts'],
+    },
+  );
   if (!raw) {
     return null;
   }
 
   return { ...toPostMeta(raw), content: raw.content };
+}
+
+/**
+ * 草稿/归档预览:token 无效(403)或文章不存在(404)都返回 null,
+ * 页面统一显示"预览链接无效";网络/服务错误仍然抛出。
+ */
+export async function getPostForPreview(
+  slug: string,
+  token: string,
+): Promise<Post | null> {
+  if (!SLUG_PATTERN.test(slug) || !token) {
+    return null;
+  }
+
+  try {
+    const raw = await blogGetPreview<ApiPost>(
+      `/preview/posts/${encodeURIComponent(slug)}`,
+      token,
+    );
+    return { ...toPostMeta(raw), content: raw.content };
+  } catch (error) {
+    if (
+      error instanceof BlogApiError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function getAdjacentPosts(slug: string): Promise<{

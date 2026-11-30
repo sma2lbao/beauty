@@ -20,6 +20,10 @@ _settings = settings_factory(
         "internal_secret": "test-secret",
         "revalidate_url": None,
         "outbox_enabled": False,
+        # 预览与图片默认开启,但都限制在临时目录/固定测试密钥内
+        "preview_secret": "test-preview-secret",
+        "artifact_store": "filesystem",
+        "artifact_root": lambda tmp: str(tmp / "artifacts"),
     },
 )
 

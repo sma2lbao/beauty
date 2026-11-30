@@ -37,6 +37,9 @@ async def _startup(app: FastAPI) -> None:
     app.state.upstream_client = httpx.AsyncClient(
         timeout=httpx.Timeout(30.0, connect=5.0),
         transport=app.state.transport,
+        # 上游都是内网/本机地址,不读取系统或环境变量里的代理设置;
+        # 否则 macOS 的系统代理(httpx 不认 ExceptionsList)会让本地开发全部 502。
+        trust_env=False,
         follow_redirects=False,
         event_hooks={"request": [inject_request_headers]},
     )

@@ -72,6 +72,16 @@ async def require_published(session: AsyncSession, slug: str) -> Post:
     return post
 
 
+async def require_preview(session: AsyncSession, slug: str) -> Post:
+    """预览读取:任意状态(草稿/归档),但不返回已软删的文章。"""
+    post = await PostRepository(session).get_by_slug(slug)
+    if post is None:
+        raise NotFoundError(
+            "blog.post_not_found", f"文章不存在:{slug}", details={"slug": slug}
+        )
+    return post
+
+
 async def get_admin(session: AsyncSession, slug: str) -> Post:
     """管理端读取:含草稿/归档/软删。"""
     post = await PostRepository(session).get_by_slug(slug, include_deleted=True)

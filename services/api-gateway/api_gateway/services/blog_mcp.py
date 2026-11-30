@@ -55,8 +55,9 @@ READ_SCOPE = "mcp:tools:read"
 CALL_SCOPE = "mcp:tools:call"
 RESOURCE_SCOPE = "artifacts:read"
 RESOURCE_PREFIX = "blog://posts/"
-#: 单请求体上限:博客正文最多几十 KB,1MB 足够且挡住误传大文件
-MAX_PAYLOAD_BYTES = 1024 * 1024
+#: 单请求体上限:正文很小,但图片走 Base64(约 +33%)会到数 MB;
+#: 8MB 覆盖 blog-service 默认 5MB 图片上限,同时挡住误传大文件。
+MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
 
 _SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
@@ -407,6 +408,29 @@ async def _rollback_post(
     )
 
 
+async def _create_preview_link(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> Any:
+    slug = _slug_arg(args)
+    return await blog.admin_request(
+        "POST", f"posts/{slug}/preview-link", principal=principal
+    )
+
+
+async def _upload_image(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> Any:
+    payload = {
+        "filename": _str_arg(args, "filename") or "image",
+        "content_type": _str_arg(args, "content_type", required=True),
+        "content_base64": _str_arg(args, "content_base64", required=True),
+    }
+    alt = _str_arg(args, "alt")
+    if alt is not None:
+        payload["alt"] = alt
+    return await blog.admin_request("POST", "media", principal=principal, json=payload)
+
+
 ToolHandler = Callable[[BlogClient, MCPPrincipal, dict[str, Any]], Awaitable[Any]]
 
 HANDLERS: dict[str, ToolHandler] = {
@@ -422,6 +446,8 @@ HANDLERS: dict[str, ToolHandler] = {
     "restore_post": _transition("restore"),
     "list_revisions": _list_revisions,
     "rollback_post": _rollback_post,
+    "create_preview_link": _create_preview_link,
+    "upload_image": _upload_image,
 }
 
 #: 写工具:除 scope 外还要命中账号白名单
@@ -435,6 +461,8 @@ WRITE_TOOLS = frozenset(
         "delete_post",
         "restore_post",
         "rollback_post",
+        "create_preview_link",
+        "upload_image",
     }
 )
 
@@ -497,7 +525,7 @@ def _tool(
 
 
 def tool_catalog() -> list[dict[str, Any]]:
-    """12 个工具的 MCP 目录(全部列出,写权限在调用时判定)。"""
+    """14 个工具的 MCP 目录(全部列出,写权限在调用时判定)。"""
     return [
         _tool(
             "list_posts",
@@ -606,6 +634,34 @@ def tool_catalog() -> list[dict[str, Any]]:
                 "revision_id": {"type": "string"},
             },
             ("slug", "expected_version", "revision_id"),
+        ),
+        _tool(
+            "create_preview_link",
+            "为文章(含草稿/归档)签发限时预览链接,返回可分享的 URL",
+            {"slug": _SLUG_SCHEMA},
+            ("slug",),
+            idempotent=False,
+        ),
+        _tool(
+            "upload_image",
+            "上传 PNG/JPEG/GIF/WebP 图片(Base64),返回 URL 与正文 Markdown",
+            {
+                "filename": {"type": "string", "maxLength": 255},
+                "content_type": {
+                    "type": "string",
+                    "enum": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+                },
+                "content_base64": {
+                    "type": "string",
+                    "description": "图片的 Base64 编码(单张上限 5MB)",
+                },
+                "alt": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "图片说明(无障碍 alt 文本),缺省用文件名",
+                },
+            },
+            ("content_type", "content_base64"),
         ),
     ]
 

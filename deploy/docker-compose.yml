@@ -366,6 +366,23 @@ services:
       # 本地 compose 没有 Next 运行时,默认留空(不触发回调)。
       BLOG__REVALIDATE_URL: ${BLOG_REVALIDATE_URL:-}
       BLOG__REVALIDATE_SECRET: ${BLOG_REVALIDATE_SECRET:-}
+      # 草稿预览 HMAC 密钥;留空则预览关闭(公开预览 503)。生产必须覆盖。
+      BLOG__PREVIEW_SECRET: ${BLOG_PREVIEW_SECRET:-dev-preview-secret}
+      # 图片上传默认落腾讯云 COS;本地无凭据时可用 BLOG_ARTIFACT_STORE=filesystem
+      # 并继续使用下面的持久卷(仅作本地/离线回退)。
+      BLOG__ARTIFACT_STORE: ${BLOG_ARTIFACT_STORE:-cos}
+      BLOG__ARTIFACT_ROOT: /data/blog-artifacts
+      BLOG__ARTIFACT_COS_BUCKET: ${BLOG_ARTIFACT_COS_BUCKET:-}
+      BLOG__ARTIFACT_COS_REGION: ${BLOG_ARTIFACT_COS_REGION:-}
+      BLOG__ARTIFACT_COS_SECRET_ID: ${BLOG_ARTIFACT_COS_SECRET_ID:-}
+      BLOG__ARTIFACT_COS_SECRET_KEY: ${BLOG_ARTIFACT_COS_SECRET_KEY:-}
+      BLOG__ARTIFACT_COS_TOKEN: ${BLOG_ARTIFACT_COS_TOKEN:-}
+      BLOG__ARTIFACT_COS_SCHEME: ${BLOG_ARTIFACT_COS_SCHEME:-https}
+      BLOG__ARTIFACT_COS_ENDPOINT: ${BLOG_ARTIFACT_COS_ENDPOINT:-}
+      # 管理接口返回的图片绝对地址;本地演示可覆盖为 http://localhost:8080/api/blog/media
+      BLOG__PUBLIC_MEDIA_BASE_URL: ${BLOG_PUBLIC_MEDIA_BASE_URL:-https://api.beautymoon.cn/api/blog/media}
+    volumes:
+      - blog-artifacts:/data/blog-artifacts
     depends_on: *db-depends
     restart: unless-stopped
 
@@ -653,6 +670,7 @@ volumes:
   account-keys:
   workspace-artifacts:
   eval-artifacts:
+  blog-artifacts:
   # Langfuse(observability profile)
   langfuse-pgdata:
   langfuse-clickhouse-data:

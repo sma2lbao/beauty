@@ -29,10 +29,10 @@ npx nx run @beauty/blog:typecheck
 
 ### 环境变量
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `BLOG_API_BASE` | `http://127.0.0.1:8007/api/blog` | 网关公开读地址;生产设 `https://api.beautymoon.cn/api/blog` |
-| `BLOG_REVALIDATE_SECRET` | 空(禁用) | `POST /api/revalidate` 的共享密钥,必须与 blog-service `BLOG__REVALIDATE_SECRET` 一致 |
+| 变量                     | 默认值                           | 说明                                                                                 |
+| ------------------------ | -------------------------------- | ------------------------------------------------------------------------------------ |
+| `BLOG_API_BASE`          | `http://127.0.0.1:8007/api/blog` | 网关公开读地址;生产设 `https://api.beautymoon.cn/api/blog`                           |
+| `BLOG_REVALIDATE_SECRET` | 空(禁用)                         | `POST /api/revalidate` 的共享密钥,必须与 blog-service `BLOG__REVALIDATE_SECRET` 一致 |
 
 ## 缓存与失效
 
@@ -45,6 +45,7 @@ npx nx run @beauty/blog:typecheck
 
 - `/`:最新笔记、系列、标签;
 - `/posts/[slug]`:正文(MDX 在服务端编译,语法高亮不进浏览器)、目录、上下篇;
+  - 带 `?preview=<token>` 时进入草稿预览:`no-store` 直取预览接口,顶部显示「预览模式」,隐藏上下篇并置 `noindex`;token 由 blog-service 签发、默认 24h 过期;
 - `/tags`、`/tags/[tag]`、`/series`、`/series/[series]`、`/archive`;
 - `/feed.xml`:转发 blog-service 生成的 RSS;`/sitemap.xml`、`/robots.txt`;
 - `/api/revalidate`:发布回调(需密钥)。
@@ -72,6 +73,35 @@ curl -X POST http://127.0.0.1:8010/v1/blog/admin/posts \
 ```
 
 也可以经 MCP 工具(`create_post` / `update_post` / `publish_post`)操作,见 `docs/design/blog.md`。
+
+## 草稿预览
+
+1. 管理面签发链接(需要内部密钥;MCP 对应工具 `create_preview_link`):
+
+   ```sh
+   curl -X POST http://127.0.0.1:8010/v1/blog/admin/posts/my-note/preview-link \
+     -H 'x-internal-secret: <BLOG__INTERNAL_SECRET>' \
+     -H 'x-account-id: <account>'
+   ```
+
+2. 打开返回的 `url`(形如 `.../posts/my-note?preview=1764547200.9f2c…`)即可看到未发布正文。
+3. `BLOG__PREVIEW_SECRET` 为空时预览整体关闭(503);token 绑定 slug 且过期即 403,重新签发即可。
+
+## 图片
+
+图片经 blog-service 上传到对象存储,响应里的 `markdown`(`![alt](url)`)可直接贴进正文:
+
+```sh
+curl -X POST http://127.0.0.1:8010/v1/blog/admin/media \
+  -H 'content-type: application/json' \
+  -H 'x-internal-secret: <BLOG__INTERNAL_SECRET>' \
+  -H 'x-account-id: <account>' \
+  -d '{"filename":"diagram.png","content_type":"image/png","content_base64":"iVBORw0…","alt":"架构示意图"}'
+```
+
+支持 png/jpeg/gif/webp,默认上限 5MB;公开地址是 `https://api.beautymoon.cn/api/blog/media/<key>`(本地 `http://127.0.0.1:8007/api/blog/media/<key>`),带 immutable 缓存。MCP 工具 `upload_image` 等价,同样返回 `markdown`。
+
+正文图片由 `components/mdx-components.tsx` 的原生 `img` 渲染:限宽 `max-width:100%`、等比缩放;Markdown 的 `"图注"` 会成为 `figcaption`,不弹浏览器原生 tooltip。无需给 `next.config.ts` 配 `remotePatterns`(不走 `next/image`)。
 
 ### 从 MDX 导入(一次性)
 

@@ -8,6 +8,7 @@ import {
   getAllTags,
   getArchive,
   getPostBySlug,
+  getPostForPreview,
   getPostsByTag,
 } from './posts';
 import { extractToc } from './toc';
@@ -59,7 +60,9 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-function stubFetch(handler: (url: URL) => Response | Promise<Response>): Call[] {
+function stubFetch(
+  handler: (url: URL) => Response | Promise<Response>,
+): Call[] {
   const calls: Call[] = [];
   vi.stubGlobal(
     'fetch',
@@ -80,7 +83,11 @@ describe('getAllPosts', () => {
   it('请求 /posts 并按接口返回顺序映射 frontmatter', async () => {
     const calls = stubFetch(() =>
       json([
-        rawPost('newer', { date: '2026-02-01', series: null, seriesOrder: null }),
+        rawPost('newer', {
+          date: '2026-02-01',
+          series: null,
+          seriesOrder: null,
+        }),
         rawPost('older', { date: '2026-01-01', updated: null, demo: null }),
       ]),
     );
@@ -105,7 +112,12 @@ describe('getAllPosts', () => {
     stubFetch(() =>
       json([
         rawPost('demo-post', {
-          demo: { repo: 'beauty', commit: null, live: null, status: 'runnable' },
+          demo: {
+            repo: 'beauty',
+            commit: null,
+            live: null,
+            status: 'runnable',
+          },
         }),
       ]),
     );
@@ -187,11 +199,41 @@ describe('getPostBySlug', () => {
   });
 });
 
+describe('getPostForPreview', () => {
+  it('走预览接口并映射正文', async () => {
+    const calls = stubFetch(() =>
+      json({
+        ...rawPost('draft-post', { draft: true }),
+        content: '## 草稿小节',
+      }),
+    );
+
+    const post = await getPostForPreview('draft-post', '123.abc');
+
+    expect(post?.content).toBe('## 草稿小节');
+    expect(post?.frontmatter.draft).toBe(true);
+    expect(calls[0]?.url.pathname).toBe('/api/blog/preview/posts/draft-post');
+    expect(calls[0]?.url.searchParams.get('token')).toBe('123.abc');
+    expect(calls[0]?.init?.cache).toBe('no-store');
+  });
+
+  it('403/404 与非法 slug 返回 null', async () => {
+    stubFetch(() => json({ code: 'blog.preview_token_invalid' }, 403));
+    await expect(getPostForPreview('draft', 'bad')).resolves.toBeNull();
+
+    stubFetch(() => json({ code: 'blog.post_not_found' }, 404));
+    await expect(getPostForPreview('missing', 'token')).resolves.toBeNull();
+
+    const calls = stubFetch(() => json(rawPost('x')));
+    await expect(getPostForPreview('../package', 'token')).resolves.toBeNull();
+    await expect(getPostForPreview('hello', '')).resolves.toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe('getAdjacentPosts', () => {
   it('透传 newer/older', async () => {
-    stubFetch(() =>
-      json({ newer: rawPost('newer'), older: rawPost('older') }),
-    );
+    stubFetch(() => json({ newer: rawPost('newer'), older: rawPost('older') }));
 
     const adjacent = await getAdjacentPosts('current');
 

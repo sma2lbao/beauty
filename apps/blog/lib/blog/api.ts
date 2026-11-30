@@ -82,7 +82,11 @@ export class BlogApiError extends Error {
   }
 }
 
-function request(path: string, policy: FetchPolicy, accept: string): Promise<Response> {
+function request(
+  path: string,
+  policy: FetchPolicy,
+  accept: string,
+): Promise<Response> {
   return fetch(`${BLOG_API_BASE}${path}`, {
     cache: 'force-cache',
     headers: { accept },
@@ -90,7 +94,10 @@ function request(path: string, policy: FetchPolicy, accept: string): Promise<Res
   });
 }
 
-export async function blogGet<T>(path: string, policy: FetchPolicy): Promise<T> {
+export async function blogGet<T>(
+  path: string,
+  policy: FetchPolicy,
+): Promise<T> {
   const response = await request(path, policy, 'application/json');
   if (!response.ok) {
     throw new BlogApiError(path, response.status);
@@ -107,6 +114,25 @@ export async function blogGetOptional<T>(
   if (response.status === 404) {
     return null;
   }
+  if (!response.ok) {
+    throw new BlogApiError(path, response.status);
+  }
+  return (await response.json()) as T;
+}
+
+/**
+ * 草稿预览:token 由管理端签发,直接透传到 blog-service 校验。
+ * 预览必须绕过 ISR/Data Cache,否则未发布内容可能被缓存后泄漏。
+ */
+export async function blogGetPreview<T>(
+  path: string,
+  token: string,
+): Promise<T> {
+  const separator = path.includes('?') ? '&' : '?';
+  const response = await fetch(
+    `${BLOG_API_BASE}${path}${separator}token=${encodeURIComponent(token)}`,
+    { cache: 'no-store', headers: { accept: 'application/json' } },
+  );
   if (!response.ok) {
     throw new BlogApiError(path, response.status);
   }

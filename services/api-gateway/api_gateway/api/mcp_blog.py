@@ -129,7 +129,12 @@ async def blog_mcp_endpoint(
     raw = await request.body()
     if len(raw) > MAX_PAYLOAD_BYTES:
         return JSONResponse(
-            {"error": "payload_too_large", "error_description": "请求体超过 1MB"},
+            {
+                "error": "payload_too_large",
+                "error_description": (
+                    f"请求体超过 {MAX_PAYLOAD_BYTES // (1024 * 1024)}MB"
+                ),
+            },
             status_code=413,
             headers=headers,
         )

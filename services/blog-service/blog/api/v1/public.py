@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Header, Query, Response
 
-from blog.api.deps import DBSession, SettingsDep
+from blog.api.deps import DBSession, SettingsDep, StoreDep
 from blog.api.v1.schemas import (
     AdjacentOut,
     ArchiveYearOut,
@@ -24,12 +24,45 @@ from blog.api.v1.schemas import (
     series_summary_out,
     tag_count_out,
 )
-from blog.services import feed, posts
+from blog.services import feed, media, posts, preview
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
+
+
+@router.get("/preview/posts/{slug}", response_model=PostOut)
+async def get_preview_post(
+    slug: str,
+    token: Annotated[str, Query(min_length=1)],
+    session: DBSession,
+    settings: SettingsDep,
+) -> PostOut:
+    """草稿预览:凭管理面签发的 HMAC token 读取任意未删除状态的文章。"""
+    preview.verify_preview_token(settings, slug, token)
+    post = await posts.require_preview(session, slug)
+    return post_out(post)
+
+
+@router.get("/media/{key:path}", response_class=Response)
+async def get_media(
+    key: str,
+    session: DBSession,
+    store: StoreDep,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    """公开读取图片:长缓存 + ETag,支持 If-None-Match → 304。"""
+    record, data = await media.get_image(session, store, key)
+    etag = f'"{record.sha256}"'
+    headers = {
+        "ETag": etag,
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if if_none_match == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=data, media_type=record.content_type, headers=headers)
 
 
 @router.get("/posts", response_model=list[PostMetaOut])

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -19,20 +20,26 @@ from blog.api.deps import (
     ApiKeyId,
     DBSession,
     InternalAuth,
+    SettingsDep,
+    StoreDep,
 )
 from blog.api.v1.schemas import (
     AdminPostMetaOut,
     AdminPostOut,
+    MediaOut,
+    MediaUploadIn,
     PostCreate,
     PostUpdate,
+    PreviewLinkOut,
     RevisionOut,
     RollbackRequest,
     VersionAction,
     admin_post_meta_out,
     admin_post_out,
+    media_out,
     revision_out,
 )
-from blog.services import editorial, posts
+from blog.services import editorial, media, posts, preview
 
 router = APIRouter(prefix="/blog/admin", tags=["blog-admin"])
 
@@ -62,6 +69,44 @@ async def list_posts(
 async def get_post(slug: str, session: DBSession, _: InternalAuth) -> AdminPostOut:
     post = await posts.get_admin(session, slug)
     return admin_post_out(post)
+
+
+@router.post("/posts/{slug}/preview-link", response_model=PreviewLinkOut)
+async def create_preview_link(
+    slug: str, session: DBSession, settings: SettingsDep, _: InternalAuth
+) -> PreviewLinkOut:
+    """签发草稿预览链接(HMAC token,默认 24h);文章软删后签不出。"""
+    await posts.require_preview(session, slug)
+    token, expires_at = preview.issue_preview_token(settings, slug)
+    url = f"{settings.site_url.rstrip('/')}/posts/{slug}?preview={token}"
+    return PreviewLinkOut(
+        slug=slug,
+        token=token,
+        url=url,
+        expires_at=datetime.fromtimestamp(expires_at, tz=UTC),
+    )
+
+
+@router.post("/media", response_model=MediaOut, status_code=status.HTTP_201_CREATED)
+async def upload_media(
+    data: MediaUploadIn,
+    session: DBSession,
+    settings: SettingsDep,
+    store: StoreDep,
+    _: InternalAuth,
+    account_id: AccountId,
+) -> MediaOut:
+    """上传图片(Base64 JSON);元数据入库、二进制落对象存储。"""
+    record = await media.upload_image(
+        session,
+        store,
+        settings,
+        account_id=account_id,
+        filename=data.filename,
+        content_type=data.content_type,
+        content_base64=data.content_base64,
+    )
+    return media_out(record, media.public_url(settings, record.key), alt=data.alt)
 
 
 @router.post("/posts", response_model=AdminPostOut, status_code=status.HTTP_201_CREATED)

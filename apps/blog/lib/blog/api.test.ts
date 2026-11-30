@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { BlogApiError, blogGet, blogGetFeed, blogGetOptional } from './api';
+import {
+  BlogApiError,
+  blogGet,
+  blogGetFeed,
+  blogGetOptional,
+  blogGetPreview,
+} from './api';
 
 const POLICY = { revalidate: 60, tags: ['blog-posts'] };
 
@@ -18,10 +24,11 @@ function stubFetch(handler: (url: URL, init?: RequestInit) => Response) {
 
 describe('blogGet', () => {
   it('解析 JSON 并带上缓存策略', async () => {
-    const mock = stubFetch(() =>
-      new Response(JSON.stringify({ ok: true }), {
-        headers: { 'content-type': 'application/json' },
-      }),
+    const mock = stubFetch(
+      () =>
+        new Response(JSON.stringify({ ok: true }), {
+          headers: { 'content-type': 'application/json' },
+        }),
     );
 
     await expect(blogGet('/tags', POLICY)).resolves.toEqual({ ok: true });
@@ -64,11 +71,44 @@ describe('blogGetOptional', () => {
   });
 });
 
+describe('blogGetPreview', () => {
+  it('把 token 拼进查询串且不缓存', async () => {
+    const mock = stubFetch(
+      () =>
+        new Response(JSON.stringify({ slug: 'draft' }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+
+    await expect(
+      blogGetPreview('/preview/posts/draft', '123.abc+déf'),
+    ).resolves.toEqual({ slug: 'draft' });
+
+    const [url, init] = mock.mock.calls[0] ?? [];
+    expect(String(url)).toBe(
+      `http://127.0.0.1:8007/api/blog/preview/posts/draft?token=${encodeURIComponent(
+        '123.abc+déf',
+      )}`,
+    );
+    expect(init?.cache).toBe('no-store');
+    expect(init?.next).toBeUndefined();
+  });
+
+  it('签名错误时抛 BlogApiError', async () => {
+    stubFetch(
+      () =>
+        new Response('{"code":"blog.preview_token_invalid"}', { status: 403 }),
+    );
+
+    await expect(
+      blogGetPreview('/preview/posts/draft', 'bad'),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
 describe('blogGetFeed', () => {
   it('按 RSS 拉取原文并缓存 1 小时', async () => {
-    const mock = stubFetch(
-      () => new Response('<rss/>', { status: 200 }),
-    );
+    const mock = stubFetch(() => new Response('<rss/>', { status: 200 }));
 
     await expect(blogGetFeed()).resolves.toBe('<rss/>');
 

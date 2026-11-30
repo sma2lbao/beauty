@@ -5,25 +5,68 @@ import { notFound } from 'next/navigation';
 import { PostToc } from '@/components/post-toc';
 import { renderMdx } from '@/lib/blog/mdx';
 import { formatDateLong } from '@/lib/blog/format';
-import { getAdjacentPosts, getPostBySlug } from '@/lib/blog/posts';
+import {
+  getAdjacentPosts,
+  getPostBySlug,
+  getPostForPreview,
+} from '@/lib/blog/posts';
 import { extractToc } from '@/lib/blog/toc';
 import { blogConfig } from '@/blog.config';
 
 /** 内容来自 blog-service,按请求渲染,fetch 层负责缓存与失效。 */
 export const dynamic = 'force-dynamic';
 
+interface PostPageProps {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ preview?: string | string[] }>;
+}
+
+function previewTokenFrom(value: string | string[] | undefined): string | null {
+  const token = Array.isArray(value) ? value[0] : value;
+  return token?.trim() || null;
+}
+
+function PreviewNotice() {
+  return (
+    <article className="mx-auto w-full max-w-3xl px-5 py-24 sm:px-8">
+      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ha-accent-soft">
+        Preview
+      </p>
+      <h1 className="mt-3 font-serif text-[28px] leading-tight text-ha-text">
+        预览链接无效或已过期
+      </h1>
+      <p className="mt-4 text-[14px] leading-7 text-ha-muted">
+        请在管理端重新生成预览链接;草稿不会出现在公开列表、RSS 或站点地图中。
+      </p>
+      <Link
+        href="/"
+        className="mt-8 inline-block font-mono text-[11px] text-ha-accent-soft underline underline-offset-4"
+      >
+        ← 返回博客首页
+      </Link>
+    </article>
+  );
+}
+
 export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
-  const { slug } = await params;
-  const post = await getPostBySlug(slug);
+  searchParams,
+}: PostPageProps): Promise<Metadata> {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const previewToken = previewTokenFrom(query.preview);
+  const post = previewToken
+    ? await getPostForPreview(slug, previewToken)
+    : await getPostBySlug(slug);
   if (!post) {
-    return {};
+    return previewToken
+      ? {
+          title: '预览链接无效或已过期',
+          robots: { index: false, follow: false },
+        }
+      : {};
   }
 
-  return {
+  const metadata: Metadata = {
     title: post.frontmatter.title,
     description: post.frontmatter.description,
     alternates: { canonical: `/posts/${slug}` },
@@ -37,28 +80,53 @@ export async function generateMetadata({
       tags: post.frontmatter.tags,
     },
   };
+  if (!previewToken) {
+    return metadata;
+  }
+  // 预览页不参与搜索索引,也不声明公开 canonical。
+  return {
+    ...metadata,
+    alternates: undefined,
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function PostPage({
   params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-  const post = await getPostBySlug(slug);
+  searchParams,
+}: PostPageProps) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const previewToken = previewTokenFrom(query.preview);
+  const preview = previewToken !== null;
+  const post = previewToken
+    ? await getPostForPreview(slug, previewToken)
+    : await getPostBySlug(slug);
 
   if (!post) {
+    if (preview) {
+      return <PreviewNotice />;
+    }
     notFound();
   }
 
   const toc = extractToc(post.content);
-  const adjacent = await getAdjacentPosts(slug);
+  const adjacent = preview
+    ? { newer: null, older: null }
+    : await getAdjacentPosts(slug);
   const content = await renderMdx(post.content);
   const { frontmatter } = post;
   const canonical = `${blogConfig.siteUrl}/posts/${slug}`;
 
   return (
     <article className="mx-auto w-full max-w-5xl px-5 sm:px-8">
+      {preview ? (
+        <div className="mt-6 rounded-lg border border-ha-accent/40 bg-ha-panel/60 px-4 py-3 font-mono text-[10.5px] leading-5 text-ha-muted">
+          <span className="text-ha-accent-soft">预览模式</span>
+          {' · '}
+          这篇文章尚未发布(或已下线),链接仅供审阅,请勿公开分享。
+        </div>
+      ) : null}
+
       <header className="border-b border-ha-border py-12 sm:py-16">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.18em] text-ha-accent-soft">
           {frontmatter.series ? (

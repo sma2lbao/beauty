@@ -114,6 +114,25 @@ class Post(UUIDMixin, AccountMixin, TimestampMixin, Base):
     __mapper_args__ = {"version_id_col": version}
 
 
+class Media(UUIDMixin, AccountMixin, TimestampMixin, Base):
+    """上传的图片元数据;二进制本身落对象存储(artifact store)。
+
+    key 是对外唯一标识(形如 media/<uuid32>.png),写入后不可改;
+    删除走软删,但公开读取会立即 404(缓存由浏览器 ETag 控制)。
+    """
+
+    __tablename__ = "blog_media"
+
+    key: Mapped[str] = mapped_column(String(200), unique=True, index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(120))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class PostRevision(UUIDMixin, TimestampMixin, Base):
     """文章修订快照:每次写操作一份,支持回滚与审计。"""
 

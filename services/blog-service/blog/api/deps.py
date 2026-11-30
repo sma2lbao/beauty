@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Annotated
 
+from common.artifacts import ArtifactStore
 from common.security import make_internal_secret_dependency
 from database.session import session_scope
 from fastapi import Depends, Header, Request
@@ -26,6 +27,11 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
 
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings
+
+
+def get_artifact_store(request: Request) -> ArtifactStore | None:
+    """图片对象存储;未装配(理论上不会发生)时由媒体服务返回明确错误。"""
+    return getattr(request.app.state, "artifact_store", None)
 
 
 async def get_account_id(
@@ -60,3 +66,4 @@ DBSession = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 AccountId = Annotated[str, Depends(get_account_id)]
 ApiKeyId = Annotated[str | None, Depends(get_api_key_id)]
+StoreDep = Annotated[ArtifactStore | None, Depends(get_artifact_store)]

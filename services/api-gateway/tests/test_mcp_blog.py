@@ -1,8 +1,8 @@
 """博客 MCP:/api/mcp/blog 的 JSON-RPC 协议、工具面与鉴权。
 
 覆盖点:双栈版本分流、account-service 认证(API Key/OAuth)、scope 校验、
-写白名单 fail closed、12 个工具目录、工具参数透传与业务错误的 isError 语义、
-资源读取、GET/DELETE 语义、1MB 请求体上限与单帧 SSE。
+写白名单 fail closed、14 个工具目录、工具参数透传与业务错误的 isError 语义、
+资源读取、GET/DELETE 语义、8MB 请求体上限与单帧 SSE。
 """
 
 from __future__ import annotations
@@ -172,11 +172,15 @@ def test_initialize_and_discover_follow_protocol_stack(client: TestClient) -> No
     assert discover["serverInfo"]["name"] == "blog"
 
 
-def test_tools_list_requires_scope_and_lists_twelve_tools(client: TestClient) -> None:
+def test_tools_list_requires_scope_and_lists_fourteen_tools(
+    client: TestClient,
+) -> None:
     names = [tool["name"] for tool in result(rpc(client, "tools/list"))["tools"]]
-    assert len(names) == 12
+    assert len(names) == 14
     assert "mcp__blog__create_post" in names
     assert "mcp__blog__rollback_post" in names
+    assert "mcp__blog__create_preview_link" in names
+    assert "mcp__blog__upload_image" in names
 
     denied = rpc(client, "tools/list", key="bm_live_noscope")
     assert denied.status_code == 200
@@ -404,6 +408,64 @@ def test_transitions_revisions_and_rollback(client: TestClient) -> None:
     assert rolled["body"] == {"expected_version": 3, "revision_id": "rev-1"}
 
 
+def test_preview_link_and_image_upload(client: TestClient) -> None:
+    link = json.loads(
+        tool_text(
+            rpc(
+                client,
+                "tools/call",
+                {
+                    "name": "mcp__blog__create_preview_link",
+                    "arguments": {"slug": "hello"},
+                },
+                key="bm_live_writer",
+            )
+        )
+    )
+    assert link["path"] == "/v1/blog/admin/posts/hello/preview-link"
+    assert link["method"] == "POST"
+
+    uploaded = json.loads(
+        tool_text(
+            rpc(
+                client,
+                "tools/call",
+                {
+                    "name": "mcp__blog__upload_image",
+                    "arguments": {
+                        "filename": "cover.png",
+                        "content_type": "image/png",
+                        "content_base64": "aGk=",
+                        "alt": "封面",
+                    },
+                },
+                key="bm_live_writer",
+            )
+        )
+    )
+    assert uploaded["path"] == "/v1/blog/admin/media"
+    assert uploaded["body"] == {
+        "filename": "cover.png",
+        "content_type": "image/png",
+        "content_base64": "aGk=",
+        "alt": "封面",
+    }
+
+    missing = result(
+        rpc(
+            client,
+            "tools/call",
+            {
+                "name": "mcp__blog__upload_image",
+                "arguments": {"content_type": "image/png"},
+            },
+            key="bm_live_writer",
+        )
+    )
+    assert missing["isError"] is True
+    assert "content_base64" in missing["content"][0]["text"]
+
+
 def test_resources_list_and_read(client: TestClient) -> None:
     resources = result(rpc(client, "resources/list"))["resources"]
     assert resources[0]["uri"] == "blog://posts/hello"
@@ -473,7 +535,7 @@ def test_notifications_json_errors_and_size_limit(client: TestClient) -> None:
 
     too_large = client.post(
         "/api/mcp/blog",
-        content=b"x" * (1024 * 1024 + 1),
+        content=b"x" * (8 * 1024 * 1024 + 1),
         headers={"X-API-Key": "bm_live_reader"},
     )
     assert too_large.status_code == 413
