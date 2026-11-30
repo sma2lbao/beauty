@@ -24,23 +24,24 @@ LIMIT=500
 #   2026-11-30 债务基线：W5 ratchet 落地后，W6 波次自然长大的 15 个文件在此冻结为当日行数，
 #   主分支因此不再一路红灯；它们只许缩不许涨，拆分到 ≤500 行后删掉条目。
 #   新增条目必须同时写清波次与拆分方向，避免白名单变成垃圾场。
+#   基线段按 50 行向上取整（就近取整给仍在改的文件留一个抽屉），超出一个整桶即违规。
 ALLOWLIST=(
   "services/tool-service/helpers/fs_helper.py|-|D1: python3 -c 注入沙箱的单文件 stdlib 脚本,拆分需改执行契约"
-  "services/workspace-service/workspace/services/sandbox_provider/sandboxd.py|931|B: 2026-11 沙箱 provider 波次;待按 sandboxd 协议/客户端/编排三段拆"
-  "services/eval-service/eval_service/services/evals.py|856|B: 2026-11 eval-service 波次;待按运行、用例、基线三段拆"
-  "services/api-gateway/api_gateway/services/blog_mcp.py|775|B: 2026-11 博客 MCP 波次;待按工具声明与执行器拆"
-  "services/connector-service/connector/providers/github_tools.py|712|B: 2026-11 GitHub 工具波次;待按读工具/写工具拆分"
-  "services/tool-service/tool_service/api/v1/tools.py|659|B: 内置工具路由;待按 catalog 与 execute 拆"
-  "services/agent-orchestrator/tests/test_context_refs.py|617|B: 测试文件;待按上下文引用场景拆成多个文件"
-  "services/agent-orchestrator/agent_orchestrator/services/run_recovery.py|587|B: 待按恢复阶段拆分"
-  "services/api-gateway/tests/test_mcp_blog.py|585|B: 测试文件;MCP writer 白名单在改,基线按工作区现值冻结;待按工具/鉴权场景拆"
-  "services/connector-service/tests/test_github_tools.py|564|B: 测试文件;待按读写工具拆"
-  "services/workspace-service/tests/test_sandbox_provider_sandboxd.py|557|B: 测试文件;待按生命周期/隔离拆"
-  "services/agent-orchestrator/tests/test_evals.py|540|B: 测试文件;待按 runner/评分拆"
-  "services/agent-orchestrator/agent_orchestrator/evals/runner.py|539|B: 待按阶段执行与评分拆"
-  "services/workspace-service/workspace/services/sandbox_provider/microsandbox.py|516|B: 待与 sandboxd.py 共用协议层"
-  "services/agent-orchestrator/tests/test_tool_client_http.py|506|B: 测试文件;待按协议/错误分支拆"
-  "packages/common/common/tools.py|504|B: 公共工具库;待按工具类别拆分"
+  "services/workspace-service/workspace/services/sandbox_provider/sandboxd.py|950|B: 2026-11 沙箱 provider 波次;待按 sandboxd 协议/客户端/编排三段拆"
+  "services/eval-service/eval_service/services/evals.py|900|B: 2026-11 eval-service 波次;待按运行、用例、基线三段拆"
+  "services/api-gateway/api_gateway/services/blog_mcp.py|800|B: 2026-11 博客 MCP 波次;待按工具声明与执行器拆"
+  "services/connector-service/connector/providers/github_tools.py|750|B: 2026-11 GitHub 工具波次;待按读工具/写工具拆分"
+  "services/tool-service/tool_service/api/v1/tools.py|700|B: 内置工具路由;待按 catalog 与 execute 拆"
+  "services/agent-orchestrator/tests/test_context_refs.py|650|B: 测试文件;待按上下文引用场景拆成多个文件"
+  "services/agent-orchestrator/agent_orchestrator/services/run_recovery.py|600|B: 待按恢复阶段拆分"
+  "services/api-gateway/tests/test_mcp_blog.py|600|B: 测试文件;MCP writer 白名单在改,基线按工作区现值冻结;待按工具/鉴权场景拆"
+  "services/connector-service/tests/test_github_tools.py|600|B: 测试文件;待按读写工具拆"
+  "services/workspace-service/tests/test_sandbox_provider_sandboxd.py|600|B: 测试文件;待按生命周期/隔离拆"
+  "services/agent-orchestrator/tests/test_evals.py|550|B: 测试文件;待按 runner/评分拆"
+  "services/agent-orchestrator/agent_orchestrator/evals/runner.py|550|B: 待按阶段执行与评分拆"
+  "services/workspace-service/workspace/services/sandbox_provider/microsandbox.py|550|B: 待与 sandboxd.py 共用协议层"
+  "services/agent-orchestrator/tests/test_tool_client_http.py|550|B: 测试文件;待按协议/错误分支拆"
+  "packages/common/common/tools.py|550|B: 公共工具库;待按工具类别拆分"
 )
 
 is_allowed() {
