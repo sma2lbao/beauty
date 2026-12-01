@@ -103,7 +103,7 @@ jobs:
       - name: Build and push image
         # 10 服务共用一个镜像（SERVICE 选入口），只推不可变 sha7 tag，不推 latest。
         if: needs.gate.outputs.build == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/docker/python-service.Dockerfile
