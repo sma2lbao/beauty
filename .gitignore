@@ -58,6 +58,7 @@ Thumbs.db
 .nx/migrate-runs
 .npm-cache/
 .uv-cache/
+.gh-cache/
 .uv-python/
 .cache/
 
