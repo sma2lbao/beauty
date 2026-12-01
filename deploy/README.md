@@ -16,3 +16,5 @@
 生产架构取舍（Vercel 静态层 + 腾讯云应用机 + 基础设施机的分工）见
 [docs/design/hybrid-deployment.md](../docs/design/hybrid-deployment.md)。
 镜像发布属部署流程，不在 `nx release` 范围（见 [docs/release.md](../docs/release.md)）。
+生产发布（构建镜像 → 迁移 → 切版本 → 自检 → 失败回滚）由 GitHub Actions 的 `Release` workflow 驱动，
+见 [docs/design/github-cd.md](../docs/design/github-cd.md)。

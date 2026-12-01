@@ -1,0 +1,176 @@
+# 生产发布（CD）。设计方案与取舍见 docs/design/github-cd.md。
+#
+# 触发（唯一入口）：
+#   - main 上 CI 完成且成功（workflow_run）→ 构建 amd64 镜像 → 推 TCR → 审批 → SSH 发布；
+#   - workflow_dispatch + 已存在的 tag → 跳过构建，直接重发/回滚（回滚不必等构建）。
+# 三道门禁：CI success / environment: production 人工审批 / 单发布串行（concurrency）。
+name: Release
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已存在的镜像 tag（回滚/重发用；留空表示按当前 main 构建并发布）'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: write # buildx 的 type=gha 缓存导出需要写权限
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  # 镜像地址的唯一真源：CI 构建并把它随发布一起传给 release.sh，写进服务器 release.env；
+  # compose 的 image 是 ${IMAGE}:${TAG}，服务器不再各自维护 registry/仓库路径。
+  # TCR 个人版仓库名不支持多级路径，路径固定为 <host>/<namespace>/<repo>。
+  IMAGE_NAME: krccr.ccs.tencentyun.com/beauty/python-service
+  TCR_HOST: krccr.ccs.tencentyun.com
+
+jobs:
+  gate:
+    name: 计算版本与门禁
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    outputs:
+      sha: ${{ steps.vars.outputs.sha }}
+      tag: ${{ steps.vars.outputs.tag }}
+      build: ${{ steps.vars.outputs.build }}
+    steps:
+      - name: Resolve sha and tag
+        id: vars
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSH_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG}" ]; then
+            if ! [[ "${INPUT_TAG}" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "invalid tag: ${INPUT_TAG}（只接受 7-40 位十六进制 sha）" >&2
+              exit 1
+            fi
+            echo "tag=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${EVENT_NAME}" = "workflow_run" ]; then
+            SHA="${RUN_SHA}"
+          else
+            SHA="${PUSH_SHA}"
+          fi
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=$(printf %.7s "${SHA}")" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: 构建并发布
+    needs: gate
+    runs-on: ubuntu-latest
+    # 人工审批落在本 job：审批前不构建，避免「批了旧 commit、推了新 commit」。
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # workflow_run 默认检出的不是触发 run 的 sha，必须显式钉住 head_sha。
+          ref: ${{ needs.gate.outputs.build == 'true' && needs.gate.outputs.sha || 'main' }}
+          fetch-depth: 0
+
+      - name: Login TCR
+        if: needs.gate.outputs.build == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.TCR_HOST }}
+          username: ${{ secrets.TCR_USERNAME }}
+          password: ${{ secrets.TCR_PASSWORD }}
+
+      - name: Setup buildx
+        if: needs.gate.outputs.build == 'true'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push image
+        # 10 服务共用一个镜像（SERVICE 选入口），只推不可变 sha7 tag，不推 latest。
+        if: needs.gate.outputs.build == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/python-service.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:${{ needs.gate.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.gate.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.gate.outputs.tag }}
+          cache-from: type=gha,scope=py-image
+          cache-to: type=gha,scope=py-image,mode=max
+
+      - name: Setup SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Release on host
+        # 服务器端 authorized_keys 绑强制命令，命令串经 SSH_ORIGINAL_COMMAND 传给 release.sh：
+        #   release <tag> <compose_sha> <actor> <image>
+        # image 是镜像地址的唯一真源（release.sh 校验后写入服务器 release.env）；
+        # compose_sha 是编排指纹：服务器副本与仓库不一致时 release.sh 以 3 退出且不动线上。
+        env:
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          ACTOR: ${{ github.actor }}
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          set -o pipefail
+          COMPOSE_SHA="$(sha256sum deploy/tencent/docker-compose.cvm.yml | awk '{print $1}')"
+          echo "tag=${TAG} image=${IMAGE_NAME} compose=${COMPOSE_SHA} actor=${ACTOR}"
+          ssh -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
+              -o ConnectTimeout=15 \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "release ${TAG} ${COMPOSE_SHA} ${ACTOR} ${IMAGE_NAME}" 2>&1 | tee release.log
+
+      - name: Summary
+        # 失败时日志仍进 Step Summary，排障不用回 SSH。
+        if: always()
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## Release \`${TAG}\`"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 镜像 | \`${IMAGE_NAME}:${TAG}\` |"
+            echo "| 提交 | \`${SHA:-<none>}\` |"
+            echo "| 结果 | ${STATUS} |"
+            echo ""
+            if [ -f release.log ]; then
+              echo "<details><summary>release.log（尾部 100 行）</summary>"
+              echo ""
+              echo '```'
+              tail -n 100 release.log
+              echo '```'
+              echo ""
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

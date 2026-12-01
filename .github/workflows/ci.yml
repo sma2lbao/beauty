@@ -481,6 +481,39 @@ jobs:
           grep -q '= /readyz' deploy/web/nginx.conf
           test "$(grep -c 'CREATE DATABASE' deploy/postgres/initdb/01-create-databases.sql)" -eq 8
 
+      - name: Deploy env manifest (audit + drift)
+        # 环境变量归属清单：.env.example 的每个键必须可归属（前缀/别名/共享/发布项），
+        # manifest 的 prefix 必须与各服务 core/config.py 的 env_prefix 一致。
+        # 发布侧 release.sh 调的是同一个 env-audit.sh（服务器无 node/Python，纯 bash 3.2+）。
+        run: |
+          bash scripts/check-env-manifest.sh
+          bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest deploy/tencent/.env.example
+
+      - name: Deploy env layers (split + bootstrap + compose validation)
+        # 用 .env.example 在临时目录跑：splitter 拆层 → env-bootstrap dir 渲染 → compose 解析。
+        # 覆盖 splitter/bootstrap 的路径漂移；dir provider 不需要 sops/age，CI 不接触密钥。
+        run: |
+          tmp="$(mktemp -d)"
+          cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$tmp/"
+          cp deploy/tencent/.env.example "$tmp/.env"
+          bash deploy/tencent/scripts/split-deploy-env.sh \
+            --source "$tmp/.env" --out "$tmp" \
+            --manifest "$tmp/env.manifest" \
+            --audit deploy/tencent/scripts/env-audit.sh
+          printf 'IMAGE=example.invalid/ns/repo\nTAG=0000000\n' > "$tmp/release.env"
+          boot="$(mktemp -d)"
+          cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$boot/"
+          bash deploy/tencent/scripts/env-bootstrap.sh \
+            --provider dir --in "$tmp/env" --out "$boot" \
+            --manifest "$boot/env.manifest" \
+            --audit deploy/tencent/scripts/env-audit.sh
+          bash deploy/tencent/scripts/env-bootstrap.sh \
+            --provider dir --in "$tmp/env" --out "$boot" --check \
+            --manifest "$boot/env.manifest" \
+            --audit deploy/tencent/scripts/env-audit.sh
+          docker compose -f "$boot/docker-compose.cvm.yml" \
+            --env-file "$boot/env/platform.env" --env-file "$tmp/release.env" config -q
+
       - uses: docker/setup-buildx-action@v4
 
       - name: Build python-service image (SERVICE=api-gateway)

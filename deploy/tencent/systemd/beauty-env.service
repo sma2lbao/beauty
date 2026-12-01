@@ -1,0 +1,22 @@
+# SOPS 渲染 env/ 的 systemd oneshot。安装：
+#   cp deploy/tencent/systemd/beauty-env.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now beauty-env
+# 节点标识默认 hostname -s；按节点隔离时用 env.enc/hosts/<hostname>.env。
+# 若 age 私钥属主是 root（/etc/beauty/age.key 600），把 User/Group 改成 root 或给 deploy 读权限。
+[Unit]
+Description=Beauty deploy env bootstrap (SOPS -> env/)
+After=network-online.target
+Wants=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=deploy
+Group=deploy
+Environment=SOPS_AGE_KEY_FILE=/etc/beauty/age.key
+WorkingDirectory=/srv/beauty/deploy/tencent
+ExecStart=/srv/beauty/deploy/tencent/scripts/env-bootstrap.sh --provider sops
+
+[Install]
+WantedBy=multi-user.target

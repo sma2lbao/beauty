@@ -3,9 +3,19 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
-COMPOSE=(docker compose -f docker-compose.cvm.yml --env-file .env)
+COMPOSE=(docker compose -f docker-compose.cvm.yml --env-file env/platform.env --env-file release.env)
 
-host="$(grep -E '^API_HOST=' .env 2>/dev/null | cut -d= -f2- || true)"
+if [[ ! -f env/platform.env ]]; then
+  echo "缺少 env/platform.env：先跑 scripts/split-deploy-env.sh 生成分层配置" >&2
+  exit 1
+fi
+
+if [[ ! -f release.env ]] || ! grep -qE '^IMAGE=.+' release.env; then
+  echo "缺少 release.env 的 IMAGE：先按 release.env.example 创建（正常发布由 release.sh 写入）" >&2
+  exit 1
+fi
+
+host="$(grep -E '^API_HOST=' env/platform.env 2>/dev/null | cut -d= -f2- || true)"
 
 echo "== 容器 =="
 "${COMPOSE[@]}" ps

@@ -1,0 +1,19 @@
+# 复制为 deploy/tencent/.sops.yaml，把 age1... 换成各节点公钥（age-keygen 输出；公钥可公开）。
+#
+# 路径规则同时覆盖：
+#   - 明文 env/（env-bootstrap.sh --import 加密时）
+#   - 密文 env.enc/（sops edit / updatekeys / 部署时）
+# 第一匹配先生效；按节点隔离的规则要放在共享规则之前。
+creation_rules:
+  - path_regex: (^|/)(env|env\.enc)/(platform|migrate)\.env$
+    age: age1SHARED_PUBLIC_KEY
+  - path_regex: (^|/)(env|env\.enc)/services/.*\.env$
+    age: age1SHARED_PUBLIC_KEY
+  # 共享默认 host（不做按节点隔离时）
+  - path_regex: (^|/)(env|env\.enc)/hosts/node\.env$
+    age: age1SHARED_PUBLIC_KEY
+  # 按节点隔离（推荐）：文件名 = 节点 hostname，只给该节点公钥
+  - path_regex: (^|/)(env|env\.enc)/hosts/node-1\.env$
+    age: age1NODE1_PUBLIC_KEY
+  - path_regex: (^|/)(env|env\.enc)/hosts/node-2\.env$
+    age: age1NODE2_PUBLIC_KEY

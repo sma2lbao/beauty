@@ -1,13 +1,20 @@
 # 腾讯云轻量应用服务器（首尔）单机生产编排。
 #
-# 用法（在仓库根执行）：
-#   docker compose -f deploy/tencent/docker-compose.cvm.yml --env-file deploy/tencent/.env up -d
-#   docker compose -f deploy/tencent/docker-compose.cvm.yml --env-file deploy/tencent/.env run --rm migrate
+# 用法（在 deploy/tencent 目录执行）：
+#   docker compose -f docker-compose.cvm.yml --env-file env/platform.env --env-file release.env up -d
+#   docker compose -f docker-compose.cvm.yml --env-file env/platform.env --env-file release.env run --rm migrate
+#
+# 配置（P1 分层，见 docs/design/cd-env-management.md）：
+#   env/platform.env        所有服务共享的非密钥项（ENV/API_HOST）
+#   env/services/<svc>.env  仅该服务注入（<PREFIX>__*、第三方密钥）
+#   env/hosts/node.env      本节点覆盖层（最后注入，优先级最高）
+#   release.env             发布标识 IMAGE/TAG（release.sh 原子写）
+# 每个服务显式列 env_file，不再用 x-common 全量注入；env/ 由 scripts/split-deploy-env.sh 生成。
 #
 # 设计要点：
 # - 10 个 Python 服务复用同一个镜像（deploy/docker/python-service.Dockerfile，靠 SERVICE 选入口），
 #   另有 eval-retention 用同一镜像跑常驻保留期清理（无 HTTP 端口）；
-#   生产只 pull 不 build；镜像由本地/CI 以 --platform linux/amd64 构建后推 TCR；
+#   生产只 pull 不 build；镜像由 GitHub Actions 以 --platform linux/amd64 构建后推 TCR；
 # - 只有 api-gateway 绑 127.0.0.1:8007，公网流量经 Caddy 反代；其余服务只走 compose 内网，
 #   服务间地址一律用服务名（http://agent-orchestrator:8002 等），不再用 127.0.0.1；
 # - 数据库/Redis/sandboxd 外置（同 VPC 的另一台基础设施机，内网访问），本机不跑有状态基础设施；
@@ -18,11 +25,10 @@
 #   否则 10 个容器都会跑镜像构建时选定的那个入口。
 name: beauty-prod
 
+# 发布标识只有一份来源：release.env（release.sh 从 CI 传入的 IMAGE/TAG 原子写入）。
 x-common: &common
-  image: ${REGISTRY}/beauty/python-service:${TAG}
+  image: ${IMAGE}:${TAG}
   restart: unless-stopped
-  env_file:
-    - .env
   networks:
     - beauty
   logging:
@@ -35,6 +41,10 @@ services:
   # ── 业务服务（同一镜像、不同 SERVICE 构建入口）────────────────────────────
   account-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/account-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: account-service
     mem_limit: 380m
@@ -44,30 +54,50 @@ services:
 
   agent-orchestrator:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/agent-orchestrator.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: agent-orchestrator
     mem_limit: 650m
 
   llm-gateway:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/llm-gateway.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: llm-gateway
     mem_limit: 500m
 
   connector-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/connector-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: connector-service
     mem_limit: 300m
 
   knowledge-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/knowledge-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: knowledge-service
     mem_limit: 380m
 
   workspace-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/workspace-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: workspace-service
     mem_limit: 450m
@@ -77,25 +107,40 @@ services:
 
   tool-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/tool-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: tool-service
     mem_limit: 380m
 
-
   eval-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/eval-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: eval-service
     mem_limit: 300m
 
   blog-service:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/blog-service.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: blog-service
     mem_limit: 260m
 
   api-gateway:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/api-gateway.env
+      - ./env/hosts/node.env
     environment:
       SERVICE: api-gateway
     mem_limit: 380m
@@ -146,11 +191,14 @@ services:
         max-size: '20m'
         max-file: '3'
 
-
   # 保留期常驻清理:与 eval-service 同镜像,无 HTTP 端口,因此禁用镜像自带的 /healthz 探针。
   # 保留期设为 0 时进程正常退出,用 on-failure 避免反复重启;异常退出仍会自动拉起。
   eval-retention:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/services/eval-service.env
+      - ./env/hosts/node.env
     command: ['python', '-m', 'eval_service.maintenance', 'loop']
     environment:
       SERVICE: eval-service
@@ -162,6 +210,10 @@ services:
   # ── 一次性迁移：8 个库按依赖顺序 alembic upgrade head ─────────────────────
   migrate:
     <<: *common
+    env_file:
+      - ./env/platform.env
+      - ./env/migrate.env
+      - ./env/hosts/node.env
     profiles: ['migrate']
     restart: 'no'
     # 注意用非 login shell：`sh -lc` 会读 /etc/profile 覆盖镜像的 PATH，

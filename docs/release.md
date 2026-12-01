@@ -36,6 +36,9 @@ git push origin main --follow-tags
 - CHANGELOG 分组由 conventional commits 决定（feat → 🚀 Features、fix → 🛠 Bug Fixes…），
   提交规范见 .github/COMMIT_CONVENTION.md。
 
+> 生产部署与版本发布解耦：合并到 `main` 后由 `Release` workflow（CI 绿 → 审批 → 构建镜像 → `release.sh`）发布，
+> 见 [design/github-cd.md](./design/github-cd.md)。版本号（本节）只影响包元数据与 CHANGELOG。
+
 ## 3. 回滚
 
 - **代码回滚**：`git revert <release-commit>`；release commit 只含版本号 + CHANGELOG + 锁文件，revert 即恢复。

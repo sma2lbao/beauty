@@ -411,7 +411,9 @@ for (const file of engineeringDocs) {
     let p = m[1].replace(/[.,;:)\]}"']+$/, '');
     if (!p || /[*<>{}]/.test(p)) continue;
     const base = path.basename(p);
-    if (base.startsWith('.env') || base.endsWith('.override.yml')) continue; // 运行期生成/可选的本地文件
+    if (base.startsWith('.env') || base === '.sops.yaml' || base.endsWith('.override.yml')) continue; // 运行期生成/可选的本地文件
+    // 分层 env 与 SOPS 密文由运维生成（env.enc/ 可选、env/ 被 .gitignore）
+    if (/^deploy\/tencent\/env(\.enc)?(\/|$)/.test(p)) continue;
     // 构建产物目录（在 .gitignore 内，干净检出必然不存在）：out / dist / build / test-output / doc_build
     if (p.split('/').some((seg) => GEN_DIRS.has(seg))) continue;
     if (p.startsWith('services/')) {

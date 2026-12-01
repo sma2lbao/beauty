@@ -32,26 +32,32 @@ echo '/swapfile none swap sw 0 0' >> /etc/fstab
 mkdir -p /srv/beauty
 ```
 
-## 2. 镜像
+## 2. 镜像与发布通道
 
-轻量机器构建太慢，**在本地/CI 构建 amd64 镜像推 TCR，机器只 pull**：
+轻量机器构建太慢，**镜像由 GitHub Actions 构建 amd64 并推 TCR，机器只 pull**（`.github/workflows/release.yml`）：
+`main` 上 CI 绿后构建 `deploy/docker/python-service.Dockerfile`，tag 用提交的 sha7（不可变，不推 latest），
+随后经人工审批 SSH 到应用机执行 `release.sh`。设计见 [docs/design/github-cd.md](../../docs/design/github-cd.md)。
+
+手工兜底（CI 不可用或首次验证）仍可在本机构建推送：
 
 ```bash
-REGISTRY=ccr.ccs.tencentyun.com/beauty
+# 镜像地址与 workflow 的 IMAGE_NAME 保持一致（TCR 个人版：<host>/<namespace>/<repo>）
+IMAGE=krccr.ccs.tencentyun.com/beauty/python-service
 TAG=$(git rev-parse --short HEAD)
 
 docker build --platform linux/amd64 \
   -f deploy/docker/python-service.Dockerfile \
   --build-arg SERVICE=api-gateway \
-  -t "$REGISTRY/beauty/python-service:$TAG" .
-docker push "$REGISTRY/beauty/python-service:$TAG"
+  -t "$IMAGE:$TAG" .
+docker push "$IMAGE:$TAG"
 ```
 
 注意：
 
 - 必须 `--platform linux/amd64`，否则 Apple Silicon 上会产出 arm64，轻量上 `exec format error`；
-- 8 个服务共用一个镜像，只需构建一次；
-- 推完在 `.env` 里同步 `TAG`。
+- 10 个服务共用一个镜像，只需构建一次；
+- 镜像地址的唯一真源是 `.github/workflows/release.yml` 的 `IMAGE_NAME`；compose 用 `release.env` 的 `IMAGE:TAG`，服务器不存 registry。
+- tag 必须与 `release.env` 的 `TAG` 语义一致（sha7），回滚 = 换回旧 tag。
 
 ### 1.1 基础设施机（PostgreSQL / Redis / sandboxd）
 
@@ -75,10 +81,19 @@ docker push "$REGISTRY/beauty/python-service:$TAG"
 # 1) 代码/编排上机（拷仓库或只拷 deploy/tencent + deploy/docker）
 cd /srv/beauty
 cp deploy/tencent/.env.example deploy/tencent/.env
-vi deploy/tencent/.env          # 填 6 个 PG URL（基础设施机）、Redis、sandboxd、域名、密钥、TAG/REGISTRY
+vi deploy/tencent/.env          # 填 8 个 PG URL（基础设施机）、Redis、sandboxd、域名、密钥；镜像地址不写这里
+
+# 1.5) 拆成分层配置（生成 env/platform.env、env/services/*.env、env/hosts/node.env、env/migrate.env）
+#      别名校验、归属审计通过才落盘；旧 env/ 会备份为 env.bak.<ts>；确认后可归档 .env
+bash deploy/tencent/scripts/split-deploy-env.sh
 
 # 2) 密码/密钥（全部 32 字节 hex）
 openssl rand -hex 32             # ACCOUNT__INTERNAL_SECRET / SESSION_SECRET / INTERNAL_SECRET 等
+
+# 2.5) 发布指针：release.sh 每次发布原子写入 IMAGE/TAG；首次手工建，值 = 当前线上版本
+#      compose 的 image 只从这里取，.env 不再存镜像地址
+printf 'IMAGE=krccr.ccs.tencentyun.com/beauty/python-service\nTAG=7818c60\n' \
+  > /srv/beauty/deploy/tencent/release.env && chmod 600 /srv/beauty/deploy/tencent/release.env
 
 # 3) 迁移（一次性）
 bash deploy/tencent/scripts/migrate.sh
@@ -103,14 +118,70 @@ bash deploy/tencent/scripts/verify.sh
 
 ## 5. 发布 / 回滚
 
-```bash
-# 发布：改 .env 的 TAG → 重新 pull + 起
-bash deploy/tencent/scripts/deploy.sh
+**正常发布**（GitHub Actions，唯一常规入口）：
 
-# 回滚：把 TAG 改回上一个 sha，再执行同一脚本
+1. PR 合并到 `main` → CI 全绿 → `Release` workflow 出现在 Actions 页，停在 `production` 环境等审批；
+2. 审批通过：构建镜像 → 推 TCR → SSH 应用机执行 `release.sh`（拉镜像 → 迁移 → 切版本 → 公网自检）；
+3. 结果看 workflow 的 Step Summary 与 `/srv/beauty/releases.log`。
+
+**回滚 / 重发**：Actions → Release → Run workflow，`tag` 填上一个已发布 sha7（如 `7818c60`），
+审批后跳过构建直接发布；任一步失败 `release.sh` 会自动把 `release.env` 换回上一个 tag 并重启。
+
+**人工兜底**（SSH 上机）：
+
+```bash
+cd /srv/beauty/deploy/tencent
+bash scripts/release.sh <tag>     # 唯一发布入口：迁移 + 自检 + 失败回滚
+bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不自检、不回滚
 ```
 
 发布/重启会断开所有 SSE 连接；客户端带 `Last-Event-ID` 自动续流，run 不丢。
+
+### 5.1 接入 GitHub 发布（一次性）
+
+| 类型        | 名称                 | 内容                                    |
+| ----------- | -------------------- | --------------------------------------- |
+| Secret      | `DEPLOY_SSH_KEY`     | `deploy` 用户的私钥（ed25519，CI 专用） |
+| Secret      | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -t ed25519 <host>` 的输出  |
+| Secret      | `TCR_USERNAME`       | 能推 `beauty/...` 的 TCR 账号           |
+| Secret      | `TCR_PASSWORD`       | 该账号的 TCR 独立密码                   |
+| Variable    | `DEPLOY_USER`        | `deploy`                                |
+| Variable    | `DEPLOY_HOST`        | 应用机公网 IP / 域名                    |
+| Environment | `production`         | 可选 required reviewers；审批落在这里   |
+
+服务器侧（`deploy` 用户、`/srv/beauty`、强制命令 `authorized_keys`、`release.env`）的完整命令见
+[docs/design/github-cd.md](../../docs/design/github-cd.md) §7.3。
+
+### 5.2 环境变量（P1 分层已启用）
+
+- 运行时只读 `env/` 分层：`platform.env`（`ENV`/`API_HOST`）、`services/<svc>.env`（仅该服务）、`hosts/node.env`（节点覆盖）、
+  `migrate.env`（迁移专用：只有 8 个库的 URL 与版本表）。compose 每个服务显式 `env_file`，不再全量注入；`.env` 已不是运行时配置。
+- 分层由 `scripts/split-deploy-env.sh` 从平铺 `.env` 生成（别名 `SANDBOXD_URL` → `WORKSPACE__SANDBOX_SANDBOXD_URL`），
+  生成后自动跑 `env-audit`，通过才落盘；旧目录备份为 `env.bak.<ts>`。
+- `release.sh` 发布前用同一个 audit 校验 `env/`（失败 exit 2，不碰线上）；CI 用 `.env.example` 跑 splitter + `compose config`。
+- 配置源演进（SOPS+age 加密入库 + 启动渲染，零成本；SSM 可选）见 [cd-env-management.md](../../docs/design/cd-env-management.md) §4.2。
+- 手工审计：
+
+```bash
+bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
+  deploy/tencent/env/platform.env deploy/tencent/env/migrate.env \
+  deploy/tencent/env/hosts/node.env deploy/tencent/env/services/*.env
+```
+
+### 5.3 配置源：SOPS + age（可选，零成本）
+
+运行时 `env/` 可以由 SOPS 密文渲染，节点不再手写 `.env`：
+
+1. **节点生成密钥（一次性）**：`age-keygen -o /etc/beauty/age.key && chmod 600 /etc/beauty/age.key`；输出的 `age1...` 公钥可公开，私钥不外发。
+2. **开发机填接收方**：`cp deploy/tencent/.sops.yaml.example deploy/tencent/.sops.yaml`，把占位公钥换成节点公钥；按节点隔离时用 `hosts/<hostname>.env`。
+3. **加密现有 `env/`**：`cd deploy/tencent && ./scripts/env-bootstrap.sh --import` → 生成 `env.enc/`；提交 `env.enc/` 与 `.sops.yaml`。
+4. **节点渲染**：安装 `sops`/`age`，`SOPS_AGE_KEY_FILE` 可读；`release.sh` 检测到 `env.enc/` 会自动渲染，或装 [systemd unit](./systemd/beauty-env.service)。
+5. **改配置**：`cd deploy/tencent && sops edit env.enc/services/<svc>.env` → commit → 发布。
+6. **轮换**：新公钥加入 `.sops.yaml` → `sops updatekeys` 所有密文 → 各节点换私钥 → 移除旧公钥。
+
+- 没有 `env.enc/` 时行为不变（P1 splitter 流程）；`BEAUTY_ENV_BOOTSTRAP=0` 可临时跳过渲染。
+- CI 只用 `.env.example` 的 `dir` provider 做 split→render→compose 校验，不接触密钥。
+- 失败语义：解密/审计失败保留上一份 `env/`，发布失败（fail closed）。
 
 ## 6. 数据库与 Redis（基础设施机）
 
@@ -182,17 +253,18 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 
 ## 9. 排障
 
-| 现象                             | 排查                                                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `exec format error`              | 镜像不是 amd64：用 `--platform linux/amd64` 重建                                                         |
-| 502 / `/healthz` 不通            | `docker compose ... logs api-gateway`；看 `depends_on` 服务是否 healthy                                  |
-| 登录后立刻掉线 / 401             | `ACCOUNT__AUTH_ISSUER` 与 `API_GATEWAY__RUNTIME_PUBLIC_URL` 是否都是公网 https；Cookie `Secure` 需 HTTPS |
-| SSE 不吐字 / 攒一批才出          | Caddy `flush_interval -1` 是否生效；中间不要再加压缩/缓存                                                |
-| 迁移报 `alembic_version` 冲突    | 该库被别的服务迁移过；一服务一库，检查 `.env` 的 6 个 URL 没串                                           |
-| 工具执行报 `sandbox.unavailable` | 查 `WORKSPACE__SANDBOX_PROVIDER` 与 `SANDBOXD_URL/TOKEN`；应用机 `curl http://10.8.0.14:8088/healthz`    |
-| 迁移/启动报 DB 连接失败          | 应用机 `nc -vz 10.8.0.14 5432`；确认 infra PG 监听 `0.0.0.0`、`pg_hba.conf` 放行应用机 IP、安全组放行    |
-| 限流/动态注册报 Redis 错误       | `nc -vz 10.8.0.14 6379`；确认 `requirepass` 与 `.env` URL 密码一致；不可用时可留空回退进程内             |
-| 内存被 OOM kill                  | `docker stats` 找峰值；先确认 swap 已开，再把 `mem_limit` 调到 4C8G 机型                                 |
+| 现象                             | 排查                                                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `exec format error`              | 镜像不是 amd64：用 `--platform linux/amd64` 重建                                                                      |
+| 变量改了不生效                   | 前缀拼错会被 pydantic `extra="ignore"` 静默忽略：跑 §5.2 的 `env-audit` 查归属；发布记录看 `releases.log` 的 env 指纹 |
+| 502 / `/healthz` 不通            | `docker compose ... logs api-gateway`；看 `depends_on` 服务是否 healthy                                               |
+| 登录后立刻掉线 / 401             | `ACCOUNT__AUTH_ISSUER` 与 `API_GATEWAY__RUNTIME_PUBLIC_URL` 是否都是公网 https；Cookie `Secure` 需 HTTPS              |
+| SSE 不吐字 / 攒一批才出          | Caddy `flush_interval -1` 是否生效；中间不要再加压缩/缓存                                                             |
+| 迁移报 `alembic_version` 冲突    | 该库被别的服务迁移过；一服务一库，检查 `.env` 的 6 个 URL 没串                                                        |
+| 工具执行报 `sandbox.unavailable` | 查 `WORKSPACE__SANDBOX_PROVIDER` 与 `SANDBOXD_URL/TOKEN`；应用机 `curl http://10.8.0.14:8088/healthz`                 |
+| 迁移/启动报 DB 连接失败          | 应用机 `nc -vz 10.8.0.14 5432`；确认 infra PG 监听 `0.0.0.0`、`pg_hba.conf` 放行应用机 IP、安全组放行                 |
+| 限流/动态注册报 Redis 错误       | `nc -vz 10.8.0.14 6379`；确认 `requirepass` 与 `.env` URL 密码一致；不可用时可留空回退进程内                          |
+| 内存被 OOM kill                  | `docker stats` 找峰值；先确认 swap 已开，再把 `mem_limit` 调到 4C8G 机型                                              |
 
 ## 10. 已知限制
 
@@ -205,4 +277,4 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 ## 11. 与旧文档的关系
 
 - 平台横向对比与「为什么不是 Cloud Run / 全 Vercel」：见 [serverless-deployment.md](../../docs/design/serverless-deployment.md)；
-- 本文是**当前落地主线**（2026-11-11），架构决策见 `docs/architecture.md` ADR-012。
+- 本文是**当前落地主线**（2026-11-11；2026-12-01 起生产发布走 GitHub Actions，见 §5），架构决策见 `docs/architecture.md` ADR-012。

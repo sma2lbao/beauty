@@ -99,7 +99,7 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 
 ### 3.7 密钥与配置
 
-- 全量配置走一个 `.env`（600），compose `env_file` 注入。
+- 配置按 `env/` 分层（平台/服务/主机/迁移，0600）+ `release.env` 发布标识，compose 每个服务显式 `env_file` 最小注入（P1 已落库，见 [cd-env-management.md](./cd-env-management.md)）；`.env` 只是 splitter 的迁移输入，不再是运行时配置。
 - 必须同值的密钥对：`ACCOUNT__INTERNAL_SECRET` = `API_GATEWAY__INTERNAL_SECRET` = `AGENT_ORCHESTRATOR__INTERNAL_AUTH_SECRET` = `LLM_GATEWAY__INTERNAL_SECRET` = `KNOWLEDGE__INTERNAL_SECRET` = `TOOL__INTERNAL_SECRET`；`CONNECTOR__INTERNAL_SECRET` = `TOOL__CONNECTOR_INTERNAL_SECRET`。
 
 ## 4. 改造清单
@@ -118,15 +118,15 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 
 ### P1（上线 2 周内）
 
-| #   | 改造                                                          |
-| --- | ------------------------------------------------------------- |
-| 8   | 每日 `pg_dump` 到 COS + 密钥卷备份                            |
-| 9   | 云监控告警（CPU/内存/磁盘/容器退出）                          |
-| 10  | 发布脚本自动化（TCR 推送 → pull → 健康等待 → 失败回滚）       |
-| 11  | 交付物 COS 已落地；历史 filesystem 对象不迁移（需要时再回填） |
-| 12  | 大文件走直连 api 子域（绕开 Vercel 4.5MB）                    |
-| 13  | CI 增加 `docker compose config -q` + amd64 镜像构建           |
-| 14  | 日志采集（Caddy 访问日志 + 容器 stdout → CLS 可选）           |
+| #   | 改造                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------- |
+| 8   | 每日 `pg_dump` 到 COS + 密钥卷备份                                                             |
+| 9   | 云监控告警（CPU/内存/磁盘/容器退出）                                                           |
+| 10  | 发布脚本自动化（已落地：`Release` workflow + `release.sh`，见 [github-cd.md](./github-cd.md)） |
+| 11  | 交付物 COS 已落地；历史 filesystem 对象不迁移（需要时再回填）                                  |
+| 12  | 大文件走直连 api 子域（绕开 Vercel 4.5MB）                                                     |
+| 13  | CI 增加 `docker compose config -q` + amd64 镜像构建                                            |
+| 14  | 日志采集（Caddy 访问日志 + 容器 stdout → CLS 可选）                                            |
 
 ### P2（规模化）
 
