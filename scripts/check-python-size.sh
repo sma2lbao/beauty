@@ -29,7 +29,7 @@ ALLOWLIST=(
   "services/tool-service/helpers/fs_helper.py|-|D1: python3 -c 注入沙箱的单文件 stdlib 脚本,拆分需改执行契约"
   "services/workspace-service/workspace/services/sandbox_provider/sandboxd.py|950|B: 2026-11 沙箱 provider 波次;待按 sandboxd 协议/客户端/编排三段拆"
   "services/eval-service/eval_service/services/evals.py|900|B: 2026-11 eval-service 波次;待按运行、用例、基线三段拆"
-  "services/api-gateway/api_gateway/services/blog_mcp.py|800|B: 2026-11 博客 MCP 波次;待按工具声明与执行器拆"
+  "services/api-gateway/api_gateway/services/blog_mcp.py|700|B: 2026-12 操作指引;工具声明已拆到 blog_mcp_catalog.py,执行器待按读写拆分"
   "services/connector-service/connector/providers/github_tools.py|750|B: 2026-11 GitHub 工具波次;待按读工具/写工具拆分"
   "services/tool-service/tool_service/api/v1/tools.py|700|B: 内置工具路由;待按 catalog 与 execute 拆"
   "services/agent-orchestrator/tests/test_context_refs.py|650|B: 测试文件;待按上下文引用场景拆成多个文件"

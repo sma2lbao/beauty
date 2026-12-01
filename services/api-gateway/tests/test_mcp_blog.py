@@ -1,8 +1,8 @@
 """博客 MCP:/api/mcp/blog 的 JSON-RPC 协议、工具面与鉴权。
 
 覆盖点:双栈版本分流、account-service 认证(API Key/OAuth)、scope 校验、
-管理员角色鉴权 fail closed、14 个工具目录、工具参数透传与业务错误的 isError 语义、
-资源读取、GET/DELETE 语义、8MB 请求体上限与单帧 SSE。
+管理员角色鉴权 fail closed、15 个工具目录(含 `guide` 操作指引)、工具参数透传与
+业务错误的 isError 语义、资源读取、GET/DELETE 语义、8MB 请求体上限与单帧 SSE。
 """
 
 from __future__ import annotations
@@ -177,11 +177,12 @@ def test_initialize_and_discover_follow_protocol_stack(client: TestClient) -> No
     assert discover["serverInfo"]["name"] == "blog"
 
 
-def test_tools_list_requires_scope_and_lists_fourteen_tools(
+def test_tools_list_requires_scope_and_lists_fifteen_tools(
     client: TestClient,
 ) -> None:
     names = [tool["name"] for tool in result(rpc(client, "tools/list"))["tools"]]
-    assert len(names) == 14
+    assert len(names) == 15
+    assert "mcp__blog__guide" in names
     assert "mcp__blog__create_post" in names
     assert "mcp__blog__rollback_post" in names
     assert "mcp__blog__create_preview_link" in names

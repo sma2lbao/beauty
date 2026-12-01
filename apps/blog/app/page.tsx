@@ -47,6 +47,12 @@ export default async function HomePage() {
           >
             归档
           </Link>
+          <Link
+            href="/mcp"
+            className="text-ha-dim transition-colors hover:text-ha-text-2"
+          >
+            MCP 指引
+          </Link>
         </div>
       </section>
 

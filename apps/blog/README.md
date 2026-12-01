@@ -47,6 +47,7 @@ npx nx run @beauty/blog:typecheck
 - `/posts/[slug]`:正文(MDX 在服务端编译,语法高亮不进浏览器)、目录、上下篇;
   - 带 `?preview=<token>` 时进入草稿预览:`no-store` 直取预览接口,顶部显示「预览模式」,隐藏上下篇并置 `noindex`;token 由 blog-service 签发、默认 24h 过期;
 - `/tags`、`/tags/[tag]`、`/series`、`/series/[series]`、`/archive`;
+- `/mcp`:静态 MCP 操作指引页(端点、客户端配置、工具面与写作流程),导航、页脚、首页与 sitemap 都已挂入口;
 - `/feed.xml`:转发 blog-service 生成的 RSS;`/sitemap.xml`、`/robots.txt`;
 - `/api/revalidate`:发布回调(需密钥)。
 
@@ -73,6 +74,22 @@ curl -X POST http://127.0.0.1:8010/v1/blog/admin/posts \
 ```
 
 也可以经 MCP 工具(`create_post` / `update_post` / `publish_post`)操作,见 `docs/design/blog.md`。
+
+## 通过 MCP 操作(操作指引)
+
+博客 MCP 端点是 `POST /api/mcp/blog`(生产 `https://api.beautymoon.cn/api/mcp/blog`),
+`Authorization: Bearer <API Key>`;读工具任意凭证可用,写/管理工具要求账号角色为 `admin`。
+
+- 首次接入先调 `guide` 工具拿完整操作指引(权限、流程、参数、错误处理),再按流程操作;
+- 只读:`list_taxonomy` → `list_posts` → `get_post`(只返回已发布文章);
+- 新建:`create_post`(缺省草稿)→ `create_preview_link`(可选)→ `publish_post`,
+  写操作都用上一步响应里的 `version` 作为 `expected_version`;
+- 版本冲突(409)时先 `list_revisions` 取最新 `version` 再重试;`delete_post` 是软删,
+  必须传 `confirm_slug`。
+
+完整的工具表与授权边界见 `docs/design/blog.md` §6.2。
+
+站点上另有面向读者的 `/mcp` 指引页;工具面变化时两处一起更新(`guide` 工具文本仍是事实来源)。
 
 ## 草稿预览
 

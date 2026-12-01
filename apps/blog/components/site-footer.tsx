@@ -17,6 +17,9 @@ export function SiteFooter() {
           <Link href="/tags" className="transition-colors hover:text-ha-text">
             标签
           </Link>
+          <Link href="/mcp" className="transition-colors hover:text-ha-text">
+            MCP
+          </Link>
           <a
             href="/feed.xml"
             className="font-mono text-[10px] uppercase tracking-[0.16em] transition-colors hover:text-ha-text"

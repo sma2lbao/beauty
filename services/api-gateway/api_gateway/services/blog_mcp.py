@@ -36,6 +36,11 @@ from common.errors import (
 from common.security import SECRET_HEADER
 
 from api_gateway.core.config import Settings
+from api_gateway.services.blog_mcp_catalog import (
+    SLUG_PATTERN,
+    TOOL_PREFIX,
+    tool_catalog,
+)
 
 #: 有状态会话栈(不带版本头的老客户端也落这里)
 PROTOCOL_VERSION_LEGACY = "2025-03-26"
@@ -47,11 +52,106 @@ SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION_STATELESS, PROTOCOL_VERSION_LEGA
 SERVER_INFO: dict[str, str] = {"name": "blog", "version": "0.1.0"}
 SERVER_CAPABILITIES: dict[str, Any] = {"tools": {}, "resources": {}}
 SERVER_INSTRUCTIONS = (
-    "博客读写 MCP:读工具对任意有效凭证开放;写/管理工具仅管理员账号可用,"
-    "写操作须带 expected_version 乐观锁,发布/下线/归档/删除/恢复均为幂等操作。"
+    "博客读写 MCP:读工具返回已发布文章,任意有效凭证可用;写/管理工具仅管理员账号可用。"
+    "流程:先 list_taxonomy/list_posts 摸清内容,再 get_post 读正文;"
+    "create_post 响应里的 version 就是后续 update/publish 要带的 expected_version,"
+    "版本冲突(409)时重新取版本再重试;publish/unpublish/archive 对同一状态是 no-op,"
+    "delete/restore 需匹配当前状态。"
+    "完整操作指引见工具 mcp__blog__guide。"
 )
 
-TOOL_PREFIX = "mcp__blog__"
+#: 完整操作指引:由 `mcp__blog__guide` 直接返回,也给维护者当单一事实来源。
+BLOG_MCP_GUIDE = """\
+# 博客 MCP 操作指引
+
+## 1. 能力与权限
+
+- 认证:`Authorization: Bearer <API Key 或 OAuth token>`;scope 需要
+  `mcp:tools:read`(列工具)与 `mcp:tools:call`(调工具),
+  读文章资源另需 `artifacts:read`。
+- 读工具:任意有效凭证可用,只返回**已发布**文章。
+- 管理面:全部写工具与 `list_revisions` 要求账号有效角色为 `admin`;
+  非管理员调用返回 JSON-RPC error(-32000,仅管理员账号可以写/管理博客)。
+- 草稿、归档、软删文章在公开读里不可见,当前状态只能从写接口响应或
+  `list_revisions` 观察。
+
+## 2. 典型流程
+
+### 2.1 只读查找
+
+1. list_taxonomy:先看现有标签、系列与年份;
+2. list_posts:按 tag/series/year/q 过滤,用 limit(≤100) + offset 翻页;
+3. get_post:按 slug 取正文与元数据(frontmatter.draft 区分草稿/发布)。
+
+### 2.2 新建并发布
+
+1. (可选)upload_image:先传图,把返回的 markdown 贴进正文;
+2. create_post:必填 slug/title/description/date/tags/content,status 缺省
+   draft;响应里的 version 就是当前版本,记下来;
+3. (可选)create_preview_link:给他人看草稿,返回带 token 的 url(默认 24h);
+4. publish_post:expected_version 用 create_post 响应里的 version
+   (预览链接不改变版本)。
+
+### 2.3 修改已有文章
+
+1. 取当前版本:上一次写响应里的 version,或 list_revisions
+   (按 version 降序,第一条即当前版本);
+2. update_post:只传要改的字段 + expected_version;
+3. 返回 isError 且文本含“版本冲突”:按第 1 步重新取版本后重试,不要盲目重试。
+
+### 2.4 状态流转
+
+- draft --publish--> published --unpublish--> draft;
+- published/draft --archive--> archived,publish_post 可从归档重新发布;
+- delete_post 是软删(确认要删时再用),restore_post 恢复;
+- 已处于目标状态时,重复 publish/unpublish/archive 是 no-op(版本不变)。
+
+## 3. 参数与校验
+
+- slug:^[a-z0-9][a-z0-9-]*$,全局唯一(含已软删),重复创建报 slug 冲突;
+- title ≤ 80,description ≤ 200,date/updated 为 YYYY-MM-DD;
+- tags 1-6 个,每个 1-24 字符且不能含斜杠;
+- series ≤ 40 且必须与 seriesOrder(≥1)同时出现;
+- lang ∈ ts/python/mixed;content 为 MDX;
+- 发布门槛:title/description/content/tags 均非空,属系列必须有 seriesOrder,
+  否则返回“文章还不能发布”。
+
+## 4. 版本与并发
+
+- 除 create_post 外,所有写工具都必须带 expected_version;
+- 每次真实写入让 version+1,并落一条修订快照;
+- 版本冲突返回 409(blog.version_conflict),详情带 current_version;
+- 字段无变化的 update_post 不升版、不落修订(幂等);
+- rollback_post 需要 revision_id(来自 list_revisions),只回滚正文与
+  frontmatter,保留当前发布状态;回滚本身也是一次写入,会升版。
+
+## 5. 错误处理
+
+- 业务失败是工具级结果:isError=true + 中文说明,修正参数后可重试;
+- 权限/scope 失败是 JSON-RPC error(-32000),改权限而不是改参数;
+- 常见错误:文章不存在(404)、slug 冲突、版本冲突(409)、发布门槛、
+  “文章未被删除,无需恢复”(409)、预览未配置(503)、图片超限(413);
+- 写工具超时/5xx 时可能“已生效但没拿到响应”:重试前先读一次确认;
+  create_post 不幂等(重复创建会冲突);
+- 返回里的对象存储 URL 保持原样,不要改写。
+
+## 6. 图片与预览
+
+- upload_image:content_type ∈ png/jpeg/gif/webp,content_base64 是原始
+  字节的 Base64(解码后 ≤5MB),返回 url 与可直接贴进正文的 markdown;
+- 正文图片限宽等比缩放;Markdown 紧随其后的“图注”会成为图注;
+- 预览 token 绑定 slug 且默认 24h 过期,过期后重新调用
+  create_preview_link。
+
+## 7. 返回值
+
+- 读工具返回博客公开 API 的 JSON(posts/post/taxonomy);
+- 写工具返回管理面 JSON:slug/frontmatter/readingMinutes/content/version/
+  status/deleted;
+- resources/list + resources/read(blog://posts/<slug>)可读已发布正文,
+  需要 artifacts:read scope。
+"""
+
 READ_SCOPE = "mcp:tools:read"
 CALL_SCOPE = "mcp:tools:call"
 RESOURCE_SCOPE = "artifacts:read"
@@ -60,7 +160,7 @@ RESOURCE_PREFIX = "blog://posts/"
 #: 8MB 覆盖 blog-service 默认 5MB 图片上限,同时挡住误传大文件。
 MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
 
-_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+_SLUG_PATTERN = re.compile(SLUG_PATTERN)
 
 
 class MCPMethodNotFoundError(AppError):
@@ -73,6 +173,13 @@ class MCPMethodNotFoundError(AppError):
 
 class ToolFailure(Exception):
     """工具级失败:转成 tools/call 的 isError 结果,不升级为协议错误。"""
+
+
+@dataclass(frozen=True)
+class ToolText:
+    """工具直接返回 Markdown 文本(不经 JSON 序列化,如操作指引)。"""
+
+    text: str
 
 
 #: account-service 返回的有效角色;未知/缺失一律按普通用户处理(fail closed)
@@ -434,9 +541,16 @@ async def _upload_image(
     return await blog.admin_request("POST", "media", principal=principal, json=payload)
 
 
+async def _guide(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> ToolText:
+    return ToolText(BLOG_MCP_GUIDE)
+
+
 ToolHandler = Callable[[BlogClient, MCPPrincipal, dict[str, Any]], Awaitable[Any]]
 
 HANDLERS: dict[str, ToolHandler] = {
+    "guide": _guide,
     "list_posts": _list_posts,
     "get_post": _get_post,
     "list_taxonomy": _list_taxonomy,
@@ -472,205 +586,6 @@ WRITE_TOOLS = frozenset(
 #: 需要管理员角色的工具:全部写工具 + 含草稿快照的修订历史
 ADMIN_TOOLS = WRITE_TOOLS | {"list_revisions"}
 
-_SLUG_SCHEMA = {
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]*$",
-    "description": "文章 slug(小写字母、数字、连字符)",
-}
-_VERSION_SCHEMA = {
-    "type": "integer",
-    "minimum": 1,
-    "description": "乐观锁版本号,取自上一次读/写结果",
-}
-_FRONTMATTER_PROPERTIES: dict[str, Any] = {
-    "title": {"type": "string", "maxLength": 80},
-    "description": {"type": "string", "maxLength": 200},
-    "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
-    "updated": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
-    "tags": {
-        "type": "array",
-        "items": {"type": "string", "maxLength": 24},
-        "minItems": 1,
-        "maxItems": 6,
-    },
-    "series": {"type": "string", "maxLength": 40},
-    "series_order": {"type": "integer", "minimum": 1},
-    "lang": {"type": "string", "enum": ["ts", "python", "mixed"]},
-    "demo": {"type": "object"},
-}
-
-
-def _tool(
-    name: str,
-    description: str,
-    properties: dict[str, Any],
-    required: tuple[str, ...] = (),
-    *,
-    read_only: bool = False,
-    destructive: bool = False,
-    idempotent: bool = False,
-) -> dict[str, Any]:
-    schema: dict[str, Any] = {
-        "type": "object",
-        "properties": properties,
-        "additionalProperties": False,
-    }
-    if required:
-        schema["required"] = list(required)
-    return {
-        "name": TOOL_PREFIX + name,
-        "description": description,
-        "inputSchema": schema,
-        "annotations": {
-            "readOnlyHint": read_only,
-            "destructiveHint": destructive,
-            "idempotentHint": idempotent,
-            "openWorldHint": False,
-        },
-    }
-
-
-def tool_catalog() -> list[dict[str, Any]]:
-    """14 个工具的 MCP 目录(全部列出,写权限在调用时判定)。"""
-    return [
-        _tool(
-            "list_posts",
-            "列出已发布文章(可按标签/系列/年份/关键词过滤,支持分页)",
-            {
-                "tag": {"type": "string"},
-                "series": {"type": "string"},
-                "year": {"type": "integer", "minimum": 1},
-                "q": {"type": "string", "description": "标题/描述/正文关键词"},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-                "offset": {"type": "integer", "minimum": 0},
-            },
-            read_only=True,
-            idempotent=True,
-        ),
-        _tool(
-            "get_post",
-            "读取一篇已发布文章的正文与元数据",
-            {"slug": _SLUG_SCHEMA},
-            ("slug",),
-            read_only=True,
-            idempotent=True,
-        ),
-        _tool(
-            "list_taxonomy",
-            "读取标签、系列与归档聚合(含系列内文章与年份分组)",
-            {},
-            read_only=True,
-            idempotent=True,
-        ),
-        _tool(
-            "create_post",
-            "新建文章;status=draft 为草稿,published 直接发布",
-            {
-                "slug": _SLUG_SCHEMA,
-                "content": {"type": "string", "description": "MDX 正文"},
-                "status": {"type": "string", "enum": ["draft", "published"]},
-                **_FRONTMATTER_PROPERTIES,
-            },
-            ("slug", "title", "description", "date", "tags", "content"),
-        ),
-        _tool(
-            "update_post",
-            "局部更新文章(必须带 expected_version,冲突返回版本错误)",
-            {
-                "slug": _SLUG_SCHEMA,
-                "expected_version": _VERSION_SCHEMA,
-                "content": {"type": "string"},
-                **_FRONTMATTER_PROPERTIES,
-            },
-            ("slug", "expected_version"),
-        ),
-        _tool(
-            "publish_post",
-            "发布草稿或重新发布已下线文章",
-            {"slug": _SLUG_SCHEMA, "expected_version": _VERSION_SCHEMA},
-            ("slug", "expected_version"),
-            idempotent=True,
-        ),
-        _tool(
-            "unpublish_post",
-            "下线文章(回到草稿态,公开面立即不可见)",
-            {"slug": _SLUG_SCHEMA, "expected_version": _VERSION_SCHEMA},
-            ("slug", "expected_version"),
-            idempotent=True,
-        ),
-        _tool(
-            "archive_post",
-            "归档文章(不再对外展示,但保留内容)",
-            {"slug": _SLUG_SCHEMA, "expected_version": _VERSION_SCHEMA},
-            ("slug", "expected_version"),
-            idempotent=True,
-        ),
-        _tool(
-            "delete_post",
-            "软删文章;必须传 confirm_slug 且与 slug 一致",
-            {
-                "slug": _SLUG_SCHEMA,
-                "expected_version": _VERSION_SCHEMA,
-                "confirm_slug": {"type": "string"},
-            },
-            ("slug", "expected_version", "confirm_slug"),
-            destructive=True,
-        ),
-        _tool(
-            "restore_post",
-            "恢复一篇软删的文章",
-            {"slug": _SLUG_SCHEMA, "expected_version": _VERSION_SCHEMA},
-            ("slug", "expected_version"),
-            idempotent=True,
-        ),
-        _tool(
-            "list_revisions",
-            "列出文章的修订历史(含版本快照)",
-            {"slug": _SLUG_SCHEMA},
-            ("slug",),
-            read_only=True,
-            idempotent=True,
-        ),
-        _tool(
-            "rollback_post",
-            "把文章内容回滚到指定修订版本(保留当前发布状态)",
-            {
-                "slug": _SLUG_SCHEMA,
-                "expected_version": _VERSION_SCHEMA,
-                "revision_id": {"type": "string"},
-            },
-            ("slug", "expected_version", "revision_id"),
-        ),
-        _tool(
-            "create_preview_link",
-            "为文章(含草稿/归档)签发限时预览链接,返回可分享的 URL",
-            {"slug": _SLUG_SCHEMA},
-            ("slug",),
-            idempotent=False,
-        ),
-        _tool(
-            "upload_image",
-            "上传 PNG/JPEG/GIF/WebP 图片(Base64),返回 URL 与正文 Markdown",
-            {
-                "filename": {"type": "string", "maxLength": 255},
-                "content_type": {
-                    "type": "string",
-                    "enum": ["image/png", "image/jpeg", "image/gif", "image/webp"],
-                },
-                "content_base64": {
-                    "type": "string",
-                    "description": "图片的 Base64 编码(单张上限 5MB)",
-                },
-                "alt": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": "图片说明(无障碍 alt 文本),缺省用文件名",
-                },
-            },
-            ("content_type", "content_base64"),
-        ),
-    ]
-
 
 async def call_tool(
     blog: BlogClient,
@@ -695,6 +610,8 @@ async def call_tool(
         return _tool_result(str(exc), is_error=True)
     except AppError as exc:
         return _tool_result(exc.message, is_error=True)
+    if isinstance(result, ToolText):
+        return _tool_result(result.text)
     return _json_result(result)
 
 
@@ -753,6 +670,7 @@ async def handle_jsonrpc(
             ),
             "capabilities": dict(SERVER_CAPABILITIES),
             "serverInfo": dict(SERVER_INFO),
+            "instructions": SERVER_INSTRUCTIONS,
         }
     if method == "ping":
         return {}

@@ -1,6 +1,6 @@
 # 学习博客与案例实验室设计
 
-> 状态：已定稿并落地（2026-11-30 增补草稿预览与图片上传）· 范围：`apps/blog` SSR/ISR、`services/blog-service`、api-gateway 的博客只读代理与博客 MCP；评论后置
+> 状态：已定稿并落地（2026-11-30 增补草稿预览与图片上传，2026-12-01 增补 MCP 操作指引）· 范围：`apps/blog` SSR/ISR、`services/blog-service`、api-gateway 的博客只读代理与博客 MCP；评论后置
 > 关联：[architecture.md](../architecture.md)、[hybrid-deployment.md](./hybrid-deployment.md)、[local-dev.md](../local-dev.md)、[mcp-dual-stack.md](./mcp-dual-stack.md)、[tool-service.md](./tool-service.md)
 > 定位：本文是「博客 + 案例实验室」的单一设计稿。历史版本（2026-11-18）曾把博客定为纯静态导出、无后端；2026-11-29 改为 SSR + blog-service + 网关代理，并新增博客 MCP。
 
@@ -277,12 +277,14 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 ### 6.2 博客 MCP（`POST /api/mcp/blog`）
 
 - 协议与现有公开 MCP 一致（见 [mcp-dual-stack.md](./mcp-dual-stack.md)）：`2026-07-28` 无状态栈 + `2025-03-26` legacy；方法 `initialize/ping/server/discover/tools/list/tools/call/resources/list/resources/read`，其余 `-32601`；`GET` 405、`DELETE` 204；请求体上限 **8MB**（容纳图片 Base64）；支持单帧 SSE。
+- `initialize` 与 `server/discover` 都返回 `instructions`（指引摘要，指向 `guide` 工具）；`guide` 工具返回完整操作指引（权限、读写流程、版本与错误处理、图片与预览），首次接入建议先调用。
 - 认证：`Authorization: Bearer`，API Key（`bm_live_` 前缀）走 account-service `POST /v1/api-keys/verify`，或 OAuth 2.1 introspect；scope 继续用 `mcp:tools:read`/`mcp:tools:call`。
 - 写/管理授权：account-service 在 verify/introspect 响应返回有效角色 `role`（`users.role=admin` 或邮箱命中 `ADMIN_EMAILS`；停用/缺行按 `user`）；仅 `admin` 可调用写工具与 `list_revisions`，普通账号只读。网关不维护账号名单，角色缺失一律按 `user`（fail closed）。
 - 服务端识别名 `Blog`，工具在平台内命名为 `mcp__blog__<tool>`：
 
 | 工具                  | 类型 | 说明                                                    |
 | --------------------- | ---- | ------------------------------------------------------- |
+| `guide`               | 读   | 返回完整操作指引（建议首次使用先读）                    |
 | `list_posts`          | 读   | 分页/标签/系列/年份/语言/关键词                         |
 | `get_post`            | 读   | 按 slug 取详情（含正文）                                |
 | `list_taxonomy`       | 读   | 标签/系列/归档三合一                                    |
@@ -306,6 +308,7 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 - 不新增 MCP 预设：博客 MCP 用 **API Key** 认证（不是 OAuth DCR 一键授权），在 `/connectors` 手动添加 HTTP transport 即可，URL 用公网 `https://api.beautymoon.cn/api/mcp/blog`。
 - 若坚持走内网地址 `http://api-gateway:8007/api/mcp/blog`，需把 **host** `api-gateway`（不是整条 URL）加进 `AGENT_ORCHESTRATOR__MCP_ALLOWED_HOSTS`，否则出站 SSRF 校验会拒绝私网目标。
 - 工具缓存刷新后以 `mcp__blog__*` 出现在工具目录；写工具按 annotations 触发人工确认。
+- 站点侧：`apps/blog` 的 `/mcp` 是静态预渲染的操作指引页（端点、客户端配置、工具面与写作流程），导航、页脚、首页与 sitemap 均已挂入口；工具面变化时需同步该页与 `guide` 工具文本。
 
 ## 7. 测试与门禁
 
@@ -402,7 +405,7 @@ labs/
 验收标准：
 
 - `curl https://api.beautymoon.cn/api/blog/posts` 返回已发布文章；`/api/blog/admin/*` 404；`POST /api/blog/posts` 405。
-- MCP `tools/list` 返回 14 个 `mcp__blog__*`；读工具匿名 key 可用，写/管理工具在非 admin 账号下 403。
+- MCP `tools/list` 返回 15 个 `mcp__blog__*`（含操作指引 `guide`）；读工具匿名 key 可用，写/管理工具在非 admin 账号下 403。
 - 发布一篇新文章后 60 秒内详情/列表可见，且无需部署。
 - `nx build @beauty/blog` 通过；博客站首屏来自 SSR（HTML 含文章正文）。
 - 导入后文章数、标签数、系列数与 `content/*.mdx` 一致。

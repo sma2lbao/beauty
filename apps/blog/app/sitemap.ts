@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/tags`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/series`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/archive`, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${base}/mcp`, changeFrequency: 'monthly', priority: 0.5 },
     ...posts.map((post) => ({
       url: `${base}/posts/${post.slug}`,
       lastModified: new Date(post.frontmatter.updated ?? post.frontmatter.date),

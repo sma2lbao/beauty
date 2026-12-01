@@ -18,6 +18,7 @@ export const blogConfig = {
     { href: '/tags', label: '标签' },
     { href: '/series', label: '系列' },
     { href: '/archive', label: '归档' },
+    { href: '/mcp', label: 'MCP' },
   ],
   mainSiteUrl: 'https://site.beautymoon.cn',
 } as const;
