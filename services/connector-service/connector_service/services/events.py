@@ -24,8 +24,8 @@ from events.envelope import EventEnvelope
 from events.outbox import OutboxRepository
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.core.config import Settings
-from connector.models.connections import Connection
+from connector_service.core.config import Settings
+from connector_service.models.connections import Connection
 
 #: 事件类型常量(版本段 v1 是契约的一部分,变化必须换新类型)
 CONNECTION_CREATED = "connector.connection.created.v1"

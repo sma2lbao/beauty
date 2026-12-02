@@ -10,8 +10,8 @@ import httpx
 import jwt
 import pytest
 from common.auth import JwtVerifier
-from connector.core.config import Settings
-from connector.main import create_app
+from connector_service.core.config import Settings
+from connector_service.main import create_app
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
-from connector.main import create_app
+from connector_service.main import create_app
 from fastapi.testclient import TestClient
 
 from tests.conftest import _IDP, _settings

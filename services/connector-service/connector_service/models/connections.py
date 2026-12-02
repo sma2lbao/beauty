@@ -1,6 +1,6 @@
 """连接 ORM:外部系统账号连接(账号隔离,凭证只进不出)。
 
-凭证经 connector.core.crypto 信封加密后存 JSON 列(读端永不返回,
+凭证经 connector_service.core.crypto 信封加密后存 JSON 列(读端永不返回,
 由 schema 层保证);密钥见配置 credential_secret(架构 §10 密钥库)。
 provider 特有的附加字段统一收进 metadata 列(如工作区/账号标识等)。
 """

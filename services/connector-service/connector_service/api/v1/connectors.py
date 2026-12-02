@@ -18,22 +18,22 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.api.deps import (
+from connector_service.api.deps import (
     get_account_id,
     get_internal_account_id,
     get_owner_subject,
     get_session,
 )
-from connector.core.config import Settings
-from connector.core.http import get_http_transport
-from connector.schemas.connectors import (
+from connector_service.core.config import Settings
+from connector_service.core.http import get_http_transport
+from connector_service.schemas.connectors import (
     AuthorizeResponse,
     ConnectorsRead,
     ExecuteRequest,
 )
-from connector.services import catalog as catalog_service
-from connector.services import execute as execute_service
-from connector.services import oauth as oauth_service
+from connector_service.services import catalog as catalog_service
+from connector_service.services import execute as execute_service
+from connector_service.services import oauth as oauth_service
 
 router = APIRouter(tags=["connectors"])
 

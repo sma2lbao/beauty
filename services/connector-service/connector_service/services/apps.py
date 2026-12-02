@@ -4,7 +4,7 @@
 都可用时才生效——半配置的行说明管理员还没填完,回退全局比让 provider 变成
 「未配置」更安全,同时记一条 warning 便于排查。
 
-存储约定与连接凭证同一套信封加密(见 connector.core.crypto):
+存储约定与连接凭证同一套信封加密(见 connector_service.core.crypto):
 
 - 写入:account_apps.app_secret_encrypted = encrypt_app_secret(settings, "<明文>"),
   即 encrypt_credentials(credential_secret, {"app_secret": "<明文>"});
@@ -20,11 +20,11 @@ from typing import Any
 from common.logging import get_logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.core.config import Settings
-from connector.core.crypto import decrypt_credentials, encrypt_credentials
-from connector.providers import require_provider
-from connector.providers.base import BaseProvider
-from connector.repositories import AccountAppRepository
+from connector_service.core.config import Settings
+from connector_service.core.crypto import decrypt_credentials, encrypt_credentials
+from connector_service.providers import require_provider
+from connector_service.providers.base import BaseProvider
+from connector_service.repositories import AccountAppRepository
 
 #: app_secret 在加密 payload 里的键名(与文档约定一致,变更需迁移历史数据)
 SECRET_PAYLOAD_KEY = "app_secret"

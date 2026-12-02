@@ -13,17 +13,17 @@ import httpx
 from common.errors import AppError, ConflictError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.core.clock import is_expiring, utcnow
-from connector.core.config import Settings
-from connector.core.crypto import decrypt_credentials, encrypt_credentials
-from connector.core.http import open_client
-from connector.models.connections import Connection
-from connector.providers.base import Credentials, Identity
-from connector.providers.errors import REAUTH_ERROR_CODES, ProviderError
-from connector.repositories import ConnectionRepository
-from connector.schemas.connections import ConnectionStatus
-from connector.services.apps import provider_for_account
-from connector.services.events import (
+from connector_service.core.clock import is_expiring, utcnow
+from connector_service.core.config import Settings
+from connector_service.core.crypto import decrypt_credentials, encrypt_credentials
+from connector_service.core.http import open_client
+from connector_service.models.connections import Connection
+from connector_service.providers.base import Credentials, Identity
+from connector_service.providers.errors import REAUTH_ERROR_CODES, ProviderError
+from connector_service.repositories import ConnectionRepository
+from connector_service.schemas.connections import ConnectionStatus
+from connector_service.services.apps import provider_for_account
+from connector_service.services.events import (
     CONNECTION_CREATED,
     CONNECTION_EXPIRED,
     CONNECTION_REVOKED,

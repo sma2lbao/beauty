@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import Request
 
-from connector.core.config import Settings
+from connector_service.core.config import Settings
 
 
 def get_http_transport(request: Request) -> httpx.AsyncBaseTransport | None:

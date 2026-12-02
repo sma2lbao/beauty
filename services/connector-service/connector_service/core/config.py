@@ -1,6 +1,6 @@
 """服务配置(env 前缀 CONNECTOR__,公共字段见 common.service_kit)。
 
-连接器平台:provider 由代码 manifest 注册(见 connector.providers),配置只负责
+连接器平台:provider 由代码 manifest 注册(见 connector_service.providers),配置只负责
 「启用哪些 provider」与各自的应用凭证。当前内置 GitHub(Notion 等产品改走 MCP
 接入);新增 provider 后由它自己声明配置字段。未配置应用凭证时 provider 仍出现
 在目录里但标记未配置。

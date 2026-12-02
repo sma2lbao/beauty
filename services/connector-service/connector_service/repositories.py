@@ -10,9 +10,9 @@ from datetime import datetime
 from database.repository import AccountRepository
 from sqlalchemy import Select, or_, select
 
-from connector.models.account_apps import AccountApp
-from connector.models.connections import Connection
-from connector.models.oauth import OAuthSession
+from connector_service.models.account_apps import AccountApp
+from connector_service.models.connections import Connection
+from connector_service.models.oauth import OAuthSession
 
 
 class ConnectionRepository(AccountRepository[Connection]):

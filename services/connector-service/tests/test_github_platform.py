@@ -11,13 +11,13 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from common.service_testkit import app_client
-from connector.core.config import Settings
-from connector.core.crypto import decrypt_credentials
-from connector.main import create_app
-from connector.repositories import ConnectionRepository
-from connector.services import connections as connections_service
-from connector.services.connections import refresh_if_expiring
-from connector.services.events import CONNECTION_EXPIRED
+from connector_service.core.config import Settings
+from connector_service.core.crypto import decrypt_credentials
+from connector_service.main import create_app
+from connector_service.repositories import ConnectionRepository
+from connector_service.services import connections as connections_service
+from connector_service.services.connections import refresh_if_expiring
+from connector_service.services.events import CONNECTION_EXPIRED
 from fastapi.testclient import TestClient
 
 from tests.conftest import (

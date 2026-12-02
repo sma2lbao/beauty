@@ -1,10 +1,10 @@
 """服务入口:service-kit 统一装配(create_service_app + build_lifespan)。
 
-启动(项目目录内):uv run uvicorn connector.main:app --port 8004
+启动(项目目录内):uv run uvicorn connector_service.main:app --port 8004
 Nx(仓库根):npx nx run connector-service:serve
 
 内置 GitHub provider(Notion 等产品改走 MCP 接入);provider 由代码 manifest
-注册(connector.providers)。
+注册(connector_service.providers)。
 
 lifespan 顺序:建 DB -> 按开关启动 outbox 派发器/巡检任务 -> 鉴权装配 -> 服务;
 关闭时先停后台任务,再关注入的 http transport,最后 service-kit 释放鉴权/DB。
@@ -18,11 +18,11 @@ from common.auth import JwtVerifier
 from common.service_kit import build_lifespan, create_service_app, install_database
 from fastapi import FastAPI
 
-from connector.api.health import health_router
-from connector.api.v1.router import api_router
-from connector.core.config import Settings
-from connector.core.runtime import ConnectorRuntime
-from connector.models import (  # noqa: F401  注册 ORM 元数据
+from connector_service.api.health import health_router
+from connector_service.api.v1.router import api_router
+from connector_service.core.config import Settings
+from connector_service.core.runtime import ConnectorRuntime
+from connector_service.models import (  # noqa: F401  注册 ORM 元数据
     connections as connections_models,
 )
 

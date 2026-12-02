@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from connector.providers.base import Credentials
-from connector.providers.errors import ProviderError
-from connector.providers.github_api import (
+from connector_service.providers.base import Credentials
+from connector_service.providers.errors import ProviderError
+from connector_service.providers.github_api import (
     CONTENT_LIMIT,
     bool_arg,
     clean_path,
@@ -22,7 +22,7 @@ from connector.providers.github_api import (
     state_arg,
     truncate,
 )
-from connector.providers.github_tools_specs import _TOOLS
+from connector_service.providers.github_tools_specs import _TOOLS
 
 
 class _ToolsMixin:

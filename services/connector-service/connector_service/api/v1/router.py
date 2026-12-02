@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from connector.api.v1 import connections, connectors
+from connector_service.api.v1 import connections, connectors
 
 api_router = APIRouter()
 api_router.include_router(connectors.router)

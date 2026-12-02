@@ -18,12 +18,12 @@ from events.bus import InMemoryEventBus
 from events.outbox import OutboxDispatcher
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from connector.core.config import Settings
-from connector.services import patrol
+from connector_service.core.config import Settings
+from connector_service.services import patrol
 
 
 class ConnectorRuntime:
-    """持有后台任务句柄;由 connector.main 的 lifespan 创建/关闭。"""
+    """持有后台任务句柄;由 connector_service.main 的 lifespan 创建/关闭。"""
 
     def __init__(
         self,
