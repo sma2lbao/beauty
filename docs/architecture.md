@@ -2,7 +2,7 @@
 
 > **本文是唯一现行架构真源**（2026-10-24 起生效，取代 v1《微服务架构设计》与 v2《架构 v2》）。
 > 旧版（architecture-v2 / feature-gap / tasks-m0\*）已于 2026-12-02 的文档清理中删除，历史见 git log。
-> 实现与本文冲突时，先修订本文达成共识，再动代码。架构决策记录（ADR 001-011）见 §1。
+> 实现与本文冲突时，先修订本文达成共识，再动代码。架构决策记录（ADR 001-012）的唯一真源在 [decisions/](./decisions/README.md)，本文 §1 只留摘要。
 > 部署与平台缺口在 [docs/roadmap.md](./roadmap.md) 跟踪，不在本文重复展开；生产 PostgreSQL/Redis/sandboxd 已切到同 VPC 的基础设施机（2026-11-21），见 [design/hybrid-deployment.md](operations/hybrid-deployment.md)。
 
 ## 0. 最终选型（2026-10 拍板）
@@ -41,24 +41,16 @@
 
 ---
 
-## 1. ADR（最终状态）
+## 1. ADR（摘要）
 
-| ADR | 决策                                                                                           | 状态                   | 说明                                                                                                                                                                            |
-| --- | ---------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 001 | Vite SPA + Next.js 独立静态官网                                                                | ✅ 采用                | SPA 静态托管；官网 Next.js 静态导出（Vercel）                                                                                                                                   |
-| 002 | 静态 SPA + FastAPI 网关 + 容器 runtime                                                         | ✅ 采用                | 十个 Python 服务（九业务 + API 网关）；API 网关为独立 FastAPI 服务；容器化已落地——统一镜像 `deploy/docker/python-service.Dockerfile` + `deploy/docker-compose.yml`（R-36 关闭） |
-| 003 | 长任务用 Postgres job 表 + worker                                                              | ✅ 采用                | 不引入 Temporal/Inngest；复用现有 outbox 与 checkpointer                                                                                                                        |
-| 004 | Sandbox 用 microsandbox provider                                                               | ✅ P1 + P2 + P3        | 见 §4.4；stdio MCP、技能包上传/执行已落地                                                                                                                                       |
-| 005 | 数据：自建 PG + 自建 Redis；对象存储暂缓                                                       | ✅ 采用                | 开发 SQLite/本地 Redis/本地文件（2026-11-12 起本地默认改为 compose Postgres，SQLite 降为显式覆盖）；Redis 限流已接（基础设施机）                                                |
-| 006 | 身份：自建 account-service（不用托管 IdP）                                                     | ✅ 采用                | GitHub 社交登录已接入（Google 入口隐藏）；前端鉴权仅 token/session 两模式                                                                                                       |
-| 007 | API 网关 httpOnly Cookie + 短时 JWT                                                            | ✅ 采用                | 防 XSS、收敛跨域；API Key 场景除外                                                                                                                                              |
-| 008 | 计费：usage ledger + Free 配额 + BYOK                                                          | ✅ 采用（Stripe 暂缓） | 订阅/发票/税后续再接；BYOK 已接入：gateway 按账号解析、失败回退平台 key（06 P0-6 ✅ 2026-10-26，见 [design/byok.md](contracts/byok.md)）                                        |
-| 009 | MCP Server + Client                                                                            | ✅ 采用（M3）          | 开放平台核心                                                                                                                                                                    |
-| 010 | Tool Registry + Skill + Workspace 类型                                                         | ✅ 采用                | coding/办公共用运行时                                                                                                                                                           |
-| 011 | 内网/离线部署可启动                                                                            | ⏸ 暂缓                 | 当前只要求本地启动；方案见 §10.3，恢复时再实施                                                                                                                                  |
-| 012 | 部署主线：Vercel 静态层 + 腾讯云应用机（首尔）Compose + 同 VPC 基础设施机（PG/Redis/sandboxd） | ✅ 采用                | 2026-11-11 定稿、2026-11-21 改双机；理由/改造/成本见 [design/hybrid-deployment.md](operations/hybrid-deployment.md)；Cloud Run/Fly 降为备选（平台对比见 git 历史）              |
+架构决策的**唯一真源已迁到 [decisions/](./decisions/README.md)**——那里有完整表格、
+决策写作规范与单条 ADR 的展开方式。本文只保留摘要：
 
----
+- 001 静态 SPA + Next.js 独立官网；002 FastAPI 网关 + 容器 runtime（10 Python 服务）；
+- 003 Postgres job 表 + worker（不引 Temporal/Inngest）；004 沙箱 provider 可插拔（生产 sandboxd）；
+- 005 自建 PG + Redis，交付物走 COS；006 自建 account-service；007 网关 httpOnly Cookie + 短时 JWT；
+- 008 usage ledger + Free 配额 + BYOK（Stripe 暂缓）；009 MCP Server + Client；
+- 010 Tool Registry + Skill + Workspace 类型；011 内网/离线部署暂缓；012 混合部署主线。
 
 ## 2. 目标拓扑
 

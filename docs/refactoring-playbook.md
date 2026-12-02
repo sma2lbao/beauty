@@ -1049,7 +1049,7 @@ scripts/refactor-gate.sh <项目>
 | docs/local-dev.md                       | 本地开发与 troubleshooting     | 一键启动/环境变量/常见故障 | Lead       | 脚本或端口变化时   |
 | docs/operations/observability.md        | 日志/指标/追踪约定             | 可观测性契约               | Lead       | 观测设施变化时     |
 | docs/refactoring-playbook.md            | 重构流程（本文件）             | 流程/门禁/模板/指标        | Lead       | 波次复盘后         |
-| docs/architecture.md §1（ADR 表）       | 关键决策记录（ADR 001-012）    | 每个决策一条               | 决策提出者 | 决策时             |
+| docs/decisions/README.md                | 关键决策记录（ADR 001-012）    | 每个决策一条               | 决策提出者 | 决策时             |
 | docs/roadmap.md（「活跃」段）           | 未落地的能力缺口               | 缺口与未完成计划           | Lead       | 缺口状态变化       |
 | docs/<svc>/README.md                    | 服务运行/配置说明              | 单服务操作手册             | 服务 owner | 服务行为变化       |
 | apps/\*/README.md                       | 应用运行说明                   | 单应用操作手册             | 应用 owner | 应用行为变化       |
