@@ -309,4 +309,90 @@ describe('LocalAgent', () => {
       '工作区',
     );
   });
+
+  it('非流式 JSON 响应也能解析内容与工具调用', async () => {
+    let call = 0;
+    const fetchImpl = (async () => {
+      call += 1;
+      if (call === 1) {
+        // 部分兼容端点会忽略 stream:true,直接回 JSON。
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: '',
+                  tool_calls: [
+                    {
+                      id: 'call_json',
+                      function: {
+                        name: 'list_files',
+                        arguments: '{"path":""}',
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '目录读取完成。' } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const session = await sessions.create({ workspaceRoot });
+    const { agent, events } = createAgent({ fetchImpl });
+
+    await agent.send({ sessionId: session.id, text: '看看目录' });
+    await agent.waitForIdle(session.id);
+
+    const stored = await sessions.get(session.id);
+    expect(stored?.messages.at(-1)?.content).toBe('目录读取完成。');
+    expect(events.at(-1)).toMatchObject({ type: 'run.finished', status: 'ok' });
+  });
+
+  it('缺少模型名时报可读错误', async () => {
+    const session = await sessions.create({ workspaceRoot });
+    const { agent, events } = createAgent({
+      fetchImpl: (async () => {
+        throw new Error('不应该真的发请求');
+      }) as typeof fetch,
+      readSettings: () => Promise.resolve(settings({ model: '' })),
+    });
+
+    await agent.send({ sessionId: session.id, text: '你好' });
+    await agent.waitForIdle(session.id);
+
+    const finished = events.at(-1);
+    expect(finished).toMatchObject({ type: 'run.finished', status: 'error' });
+    expect(finished && 'error' in finished ? finished.error : '').toContain(
+      'model',
+    );
+  });
+
+  it('shutdown 会中止所有执行中的会话', async () => {
+    const session = await sessions.create({ workspaceRoot });
+    const { agent, events } = createAgent({
+      fetchImpl: ((_input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new Error('aborted'));
+          });
+        })) as typeof fetch,
+    });
+
+    await agent.send({ sessionId: session.id, text: '跑一个长任务' });
+    await agent.shutdown();
+
+    expect(events.at(-1)).toMatchObject({
+      type: 'run.finished',
+      status: 'cancelled',
+    });
+  });
 });
