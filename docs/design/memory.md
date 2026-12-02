@@ -234,7 +234,7 @@
 
 写入与检索的向量都由**进程级嵌入 Provider**（`services/embeddings.py`，容器启动时 `configure_embedding(build_embedding_provider(settings))`）生成：
 
-- 默认 `LocalHashProvider`（`local-hash-256`）：`blake2b(..., digest_size=8)` → 前 4 字节取模 256 得到维度下标，第 5 字节最低位决定符号（±1）累加，最后 L2 归一；空文本零向量。**纯本地、确定性、零网络**；`memory.py:70 embed_text` 保留为同步兜底/测试入口。
+- 默认 `LocalHashProvider`（`local-hash-256`）：`blake2b(..., digest_size=8)` → 前 4 字节取模 256 得到维度下标，第 5 字节最低位决定符号（±1）累加，最后 L2 归一；空文本零向量。**纯本地、确定性、零网络**；`memory.py embed_text` 保留为同步兜底/测试入口。
 - `memory_embedding_provider=gateway` 时用 `GatewayEmbeddingProvider`：POST `{llm_gateway_url}/v1/embeddings`，按 64 条分批，超时 `memory_embedding_timeout_seconds`（默认 10s）；非 200/条数不符/非数值向量都归为 `EmbeddingUnavailable`。
 - 失败策略：`embed_many(..., fallback_local=True)` 回退本地向量并记 `embedding_model=local-hash-256`，只 warning；写入/搜索都经 `embed_one` 取向量，写库时 `embedding_model` 记录**实际提供方**（本地或网关模型名）。
 
@@ -318,7 +318,7 @@
 | `memory.review_rejected`       | 400  | 通过复核时内容又命中敏感规则，已自动置为 rejected        |
 | `memory.embedding_unavailable` | 502  | `/reembed` 时嵌入提供方失败（`UpstreamError`，可重试）   |
 
-错误统一由业务异常处理器渲染为 `{"code","message","details"}`（`packages/common/common/errors.py:16-37`：`AppError` 默认 400、`NotFoundError` 404）。
+错误统一由业务异常处理器渲染为 `{"code","message","details"}`（`packages/common/common/errors.py-37`：`AppError` 默认 400、`NotFoundError` 404）。
 
 ### 7.4 Provider 扩展点
 
@@ -345,7 +345,7 @@ class MemoryProvider(Protocol):
 
 ### 7.5 语义嵌入 Provider（`services/embeddings.py`）
 
-- 进程级单例：容器 `_assemble_memory`（`container.py:269-280`）调用 `build_embedding_provider(settings)` → `configure_embedding`；`current_provider` / `reset_embedding_provider` 供测试与切换，默认 `LocalHashProvider`。
+- 进程级单例：容器 `_assemble_memory`（`container.py-280`）调用 `build_embedding_provider(settings)` → `configure_embedding`；`current_provider` / `reset_embedding_provider` 供测试与切换，默认 `LocalHashProvider`。
 - 两种实现：`LocalHashProvider`（`local-hash-256`，零网络）；`GatewayEmbeddingProvider`（POST `{llm_gateway_url}/v1/embeddings`，模型默认 `bge-m3`，64 条分批，超时 10s；provider 名非法时静默回退本地）。
 - `embed_many(texts, *, fallback_local=True) -> (vectors, model)`：失败时默认回退本地向量并记 `local-hash-256`（warning）；`fallback_local=False` 原样抛 `EmbeddingUnavailable`。`embed_one` 是单条封装；写入与查询都走它。
 - 已知限制：无向量索引/近邻检索；换模型后旧记录不重嵌入（维度门禁使语义分量失效）；网关不可用时写入路径最多多等一个 timeout 才回退。
@@ -364,7 +364,7 @@ class MemoryProvider(Protocol):
 - `consolidate(session, account_id, *, workspace_id=None, threshold=0.92, limit=500)`：取有效记忆后按 kind + 工作区（account 级归 None）分组；组内按 `_keep_priority`（pinned 优先 → `access_count` 高 → `created_at` 早 → id 小）排序贪心聚类，相似度 ≥ 阈值并入簇；每簇保留优先者，其余**软删**（`deleted_at=now`）；pinned 永不删；返回软删条数。
 - `sweep_once(session_factory, *, consolidation_enabled=True, threshold=0.92)`：先取 `account_ids_with_active()`，再逐账号独立 `session_scope` 执行 `purge_expired` +（可选）`consolidate`；单账号异常 warning 并计入 `failed_accounts` 后继续；返回 `{accounts, purged, consolidated, skipped}`。
 - **多副本单飞**：Postgres 通过 `session_factory.engine.connect()` 独占一条连接，取会话级 `pg_try_advisory_lock(0x4D454D53)` 后 commit（锁随连接保留），整个清扫期间不归还该连接，结束时在同一连接上 `pg_advisory_unlock` 再 commit；拿不到锁直接返回 `{accounts:0, purged:0, consolidated:0, skipped:1}` 并记 `memory sweep skipped`。不用普通 `AsyncSession` 是因为 session 提交/回滚后连接可能归还连接池，unlock 会落到另一条连接；连接关闭时（引擎 `NullPool`）也会自动释放锁。SQLite/其他后端退化为进程内 `asyncio.Lock`（按事件循环重建，跨测试安全），同进程并发同样跳过。
-- `sweeper_loop(container)`：`interval = memory_sweep_interval_seconds`（默认 3600；<=0 或 `session_factory` 缺失直接退出）；`CancelledError` 重抛、其它异常 `observe_memory_sweep(outcome="failed")` + warning 后继续。容器 `start`（`container.py:300-301`）在 `memory_enabled && interval > 0` 时 `asyncio.create_task(..., name="orchestrator-memory-sweeper")`，`stop`（`container.py:325-329`）时 cancel 并 await。
+- `sweeper_loop(container)`：`interval = memory_sweep_interval_seconds`（默认 3600；<=0 或 `session_factory` 缺失直接退出）；`CancelledError` 重抛、其它异常 `observe_memory_sweep(outcome="failed")` + warning 后继续。容器 `start`（`container.py-301`）在 `memory_enabled && interval > 0` 时 `asyncio.create_task(..., name="orchestrator-memory-sweeper")`，`stop`（`container.py-329`）时 cancel 并 await。
 - 指标与审计：完成记 `memory_sweeps_total{outcome="completed"}`、`memory_sweep_items_total{action="purged|consolidated"}`、`memory_sweep_account_failures_total`；跳过记 `outcome="skipped"`；异常记 `outcome="failed"`。结构化日志 `memory sweep completed/skipped/failed` 带 `backend/accounts/purged/consolidated/failed_accounts`。
 - 部署注意：PG 多副本单飞；SQLite 只有进程内锁（多进程仍会重复扫，操作幂等）。要跨库唯一执行需外部调度（不在本期）。
 
@@ -385,7 +385,7 @@ class MemoryProvider(Protocol):
 
 ## 8. API 契约
 
-前缀 `/api/v1`（`main.py:125`），路由文件 `api/v1/memory.py`，队列/依赖为 `get_session` + `get_account_id`（账号来自 JWT claim，前端不传账号头）。
+前缀 `/api/v1`（`main.py`），路由文件 `api/v1/memory.py`，队列/依赖为 `get_session` + `get_account_id`（账号来自 JWT claim，前端不传账号头）。
 
 | 方法   | 路径                                           | 关键参数                                                                                                                          | 返回                                                                                                         |
 | ------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -426,7 +426,7 @@ class MemoryProvider(Protocol):
 - **source 推断**（`_memory_source`）：`context.run_id` → (`run`, run_id)；否则 `conversation_id` → (`chat`, conversation_id)；否则 (`tool`, None)。
 - **写入限流（阶段 B）**：`memory_write` 在 `memory_max_writes_per_run > 0` 且来源是 run/chat 时，按 `source_id` 统计最近 1 小时写入数，达到上限返回错误串「本会话写入记忆过于频繁,请先合并已有记忆或稍后再试」；管理 API 不受此限。
 - **装配**：`core/container_assemblies.py`，`memory_enabled` 为真才把 4 个工具并入 extras（能力即权限边界）；executor 关闭则工具面完全不暴露。
-- **路径口径**：工具随 **extras** 同时进入 chat 与 run（`tests/test_memory_injection.py:332` 明确「chat 与 run 同一份 extras」）。chat 的内置工具只读裁剪（`_read_only_toolkit`）**不作用于 extras**，因此对话内也可 `memory_write` / `memory_delete`；副作用仅限本账号记忆数据。若后续要求对话严格只读，在 extras 装配处按 risk 过滤即可（P2）。
+- **路径口径**：工具随 **extras** 同时进入 chat 与 run（`tests/test_memory_injection.py` 明确「chat 与 run 同一份 extras」）。chat 的内置工具只读裁剪（`_read_only_toolkit`）**不作用于 extras**，因此对话内也可 `memory_write` / `memory_delete`；副作用仅限本账号记忆数据。若后续要求对话严格只读，在 extras 装配处按 risk 过滤即可（P2）。
 
 ## 10. 注入策略
 
@@ -440,7 +440,7 @@ class MemoryProvider(Protocol):
 
 `services/run_execution_memory.py:_memory_query = goal + title`；`_recall_memory_block` 在**起图前**取核心块 + 程序性约定（无条件）+ 相关性召回（query = goal + title，排除核心 id）一次，`run_execution` 写入 `state["memory_block"]`（仅 `memory_enabled` 为真时；任何异常 warning 后返回空串）。
 
-四个节点各自拼到 system 末尾：plan（`graph/plan_nodes.py:139`，helper `:52`）、execute（`graph/nodes.py:211`）、verify / deliver（`graph/deliver_nodes.py:72` / `:150`）。块为空时提示词逐字不变（单测断言）。
+四个节点各自拼到 system 末尾：plan（`graph/plan_nodes.py`）、execute（`graph/nodes.py`）、verify / deliver（`graph/deliver_nodes.py`）。块为空时提示词逐字不变（单测断言）。
 
 ### 10.3 预算、降级与一致性
 
@@ -450,45 +450,45 @@ class MemoryProvider(Protocol):
 
 ## 11. 配置
 
-前缀 `AGENT_ORCHESTRATOR__`（`core/config.py:19`）；默认值如下，`0`/`false` 表示关闭或不过期。阶段 B 新增 `memory_core_max_chars`、`memory_sensitive_filter_enabled`、`memory_conflict_threshold`、`memory_review_confidence_threshold`、`memory_max_writes_per_run` 五项；阶段 C 新增 `memory_mmr_lambda`、`memory_reembed_batch`、`memory_provider`、`memory_remote_base_url`、`memory_remote_timeout_seconds` 五项；阶段 C+ 新增 `memory_vendor_api_key`、`memory_vendor_base_url`、`memory_vendor_timeout_seconds` 三项；P2 项为自动抽取 5、巩固/清扫 3、语义嵌入 3。
+前缀 `AGENT_ORCHESTRATOR__`（`core/config.py`）；默认值如下，`0`/`false` 表示关闭或不过期。阶段 B 新增 `memory_core_max_chars`、`memory_sensitive_filter_enabled`、`memory_conflict_threshold`、`memory_review_confidence_threshold`、`memory_max_writes_per_run` 五项；阶段 C 新增 `memory_mmr_lambda`、`memory_reembed_batch`、`memory_provider`、`memory_remote_base_url`、`memory_remote_timeout_seconds` 五项；阶段 C+ 新增 `memory_vendor_api_key`、`memory_vendor_base_url`、`memory_vendor_timeout_seconds` 三项；P2 项为自动抽取 5、巩固/清扫 3、语义嵌入 3。
 
-| 配置                                 | 默认        | 生效点                                                                                                                 | 接线状态                                                    |
-| ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `memory_enabled`                     | true        | chat 召回（`conversations.py:183`）、run 起图召回（`run_execution.py:189`）、工具装配（`container_assemblies.py:102`） | 已接线                                                      |
-| `memory_recall_limit`                | 5           | 两处召回 + 工具默认 limit                                                                                              | 已接线                                                      |
-| `memory_recall_max_chars`            | 2000        | 两处召回字符预算                                                                                                       | 已接线                                                      |
-| `memory_convention_max_chars`        | 2000        | chat 与 run 两处常驻约定块预算（`services/memory.py: convention_block`），0 = 关闭                                     | 已接线                                                      |
-| `memory_max_content_chars`           | 8000        | 透传给 `build_memory_tools` 与自动抽取；服务默认同为 8000                                                              | 部分接线                                                    |
-| `memory_max_entries_per_account`     | 2000        | 自动抽取路径（`remember_candidates` 传入）；API/工具仍用服务默认                                                       | **部分接线**（自动抽取路径生效；API/工具仍用服务默认 2000） |
-| `memory_core_max_chars`              | 1200        | chat/run 核心块（`core_block_from`），0 = 关闭                                                                         | 已接线                                                      |
-| `memory_sensitive_filter_enabled`    | true        | API 创建/编辑、工具写入、自动抽取三条写路径                                                                            | 已接线                                                      |
-| `memory_conflict_threshold`          | 0.8         | 新 `preference/fact` 写入时替代旧条；0 = 只累积不替代                                                                  | 已接线                                                      |
-| `memory_review_confidence_threshold` | 0（关闭）   | 自动抽取低置信度候选进复核队列；>0 开启                                                                                | 已接线                                                      |
-| `memory_max_writes_per_run`          | 20          | 工具写入按来源 id 的 1 小时限流；0 = 不限                                                                              | 已接线                                                      |
-| `memory_mmr_lambda`                  | 0.7         | 召回重排（`search_memories` 与 `memory_search` 工具）；≥1 = 关闭 MMR                                                   | 已接线                                                      |
-| `memory_reembed_batch`               | 200         | `POST /memories/reembed` 单次扫描上限（请求可覆盖，≤2000）                                                             | 已接线                                                      |
-| `memory_provider`                    | local       | `local` / `remote` / `mem0` / `zep`；`remote` 且 base_url 非空才建远端 Provider，厂商缺 key 回退 local                 | 已接线                                                      |
-| `memory_remote_base_url`             | 空          | 远端记忆服务基址（不带 `/v1`）                                                                                         | 已接线（仅 remote）                                         |
-| `memory_remote_timeout_seconds`      | 10          | 远端 recall/remember/forget 超时（秒）                                                                                 | 已接线（仅 remote）                                         |
-| `memory_vendor_api_key`              | 空          | mem0 / Zep 的 API key；为空时装配告警并回退 local                                                                      | 已接线（仅 mem0/zep）                                       |
-| `memory_vendor_base_url`             | 空          | 厂商基址；留空用官方默认地址，自建/代理时覆盖                                                                          | 已接线（仅 mem0/zep）                                       |
-| `memory_vendor_timeout_seconds`      | 10          | 厂商 recall/remember/forget 超时（秒）                                                                                 | 已接线（仅 mem0/zep）                                       |
-| `memory_default_ttl_days`            | 0（不过期） | API 创建、`memory_write` 工具、自动抽取三条写路径统一传入                                                              | 已接线（显式 `ttl_days=0` 表示永久，不被默认值覆盖）        |
-| `memory_auto_extract_enabled`        | false       | chat/run 自动抽取总开关（**默认关**，隐私敏感；仍受 `memory_enabled` 约束；run 路径不依赖 outbox）                     | 已接线                                                      |
-| `memory_extraction_min_messages`     | 6           | chat 路径每累计 N 条消息触发一次抽取；<=0 关闭                                                                         | 已接线                                                      |
-| `memory_extraction_max_items`        | 5           | 单次抽取最多写入条数                                                                                                   | 已接线                                                      |
-| `memory_extraction_max_chars`        | 1200        | 抽取 transcript 字符预算（单条消息另限 400 字）                                                                        | 已接线                                                      |
-| `memory_dedupe_threshold`            | 0.9         | 写入前与已有记忆的词面去重阈值                                                                                         | 已接线                                                      |
-| `memory_consolidation_enabled`       | true        | sweeper 是否执行近重复巩固                                                                                             | 已接线                                                      |
-| `memory_consolidation_threshold`     | 0.92        | 巩固聚类相似度阈值                                                                                                     | 已接线（仅 `memory_consolidation_enabled`）                 |
-| `memory_sweep_interval_seconds`      | 3600        | sweeper 周期；<=0 关闭后台任务                                                                                         | 已接线                                                      |
-| `memory_embedding_provider`          | local       | `local` / `gateway`；未知值静默回退 local                                                                              | 已接线                                                      |
-| `memory_embedding_model`             | bge-m3      | gateway 提供方请求的模型名                                                                                             | 已接线（仅 gateway）                                        |
-| `memory_embedding_timeout_seconds`   | 10          | gateway 请求超时（秒）                                                                                                 | 已接线（仅 gateway）                                        |
-| `context_compaction_enabled`         | true        | chat 路径压缩 + 任务路径建 run 前压缩                                                                                  | 已接线                                                      |
-| `context_compact_threshold_tokens`   | 6000        | `compact_history` 阈值（估算 token）                                                                                   | 已接线                                                      |
-| `context_keep_recent_messages`       | 8           | 折叠时保留的最近消息条数                                                                                               | 已接线                                                      |
-| `context_summary_max_chars`          | 2000        | 摘要最大字符                                                                                                           | 已接线                                                      |
+| 配置                                 | 默认        | 生效点                                                                                                     | 接线状态                                                    |
+| ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `memory_enabled`                     | true        | chat 召回（`conversations.py`）、run 起图召回（`run_execution.py`）、工具装配（`container_assemblies.py`） | 已接线                                                      |
+| `memory_recall_limit`                | 5           | 两处召回 + 工具默认 limit                                                                                  | 已接线                                                      |
+| `memory_recall_max_chars`            | 2000        | 两处召回字符预算                                                                                           | 已接线                                                      |
+| `memory_convention_max_chars`        | 2000        | chat 与 run 两处常驻约定块预算（`services/memory.py: convention_block`），0 = 关闭                         | 已接线                                                      |
+| `memory_max_content_chars`           | 8000        | 透传给 `build_memory_tools` 与自动抽取；服务默认同为 8000                                                  | 部分接线                                                    |
+| `memory_max_entries_per_account`     | 2000        | 自动抽取路径（`remember_candidates` 传入）；API/工具仍用服务默认                                           | **部分接线**（自动抽取路径生效；API/工具仍用服务默认 2000） |
+| `memory_core_max_chars`              | 1200        | chat/run 核心块（`core_block_from`），0 = 关闭                                                             | 已接线                                                      |
+| `memory_sensitive_filter_enabled`    | true        | API 创建/编辑、工具写入、自动抽取三条写路径                                                                | 已接线                                                      |
+| `memory_conflict_threshold`          | 0.8         | 新 `preference/fact` 写入时替代旧条；0 = 只累积不替代                                                      | 已接线                                                      |
+| `memory_review_confidence_threshold` | 0（关闭）   | 自动抽取低置信度候选进复核队列；>0 开启                                                                    | 已接线                                                      |
+| `memory_max_writes_per_run`          | 20          | 工具写入按来源 id 的 1 小时限流；0 = 不限                                                                  | 已接线                                                      |
+| `memory_mmr_lambda`                  | 0.7         | 召回重排（`search_memories` 与 `memory_search` 工具）；≥1 = 关闭 MMR                                       | 已接线                                                      |
+| `memory_reembed_batch`               | 200         | `POST /memories/reembed` 单次扫描上限（请求可覆盖，≤2000）                                                 | 已接线                                                      |
+| `memory_provider`                    | local       | `local` / `remote` / `mem0` / `zep`；`remote` 且 base_url 非空才建远端 Provider，厂商缺 key 回退 local     | 已接线                                                      |
+| `memory_remote_base_url`             | 空          | 远端记忆服务基址（不带 `/v1`）                                                                             | 已接线（仅 remote）                                         |
+| `memory_remote_timeout_seconds`      | 10          | 远端 recall/remember/forget 超时（秒）                                                                     | 已接线（仅 remote）                                         |
+| `memory_vendor_api_key`              | 空          | mem0 / Zep 的 API key；为空时装配告警并回退 local                                                          | 已接线（仅 mem0/zep）                                       |
+| `memory_vendor_base_url`             | 空          | 厂商基址；留空用官方默认地址，自建/代理时覆盖                                                              | 已接线（仅 mem0/zep）                                       |
+| `memory_vendor_timeout_seconds`      | 10          | 厂商 recall/remember/forget 超时（秒）                                                                     | 已接线（仅 mem0/zep）                                       |
+| `memory_default_ttl_days`            | 0（不过期） | API 创建、`memory_write` 工具、自动抽取三条写路径统一传入                                                  | 已接线（显式 `ttl_days=0` 表示永久，不被默认值覆盖）        |
+| `memory_auto_extract_enabled`        | false       | chat/run 自动抽取总开关（**默认关**，隐私敏感；仍受 `memory_enabled` 约束；run 路径不依赖 outbox）         | 已接线                                                      |
+| `memory_extraction_min_messages`     | 6           | chat 路径每累计 N 条消息触发一次抽取；<=0 关闭                                                             | 已接线                                                      |
+| `memory_extraction_max_items`        | 5           | 单次抽取最多写入条数                                                                                       | 已接线                                                      |
+| `memory_extraction_max_chars`        | 1200        | 抽取 transcript 字符预算（单条消息另限 400 字）                                                            | 已接线                                                      |
+| `memory_dedupe_threshold`            | 0.9         | 写入前与已有记忆的词面去重阈值                                                                             | 已接线                                                      |
+| `memory_consolidation_enabled`       | true        | sweeper 是否执行近重复巩固                                                                                 | 已接线                                                      |
+| `memory_consolidation_threshold`     | 0.92        | 巩固聚类相似度阈值                                                                                         | 已接线（仅 `memory_consolidation_enabled`）                 |
+| `memory_sweep_interval_seconds`      | 3600        | sweeper 周期；<=0 关闭后台任务                                                                             | 已接线                                                      |
+| `memory_embedding_provider`          | local       | `local` / `gateway`；未知值静默回退 local                                                                  | 已接线                                                      |
+| `memory_embedding_model`             | bge-m3      | gateway 提供方请求的模型名                                                                                 | 已接线（仅 gateway）                                        |
+| `memory_embedding_timeout_seconds`   | 10          | gateway 请求超时（秒）                                                                                     | 已接线（仅 gateway）                                        |
+| `context_compaction_enabled`         | true        | chat 路径压缩 + 任务路径建 run 前压缩                                                                      | 已接线                                                      |
+| `context_compact_threshold_tokens`   | 6000        | `compact_history` 阈值（估算 token）                                                                       | 已接线                                                      |
+| `context_keep_recent_messages`       | 8           | 折叠时保留的最近消息条数                                                                                   | 已接线                                                      |
+| `context_summary_max_chars`          | 2000        | 摘要最大字符                                                                                               | 已接线                                                      |
 
 ## 12. 观测与运维
 

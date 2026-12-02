@@ -297,7 +297,7 @@ job_retention_hours: int = 24
 
 | 关注点         | 位置                                                                                                                                                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 目录与描述符   | `tool_service/services/catalog/remote_tools.py:90`（`JOB_START`，DESTRUCTIVE）、`:115`（`JOB_OUTPUT`，READ）、`:149`（`JOB_KILL`，WRITE）；`CATALOG_VERSION` 升到 `2026-11-10.p8`、`TOOLS` 共 15 个                              |
+| 目录与描述符   | `tool_service/services/catalog/remote_tools.py`（`JOB_START` DESTRUCTIVE、`JOB_OUTPUT` READ、`JOB_KILL` WRITE）；`CATALOG_VERSION` 升到 `2026-11-10.p8`、`TOOLS` 共 15 个                                                        |
 | 表与迁移       | `tool_service/models/background_job.py`（5 个状态常量、`BackgroundJob`）；`migrations/versions/0005_background_jobs.py`（`down_revision="154f533a1698"`，建表 + 3 索引）                                                         |
 | 仓储           | `tool_service/repositories/background_jobs.py`（`create`/`count_running`/`mark_finished`/`list_terminal_before`/`delete_by_ids`；`repositories.py` 升级为包）                                                                    |
 | 脚本（纯函数） | `tool_service/services/execution/job_scripts.py`：`start_argv`/`status_argv`/`kill_argv`/`cleanup_argv`/`parse_status`/`split_logs`                                                                                              |

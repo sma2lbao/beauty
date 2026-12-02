@@ -7,7 +7,7 @@
 
 ## 1. 为什么
 
-此前 `runs.parent_run_id` **只用于 retry**(`services/run_execution.py:311`):没有子
+此前 `runs.parent_run_id` **只用于 retry**(`services/run_execution.py`):没有子
 run 委派,也没有「子代理」这种一等角色。父 run 想拆活只能把活并进同一个对话与
 context,结果是父上下文被细节淹没、长任务无法分治、成本无法按子任务归因。
 

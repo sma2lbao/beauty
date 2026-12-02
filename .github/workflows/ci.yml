@@ -571,6 +571,11 @@ jobs:
           key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
           restore-keys: uv-${{ runner.os }}-
 
+      - name: Docs reference freshness (gen-docs)
+        # docs-check job 无 Python 环境，生成物新鲜度在这里强制；与本地等价：
+        # python scripts/gen-docs.py --check（check-docs.sh 第 6 项在无 .venv 时 SKIP）。
+        run: uv run python scripts/gen-docs.py --check
+
       - name: Golden run (R-33)
         # 失败时脚本打印 9 阶段表并以 1 退出；--keep 只在本地排障时用。
         run: bash scripts/golden-run/golden-run.sh

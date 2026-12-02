@@ -42,7 +42,7 @@ uq_approval_policies_account_tool_args (account_id, tool, arg_name, arg_match, a
 | tool            | String(120)                | 工具名（不支持 \*） |
 
 唯一约束 uq_conversation_grants_account_conversation_tool (account_id, conversation_id, tool)。
-语义：action 恒为 auto，不设额外列。删除会话时同事务删除该会话全部 grant（services/conversations_queries.py:225 delete_conversation）。
+语义：action 恒为 auto，不设额外列。删除会话时同事务删除该会话全部 grant（services/conversations_queries.py delete_conversation）。
 不做 TTL：会话生命周期即授权生命周期。
 
 ## 2. 规则匹配（纯函数，不查库）
@@ -102,8 +102,8 @@ replace_policies(session, account_id, items) 仍是整表替换，只替换 orig
 
 调用点：
 
-- run 路径 services/run_execution_invoke.py:151 → load_policies(session, account_id, run.conversation_id)；
-- chat 路径 services/conversations_messages.py:170 与 :395 → 传 conversation_id。
+- run 路径 services/run_execution_invoke.py → load_policies(session, account_id, run.conversation_id)；
+- chat 路径 services/conversations_messages.py 与 :395 → 传 conversation_id。
 
 ## 4. 两条路径的决策行为（必须一致）
 

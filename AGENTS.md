@@ -177,6 +177,33 @@ npx nx run common:sync                              # 变更后同步 .venv
   表现为测试变慢十倍、桩路径断言莫名失败、还烧真实 token)。
 - **vitest workspace 模式**:根 `vitest.config.mts` 收集各项目的 vitest/vite 配置;`apps/*` 以各自的 `vitest.config.mts` 为准。
 
+## 文档
+
+文档分三类，**先判类型再动笔**——混装是文档腐化的根源：
+
+| 类型 | 位置 | 写什么 | 不写什么 |
+| --- | --- | --- | --- |
+| 生成物 | `docs/reference/` | 工具目录、配置项、HTTP 端点、迁移清单 | **禁止手改**；由 `scripts/gen-docs.py` 从源码产出 |
+| 契约 | `docs/contracts/` | 状态机、不变量、错误码、边界与残余风险 | 不写「落地位置」「实施记录」「实测 N passed」 |
+| 指南 | `docs/guides/` | 怎么加一个服务/工具/迁移（可照做） | 不写设计权衡 |
+| 运维 | `docs/operations/` | 部署/观测/安全/发版/排障 | 不写产品设计 |
+| 决策 | `docs/decisions/` | 一个 ADR 一条：背景/选项/结论/后果 | 不写实现细节 |
+| 历史 | `CHANGELOG.md` + git | 发生了什么 | 不进 `docs/` |
+
+**硬规则：**
+
+1. **手写文档不写行号**。只写符号名（如「`catalog/registry.py` 的 `TOOLS`」），不写 `:123`。重构拆包会让行号整体失效——2026-12 清理时 `catalog.py` 拆成 `catalog/` 就让 54 处行号一次全废。`check-doc-drift.cjs` 第 8 项强制此规则。
+2. **生成物不手改**。改代码 → `python scripts/gen-docs.py` → 提交生成物。CI 会校验新鲜度（`gen-docs.py --check`）。
+3. **一份文档一个真源**。同一机制只在一处详述，其他处链接过去；发现双写就删一处。
+4. **过期文档直接删除**，git 历史即归档；删除前把仍成立的待办迁进 `docs/roadmap.md`（见 `refactoring-playbook.md` §12.3）。
+5. **代码侧 `README.md` 写「怎么用/怎么配」，`docs/contracts/` 写「为什么这样设计」**，两者互链不互抄。
+
+```sh
+python scripts/gen-docs.py            # 刷新 docs/reference/
+python scripts/gen-docs.py --check    # 只校验新鲜度（CI 同款）
+bash scripts/check-docs.sh            # 全量文档门禁
+```
+
 ## 禁止事项
 
 - 不要手动编辑生成物与缓存:`node_modules/`、`dist/`、`out-tsc/`、`doc_build/`、`.venv/`、`.uv-cache/`、`.uv-python/`、`.cache/`、`.nx/`、`reports/`、`coverage/`、`.playwright-mcp/`。

@@ -257,7 +257,7 @@ M1 验收:
 
 - `services/tool-service`:`uv run pytest -q -p no:randomly` → **298 passed**,覆盖率 **88.15%**(门禁 82);`ruff check` / `ruff format --check` 全绿;全部打桩 `FakeSandboxProvider`,零网络。
 - 定向:`tests/test_tool_exec.py` 31 例(描述符/开关/审批/argv/cwd 夹取/截断与体积回缩/超时映射/审计/参数化 cwd 12 例)。
-- **orchestrator 未改代码**:`RemoteToolkit.risk()` 把 `risk=destructive` 经 `packages/common/common/tools.py:65` 映射为 legacy `danger` → `has_dangerous` 为真时 plan 闸自动 interrupt;confirm 闸对 `danger` 回 CONFIRM;chat 只读路径按 `risk()=="read"` 裁剪(`services/conversations_persist.py:245-259`),exec 在对话里不可见。
+- **orchestrator 未改代码**:`RemoteToolkit.risk()` 把 `risk=destructive` 经 `packages/common/common/tools.py` 映射为 legacy `danger` → `has_dangerous` 为真时 plan 闸自动 interrupt;confirm 闸对 `danger` 回 CONFIRM;chat 只读路径按 `risk()=="read"` 裁剪(`services/conversations_persist.py-259`),exec 在对话里不可见。
 - 文档:`services/tool-service/README.md`(工具清单/exec 小节/配置)、`.env.example` 的 `TOOL__EXEC_ENABLED=false`、`docs/design/tool-service.md` 的 D13 修订注记与 P4 分期行、[tool-service.md](./tool-service.md) §13 的分期表。
 
 ### 12.4 已知残留(未在本期解决)

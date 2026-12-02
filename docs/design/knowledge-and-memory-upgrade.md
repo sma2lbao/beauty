@@ -33,7 +33,7 @@
 
 | 能力        | RAGFlow [R1]                                                  | Dify [R2]                                     | LlamaIndex [R3]                                                                        | 本项目现状                                                                             |
 | ----------- | ------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 文档解析    | DeepDoc：版面分析、OCR、表格识别（CPU 推理）                  | 通用分块 + 可选父子分块；PDF/Word/Markdown 等 | `SimpleDirectoryReader` + 可插拔 reader（unstructured、docling…）                      | **无**；`DocumentCreate.content` 只收纯文本（`knowledge/schemas/knowledge.py:10-15`）  |
+| 文档解析    | DeepDoc：版面分析、OCR、表格识别（CPU 推理）                  | 通用分块 + 可选父子分块；PDF/Word/Markdown 等 | `SimpleDirectoryReader` + 可插拔 reader（unstructured、docling…）                      | **无**；`DocumentCreate.content` 只收纯文本（`knowledge/schemas/knowledge.py-15`）     |
 | 分块        | 模板化（General/QA/Paper/Book/Table/Resume…）+ 可视化人工干预 | General / Parent-child                        | `SentenceSplitter`、`SentenceWindowNodeParser`、`SemanticSplitterNodeParser`、层级节点 | `chunk_text(size=400, overlap=60)` 段落聚合 + 滑窗（`knowledge/services/chunking.py`） |
 | 向量索引    | 稠密 + 稀疏（关键词）双路                                     | 向量库（Qdrant/Milvus/pgvector…）             | 任意 `VectorStore`                                                                     | **JSON 列 + Python 全量 cosine**，无索引                                               |
 | 关键词/混合 | 混合检索（向量 + 全文）                                       | 检索模式可选：向量 / 全文 / 混合（含权重）    | `QueryFusionRetriever`（RRF/相对分数）                                                 | 无                                                                                     |
@@ -49,10 +49,10 @@
 > K1/K2 已于 2026-11-22 落地（见 §5.1 各自的「已落地」说明）：检索不再全量取回进程内打分，默认走 pgvector + 混合检索。下表的差距评级保留为改造前快照。
 
 - 写入：`ingest_document` 分块 → 逐块 embedding → 落 `document_chunks`，**正文只存分块**（文档表无 content 列），改一篇 = 删旧建新。
-- 检索：`searchable_rows(account_id)` 取账号**全部** chunk（`knowledge/repositories.py:48-58`），Python 里 `cosine_similarity` 排序后截 `limit`（默认 5，上限 20）。
+- 检索：`searchable_rows(account_id)` 取账号**全部** chunk（`knowledge/repositories.py-58`），Python 里 `cosine_similarity` 排序后截 `limit`（默认 5，上限 20）。
 - 嵌入：默认 `LocalHashingEmbeddingProvider`（blake2b → 1024 维 L2 归一，中文按单字），**不是语义嵌入**（`knowledge/services/embeddings.py` 注释已注明）。
 - 对外只有 6 个端点（`knowledge/api/v1/knowledge.py`）：登记/列表/详情/取正文/删除/检索；`SearchRequest` 只有 `query` 与 `limit`。
-- 消费面：`search_knowledge` 工具（`services/tool-service/tool_service/services/catalog/remote_tools.py:7-31`）只暴露 `query` + `limit≤10`；chat 另有 `context_refs` 的 `knowledge_document` 显式引用（`services/agent-orchestrator/agent_orchestrator/services/context_refs.py:391`，按 id 取正文，上限 10 条 / 20k 字符），但**没有基于用户问题的自动检索**——模型不调工具、用户不 @ 文档，知识库就等于不存在。
+- 消费面：`search_knowledge` 工具（`services/tool-service/tool_service/services/catalog/remote_tools.py-31`）只暴露 `query` + `limit≤10`；chat 另有 `context_refs` 的 `knowledge_document` 显式引用（`services/agent-orchestrator/agent_orchestrator/services/context_refs.py`，按 id 取正文，上限 10 条 / 20k 字符），但**没有基于用户问题的自动检索**——模型不调工具、用户不 @ 文档，知识库就等于不存在。
 
 ### 2.3 四个结构性差距的影响
 
@@ -188,12 +188,12 @@
 
 ### 5.6 跨模块改动
 
-| 项                        | 落点                                                                                           | 说明                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `/v1/rerank` 网关端点     | `services/llm-gateway/llm_gateway/api/v1/rerank.py`、`services/rerank.py` 与 embeddings 同级   | 知识库 K4 与记忆 M6 共用；需同套内部密钥与 502 契约（K4 已落地）                               |
-| `search_knowledge` 参数面 | `services/tool-service/tool_service/services/catalog/remote_tools.py`、`executors/http.py:203` | 增 `mode/filters/rerank`，保持 `READ` 风险级与 20s 超时                                        |
-| chat 自动检索（可选）     | `services/agent-orchestrator/.../chat*.py`                                                     | 现只有工具调用才检索；可在「知识库非空」时做一次廉价预检索注入（类似记忆召回块），需预算与开关 |
-| 前端                      | `apps/web/src/features/knowledge/*`、`features/memory/*`                                       | 知识库：上传文件、分块预览、标签/集合、引用跳转；记忆：图视图/时间线（P2）                     |
+| 项                        | 落点                                                                                         | 说明                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `/v1/rerank` 网关端点     | `services/llm-gateway/llm_gateway/api/v1/rerank.py`、`services/rerank.py` 与 embeddings 同级 | 知识库 K4 与记忆 M6 共用；需同套内部密钥与 502 契约（K4 已落地）                               |
+| `search_knowledge` 参数面 | `services/tool-service/tool_service/services/catalog/remote_tools.py`、`executors/http.py`   | 增 `mode/filters/rerank`，保持 `READ` 风险级与 20s 超时                                        |
+| chat 自动检索（可选）     | `services/agent-orchestrator/.../chat*.py`                                                   | 现只有工具调用才检索；可在「知识库非空」时做一次廉价预检索注入（类似记忆召回块），需预算与开关 |
+| 前端                      | `apps/web/src/features/knowledge/*`、`features/memory/*`                                     | 知识库：上传文件、分块预览、标签/集合、引用跳转；记忆：图视图/时间线（P2）                     |
 
 ## 6. 里程碑建议
 

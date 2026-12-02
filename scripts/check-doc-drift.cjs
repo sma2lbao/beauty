@@ -431,6 +431,38 @@ for (const file of engineeringDocs) {
   }
 }
 
+// ── 8. 手写文档不得含 file:line 行号锚点 ──────────────────────────────────
+// 行号在重构拆包后必然失效（这轮清理里 catalog.py 拆成 catalog/ 就让 54 处行号全废）。
+// 手写文档只写符号名（`registry.py` 的 `TOOLS`），不写行号；生成物由脚本产出、天然同步，不受此限。
+// 例外：白名单里的文件（流程文档）允许保留，且必须写明原因。
+const LINE_REF_ALLOW = new Set([
+  'docs/refactoring-playbook.md', // 流程文档，历史条目保留当时的行号用于复盘
+]);
+const lineRefRe =
+  /[A-Za-z0-9_/.:-]+\.(?:py|ts|tsx|js|mjs|cjs|sh|yml|yaml|sql|toml|json):\d+/g;
+for (const file of liveDocs.concat(docsFiles, readmeFiles)) {
+  if (isSnapshot(file)) continue; // 时点快照：记录当时行号，不改
+  const norm = file.replace(/\\/g, '/');
+  if (norm.startsWith('docs/reference/')) continue; // 生成物不受此限
+  if (LINE_REF_ALLOW.has(norm)) continue;
+  const text = read(file);
+  const hits = [];
+  for (const m of text.matchAll(lineRefRe)) {
+    const line = text.slice(0, m.index).split('\n').length;
+    hits.push(line + ':' + m[0]);
+  }
+  if (hits.length > 0) {
+    fail(
+      file +
+        ' 含 ' +
+        hits.length +
+        ' 处 file:line 行号锚点（拆包即失效）：' +
+        hits.slice(0, 3).join('、') +
+        (hits.length > 3 ? ' …' : '') +
+        '；改为写符号名（如 `catalog/registry.py` 的 `TOOLS`）',
+    );
+  }
+}
 // ── 汇总 ──────────────────────────────────────────────────────────────────
 if (problems.length === 0) {
   console.log(
