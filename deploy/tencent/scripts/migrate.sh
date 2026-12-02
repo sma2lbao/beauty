@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一次性迁移作业：6 个库按依赖顺序 alembic upgrade head（幂等，可重复执行）。
+# 一次性迁移作业：8 个库按依赖顺序 alembic upgrade head（幂等，可重复执行）。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

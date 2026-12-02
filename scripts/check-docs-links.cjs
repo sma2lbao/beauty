@@ -5,8 +5,8 @@
  * 扫描 docs 下全部 Markdown：
  *   A. 相对链接目标存在（文件或目录；http/mailto 跳过）；
  *   B. 带 anchor 的链接：在目标文件内解析标题锚点，锚点不存在即失败；
- *   C. 归档防护：非归档文档不得把 archive 目录下文件当作现行依据链接
- *      （防双真源回流，playbook §12.3；归档文件彼此间历史引用不受限）。
+ *   C. 过期文档防护：2026-12-02 起不保留 docs/archive/，任何 md 再引用该路径即失败
+ *      （删除的旧文档见 git 历史，playbook §12.3）。
  *
  * 零依赖（Node 内置 fs/path），只检查圆括号形式 Markdown 链接。
  */
@@ -60,7 +60,6 @@ const linkRe = /\]\(([^\s)]+)\)/g;
 for (const file of files) {
   const rel = path.relative(ROOT, file);
   const text = fs.readFileSync(file, 'utf8');
-  const isArchived = rel.includes('docs/archive/');
   let m;
   while ((m = linkRe.exec(text))) {
     const raw = m[1];
@@ -96,14 +95,13 @@ for (const file of files) {
       }
     }
 
-    // C. 归档防护：现行文档把 archive 文件链在「当前/唯一/真源」行上即失败
-    if (!isArchived && /archive\//.test(targetPart)) {
-      const lineStart = text.lastIndexOf('\n', m.index) + 1;
-      const lineEnd = text.indexOf('\n', m.index);
-      const line = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
-      if (/当前|唯一|真源/.test(line)) {
-        problems.push(rel + ': 归档文件被当作现行依据 -> (' + raw + ')');
-      }
+    // C. 过期文档防护：仓库不再保留 docs/archive/，引用它一定断链（前面 A 已覆盖），这里额外拦截
+    //    只写目录形式（如 ./archive/）而文件可能恰好存在的历史写法
+    if (
+      /docs\/archive\//.test(targetPart) ||
+      /\.\/archive\//.test(targetPart)
+    ) {
+      problems.push(rel + ': 引用已删除的 docs/archive -> (' + raw + ')');
     }
   }
 }

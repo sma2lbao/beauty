@@ -333,7 +333,6 @@ function walkDocs(dir, out) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === 'archive') continue;
       walkDocs(p, out);
     } else if (entry.name.endsWith('.md')) {
       out.push(p);
@@ -349,10 +348,8 @@ for (const base of ['apps', 'packages', 'services', 'deploy']) {
     if (exists(p)) readmeFiles.push(p);
   }
 }
-// 时点快照（归档/旧 gap/重构 RFC·复盘·基线）只记录当时状态，不做现状校验
+// 时点快照（重构 RFC·复盘·基线）只记录当时状态，不做现状校验
 const snapshotDocs = [
-  /(^|\/)archive\//,
-  /^docs\/gap-2026-10\//,
   /^docs\/refactoring\/(baseline\.md|rfc\/|retro\/|verification\/|roadmap\.md)/,
 ];
 function isSnapshot(file) {
@@ -361,7 +358,7 @@ function isSnapshot(file) {
 
 const forbidden = [
   {
-    pattern: /packages\/console-ui/,
+    pattern: /(packages\/console-ui|@beauty\/console-ui)/,
     why: 'packages/console-ui 已删除（W6 收敛进 apps/web/src/components/console 与 packages/design）',
   },
 ];

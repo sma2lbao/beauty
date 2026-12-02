@@ -92,7 +92,7 @@ jobs:
       - name: Docs gate (prettier + links + anchors + drift)
         run: bash scripts/check-docs.sh
 
-      - name: Workspace hygiene (archive notes + docs index + tracked artifacts)
+      - name: Workspace hygiene (no archive copies + docs index + tracked artifacts)
         # W4 R-38：与 refactor-gate.sh 的 workspace 段共用同一脚本，避免本地/CI 判据漂移。
         run: bash scripts/check-workspace.sh
 

@@ -2,7 +2,7 @@
 # check-workspace.sh —— W4 R-38 工作区卫生检查（RFC-005 §R-38）
 #
 # 四查:
-#   1. 归档注记: docs/archive/**/*.md 每份必须含「已归档」注记（playbook §12.3）;
+#   1. 过期文档: 仓库不再保留 docs/archive/（2026-12-02 起「归档即删」，playbook §12.3）;
 #   2. 文档索引: docs/README.md 必须索引 docs 下所有非归档 md（文件名或其父目录
 #      的链接出现在索引中即算;docs/README.md 自身除外）;
 #   3. 生成物外泄: git ls-files 不得出现 dist/ out/ coverage/ reports/ .nx/
@@ -18,19 +18,14 @@ cd "$ROOT"
 
 FAILURES=0
 
-# ── 检查 1: 归档注记 ──────────────────────────────────────────────
-echo "== 检查 1/4: docs/archive 归档注记 =="
-ARCHIVE_MISSING=0
-while IFS= read -r f; do
-  if ! grep -q "已归档" "$f"; then
-    echo "  [违规] 归档文件缺「已归档」注记: $f"
-    ARCHIVE_MISSING=$((ARCHIVE_MISSING + 1))
-  fi
-done < <(git ls-files "docs/archive/**/*.md" "docs/archive/*.md" 2>/dev/null | sort -u)
-if [ "$ARCHIVE_MISSING" -gt 0 ]; then
+# ── 检查 1: 过期文档不再保留副本 ────────────────────────────────────
+echo "== 检查 1/4: 过期文档（归档即删）=="
+ARCHIVE_TRACKED=$(git ls-files "docs/archive/**/*.md" "docs/archive/*.md" 2>/dev/null | sort -u)
+if [ -n "$ARCHIVE_TRACKED" ]; then
+  echo "$ARCHIVE_TRACKED" | sed "s/^/  [违规] 仍保留归档副本（2026-12-02 起归档即删，playbook §12.3）: /"
   FAILURES=$((FAILURES + 1))
 else
-  echo "  [PASS] 归档注记齐全"
+  echo "  [PASS] 无归档副本"
 fi
 
 # ── 检查 2: 文档索引覆盖 ──────────────────────────────────────────
