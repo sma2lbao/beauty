@@ -31,8 +31,9 @@ fi
 # ── 检查 2: 文档索引覆盖（无孤儿页） ──────────────────────────────
 # 判据：docs/ 下每份 md 必须被「另一份 md」引用（文件名出现在其内容里）。
 # 这样既有 docs/README.md 总入口，又允许子目录用自己的 README/index 做二级入口。
+# 解释器缺失/脚本错误必须显式失败：此前 `|| true` 会让 INDEX_MISSING 为空而假 PASS。
 echo "== 检查 2/4: 文档索引覆盖（无孤儿页）=="
-INDEX_MISSING=$(python3 -c '
+if ! INDEX_MISSING=$(python3 -c '
 from pathlib import Path
 
 docs = sorted(Path("docs").glob("**/*.md"))
@@ -51,8 +52,10 @@ for p in docs:
         missing.append(str(p))
 if missing:
     print(chr(10).join(missing))
-' || true)
-if [ -n "$INDEX_MISSING" ]; then
+'); then
+  echo "  [FAIL] 文档索引检查执行失败（python3 缺失或脚本报错）"
+  FAILURES=$((FAILURES + 1))
+elif [ -n "$INDEX_MISSING" ]; then
   echo "$INDEX_MISSING" | sed "s/^/  [违规] 未被索引: /"
   FAILURES=$((FAILURES + 1))
 else
