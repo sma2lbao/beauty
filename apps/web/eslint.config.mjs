@@ -21,14 +21,6 @@ const MAX_LINES_OPTIONS = {
 export default [
   ...react(),
   {
-    // shadcn/ui 生成组件(src/components/ui)按官方模式同时导出组件与 cva
-    // 变体常量,react-refresh 的"文件只导出组件"约束不适用
-    files: ['src/components/ui/**'],
-    rules: {
-      'react-refresh/only-export-components': 'off',
-    },
-  },
-  {
     // W5 R-48:源文件体量上限 400 行(测试文件另设 700)。
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.*', '**/*.spec.*', '**/*.d.ts'],
@@ -54,7 +46,14 @@ export default [
         {
           patterns: [
             {
-              group: ['@/pages', '../../pages', '../pages'],
+              group: [
+                '@/pages',
+                '@/pages/**',
+                '../../pages',
+                '../../pages/**',
+                '../pages',
+                '../pages/**',
+              ],
               message:
                 'W5 分层边界: features 不得 import pages(页面在 features 之上组装)',
             },
@@ -80,7 +79,14 @@ export default [
         {
           patterns: [
             {
-              group: ['@/features', '../features', '../../features'],
+              group: [
+                '@/features',
+                '@/features/**',
+                '../features',
+                '../features/**',
+                '../../features',
+                '../../features/**',
+              ],
               message:
                 'W5 分层边界: console 通用原语不得 import features(外壳在 console-layout 等文件里组装)',
             },
