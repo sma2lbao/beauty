@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from blog.main import create_app
-from blog.services import preview
+from blog_service.main import create_app
+from blog_service.services import preview
 from common.service_testkit import app_client
 
 from tests.conftest import INTERNAL, _settings, create_post

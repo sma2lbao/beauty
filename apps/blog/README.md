@@ -126,8 +126,8 @@ curl -X POST http://127.0.0.1:8010/v1/blog/admin/media \
 
 ```sh
 cd services/blog-service
-uv run python -m blog.cli import --content-dir ../../apps/blog/content --update
-uv run python -m blog.cli export --output-dir /tmp/blog-export   # 校验往返
+uv run python -m blog_service.cli import --content-dir ../../apps/blog/content --update
+uv run python -m blog_service.cli export --output-dir /tmp/blog-export   # 校验往返
 ```
 
 ## 设计

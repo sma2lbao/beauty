@@ -9,7 +9,7 @@ from __future__ import annotations
 from common.artifacts import COS_BACKEND, ArtifactStore, build_artifact_store
 from pydantic import SecretStr
 
-from blog.core.config import Settings
+from blog_service.core.config import Settings
 
 
 def build_store(settings: Settings) -> ArtifactStore | None:

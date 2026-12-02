@@ -22,8 +22,8 @@ from common.errors import AppError, NotFoundError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blog.core.config import Settings
-from blog.models.blog import Media
+from blog_service.core.config import Settings
+from blog_service.models.blog import Media
 
 KEY_PATTERN = re.compile(r"^media/[a-f0-9]{32}\.(png|jpg|gif|webp)$")
 _SAFE_CONTENT_TYPES = {

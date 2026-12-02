@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from blog.main import create_app
+from blog_service.main import create_app
 from fastapi.testclient import TestClient
 
 from tests.conftest import _settings

@@ -37,7 +37,7 @@ SERVICES = {
     "api-gateway": ("api_gateway", 8007),
     "tool-service": ("tool_service", 8008),
     "eval-service": ("eval_service", 8009),
-    "blog-service": ("blog", 8010),
+    "blog-service": ("blog_service", 8010),
 }
 
 LIBRARIES = {

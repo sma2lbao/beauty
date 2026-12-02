@@ -17,7 +17,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from blog.api.v1.schemas import SLUG_PATTERN, FrontmatterIn, clean_demo
+from blog_service.api.v1.schemas import SLUG_PATTERN, FrontmatterIn, clean_demo
 
 FRONTMATTER_PATTERN = re.compile(r"^---\r?\n(.*?)\r?\n---\r?\n?", re.S)
 

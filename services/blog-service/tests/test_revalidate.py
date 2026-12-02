@@ -4,7 +4,7 @@ import asyncio
 import json
 
 import httpx
-from blog.services.revalidate import RevalidateConsumer, revalidate_tags
+from blog_service.services.revalidate import RevalidateConsumer, revalidate_tags
 from events.envelope import EventEnvelope
 
 

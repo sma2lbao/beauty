@@ -15,7 +15,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from blog.api.deps import (
+from blog_service.api.deps import (
     AccountId,
     ApiKeyId,
     DBSession,
@@ -23,7 +23,7 @@ from blog.api.deps import (
     SettingsDep,
     StoreDep,
 )
-from blog.api.v1.schemas import (
+from blog_service.api.v1.schemas import (
     AdminPostMetaOut,
     AdminPostOut,
     MediaOut,
@@ -39,7 +39,7 @@ from blog.api.v1.schemas import (
     media_out,
     revision_out,
 )
-from blog.services import editorial, media, posts, preview
+from blog_service.services import editorial, media, posts, preview
 
 router = APIRouter(prefix="/blog/admin", tags=["blog-admin"])
 

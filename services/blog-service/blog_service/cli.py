@@ -1,7 +1,7 @@
 """blog-service 运维 CLI:
 
-    uv run python -m blog.cli import --content-dir ../../apps/blog/content
-    uv run python -m blog.cli export --output-dir /tmp/blog-export
+    uv run python -m blog_service.cli import --content-dir ../../apps/blog/content
+    uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 
 导入是**幂等 upsert**:
 
@@ -22,12 +22,12 @@ from typing import Any
 
 from database.session import create_session_factory, session_scope
 
-from blog.api.v1.schemas import PostCreate, PostUpdate
-from blog.core.config import Settings
-from blog.importer.mdx import ParsedPost, dump_mdx, load_posts
-from blog.repositories import PostRepository
-from blog.services import editorial
-from blog.services import posts as post_queries
+from blog_service.api.v1.schemas import PostCreate, PostUpdate
+from blog_service.core.config import Settings
+from blog_service.importer.mdx import ParsedPost, dump_mdx, load_posts
+from blog_service.repositories import PostRepository
+from blog_service.services import editorial
+from blog_service.services import posts as post_queries
 
 
 def _parser() -> argparse.ArgumentParser:
