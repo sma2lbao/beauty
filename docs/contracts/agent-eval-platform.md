@@ -543,49 +543,6 @@ events/tool_calls 排序去重，避免顺序噪声；metrics 只记录数值。
   与 Python lint/test 矩阵（14 个项目）；`eval-service` 另有 alembic 迁移检查 job。
 - 覆盖率阈值：evalkit 85（实测 96.03%）、eval-service 80（实测 90.63%）。
 
-### 10.3 实测结果
-
-- `evalkit`：130 passed，覆盖率 96.03%，ruff 全通过。
-- AO 全量：1399 passed，覆盖率 88.32%（阈值 82%），含 19 条平台 adapter 测试
-  与 3 条工具调用采集测试。
-- eval-service：47 passed，覆盖率 90.63%（阈值 80%）；五张表、上报幂等、漂移回填、
-  基线批准、索引/分页过滤、鉴权关闭时匿名只读、数据集目录/详情/坏数据/缺 manifest
-  均有测试；跨运行对比覆盖回归/修复/新增/移除/未变、缺失运行 404 与自比全未变。
-  大报告转存/读回、存储缺失 503、对象丢失 410、compare 读转存报告、摘要/单用例
-  端点、保留期 dry-run/实际删除/对象清理均有测试。下载审计覆盖成功/失败/匿名/内部
-  密钥四种入口；清理循环覆盖单轮成功/异常；生命周期策略覆盖形状、dry-run 与
-  `--apply` 调用参数。
-  api-gateway 因新增 eval 前缀 56 passed、87.50%。
-- 平台运行：6 个套件、29 条用例全部通过；agent-core 3 条 / 1046 tokens，
-  retrieval-quality 9 条，conversation-quality 3 条 / 368 tokens，tool-arguments
-  2 条 / 1071 tokens，memory-quality 6 条，run-resilience 6 条 / 2383 tokens；
-  整体约 4s，与基线零漂移。
-- conversation-quality 固定了三类对话契约：第二轮 prompt 必须带上一轮用户与助手内容
-  （历史注入）、澄清追问后能承接补充信息、拒答只留对话不建 run（events/tool_calls 为空）。
-- tool-arguments 固定了参数级契约：审批链路下 `decision=approved`、自动策略下
-  `decision=auto`；双工具用例按 `search_knowledge → external_publish` 顺序执行，
-  参数对象与风险级别（read/danger）逐一断言，参数被改写或丢失会直接失败。
-- memory-quality 固定了当前行为：高置信偏好/事实落库、重复候选解析期折叠、
-  低置信进复核、敏感凭据拒绝且同批正常事实保留；闲聊 note 目前仍会写入，
-  用 `known-gap` 标签记录现状，待 P2 收紧为不进入系统。
-- run-resilience 固定了六条韧性契约：pending 取消后只留 `run.cancelled.v1` 且零工具；
-  未知工具返回 `error_code=tool.error` 后 run 不终止，下一轮可改用正确工具完成；
-  fork 出的子 run 继承计划、独立完成，父 run 保持 `completed` 且 `parent_kind=fork`；
-  崩溃后无 checkpoint 回落到新 attempt（attempts=2、fallback=plan）；
-  计划闸 checkpoint 续跑交回人工审批（next=["approval_gate"]）；
-  终态图直接收尾、不新增模型调用（status 保持 completed）。
-- 版本门禁：22 处版本字段（JS 7 + 根 pyproject + Python 14）。
-- Web 质量工作台：`@beauty/web` 118 个测试文件 / 846 条测试、`typecheck`、
-  `lint`、`--run --coverage` 与生产构建通过。页面测试覆盖总览 KPI/套件/失败入口、
-  运行详情 URL 过滤、用例抽屉评分器与工具轨迹、深链打开与 ESC 关闭；
-  对比页覆盖默认基线与候选、状态过滤、行深链目标（回归指向候选、移除指向基线）。
-  M1 数据面切到 eval-service（失败回退静态快照），对比只走服务端；运行详情
-  覆盖服务端分页（120 条用例、第 2 页）与摘要/用例详情查询。
-- M2 数据集与门禁：`/evals/datasets` 消费 `/v1/datasets`，未通过 schema 校验的
-  数据集在清单中标黄、详情给出错误；`/evals/gates` 合并已批准基线与最新运行，
-  用 30 天年龄、dataset_version 与用例数判定七种状态。前端测试覆盖门禁优先级、
-  合并排序、数据集详情折叠与坏数据错误、URL `?dataset=` 选中与深链。
-
 ### 10.4 验收命令
 
 ```sh

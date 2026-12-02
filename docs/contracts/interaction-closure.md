@@ -1,6 +1,6 @@
 # 交互原地闭环契约（批次 3 · 前端 5 件）
 
-状态：**已落地（2026-11-10，落地位置见 §8）**。覆盖四块：消息操作（重生成 / 编辑重发，含服务端 API）、
+状态：**已落地（2026-11-10）**。覆盖四块：消息操作（重生成 / 编辑重发，含服务端 API）、
 会话内计划编辑、代码高亮、错误边界。实现分三处：agent-orchestrator（A 的服务端）、
 Web 对话区（A 的前端 + B）、`@beauty/design` 与 Web 壳（C + D）。
 
@@ -115,46 +115,3 @@ Web 对话区（A 的前端 + B）、`@beauty/design` 与 Web 壳（C + D）。
 - 编辑重发不继承 skill / 模型覆盖（走会话默认）；任务路径重发会新建 run（旧 run 保留）。
 - 高亮是浅 tokenizer（非语法树），复杂模板字符串/JSX 嵌套可能有色差；不处理 diff 块。
 - 错误边界只兜 React 渲染错误，不兜事件处理器里的异步异常（仍走 `http.ts` 统一错误条）。
-
-## 8. 落地位置与偏离
-
-### 8.1 服务端（agent-orchestrator）
-
-- 端点：`services/agent-orchestrator/agent_orchestrator/api/v1/conversation_messages.py`
-  （`POST /api/v1/conversations/{conversation_id}/messages/{message_id}/rewrite`，SSE；
-  开流前 `enforce_monthly_quota` → `precheck_rewrite` → `StreamingResponse`）。
-- 服务层：`agent_orchestrator/services/conversations_messages/`（包） —— `stream_message` 第二段抽成共用
-  `_stream_turn(...)`、新增 `_prepare_turn(...)`（分流 + chat 提示词/task 建 run）、`RewritePlan`、
-  `_rewrite_plan(...)`、`precheck_rewrite(...)`、`stream_rewrite(...)`；`services/conversations.py` 重导出。
-- Schema：`agent_orchestrator/schemas/conversations.py::RewriteMessage{content: str|null}`（`max_length=2000`）。
-- 测试：`services/agent-orchestrator/tests/test_conversation_rewrite.py`（9 例）；openapi 快照 +109 行。
-
-### 8.2 Web 对话区（apps/web）
-
-- 数据层：`apps/web/src/lib/conversations-api.ts::rewriteMessage`、`apps/web/src/lib/conversation-stream.ts`
-  （`streamTurn` + `parseSseFrame`，与 `/messages/stream` 共用一套解析）。
-- 交互：`features/chat/message-actions.tsx`（操作行 + 就地编辑）、`message-bubbles.tsx`、`message-list.tsx`、
-  `use-chat-rewrite.ts`、`stream-handlers.ts`、`rewrite-error.ts`、`use-chat-stream.ts`、`use-chat-actions.ts`、
-  `approval-block.tsx`（计划编辑）、`chat-page.tsx`。
-- 测试：`conversation-rewrite-api.test.ts`、`message-actions.test.tsx`、`chat-rewrite.test.tsx`、`chat-approval.test.tsx`。
-
-### 8.3 代码高亮（`@beauty/design`）
-
-- `packages/design/src/components/markdown/highlight.ts`（`languageFromClassName` / `normalizeLanguage` /
-  `highlightCode`，单遍扫描 tokenizer）+ `markdown.tsx` 的 `code` 组件按语言渲染 token span；
-  颜色只用既有令牌（`text-ha-accent-soft` / `text-ha-success` / `text-ha-faint` / `text-ha-warning`），不注入 raw HTML。
-- 测试：`packages/design/src/components/markdown/highlight.spec.ts`、`markdown.spec.tsx`。
-
-### 8.4 错误边界（apps/web 壳）
-
-- `apps/web/src/components/error-boundary.tsx`（class 组件，`componentDidCatch` → Sentry；fallback 提供重新加载与返回工作台），
-  在 `apps/web/src/app.tsx` 包住 `<Routes>`；测试 `error-boundary.test.tsx`（3 例，mock Sentry）。
-
-### 8.5 偏离
-
-- 新增 404 码 `conversation.message_not_found`（契约未定义；跨账号会话仍 `conversation.not_found`）。
-- `run_active` 的终态集合单独定义 `REWRITE_TERMINAL_RUN_STATUSES`（含 `cancelled`）；未复用不完整的历史常量。
-- 422 用 `InvalidRewrite(AppError).status = 422`（沿用 `InvalidHookTarget` 先例）。
-- 前端 `rewriteMessage(conversationId, messageId, handlers, content?)` 把 handlers 作为第 3 参（与 `streamMessage` 一致）；
-  assistant 目标省略 `content` 时请求体为 `{}`，避免被 422。
-- 计划编辑用可选 `onSavePlan` / `saveBusy` prop 向后兼容；保存仍走既有 `PATCH /api/v1/runs/{id}/plan`，计划状态保持 `awaiting_approval`。

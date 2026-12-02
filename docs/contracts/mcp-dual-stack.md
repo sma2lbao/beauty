@@ -1,6 +1,6 @@
 # MCP 双栈（P1-H）契约：2025-03-26 与 2026-07-28
 
-> 状态：已落地（2026-11-10，落地位置见 §9）。本文是 P1-H 的唯一实现契约；出站 SSRF/地址校验见
+> 状态：已落地（2026-11-10）。本文是 P1-H 的唯一实现契约；出站 SSRF/地址校验见
 > [mcp-security.md](mcp-security.md)，两者正交。
 
 ## 1. 目标与范围
@@ -142,17 +142,3 @@
 - auto 把 5xx 也当「版本不兼容」回落，可能掩盖上游真实故障——靠 `discover_failed` warning 留痕；
   强制版本可绕开。
 - 服务端对无状态请求不做「能力必需性」校验，只忽略未知 `_meta` 字段。
-
-## 9. 落地位置（2026-11-10）
-
-| 层               | 位置                                                                                     | 说明                                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 服务端方法分派   | `agent_orchestrator/services/mcp_server.py`                                              | `PROTOCOL_VERSION_LEGACY/STATELESS`、`SUPPORTED_PROTOCOL_VERSIONS`、`MCPMethodNotFoundError`（-32601）、`discover_result()`、`handle_jsonrpc(..., protocol_version=)` |
-| 服务端 HTTP 分流 | `agent_orchestrator/api/mcp_server.py`                                                   | `_resolve_version`（缺失/旧版 → legacy，未知 → 400 + `-32600`）、`_version_headers`（仅无状态回带）、`DELETE /mcp`（无状态 204 / 旧栈 405，两者均不进 OpenAPI）       |
-| 客户端协商       | `agent_orchestrator/services/mcp_client.py`                                              | `normalize_protocol_version`、`_ensure_protocol` / `_discover` / `_handshake`；无状态路径不发 initialize / notifications / session 头 / DELETE                        |
-| 装配             | `agent_orchestrator/services/mcp_runtime.py` + `core/container_tools.py`                 | `configure_protocol_version` → `build_client`                                                                                                                         |
-| 配置             | `agent_orchestrator/core/config.py`                                                      | `mcp_protocol_version="auto"`                                                                                                                                         |
-| 测试             | `tests/test_mcp_dual_stack.py`（客户端 8 例）、`tests/test_mcp_server.py`（服务端 4 例） | 零网络 `httpx.MockTransport`；既有 client / net_guard 测试显式锁 legacy                                                                                               |
-
-偏离：无（`auto` 回落复用 `_handshake` 避免重复 initialize；无状态 `DELETE` 204 也回带版本头）。
-验证：`npx nx lint agent-orchestrator` 通过；`npx nx test agent-orchestrator` 1139 passed（覆盖率 87.82%，阈值 82）；OpenAPI 快照未变。

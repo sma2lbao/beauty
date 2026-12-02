@@ -1,6 +1,6 @@
 # 评测与成本看板契约（P1-K）
 
-状态：**已落地（2026-11-10）**，落地位置与偏离见 §7；实现分三块：eval harness（agent-orchestrator 侧）、
+状态：**已落地（2026-11-10）**。分三块：eval harness（agent-orchestrator 侧）、
 平台成本汇总 API（account-service）、管理台成本页签（Web）。跨仓库统一评测平台见
 [agent-eval-platform.md](agent-eval-platform.md)；本文只保留 AO 单服务 harness 与成本看板契约。需求来自 P1-K（评测 + 成本看板）。
 
@@ -252,37 +252,3 @@ GET /v1/admin/cost/summary?days=30（网关 /api/account/v1/admin/cost/summary�
   top_accounts 的 email 查询是「能查到就显示」。
 - 无预算告警/配额联动；无成本预测。
 - eval 基线需人工 --update-baseline 维护，仓库不自动跑（CI 挂接为后续项）。
-
-## 7. 落地位置与偏离（2026-11-10）
-
-### 7.1 eval harness（agent-orchestrator）
-
-`agent_orchestrator/evals/`：`__init__.py`、`suites.py`（套件加载与用例校验）、`runner.py`（每用例驱动）、`fakes.py`（`ScriptedLLM`/`FakeKnowledge`/`FakeDangerTool`/`NetworkGuard`）、`assertions.py`（断言求值）、`report.py`（JSON 报告 + 基线漂移）、`__main__.py`（CLI 入口）；`scripts/eval/eval.sh`；默认基线 `services/agent-orchestrator/evals/baseline.json`；`tests/test_evals.py`（25 例）；`services/agent-orchestrator/README.md` 新增「评测 harness」小节。
-
-行为要点：`runner.py` 以 `TestClient` 驱动真实 app（注入 `ScriptedLLM`、FakeKnowledge、含 `FakeDangerTool` 的 toolkit 与 verifier），每用例独立 `TemporaryDirectory` + 独立 sqlite；`NetworkGuard` 拦截 `AF_INET`/`AF_INET6` 的 `connect`（非 loopback 即失败），保证零网络；`ScriptedLLM` 按 4 字符≈1 token 估算并经 `usage_service.record` 记用量；报告默认写 `reports/eval/<UTC 时间戳>.json`，只有 `--update-baseline` 才覆盖 `evals/baseline.json`。
-
-偏离（均经裁决认可）：① `Case` 增可选 `policies` 字段（tool-policy 套件先 `PUT /v1/approval-policies`）；② task / tool-policy 用例的 `llm_script` 需 4 条（`deliver` 节点必调 LLM）；③ 用 `TestClient` 同进程驱动而非 mock 内部服务；④ `--suite` 单套只比对所选套件；⑤ token 为估算值；⑥ 未知套件/缺失 suite 文件退出码 1。
-
-### 7.2 成本汇总 API（account-service）
-
-`account/repositories.py` 的 `AdminUsageRepository` 新增 `cost_totals`/`cost_by_day`/`cost_by_model`/`cost_by_source`/`cost_by_account`（跨账号 GROUP BY，`created_at` 统一 `str()[:10]`）、`UserRepository.emails_for`；`account/services/admin.py::cost_summary`；`account/schemas/admin.py` 的 `CostTotals`/`CostSourceRow`/`CostDayRow`/`CostModelRow`/`CostAccountRow`/`CostSummary`；`account/api/v1/admin.py` 的 `GET /v1/admin/cost/summary?days=`；`tests/test_admin_cost.py`（6 例）。无迁移（`usage_events` 已有列）。
-
-语义：UTC 自然日窗口含今天（`since = 今天 - (days-1)`），`by_day` 补零并升序，`by_model` top20、`top_accounts` top10（成本降序、并列按 tokens 再按 id），`unpriced_events` 单独计数、金额计 0；读端点不写 `audit_logs`。
-
-### 7.3 Web 成本页签（apps/web）
-
-新增 `features/admin/use-admin-cost-model.ts`、`features/admin/admin-cost-panel.tsx`、`features/admin/admin-access-panel.tsx`（抽出 `AdminAccessNotice` 供页面级复用）+ 两个测试文件；修改 `lib/admin-api.ts`（`costSummary(days)` + 类型）、`lib/query-keys.ts`（`adminCostSummary(days)`）、`features/admin/use-admin-model.ts`（`AdminTab` 加 `cost`）、`pages/admin.tsx`（第三页签）。页签未激活不发请求；7/30/90 默认 30。
-
-### 7.4 验证结果
-
-- `bash scripts/eval/eval.sh` 退出码 0：3 套件 PASS（chat-direct 66 tokens；task-approval 15 事件/1 交付物；tool-policy 12 事件/1 交付物），无 drift，报告 `reports/eval/20261110T145333Z.json`。
-- agent-orchestrator：全量 1162 passed（1139 + 23），覆盖率 88.11%（阈值 82），lint 绿。
-- account-service：102 passed（96 + 6），覆盖率 79.10%（阈值 77），lint 绿，`alembic check` clean。
-- Web：lint 0 error（6 条既有 warning）、`typecheck` 通过、98 files / 733 tests 全绿。
-- 全仓：`bash scripts/check-docs.sh`、`bash scripts/check-workspace.sh`、`git diff --check`。
-
-### 7.5 残余
-
-- eval 已接 CI（2026-11-16：`.github/workflows/ci.yml` 的 `e2e` job 第二步跑 `scripts/eval/eval.sh`；基线仍需 `--update-baseline` 人工维护）、token 为估算、`TestClient` 同进程不覆盖真实网络与多进程；无 live 模型评测。
-- 成本聚合读 `usage_events` 全表（无 `created_at` 索引）、topN 在服务层排序、无缓存；无请求级/工具级成本下钻、无预算告警/预测。
-- 按天条形为纯 `div`（不引图表库）；`top_accounts` 的 email 查不到时回退账号 id 前缀。

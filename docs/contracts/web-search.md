@@ -166,26 +166,3 @@ search_max_bytes: int = 1024 * 1024
   各服务测试工厂自动钉 False（tool-service 的 conftest 仍显式保留一份，双保险）。
 - 顺带把 `fetch.is_public_address` 的 CGNAT（`100.64.0.0/10`）漏判补上：这是共用的出口判定，
   `fetch` 工具也随之收紧（属契约 §6 的安全修复，不是新能力）。
-
-## 11. 落地位置与验证（2026-11-10）
-
-| 环节         | 落点                                                                                                                             |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| 目录描述符   | `services/tool-service/tool_service/services/catalog/remote_tools.py` 的 `WEB_SEARCH`（`CATALOG_VERSION` 现为 `2026-11-10.p8`）  |
-| 搜索客户端   | `services/tool-service/tool_service/services/executors/web_search.py`（`SearchClient`、`SearchError`、`normalize_results`）      |
-| 执行器分派   | `services/tool-service/tool_service/services/executors/http.py` 的 `HttpToolExecutor(searcher=...)` 与 `_web_search`             |
-| 能力开关     | `services/tool-service/tool_service/services/execution/arguments.py::is_available`（`search_enabled` + provider + key 三者齐备） |
-| 配置与装配   | `core/config.py` 的 `search_*` 九个字段、`main.py::build_search_client`、`create_app(search_client=...)`、shutdown `aclose`      |
-| 入口校验复用 | `executors/fetch.py` 的 `is_public_address` / `parse_target`（并补 CGNAT 漏判）                                                  |
-| 测试         | `tests/test_executors_web_search.py`（46 例）、`tests/test_api_tools_web_search.py`（7 例）、`tests/test_catalog.py` 同步        |
-
-与契约的偏离（均已按实现收口到本文档）：
-
-1. §4 的 notes 规则按"仅截断/空结果"实现，不再固定输出引用提示（契约示例与条款自相矛盾，以条款为准；
-   引用要求写进描述符 description，模型侧可见）。
-2. 3xx 归 `tool.upstream_bad_response`（retryable=false），其他 4xx 归 `tool.upstream_unavailable`（retryable=false）；
-   契约原表只列了 401/403/429/5xx。
-3. `url` 为空或超 2048 的结果条丢弃而非截断（截断后的 URL 无法引用），rank 过滤后重新连续。
-
-验证：`npx nx test tool-service` 429 passed / 覆盖率 90.78%（门禁 82）；`npx nx lint tool-service` 通过；
-`ruff format --check` 干净；全部测试零网络（`httpx.MockTransport` + 注入 resolver + `search_enabled=False`）。

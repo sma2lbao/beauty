@@ -1,6 +1,6 @@
 # 后台任务工具契约（P1-L / M2：job_start / job_output / job_kill）
 
-状态：**已落地（2026-11-10，落地位置见 §11）**。需求来自 P1-L/M2（工具面长尾），同批能力见 [tool-execution.md](tool-execution.md) §9（M2）。
+状态：**已落地（2026-11-10）**。需求来自 P1-L/M2（工具面长尾），同批能力见 [tool-execution.md](tool-execution.md)。
 
 ## 1. 目标与非目标
 
@@ -292,23 +292,3 @@ job_retention_hours: int = 24
 - 无 Web 端专用面板：本期用通用工具调用卡片展示（前端改造留到前端批次）。
 - 并发 `job_start` 的 `count_running` → `create` 非原子：极端并发可轻微超出
   `job_max_concurrent_per_account`（不加锁，成本极低，接受）。
-
-## 11. 落地位置（2026-11-10）
-
-| 关注点         | 位置                                                                                                                                                                                                                             |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 目录与描述符   | `tool_service/services/catalog/remote_tools.py`（`JOB_START` DESTRUCTIVE、`JOB_OUTPUT` READ、`JOB_KILL` WRITE）；`CATALOG_VERSION` 升到 `2026-11-10.p8`、`TOOLS` 共 15 个                                                        |
-| 表与迁移       | `tool_service/models/background_job.py`（5 个状态常量、`BackgroundJob`）；`migrations/versions/0005_background_jobs.py`（`down_revision="154f533a1698"`，建表 + 3 索引）                                                         |
-| 仓储           | `tool_service/repositories/background_jobs.py`（`create`/`count_running`/`mark_finished`/`list_terminal_before`/`delete_by_ids`；`repositories.py` 升级为包）                                                                    |
-| 脚本（纯函数） | `tool_service/services/execution/job_scripts.py`：`start_argv`/`status_argv`/`kill_argv`/`cleanup_argv`/`parse_status`/`split_logs`                                                                                              |
-| 执行语义       | `tool_service/services/execution/job_path.py`（`JobExecutionMixin`）：`_run_job_start`/`_run_job_output`/`_run_job_kill`/`_cleanup_expired_jobs`/`_fit_job_logs`；由 `runner.py` 多继承分派，`session_factory` 由 `main.py` 注入 |
-| 开关           | `tool_service/core/config.py`：`jobs_enabled`（默认 False）、`job_max_runtime_seconds=600`、`job_max_concurrent_per_account=5`、`job_output_default_chars=8000`、`job_output_max_chars=20000`、`job_retention_hours=24`          |
-| 审计           | 沿用 `tool_calls` 自动审计；`WRITE`/`DESTRUCTIVE` 无 `approved=true` 一律 403 `tool.confirmation_required`，故 `job_start`/`job_kill` 必须确认，`job_output` 不需要                                                              |
-| 测试           | `tests/test_tool_jobs.py`（20 例，含脚本化 `JobSandboxProvider`）、`tests/test_catalog.py`、`tests/test_api_tools_catalog.py`、`tests/test_migrations.py`；全服务 **452 passed / 85.95%**（门禁 82）                             |
-
-**实现偏离**：`job_kill` 在对话路径仍走确认卡（见 §3 注）；`account_id` 用
-`AccountMixin` 的 `String(32)`、`sandbox_id` 用 `String(128)`（契约原写 64，与既有表对齐）；
-catalog 版本号取 `2026-11-10.p8`。
-
-**已知小瑕疵**：`cleanup` 脚本按 `-name "[0-9a-f]*"` 粗筛目录名（非严格 32 位 hex），目录由服务端
-生成，风险低；`_job_output_outcome` 的超时分支在极端情况下可能回显本地断言而非回读值。
