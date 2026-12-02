@@ -12,8 +12,7 @@
 #   docker run --rm -p 8007:8007 --env-file services/api-gateway/.env beauty-moon/api-gateway
 #
 # 不进镜像的:node_modules、JS 侧源码、.venv、.git、文档——本文件只 COPY Python workspace。
-# TODO(W4 后续):仓库根还没有 .dockerignore,本地构建时上下文仍会带上 node_modules/.git;
-# CI checkout 是干净工作树所以不受影响(建议后续补根 .dockerignore,见 deploy/web/README.md)。
+# 构建上下文由仓库根 .dockerignore 收敛(W4 R-36 已补),不再需要本地兜底说明。
 
 # ── 构建阶段:按 uv.lock 精确安装运行依赖(不含 pytest/ruff 等 dev 依赖) ──────────
 FROM python:3.12-slim-bookworm AS builder
@@ -33,6 +32,9 @@ COPY packages ./packages
 COPY services ./services
 # 评测数据集随镜像发布:eval-service 直接扫描 evals/datasets/*,不落数据库。
 COPY evals ./evals
+# agent 内置技能清单:agent-orchestrator 运行时按仓库根相对路径读取 skills/,
+# 不 COPY 会导致容器内技能注册表静默为空(只打 warning,不影响健康检查)。
+COPY skills ./skills
 
 # 防御性清理:本地工作树里的服务 .env(可能含真实密钥)与 SQLite/产物目录
 # 不应进镜像。仓库根暂无 .dockerignore,CI 干净 checkout 没有这些文件;
