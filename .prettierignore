@@ -1,12 +1,12 @@
 # Prettier 不读取 .gitignore,这里显式列出构建产物、依赖缓存与生成物。
-# 构建与测试产物
-/dist
-/coverage
-/out-tsc
-/test-output
+# 构建与测试产物（**：Prettier 的 / 前缀只锚定仓库根，子项目产物会漏进扫描）
+**/dist/**
+**/coverage/**
+**/out-tsc/**
+**/test-output/**
 /reports
 /tmp
-/doc_build
+**/doc_build/**
 # Next.js 静态导出与构建缓存
 apps/site/.next
 apps/site/out
@@ -15,7 +15,7 @@ apps/blog/out
 # Next.js 自动生成、不应手改的类型引导文件
 apps/*/next-env.d.ts
 # 依赖、虚拟环境与工具缓存
-/node_modules
+**/node_modules/**
 /.venv
 /.uv-cache
 /.uv-python
