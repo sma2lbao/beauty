@@ -9,8 +9,9 @@
  * ./run.ts、./events.ts、./tools.ts、./diff.ts。
  */
 
-export type Tone =
-  'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger';
+import type { Tone } from '@beauty/design';
+
+export type { Tone };
 
 type ToneClasses = {
   /** 小面积底(标签/状态点背景) */
