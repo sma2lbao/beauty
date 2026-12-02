@@ -90,8 +90,8 @@ services/blog-service/
     api/v1/admin.py         # /v1/blog/admin/*
     importer/mdx.py         # MDX ↔ frontmatter 解析/序列化
     cli.py                  # python -m blog.cli import|export
-  alembic/versions/0001_blog.py
-  alembic/versions/c3f1a9d7b2e4_blog_media.py
+  migrations/versions/5802a4badbc9_blog_content_tables.py
+  migrations/versions/c3f1a9d7b2e4_blog_media.py
   tests/
 ```
 
@@ -235,7 +235,7 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 | 标签/系列/归档 | 300s       | `blog-posts`、`blog-taxonomy`、`blog-series`、`blog-archive` |
 | feed/sitemap   | 3600s      | `blog-feed`、`blog-sitemap`                                  |
 
-页面均为 `force-dynamic`（配合 fetch 级缓存与 tag 失效）；不再有 `generateStaticParams`/`dynamicParams`。
+内容页均为 `force-dynamic`（配合 fetch 级缓存与 tag 失效），`/mcp` 与 `not-found` 例外；不再有 `generateStaticParams`/`dynamicParams`。
 
 ### 5.2 路由
 

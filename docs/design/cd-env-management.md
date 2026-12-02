@@ -1,6 +1,6 @@
 # 部署环境变量管理（CD 侧）
 
-> 状态：P0/P1 已落库（2026-12-01），P2 待实施 · 关联：[github-cd.md](./github-cd.md)（发布通道）、[hybrid-deployment.md](./hybrid-deployment.md)（部署形态）、[architecture.md](../architecture.md) §11
+> 状态：P0/P1 与 P2a 已落库（2026-12-01，含 SOPS/age 加密入库与启动渲染），P2b（多节点/SSM/镜像 digest）待实施 · 关联：[github-cd.md](./github-cd.md)（发布通道）、[hybrid-deployment.md](./hybrid-deployment.md)（部署形态）、[architecture.md](../architecture.md) §11
 >
 > 目标：把「一台机器一个大 `.env`」收敛成**可归属、可校验、可按节点/角色下发**的配置模型，为多机与多角色部署让路。
 

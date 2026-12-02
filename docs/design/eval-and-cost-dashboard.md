@@ -2,8 +2,7 @@
 
 状态：**已落地（2026-11-10）**，落地位置与偏离见 §7；实现分三块：eval harness（agent-orchestrator 侧）、
 平台成本汇总 API（account-service）、管理台成本页签（Web）。跨仓库统一评测平台见
-[agent-eval-platform.md](./agent-eval-platform.md)；本文只保留 AO 单服务 harness 与成本看板契约。上游背景见
-[../gap-2026-11/00-refresh-2026-11-09.md](../gap-2026-11/00-refresh-2026-11-09.md) §5.2 P1-K。
+[agent-eval-platform.md](./agent-eval-platform.md)；本文只保留 AO 单服务 harness 与成本看板契约。需求来自 P1-K（评测 + 成本看板）。
 
 ## 1. 目标与非目标
 
@@ -258,7 +257,7 @@ GET /v1/admin/cost/summary?days=30（网关 /api/account/v1/admin/cost/summary�
 
 ### 7.1 eval harness（agent-orchestrator）
 
-`agent_orchestrator/evals/`：`__init__.py`、`suites.py`（套件加载与用例校验）、`runner.py`（每用例驱动）、`fakes.py`（`ScriptedLLM`/`FakeKnowledge`/`FakeDangerTool`/`NetworkGuard`）、`assertions.py`（断言求值）、`report.py`（JSON 报告 + 基线漂移）、`__main__.py`（CLI 入口）；`scripts/eval/eval.sh`；默认基线 `services/agent-orchestrator/evals/baseline.json`；`tests/test_evals.py`（23 例）；`services/agent-orchestrator/README.md` 新增「评测 harness」小节。
+`agent_orchestrator/evals/`：`__init__.py`、`suites.py`（套件加载与用例校验）、`runner.py`（每用例驱动）、`fakes.py`（`ScriptedLLM`/`FakeKnowledge`/`FakeDangerTool`/`NetworkGuard`）、`assertions.py`（断言求值）、`report.py`（JSON 报告 + 基线漂移）、`__main__.py`（CLI 入口）；`scripts/eval/eval.sh`；默认基线 `services/agent-orchestrator/evals/baseline.json`；`tests/test_evals.py`（25 例）；`services/agent-orchestrator/README.md` 新增「评测 harness」小节。
 
 行为要点：`runner.py` 以 `TestClient` 驱动真实 app（注入 `ScriptedLLM`、FakeKnowledge、含 `FakeDangerTool` 的 toolkit 与 verifier），每用例独立 `TemporaryDirectory` + 独立 sqlite；`NetworkGuard` 拦截 `AF_INET`/`AF_INET6` 的 `connect`（非 loopback 即失败），保证零网络；`ScriptedLLM` 按 4 字符≈1 token 估算并经 `usage_service.record` 记用量；报告默认写 `reports/eval/<UTC 时间戳>.json`，只有 `--update-baseline` 才覆盖 `evals/baseline.json`。
 

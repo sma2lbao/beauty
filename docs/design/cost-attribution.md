@@ -56,7 +56,7 @@
 - ~~P0-3~~：已落地，成本随 usage 走 outbox + event_id 幂等，见 [usage-delivery.md](./usage-delivery.md)。
 - `step_id` / `phase` 维度拆分（把成本归到计划步骤）未做，当前只到 run 与模型。
 - 「哪次调用用了 BYOK」审计表未做；BYOK 目前只在 usage 行上标来源。
-- 平台成本看板、预算告警、eval 成本归集属 P1-K。
+- 平台成本看板已落地（2026-11-10，见 [eval-and-cost-dashboard.md](./eval-and-cost-dashboard.md)）；预算告警与 eval 成本归集仍未做。
 
 ## 8. 对话直答与配额（P0-2 补充）
 

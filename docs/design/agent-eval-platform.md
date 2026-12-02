@@ -540,7 +540,7 @@ events/tool_calls 排序去重，避免顺序噪声；metrics 只记录数值。
 - CI `e2e` job 在 golden-run、AO eval 之后追加 `bash scripts/eval/platform.sh run`，
   再用 sqlite 启动 eval-service 并调 `node scripts/eval/upload.mjs` 验证上报链路。
 - `evalkit` 与 `eval-service` 进入 uv workspace、Nx 项目、release 排除列表、版本门禁
-  与 Python lint/test 矩阵（13 个项目）；`eval-service` 另有 alembic 迁移检查 job。
+  与 Python lint/test 矩阵（14 个项目）；`eval-service` 另有 alembic 迁移检查 job。
 - 覆盖率阈值：evalkit 85（实测 96.03%）、eval-service 80（实测 90.63%）。
 
 ### 10.3 实测结果
@@ -574,7 +574,7 @@ events/tool_calls 排序去重，避免顺序噪声；metrics 只记录数值。
   崩溃后无 checkpoint 回落到新 attempt（attempts=2、fallback=plan）；
   计划闸 checkpoint 续跑交回人工审批（next=["approval_gate"]）；
   终态图直接收尾、不新增模型调用（status 保持 completed）。
-- 版本门禁：21 处版本字段（JS 7 + 根 pyproject + Python 13）。
+- 版本门禁：22 处版本字段（JS 7 + 根 pyproject + Python 14）。
 - Web 质量工作台：`@beauty/web` 118 个测试文件 / 846 条测试、`typecheck`、
   `lint`、`--run --coverage` 与生产构建通过。页面测试覆盖总览 KPI/套件/失败入口、
   运行详情 URL 过滤、用例抽屉评分器与工具轨迹、深链打开与 ESC 关闭；

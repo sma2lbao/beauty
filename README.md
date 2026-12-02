@@ -19,10 +19,10 @@
 ```sh
 npm install
 docker compose -f deploy/docker-compose.yml up -d postgres   # 本地数据库
-npm run dev          # 先自动迁移到 alembic head,再起七个业务服务 + API 网关 + Vite SPA
+npm run dev          # 先自动迁移到 alembic head,再起九个业务服务 + API 网关 + Vite SPA
 npm run dev:status   # 健康检查
 npm run dev:seed     # 演示账号/会话/产物/run
-npm run dev:reset    # 重置本地 Postgres 库(6 个)与 SQLite/产物
+npm run dev:reset    # 重置本地 Postgres 库(8 个)与 SQLite/产物
 ```
 
 离线/无 Docker 时,可把各服务 `.env` 里的 `<PREFIX>__DATABASE_URL` 换回 SQLite
@@ -33,7 +33,8 @@ npm run dev:reset    # 重置本地 Postgres 库(6 个)与 SQLite/产物
 
 ## 路线图与差距分析
 
-与其他 agent harness 的对比、现状差距与优先级待办见 [docs/gap-2026-11/](./docs/gap-2026-11/)（先读 `00-refresh-2026-11-09.md`；gap-2026-10 是历史快照）。
+活跃事项与未完成计划见 [docs/roadmap.md](docs/roadmap.md)（唯一真源）；架构与选型见 [docs/architecture.md](docs/architecture.md)。
+历史缺口审计与旧方案文档已于 2026-12-02 清理，需要时见 git 历史。
 
 ## 目录结构
 
@@ -45,13 +46,13 @@ beauty-moon/
 │   │   ├── index.html
 │   │   └── vite.config.ts      # react + tailwindcss 插件，@ -> src 别名
 │   ├── site/                   # Next.js 官网（静态导出）
-│   ├── blog/                   # Next.js 学习博客（MDX 内容、标签/系列/归档、RSS，静态导出）
+│   ├── blog/                   # Next.js 学习博客（MDX 内容、标签/系列/归档、RSS；SSR/ISR，数据取自 blog-service）
 │   └── desktop/                # Electron 桌面应用：本地电脑模式（本机会话 / 文件 / 命令 / 本地 Agent）
-├── labs/                       # 一次性案例实验室（整体 gitignored；独立依赖/锁文件，不参与主仓构建）
 ├── packages/
 │   ├── common/                 # Python 共享库：统一错误模型 / 配置 / 日志 / JWT 鉴权基座
 │   ├── database/               # Python 共享库：Base/mixin、Repository、UoW、session
 │   ├── events/                 # Python 共享库：事件信封、进程内总线、事务性 outbox
+│   ├── evalkit/                # Python 共享库：统一评测平台（数据集/adapter/grader/基线/报告）
 │   └── design/                 # React 组件库：BEM 类名 + 设计令牌，rspress 文档站
 ├── services/                   # Python 微服务（FastAPI）：account / orchestrator / gateway ...
 ├── tools/

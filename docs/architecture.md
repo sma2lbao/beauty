@@ -1,7 +1,7 @@
 # beauty-moon 架构（现行唯一真源）
 
 > **本文是唯一现行架构真源**（2026-10-24 起生效，取代 v1《微服务架构设计》与 v2《架构 v2》）。
-> 旧版已归档至 [docs/archive/2026-10/](./archive/2026-10/)（architecture-v2.md 为本文基底、feature-gap.md、tasks-m0\*.md）。
+> 旧版（architecture-v2 / feature-gap / tasks-m0\*）已于 2026-12-02 的文档清理中删除，历史见 git log。
 > 实现与本文冲突时，先修订本文达成共识，再动代码。架构决策记录（ADR 001-011）见 §1。
 > 部署与平台缺口在 [docs/roadmap.md](./roadmap.md) 跟踪，不在本文重复展开；生产 PostgreSQL/Redis/sandboxd 已切到同 VPC 的基础设施机（2026-11-21），见 [design/hybrid-deployment.md](./design/hybrid-deployment.md)。
 
@@ -11,14 +11,14 @@
 | ----------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Postgres          | **自建 PostgreSQL 15（基础设施机；当前经公网 IP 连接）**                                 | **本机 compose Postgres:16**（每服务独立库）              | ✅ 已实施（生产=腾讯云基础设施机；本地 compose PG；SQLite 仅显式覆盖）                                              |
 | Redis             | **自建 Redis（基础设施机，requirepass）**                                                | **本地 Redis**                                            | ✅ 已接（account 动态注册 / gateway 固定窗口限流；R-P1-8 关闭）                                                     |
-| 对象存储          | **暂不引入**                                                                             | 本地文件系统 / DB 列                                      | ⏸ 暂缓（产物先 DB/文件系统，二进制附件受大小限制）                                                                  |
+| 对象存储          | **腾讯云 COS**（生产；`ARTIFACT_STORE=cos`）                                             | 本地文件系统 / DB 列                                      | ✅ 已实施（2026-11-22 切 COS；filesystem/database 仅本地与测试）                                                    |
 | 队列 / 工作流     | **Postgres job 表 + worker（SKIP LOCKED）**                                              | 同左（SQLite 覆盖时用文件/内存 worker）                   | ✅ 已实施；Temporal / Inngest **暂不做**                                                                            |
 | 沙箱              | **sandboxd（基础设施机，gVisor + Docker）**；e2b 备选；microsandbox P1；local 仅本地兜底 | 本地 microsandbox / local / fake provider / 远端 sandboxd | ✅ P1 底座 + P2 stdio MCP + P3 技能包（见 §11.4）                                                                   |
 | 身份              | **自建 account-service**（邮箱+密码，补社交 OAuth）                                      | 同左（token 模式兜底）                                    | ✅ 已实施；不用托管 IdP（自建 account-service + GitHub OAuth）                                                      |
 | 可观测            | **Sentry 官方服务** + 结构化日志 + **Langfuse Cloud**                                    | 同左（本地日志）                                          | ✅ 已实施；Langfuse 已接入（trace/generation span、ingested cost、scores）；Web 前端 Sentry 已接入                  |
 | 支付              | **不做 Stripe**                                                                          | —                                                         | ⏸ 暂缓；先 usage ledger + Free 配额；BYOK 加密存储 + 按账号注入已接（[design/byok.md](./design/byok.md)），订阅后续 |
 | 事务邮件          | **暂不做 Resend**                                                                        | 本地 SMTP / 控制台日志                                    | ⏸ 暂缓；站内通知优先                                                                                                |
-| Web 托管          | **Nginx 托管静态 SPA**（同域反代 `/api`）                                                | 本地 Vite                                                 | ✅ 已实施                                                                                                           |
+| Web 托管          | **Vercel 托管静态 SPA**（`/api` rewrite 到网关）                                         | 本地 Vite                                                 | ✅ 已实施                                                                                                           |
 | API 网关          | **FastAPI 服务**（同域 `/api`，:8007）                                                   | 本地 uvicorn                                              | ✅ 已实施                                                                                                           |
 | LLM 推理          | **继续用 API**（litellm 网关 :8003）                                                     | 本地/API                                                  | ✅ 已实施                                                                                                           |
 | 静态官网          | **Next.js 静态导出**（部署 Vercel，SSG/SEO）                                             | 本地 Next dev                                             | ✅ 已实施                                                                                                           |
@@ -28,7 +28,7 @@
 
 | 形态                         | 适用               | Web/API 网关                                                                  | 数据                        | 外部依赖                                                                              | 状态                |
 | ---------------------------- | ------------------ | ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------- | ------------------- |
-| **A. SaaS（静态 SPA + 云）** | to C 公网          | Nginx 托管 SPA + FastAPI 网关；Next.js 官网部署 Vercel                        | 基础设施机 PG/Redis         | LLM API、Sentry（可选）                                                               | ✅ 当前             |
+| **A. SaaS（静态 SPA + 云）** | to C 公网          | Vercel 托管 SPA（`/api` rewrite）+ FastAPI 网关；官网与博客也部署 Vercel      | 基础设施机 PG/Redis         | LLM API、Sentry（可选）                                                               | ✅ 当前             |
 | **B. 内网/离线（Intranet）** | 私有化/内网/无外网 | **Linux VM/裸机 + systemd 原生进程 + Nginx**（不用 Compose/K8s）；**仅 HTTP** | SQLite + 本地目录；无 Redis | 内网 OpenAI 兼容模型（支持 function calling）；或 `LLM_ENABLED=false` 桩；Sentry 关闭 | **⏸ 暂缓（M0-13）** |
 
 **硬性原则**
@@ -43,20 +43,20 @@
 
 ## 1. ADR（最终状态）
 
-| ADR | 决策                                                                                           | 状态                   | 说明                                                                                                                                                                                                       |
-| --- | ---------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 001 | Vite SPA + Next.js 独立静态官网                                                                | ✅ 采用                | SPA 静态托管；官网 Next.js 静态导出（Vercel）                                                                                                                                                              |
-| 002 | 静态 SPA + FastAPI 网关 + 容器 runtime                                                         | ✅ 采用                | 八个 Python 服务（七业务 + API 网关）；API 网关为独立 FastAPI 服务；容器化已落地——统一镜像 `deploy/docker/python-service.Dockerfile` + `deploy/docker-compose.yml`（R-36 关闭）                            |
-| 003 | 长任务用 Postgres job 表 + worker                                                              | ✅ 采用                | 不引入 Temporal/Inngest；复用现有 outbox 与 checkpointer                                                                                                                                                   |
-| 004 | Sandbox 用 microsandbox provider                                                               | ✅ P1 + P2 + P3        | 见 §4.4；stdio MCP、技能包上传/执行已落地                                                                                                                                                                  |
-| 005 | 数据：自建 PG + 自建 Redis；对象存储暂缓                                                       | ✅ 采用                | 开发 SQLite/本地 Redis/本地文件（2026-11-12 起本地默认改为 compose Postgres，SQLite 降为显式覆盖）；Redis 限流已接（基础设施机）                                                                           |
-| 006 | 身份：自建 account-service（不用托管 IdP）                                                     | ✅ 采用                | GitHub 社交登录已接入（Google 入口隐藏）；前端鉴权仅 token/session 两模式                                                                                                                                  |
-| 007 | API 网关 httpOnly Cookie + 短时 JWT                                                            | ✅ 采用                | 防 XSS、收敛跨域；API Key 场景除外                                                                                                                                                                         |
-| 008 | 计费：usage ledger + Free 配额 + BYOK                                                          | ✅ 采用（Stripe 暂缓） | 订阅/发票/税后续再接；BYOK 已接入：gateway 按账号解析、失败回退平台 key（06 P0-6 ✅ 2026-10-26，见 [design/byok.md](./design/byok.md)）                                                                    |
-| 009 | MCP Server + Client                                                                            | ✅ 采用（M3）          | 开放平台核心                                                                                                                                                                                               |
-| 010 | Tool Registry + Skill + Workspace 类型                                                         | ✅ 采用                | coding/办公共用运行时                                                                                                                                                                                      |
-| 011 | 内网/离线部署可启动                                                                            | ⏸ 暂缓                 | 当前只要求本地启动；方案见 §10.3，恢复时再实施                                                                                                                                                             |
-| 012 | 部署主线：Vercel 静态层 + 腾讯云应用机（首尔）Compose + 同 VPC 基础设施机（PG/Redis/sandboxd） | ✅ 采用                | 2026-11-11 定稿、2026-11-21 改双机；理由/改造/成本见 [design/hybrid-deployment.md](./design/hybrid-deployment.md)；Cloud Run/Fly 降为备选（[serverless-deployment.md](./design/serverless-deployment.md)） |
+| ADR | 决策                                                                                           | 状态                   | 说明                                                                                                                                                                            |
+| --- | ---------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 001 | Vite SPA + Next.js 独立静态官网                                                                | ✅ 采用                | SPA 静态托管；官网 Next.js 静态导出（Vercel）                                                                                                                                   |
+| 002 | 静态 SPA + FastAPI 网关 + 容器 runtime                                                         | ✅ 采用                | 十个 Python 服务（九业务 + API 网关）；API 网关为独立 FastAPI 服务；容器化已落地——统一镜像 `deploy/docker/python-service.Dockerfile` + `deploy/docker-compose.yml`（R-36 关闭） |
+| 003 | 长任务用 Postgres job 表 + worker                                                              | ✅ 采用                | 不引入 Temporal/Inngest；复用现有 outbox 与 checkpointer                                                                                                                        |
+| 004 | Sandbox 用 microsandbox provider                                                               | ✅ P1 + P2 + P3        | 见 §4.4；stdio MCP、技能包上传/执行已落地                                                                                                                                       |
+| 005 | 数据：自建 PG + 自建 Redis；对象存储暂缓                                                       | ✅ 采用                | 开发 SQLite/本地 Redis/本地文件（2026-11-12 起本地默认改为 compose Postgres，SQLite 降为显式覆盖）；Redis 限流已接（基础设施机）                                                |
+| 006 | 身份：自建 account-service（不用托管 IdP）                                                     | ✅ 采用                | GitHub 社交登录已接入（Google 入口隐藏）；前端鉴权仅 token/session 两模式                                                                                                       |
+| 007 | API 网关 httpOnly Cookie + 短时 JWT                                                            | ✅ 采用                | 防 XSS、收敛跨域；API Key 场景除外                                                                                                                                              |
+| 008 | 计费：usage ledger + Free 配额 + BYOK                                                          | ✅ 采用（Stripe 暂缓） | 订阅/发票/税后续再接；BYOK 已接入：gateway 按账号解析、失败回退平台 key（06 P0-6 ✅ 2026-10-26，见 [design/byok.md](./design/byok.md)）                                         |
+| 009 | MCP Server + Client                                                                            | ✅ 采用（M3）          | 开放平台核心                                                                                                                                                                    |
+| 010 | Tool Registry + Skill + Workspace 类型                                                         | ✅ 采用                | coding/办公共用运行时                                                                                                                                                           |
+| 011 | 内网/离线部署可启动                                                                            | ⏸ 暂缓                 | 当前只要求本地启动；方案见 §10.3，恢复时再实施                                                                                                                                  |
+| 012 | 部署主线：Vercel 静态层 + 腾讯云应用机（首尔）Compose + 同 VPC 基础设施机（PG/Redis/sandboxd） | ✅ 采用                | 2026-11-11 定稿、2026-11-21 改双机；理由/改造/成本见 [design/hybrid-deployment.md](./design/hybrid-deployment.md)；Cloud Run/Fly 降为备选（平台对比见 git 历史）                |
 
 ---
 
@@ -64,7 +64,7 @@
 
 ```text
 Browser
-├── app.beautymoon.cn       Nginx: apps/web 静态产物
+├── app.beautymoon.cn       Vercel: apps/web 静态产物（/api rewrite）
 │      └── /api/*           FastAPI 网关 :8007（同域反代）
 │            ├── 登录/登出/会话 Cookie（account-service 为 IdP）
 │            ├── 代理 runtime（短请求 + 短流）
@@ -125,7 +125,7 @@ Browser
 | connector-service    | 容器 :8004            | 连接器平台：OAuth 授权会话、凭证加密、按账号连接、刷新单飞 + 24h 巡检、outbox 生命周期事件；支持 OAuth 授权与静态令牌两种连接方式；**内置 GitHub provider**（GitHub App user-to-server，8 读 + 3 写） | 2026-10 邮箱/日历能力下线；2026-11-19 新增内置 GitHub provider；内置 Notion provider 于 2026-11-04 二次规划移除（Notion 改走官方 MCP，见 §8.2）；设计见 [connector.md](./design/connector.md)      |
 | knowledge-service    | 容器 :8006            | 摄取、分块、混合检索（向量 + 关键词）、引用                                                                                                                                                           | 嵌入提供方可插拔（本地词法/网关）；记忆能力在 agent-orchestrator，见 [memory.md](./design/memory.md)                                                                                               |
 | workspace-service    | 容器 :8005            | 工作区、产物、附件元数据、沙箱生命周期                                                                                                                                                                | 生产交付物/对象走腾讯云 COS（官方 cos-python-sdk-v5）；filesystem/database 仅本地与测试；历史 filesystem 对象不迁移                                                                                |
-| account-service      | 容器 :8001            | 账号/配额/usage/API Key/自建认证                                                                                                                                                                      | 注册/邮箱密码登录/旋转刷新令牌/内部签发 + JWKS；社交 OAuth 待补                                                                                                                                    |
+| account-service      | 容器 :8001            | 账号/配额/usage/API Key/自建认证                                                                                                                                                                      | 注册/邮箱密码登录/旋转刷新令牌/内部签发 + JWKS；GitHub 社交登录已上线（Google 入口隐藏）                                                                                                           |
 | packages/common      | 库                    | 错误模型/配置/日志/JWT/存储/观测                                                                                                                                                                      | Python 共享库                                                                                                                                                                                      |
 | packages/database    | 库                    | Base/mixin/session_scope/Repository/UoW                                                                                                                                                               | 仓储层账号隔离 + 统一 404                                                                                                                                                                          |
 | packages/events      | 库                    | 事件信封/总线/outbox/dispatcher                                                                                                                                                                       | 事务性 outbox + 消费幂等                                                                                                                                                                           |
@@ -221,16 +221,17 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 
 ### 5.4 页面地图（现行控制台）
 
-| 区域       | 页面                                                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| 工作台     | 会话工作台（SSE 流式：meta/delta/done；审批就地确认）、附件（受限）、@ 引用（只读）、/ 命令、模型选择、执行面板   |
-| 任务编排   | 看板、运行详情、计划/Todo/Goal、审批（/runs）                                                                     |
-| 变更与产物 | Diff 评审、产物预览（Markdown/图片；PDF/Office 后置）、下载/分享（/changes）                                      |
-| 工作区     | 工作区中心（清单/新建/重命名/删除、会话与交付物归属、一行切换器；/workspace）、文件树（只读）、Git 状态、补丁建议 |
-| 知识库     | 文档入库/清单/检索预览（/knowledge）、引用溯源                                                                    |
-| 开发者     | API Key、MCP（HTTP/stdio 面板）、Skills（上传/版本/删除）、Webhook、调用日志、用量（/outbox 事件队列运维）        |
-| 设置       | 账号、安全、模型/BYOK、权限、会话（/settings）；订阅/发票后置                                                     |
-| 官网       | 独立部署（apps/site，深链 /landing 跳转过去）                                                                     |
+| 区域       | 页面                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 工作台     | 会话工作台（SSE 流式：meta/delta/done；审批就地确认）、附件（受限）、@ 引用（只读）、/ 命令、模型选择、执行面板                         |
+| 任务编排   | 看板、运行详情、计划/Todo/Goal、审批（/runs）                                                                                           |
+| 变更与产物 | Diff 评审、产物预览（Markdown/图片；PDF/Office 后置）、下载/分享（/changes）                                                            |
+| 工作区     | 工作区中心（清单/新建/重命名/删除、会话与交付物归属、一行切换器；/workspace）、文件树（只读）、Git 状态、补丁建议                       |
+| 知识库     | 文档入库/清单/检索预览（/knowledge）、引用溯源                                                                                          |
+| 评测       | 质量工作台总览、运行详情、跨运行对比、数据集、基线门禁（/evals、/evals/compare、/evals/datasets、/evals/gates）                         |
+| 开发者     | API Key、连接器与 MCP 预设（/connectors，`/mcp` 仅兼容直链）、Skills（上传/版本/删除）、Webhook、调用日志、用量（/outbox 事件队列运维） |
+| 设置       | 账号、安全、模型/BYOK、权限、会话（/settings）；订阅/发票后置                                                                           |
+| 官网       | 独立部署（apps/site，深链 /landing 跳转过去）                                                                                           |
 
 ---
 
@@ -335,7 +336,7 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 | ------- | -------------------------------------- | ----------------------------------------- | --------------------------------------------------- |
 | dev     | 本地 Vite + 本地 API 网关              | 本地进程（dev.sh）                        | 本机 compose Postgres + 本地 Redis(可选) + 本地目录 |
 | staging | Vercel preview（SPA + `/api` rewrite） | 应用机：腾讯云轻量（首尔）Compose + Caddy | 基础设施机 PG 8 库 + 本地卷 artifact                |
-| prod    | Vercel（SPA + `/api` rewrite）         | 应用机：腾讯云轻量（首尔）Compose + Caddy | 基础设施机 PG 8 库 + 本地卷 artifact（COS 后置）    |
+| prod    | Vercel（SPA + `/api` rewrite）         | 应用机：腾讯云轻量（首尔）Compose + Caddy | 基础设施机 PG 8 库 + 腾讯云 COS（已切，2026-11-22） |
 
 - CI：lint/typecheck/test/build → **对 Postgres 跑迁移与集成测试（testcontainers）** → 部署 preview → smoke/e2e；
 - 服务镜像：10 个 Python 服务复用 `deploy/docker/python-service.Dockerfile`（`SERVICE` 选入口）+ `deploy/docker/web.Dockerfile`；compose 含 migrate job 与健康检查；CI 的 `docker-build` job 验证构建；
@@ -345,9 +346,9 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 ### 10.2 从当前仓库迁移（M0 路径）
 
 1. ✅ 新增 `services/api-gateway`（FastAPI）与 `apps/site`（Next.js）；`apps/web` 只构建静态产物，由 Nginx 托管；
-2. ✅ 八个服务已容器化（统一镜像 + compose 全量编排，:8080）并纳入 CI `docker-build`；生产编排见 `deploy/tencent/`（轻量单机 + Caddy + 8 服务 Compose，2026-11-11）；内网另加 systemd 单元 + 发布包（M0-13 暂缓）；本地开发保留 compose；
-3. ✅ 接入自建 PG 15（6 库，每服务独立 alembic 版本表）/ Redis（基础设施机，2026-11-21；当前经公网 IP，建议尽快切内网或 TLS）；配置样例见 `deploy/tencent/.env.example`；开发默认本机 compose Postgres；产物仍 filesystem，多实例前改 database/COS；
-4. ⏳ account-service 补 Google/GitHub OAuth + API 网关 Cookie 会话（保留 token 模式开发兜底）——API 网关 Cookie 会话已落地，社交 OAuth 待补；
+2. ✅ 十个服务已容器化（统一镜像 + compose 全量编排，:8080）并纳入 CI `docker-build`；生产编排见 `deploy/tencent/`（轻量单机 + Caddy + 10 服务 Compose，2026-11-11）；内网另加 systemd 单元 + 发布包（M0-13 暂缓）；本地开发保留 compose；
+3. ✅ 接入自建 PG 15（8 库，每服务独立 alembic 版本表）/ Redis（基础设施机，2026-11-21；当前经公网 IP，建议尽快切内网或 TLS）；配置样例见 `deploy/tencent/.env.example`；开发默认本机 compose Postgres；生产交付物已切 COS（2026-11-22）；
+4. ✅ account-service 的 API 网关 Cookie 会话与 GitHub OAuth 均已上线（2026-11-19，Google 入口隐藏），保留 token 模式作开发兜底；
 5. ✅ `jobs` 表 + worker，run 启动/恢复走队列（不引入 Temporal）；
 6. ✅ 前端 SSE 带 `Last-Event-ID` + 自动重连；
 7. ✅ 补 Markdown/会话管理/产物预览（DB/文件版）等体验闭环；
@@ -356,7 +357,7 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 ### 10.3 内网/离线部署（Intranet Profile）——⏸ 暂缓，不纳入 M0
 
 > 当前只要求**本地可启动**；本节保留为后续内网交付参考，恢复时再按 M0-13 子任务执行
-> （完整方案见归档的 [tasks-m0-13.md](./archive/2026-10/tasks-m0-13.md)）。
+> （完整方案已在正文，历史版本见 git 历史）。
 
 **目标**：在完全无外网（或仅允许内网模型/依赖源）的环境中，用 **Linux VM/裸机 + systemd 原生进程 + Nginx** 启动完整系统；**不使用 Docker Compose / Kubernetes**。
 
@@ -430,7 +431,7 @@ run: pending → planning → awaiting_approval(按需:无 DANGER 工具时自�
 > 状态注记（2026-10-25，P0-2 已落地）：`planning` 在进入规划节点时赋值、`running` 在放行执行（人工审批放行/确认通过）时赋值，两者**不落独立事件**；`cancelled` 为新增终态，由 `POST /api/v1/runs/{id}/cancel` 触发。取消在**下一个安全边界真正生效**（2026-11-17，S3）：先落终态并撤掉排队 job；执行中的图在每个节点入口、每轮模型调用前、每次工具调用前查库（`graph/cancellation.py` + `services/run_cancellation.py` 的取消探针），发现 `cancelled` 即抛 `RunCancelled` 停下并由 `settle_cancelled` 收尾（不写 failed、不覆盖取消原因），已发生的写由稳定幂等键保证重放不重跑；为保证取消方写得进库，节点边界会先提交（`BoundaryPort`/`SessionBoundary`，见 [design/recovery.md](design/recovery.md) §9）。仍不劈半一次在飞工具调用；取消与完成同刻的竞态仍可能让结果先落库（并入 06 P0-3 多实例残余）。中断超时由 sweeper 兜底（`APPROVAL_TIMEOUT_SECONDS` / `CONFIRMATION_TIMEOUT_SECONDS` / `QUESTION_TIMEOUT_SECONDS`，前两者默认 0=关闭、生产建议审批 86400s / 确认 600s，提问默认 900s，依赖 `JOBS_ENABLED`）：审批超时自动拒绝计划转 blocked，确认超时自动拒绝危险写并继续验收，提问超时按 decline 自动回答并继续执行。完整状态时间线（`run.status_changed.v1` 事件）仍缺，见 07-run-step-model.md；节点级步骤投影（S1）已于 2026-10-25 落地，见 §11.5。
 
 - 执行引擎 **LangGraph + PG checkpointer**（Postgres 默认用 `AsyncPostgresSaver`；SQLite 覆盖/未配置时用 InMemorySaver）；
-- run 启动/恢复走 **PG job 表 + worker**：入队 → worker 领取（`FOR UPDATE SKIP LOCKED`）→ 执行；**心跳与 lease 续租未实现**（job 60s lease 无续租，多实例下存在重复领取风险，见 06 P0-3）；
+- run 启动/恢复走 **PG job 表 + worker**：入队 → worker 领取（`FOR UPDATE SKIP LOCKED`）→ 执行；心跳与 lease 续租已实现（`jobs_worker._heartbeat_loop` + `renew_lease`，收尾校验 `status`/`locked_by`），见 roadmap P0-4；
 - 同一 run 同一时刻只由一个 worker 执行（领取时行锁；lease 无续租），崩溃后按 checkpoint 恢复；
 - **plan**：产出可编辑的 Markdown 计划 artifact（存对象存储，画布上直接改），不是 yes/no 门；
 - **confirm**：按需人审中断——装配工具里没有 DANGER 级（未信任 MCP、对外不可逆写）时计划生成后自动放行（`AGENT_ORCHESTRATOR__PLAN_AUTO_APPROVE`，默认 true），有 DANGER 工具才挂起；

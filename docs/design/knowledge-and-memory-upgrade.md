@@ -1,6 +1,6 @@
 # 知识库与记忆模块：主流方案对标与改造清单
 
-> 状态：评审稿（2026-11-22） · 关联：[memory.md](./memory.md)（记忆模块唯一真源）、[architecture.md](../architecture.md) §9（知识库）、[roadmap.md](../roadmap.md)
+> 状态：**部分落地（2026-11-22 评审；K1 pgvector+HNSW、K2 混合检索、K4 百炼 rerank 已落，K3/K5–K9 与 M1–M3 未做）** · 关联：[memory.md](./memory.md)（记忆模块唯一真源）、[architecture.md](../architecture.md) §9（知识库）、[roadmap.md](../roadmap.md)
 > 定位：本文只回答两件事——**主流怎么做的**、**本项目要改哪里**。落地后知识库部分迁出为 `design/knowledge.md`（目前知识库没有设计真源，这本身就是缺口之一），记忆部分回写 `memory.md` 的 D30+。
 > 基线：工作区 2026-11-22 快照；文中 `file.py:line` 以符号名检索为准。
 

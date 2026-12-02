@@ -1,5 +1,7 @@
 # 站内通知持久化(P1-J)
 
+> 状态：**已落地（P1-J）**；实现位置与端点见 §3–§5。配置项均带 `AGENT_ORCHESTRATOR__` 前缀。
+
 > 旧实现(`api/v1/notifications.py`)只在 SSE 连接存活期间做内存 diff:关掉页面通知就没了,没有未读态,`Last-Event-ID` 也只是兼容占位、不做回放。现在的做法是把"需要人关注"的 run 状态**幂等投影成 `notifications` 行**,由后台 sweeper 写入,`SSE` 退化成这张表的增量尾巴。
 
 实现位置:`services/agent-orchestrator/agent_orchestrator/` 下的 `models/notification.py`、`repositories/notification.py`、`services/notifications.py`、`schemas/notifications.py`、`api/v1/notifications.py`;迁移 `migrations/versions/c4e8b2d6f1a9_notifications.py`。

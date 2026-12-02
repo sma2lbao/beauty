@@ -2,7 +2,7 @@
 
 > 状态:已落地(2026-11-15),P1-L/M2 后半。
 > 代码:`services/workspace-service/workspace/services/shell_sessions/`(registry/placement/pump/manager/events/state)、`workspace/models/shell.py`、迁移 `b6f1d3c8e2a7_shell_sessions.py`。
-> 关联:[gap-2026-11/00-refresh-2026-11-09.md](../gap-2026-11/00-refresh-2026-11-09.md) P1-L、[background-jobs.md](./background-jobs.md)(同批工具面能力)。
+> 关联:[background-jobs.md](./background-jobs.md)(同批工具面能力,P1-L/M2)。
 
 ## 1. 问题
 

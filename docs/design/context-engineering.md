@@ -1,7 +1,7 @@
 # 上下文工程管线设计(P1-F)
 
 > 状态:**已落地(2026-10-27)**。范围:`services/agent-orchestrator`。实现与本文一致,实施记录与差异见 §12。
-> 关联:`docs/gap-2026-10/08-refresh-2026-10-27.md` 第 5 条与 P1-F 条目;`docs/design/memory.md`(短期压缩/长期记忆)。
+> 关联:`docs/design/memory.md`(短期压缩/长期记忆)。需求来自 P1-F(上下文工程)。
 
 ## 1. 摘要
 
@@ -19,7 +19,7 @@
 | 能力           | 落地前                                                             | 位置                                                                                                            |
 | -------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | 对话压缩       | 已有:按阈值折叠最老消息进摘要                                      | `services/compaction.py`、`core/config.py` 的 `context_*`                                                       |
-| run 内工具输出 | 硬截断:超过 25K 直接报错,tool 消息原样回填                         | `services/tool-service/tool_service/constants.py`(`MAX_TOOL_CHARS=25_000`)、`graph/nodes.py` 的 `_tool_message` |
+| run 内工具输出 | 硬截断:超过 25K 直接报错,tool 消息原样回填                         | `services/tool-service/tool_service/constants.py`(`MAX_TOOL_CHARS=25_000`)、`graph/nodes/` 包的 `_tool_message` |
 | SKILL.md       | 全文常驻(plan/execute/verify/deliver 都注入 `skill_system_prompt`) | `graph/plan_nodes.py` 的 `_skill_block`、`services/run_execution.py`                                            |
 | AGENTS.md      | 无注入(此前明确决定见 `docs/design/memory.md`:多账号无文件真源)    | —                                                                                                               |
 
@@ -37,7 +37,7 @@
 
 ### 3.2 非目标
 
-- 不引入向量检索式的上下文选择(记忆召回仍走 `services/memory.py`)。
+- 不引入向量检索式的上下文选择(记忆召回仍走 `services/memory/`（包）)。
 - 不改 tool-service 的 25K 上限(单批工具结果 >25K 仍由 tool-service 报错;offload 覆盖 8K–25K 区间)。后续可在 tool-service 侧抬阈值。
 - 不动 checkpointer/事件存储结构;上下文快照只以事件 payload 形式记录。
 - 不做跨 run 的上下文缓存。
@@ -338,7 +338,7 @@ offload 判定:输出长度 ≤ threshold 或 `offload_enabled=False` 或取不�
 - `_assemble_graph`(:571/:584):`build_run_graph(..., offloader=self.tool_offloader)`。
 - 容器只装配,**不读库**:policy 快照与 AGENTS.md 内容的读取发生在 services/节点调用边界。
 
-### 7.3 图(`graph/state.py`、`graph/ports.py`、`graph/nodes.py`、`graph/plan_nodes.py`、`graph/builder.py`)
+### 7.3 图(`graph/state.py`、`graph/ports.py`、`graph/nodes/`、`graph/plan_nodes.py`、`graph/builder.py`)
 
 - `RunGraphState` 新增:`context_block: str`、`context_snapshot: dict`(读取一律 `.get`,旧 checkpoint 兼容)。
 - `graph/ports.py` 新增 `OffloadPort` Protocol(`async def maybe_offload(tool_name, output) -> OffloadedOutputLike`,只依赖 `graph.tool_results` 的形状:`.content` + `.record`);`build_run_graph(..., offloader: OffloadPort | None = None)` 传给 `make_execute_node`/`make_tool_exec_node`。

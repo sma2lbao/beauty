@@ -11,7 +11,7 @@
 
 **目标**
 
-- 线上任意一个请求/任务，能用 `request_id` 把 7 个服务的日志串成一条时间线；
+- 线上任意一个请求/任务，能用 `request_id` 把 10 个服务的日志串成一条时间线；
 - 每个 HTTP 请求有且只有一行结构化访问日志（状态、耗时、路由、账号）；
 - 未捕获异常、上游失败、慢请求、后台 job 失败都能被日志与 Sentry 捕获，且不带 PII；
 - 内网/离线形态（`architecture.md` §0.1 部署形态 B）可以整层关掉，服务照常运行。
@@ -40,7 +40,7 @@
 | 错误聚合（Sentry）      | ❌                                                                          | —                                                                                                                                                                                                                      | 见 §8                                                                                          |
 | 指标 / 追踪             | ❌                                                                          | —                                                                                                                                                                                                                      | 见 §9 与 §11 的 P2                                                                             |
 
-> 注（2026-10-25）：上表与 `docs/gap-2026-10/01-repo-inventory.md:169-175` 均为 2026-10-18 快照；P0/P1/P2 已于 2026-10-22 落地（见顶部状态行与 §11），旧结论不再代表现状。
+> 注（2026-10-25）：上表是 2026-10-18 的快照；P0/P1/P2 已于 2026-10-22 落地（见顶部状态行与 §11），旧结论不再代表现状。
 
 ---
 
@@ -195,9 +195,9 @@ method, route, status, duration_ms, error_code?
 
 ## 8. 错误聚合：Sentry（P1，可选依赖）
 
-**状态：服务端与 Web 前端均已实施**（服务端 `packages/common/common/sentry.py`，由 `install_observability` 在 7 个服务的 `create_app` 统一调用；前端 `apps/web/src/lib/telemetry.ts`）。
+**状态：服务端与 Web 前端均已实施**（服务端 `packages/common/common/sentry.py`，由 `install_observability` 在 10 个服务的 `create_app` 统一调用；前端 `apps/web/src/lib/telemetry.ts`）。
 
-- 依赖：`sentry-sdk[fastapi]` 收在 `packages/common`（7 个服务共用），**默认关闭**——`<SERVICE>__SENTRY_DSN` 为空直接 `return False`，不 `init`、不发任何网络请求，内网形态零副作用。
+- 依赖：`sentry-sdk[fastapi]` 收在 `packages/common`（10 个服务共用），**默认关闭**——`<SERVICE>__SENTRY_DSN` 为空直接 `return False`，不 `init`、不发任何网络请求，内网形态零副作用。
 - 初始化参数：`environment=env`、`release=sentry_release`（部署侧注入镜像 tag 或 git sha）、`server_name=service_name`、`traces_sample_rate=sentry_traces_sample_rate`（默认 0）、FastAPI/Starlette 集成（`transaction_style="endpoint"`，路由模板而非原始路径）。
 - 数据采集用 SDK 2.7x 的 `data_collection` 显式收紧（替代已弃用的 `send_default_pii`）：`user_info=False`、`cookies=off`、`http_bodies=[]`、`url_query_params=off`、`stack_frame_variables=False`。
 - `before_send` 三道处理：① `AppError` 且 `status < 500` 直接丢弃（业务分支不占错误配额）；② 请求体/cookie 删除、敏感头（Authorization/Cookie/X-Api-Key…）值替换为 `***`、敏感 query 参数（token/code/password…）抹值；③ 把 `request_id`/`trace_id`/`account_id`/`user_id`/`route`/`error_code` 写进 `tags`——Sentry → 日志按同一个 id 串。
@@ -242,7 +242,7 @@ method, route, status, duration_ms, error_code?
 
 **状态：已实施（`packages/common/common/tracing.py`）**——服务端 span 用 FastAPI 原生 telemetry（FastAPI ≥ 0.143），出站用官方 httpx 插桩；默认零网络出口。
 
-- 装配：7 个服务在 `lifespan` 里 `install_observability(app, settings)` 即完成（`init_tracing` 建进程级 `TracerProvider`，`Resource` 带 `service.name`/`deployment.environment`/可选 `service.version`）。
+- 装配：10 个服务在 `lifespan` 里 `install_observability(app, settings)` 即完成（`init_tracing` 建进程级 `TracerProvider`，`Resource` 带 `service.name`/`deployment.environment`/可选 `service.version`）。
 - 服务端 span：`create_app` 里 `FastAPI(..., telemetry={"exclude": exclude_telemetry})` —— `/healthz`、`/readyz`、`/internal/metrics` 不产生 span；路由 span 带 `http.route`/`url.path`/`http.request.method`，依赖/序列化子 span 由 FastAPI 原生能力给出。
 - 出站 span：`HTTPXClientInstrumentor` 全局插桩，自动注入 `traceparent` 并建 client span；API 网关代理与 orchestrator 内部客户端因此天然连成一条链（既有的 `inject_request_headers` 继续补 `X-Request-ID`）。
 - 导出：`<SERVICE>__OTLP_ENDPOINT`（完整 `.../v1/traces` 地址，OTLP/HTTP + protobuf）配了才导出（`BatchSpanProcessor`）；不配则 span 只留在进程内用于日志 `trace_id` 串联，**零网络请求**。
@@ -300,7 +300,7 @@ method, route, status, duration_ms, error_code?
 **状态：已完成**（`packages/common/common/middleware.py`、`packages/common/tests/test_middleware.py`）。实际落点：
 
 - `RequestContextMiddleware`（纯 ASGI，不吃 SSE 流）+ 三个导出：`install_app_error_handler(app)`（替掉 7 份同构 handler）、`inject_request_headers`（httpx 出站钩子）、`current_traceparent()`。
-- 7 个服务 `create_app` 注册中间件（API 网关放最后注册当最外层，限流 429 也有访问日志）；`project.json` serve 命令加 `--no-access-log`。
+- 10 个服务 `create_app` 注册中间件（API 网关放最后注册当最外层，限流 429 也有访问日志）；`project.json` serve 命令加 `--no-access-log`。
 - 5 个服务 `get_account_id` 绑定 `account_id`/`user_id`；API 网关 `proxy._headers` 与 orchestrator/knowledge 的 7 个内部 httpx 客户端透传 `X-Request-ID`/`traceparent`。
 - 测试 14 例覆盖：id 透传/生成/畸形替换、trace_id、route 模板与 unmatched、探针降级、慢请求、500 补访问行 + 带栈异常、AppError 分级、SSE open/close 帧数、上下文清理、出站头注入、`redact`。
 
@@ -309,7 +309,7 @@ method, route, status, duration_ms, error_code?
 1. `packages/common/common/logging.py`：补 `bind_request_context()`/`clear_context()` 辅助、`redact()`；`setup_logging` 加 `format` 覆盖开关（本地想强开 JSON 时可用）。
 2. 新 `packages/common/common/middleware.py`：`RequestContextMiddleware`（request_id/traceparent 解析与回写、contextvars 绑定/清理、访问日志、慢请求、未捕获异常日志）+ `AccessLogSettings` 字段（`access_log_enabled`、`slow_request_ms`）。
 3. `packages/common/common/config.py`：`BaseAppSettings` 增 `access_log_enabled: bool = True`、`slow_request_ms: int = 1500`、`log_json: bool | None = None`。
-4. 7 个服务 `create_app` 各接一行中间件（`services/*/*/main.py`），并给 `project.json` 的 serve 命令加 `--no-access-log`。
+4. 10 个服务 `create_app` 各接一行中间件（`services/*/*/main.py`），并给 `project.json` 的 serve 命令加 `--no-access-log`。
 5. 各服务 `get_account_id` 里 `bind_contextvars(account_id=...)`；API 网关/httpx 客户端透传 `X-Request-ID`。
 6. 测试：`packages/common/tests/test_middleware.py`（生成/透传/回写 id、上下文清理、访问日志字段与级别、异常日志、探针降噪——用 `structlog.testing.capture_logs`）；各服务补一条 `/healthz` 降噪断言。
 7. 文档：本节完成情况回填，`docs/local-dev.md` 补一句“排障时按 request_id 串日志”。

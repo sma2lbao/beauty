@@ -167,17 +167,17 @@ on:
 
 `release.sh` 是**唯一**改线上状态的入口：CI 调它、人也可以 SSH 手动调它。它不依赖 GitHub，输入只有 tag。
 
-| #   | 步骤     | 动作                                                                                                                                                        | 失败处理                                                    |
-| --- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| 0   | 参数与锁 | 校验 tag 正则 `^[0-9a-f]{7,40}$`；`flock` 单实例（`$ROOT/.deploy.lock`）；`df` 剩余 ≥ 3GB                                                                   | 直接退出 2（参数错 / 被占用 / 磁盘不足）                    |
-| 1   | 预检     | `docker compose version` ≥ 2.24；`docker-compose.cvm.yml` 的 sha256 与 CI 传入值一致；`.env` 存在且无 `change-me`；读出 `release.env` 的当前 tag 作为回滚点 | 退出 2（版本/配置）或 3（编排指纹不符）                     |
-| 2   | 写入 tag | 原子写 `release.env`（`.tmp` + `mv`），不动 `.env`                                                                                                          | —                                                           |
-| 3   | 拉镜像   | `compose pull`（10 服务同镜像，实际只拉一份层集合）                                                                                                         | 拉不到该 tag → 退出 1（回滚到上一个 tag）                   |
-| 4   | 迁移     | `compose run --rm migrate`（8 库串行 `alembic upgrade head`）                                                                                               | 退出 1；**此时旧代码仍在跑**，未切版本，损失最小            |
-| 5   | 切版本   | `compose up -d --wait --wait-timeout 180`                                                                                                                   | 失败 → 自动回滚（步骤 8）                                   |
-| 6   | 自检     | 公网 `https://$API_HOST/healthz`（6 次 × 10s）；容器健康由步骤 5 的 `up -d --wait` 保证                                                                     | 失败 → 自动回滚                                             |
-| 7   | 记录     | `releases.log` 追加 TSV；`docker image prune --filter until=168h` 保留一周回滚余量                                                                          | 记录失败不阻塞发布，但打警告                                |
-| 8   | 回滚     | 回写上一个 tag → `up -d --wait` → 再自检 → `releases.log` 记 `rollback`                                                                                     | 回滚也失败：保留现场，打印 `compose ps`/`logs` 尾部，退出 2 |
+| #   | 步骤     | 动作                                                                                                                                                                                     | 失败处理                                                    |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 0   | 参数与锁 | 校验 tag 正则 `^[0-9a-f]{7,40}$`；`flock` 单实例（`$ROOT/.deploy.lock`）；`df` 剩余 ≥ 3GB                                                                                                | 直接退出 2（参数错 / 被占用 / 磁盘不足）                    |
+| 1   | 预检     | `docker compose version` ≥ 2.24；`docker-compose.cvm.yml` 的 sha256 与 CI 传入值一致；`env/` 分层文件齐备且无 `change-me`（`.env` 存在仅告警）；读出 `release.env` 的当前 tag 作为回滚点 | 退出 2（版本/配置）或 3（编排指纹不符）                     |
+| 2   | 写入 tag | 原子写 `release.env`（`.tmp` + `mv`），不动 `.env`                                                                                                                                       | —                                                           |
+| 3   | 拉镜像   | `compose pull`（10 服务同镜像，实际只拉一份层集合）                                                                                                                                      | 拉不到该 tag → 退出 1（回滚到上一个 tag）                   |
+| 4   | 迁移     | `compose run --rm migrate`（8 库串行 `alembic upgrade head`）                                                                                                                            | 退出 1；**此时旧代码仍在跑**，未切版本，损失最小            |
+| 5   | 切版本   | `compose up -d --wait --wait-timeout 180`                                                                                                                                                | 失败 → 自动回滚（步骤 8）                                   |
+| 6   | 自检     | 公网 `https://$API_HOST/healthz`（6 次 × 10s）；容器健康由步骤 5 的 `up -d --wait` 保证                                                                                                  | 失败 → 自动回滚                                             |
+| 7   | 记录     | `releases.log` 追加 TSV；`docker image prune --filter until=168h` 保留一周回滚余量                                                                                                       | 记录失败不阻塞发布，但打警告                                |
+| 8   | 回滚     | 回写上一个 tag → `up -d --wait` → 再自检 → `releases.log` 记 `rollback`                                                                                                                  | 回滚也失败：保留现场，打印 `compose ps`/`logs` 尾部，退出 2 |
 
 **为什么校验编排指纹**：应用机上的 `/srv/beauty` 不是 git 检出（§1.1），`docker-compose.cvm.yml` 只能靠人拷贝，没有 git 就没有「服务器上的编排是哪个版本」的可信答案。CI 发布时把仓库里该文件的 `sha256` 作为第三个参数传给 `release.sh`，服务器比对不符即 **exit 3** 且不动线上：要么有人改了编排没同步，要么服务器被手改过，两种情况都必须人工看一眼再发。反过来也保证了「发布过程中悄悄换编排」不可能发生（§7.2 备注）。
 每一次成功发布都把编排 sha 写进 `releases.log`（`ok tag=<tag> compose=<sha>`），事后能对着仓库反查。
@@ -301,7 +301,7 @@ chmod 600 /home/deploy/.ssh/authorized_keys
 已在 G0 确认（2026-11-30）：应用机 `docker compose` = **v5.7.1**（≥ 2.24）；`/srv/beauty` **不是** git 检出（编排/脚本由部署机拷贝 + 发布时指纹校验）。原「阻塞 P0 的三项」只剩备份一项。
 
 1. **PostgreSQL 是否已有自动备份**（每日 dump + 保留天数）：迁移与回滚的最后一道保险；`README.md` §8 只写了做法，未核实是否已在跑，接入前应确认。
-2. **服务器 `.env` 与编排的实际路径**：`release.sh` 默认 `ROOT=/srv/beauty/deploy/tencent`（`.env` 与 compose 必须同目录），可用 `BEAUTY_DEPLOY_ROOT` 覆盖；接入时先 `ls` 现状再对齐。
+2. **服务器 `env/` 分层与编排的实际路径**：`release.sh` 默认 `ROOT=/srv/beauty/deploy/tencent`（`env/`、`release.env` 与 compose 同目录），可用 `BEAUTY_DEPLOY_ROOT` 覆盖；接入时先 `ls` 现状再对齐。
 3. **审批人**：单人维护阶段可先不加 required reviewers，只保留 CI 门禁；有协作者后再开。
 4. **TCR 认证与镜像路径**：镜像仓库在 `krccr.ccs.tencentyun.com`（首尔）。需要确认 CI 账号能否推 `beauty/python-service`、是否开启 tag 不可变。个人版仓库名是 `{Namespace}/{ImageName}` 且**不支持多级路径**；镜像地址的唯一真源是 workflow 的 `IMAGE_NAME`（`krccr.ccs.tencentyun.com/beauty/python-service`），服务器 `.env` 不再存 registry，`release.sh` 校验后写入 `release.env`。
 5. **告警渠道**：`docs/observability.md` 里是否已有 webhook/邮件；没有则发布失败只靠 GitHub 通知（P1）。

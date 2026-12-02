@@ -29,7 +29,7 @@ beauty-moon 服务基础设施共享库。架构定位见 `docs/architecture.md`
   配了才挂 OTLP/HTTP 批量导出;服务端 span 由 FastAPI 原生 telemetry 产生,探针与
   `/internal/metrics` 经 `exclude_telemetry` 排除,出站用 httpx 插桩自动注入 `traceparent`;
 - `common.observability`:`install_observability(app, settings)`——一行同时装
-  Sentry、指标端点与追踪(7 个服务的 `create_app` 统一调用);
+  Sentry、指标端点与追踪(10 个服务的 `create_app` 统一调用);
 - `common.auth`:`JwtVerifier`——OIDC IdP access token 校验与账号提取:
   OIDC 发现 + JWKS 拉取(TTL 缓存、未知 kid 触发刷新以支持密钥轮换)、
   RS256 签名 + `iss`/`aud`/`exp` 校验;账号来自可配置 claim,缺失即拒绝

@@ -1,7 +1,7 @@
 # BYOK（账号自带模型密钥）设计
 
 > 状态：已落地（2026-10-26，06 P0-6 收口；2026-11-05 增补「自定义提供商 + 自定义模型清单」，见 D11 与 §3.3/§5） · 单一真源
-> 关联：[architecture.md](../architecture.md) §3 服务职责、§7 认证与计费、§13 风险；[gap-2026-10/06-refresh-2026-10-25.md](../gap-2026-10/06-refresh-2026-10-25.md) P0-6；[local-dev.md](../local-dev.md) §4.1；[observability.md](../observability.md) §5；服务侧操作说明见 [account-service README](../../services/account-service/README.md) 与 [llm-gateway README](../../services/llm-gateway/README.md)
+> 关联：[architecture.md](../architecture.md) §3 服务职责、§7 认证与计费、§13 风险;需求来自 P0-6(按账号注入密钥);[local-dev.md](../local-dev.md) §4.1；[observability.md](../observability.md) §5；服务侧操作说明见 [account-service README](../../services/account-service/README.md) 与 [llm-gateway README](../../services/llm-gateway/README.md)
 > 定位：本文是「BYOK（Bring Your Own Key，账号自带模型密钥）」的单一真源——记录信任边界、接口契约、解析与回退语义、KMS/轮换口径与限制；架构层面的服务边界以 [architecture.md](../architecture.md) 为准，未完成事项以 [roadmap.md](../roadmap.md) 与 gap 册为准。
 
 ## 1. 摘要
@@ -10,20 +10,20 @@
 
 现状（2026-10-26）：P0-6「BYOK 存而不用」已收口——调用链已打通，落点如下。
 
-| 能力                                      | 实现位置                                                                              | 状态          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------- | ------------- |
-| 加密存储 / 掩码列表 / 删除                | `services/account-service/account/services/insights.py`、`account/api/v1/insights.py` | ✅            |
-| 信封 v2 + KMS 抽象（local / vault）       | `services/account-service/account/core/byok_kms.py`                                   | ✅            |
-| 内部明文解析端点（服务间）                | `GET /v1/byok/{provider}/secret`                                                      | ✅            |
-| 批量重加密端点                            | `POST /v1/byok/rotate`                                                                | ✅            |
-| 网关按账号解析 + 缓存 + 回退              | `services/llm-gateway/llm_gateway/services/byok.py`                                   | ✅            |
-| completion / stream / embeddings 三路接入 | `llm_gateway/api/v1/completions.py`、`embeddings.py`                                  | ✅            |
-| 调用方透传账号与内部密钥                  | orchestrator `services/llm.py`、knowledge `services/embeddings.py`                    | ✅            |
-| 日志脱敏与指标                            | `llm_gateway/services/byok.py`、`metrics.py`                                          | ✅            |
-| 自定义模型清单（每 provider 一组模型 id） | `byok_keys.models`、`account/services/insights.py`                                    | ✅ §3.1/§4.1  |
-| 账号自定义模型进入模型目录与白名单        | `llm_gateway/services/byok_catalog.py`、`api/v1/models.py`、`completion_routing.py`   | ✅ §3.3       |
-| 独立审计表（谁在何时用了哪把 key）        | —                                                                                     | ❌ 见 §12     |
-| 成本归因区分 byok / platform 来源         | —                                                                                     | ❌ 属 06 P0-1 |
+| 能力                                      | 实现位置                                                                              | 状态                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------- |
+| 加密存储 / 掩码列表 / 删除                | `services/account-service/account/services/insights.py`、`account/api/v1/insights.py` | ✅                          |
+| 信封 v2 + KMS 抽象（local / vault）       | `services/account-service/account/core/byok_kms.py`                                   | ✅                          |
+| 内部明文解析端点（服务间）                | `GET /v1/byok/{provider}/secret`                                                      | ✅                          |
+| 批量重加密端点                            | `POST /v1/byok/rotate`                                                                | ✅                          |
+| 网关按账号解析 + 缓存 + 回退              | `services/llm-gateway/llm_gateway/services/byok.py`                                   | ✅                          |
+| completion / stream / embeddings 三路接入 | `llm_gateway/api/v1/completions.py`、`embeddings.py`                                  | ✅                          |
+| 调用方透传账号与内部密钥                  | orchestrator `services/llm.py`、knowledge `services/embeddings.py`                    | ✅                          |
+| 日志脱敏与指标                            | `llm_gateway/services/byok.py`、`metrics.py`                                          | ✅                          |
+| 自定义模型清单（每 provider 一组模型 id） | `byok_keys.models`、`account/services/insights.py`                                    | ✅ §3.1/§4.1                |
+| 账号自定义模型进入模型目录与白名单        | `llm_gateway/services/byok_catalog.py`、`api/v1/models.py`、`completion_routing.py`   | ✅ §3.3                     |
+| 独立审计表（谁在何时用了哪把 key）        | —                                                                                     | ❌ 见 §12                   |
+| 成本归因区分 byok / platform 来源         | `usage_events.billing_source`（platform/byok）                                        | ✅ 已落（P0-1，2026-11-09） |
 
 ### 1.1 关键决策（D1–D11）
 
@@ -372,10 +372,10 @@ orchestrator GET /api/v1/models → llm-gateway GET /v1/models（X-Account-Id + 
 
 ### 11.3 已知遗留（本轮未处理，见 §12 / 06 册）
 
-| 位置                                    | 现象                                                                 |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| `docs/gap-2026-10/01-repo-inventory.md` | 审计快照仍称「有壳无实」；按旧册约定只留痕，不回改                   |
-| 用量记账                                | `usage_events` 不记来源，无法区分 byok/platform 成本（06 P0-1 范围） |
+| 位置                                       | 现象                                                                 |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| 2026-10 缺口册（已随 2026-12-02 清理删除） | 审计快照当时称「有壳无实」；按归档约定只留痕、不回改                 |
+| 用量记账                                   | `usage_events` 不记来源，无法区分 byok/platform 成本（06 P0-1 范围） |
 
 ## 12. 后续工作
 

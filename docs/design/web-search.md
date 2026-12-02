@@ -1,8 +1,6 @@
 # web_search 工具契约（P1-L / M3）
 
-状态：**已落地（2026-11-10）**；落地位置、与契约的偏离和验证见 §11。上游背景见
-[../gap-2026-11/00-refresh-2026-11-09.md](../gap-2026-11/00-refresh-2026-11-09.md) §5.2
-与 [tool-execution.md](./tool-execution.md) §9（M3）。
+状态：**已落地（2026-11-10）**；落地位置、与契约的偏离和验证见 §11。需求来自 P1-L/M3（工具面长尾），同批能力见 [tool-execution.md](./tool-execution.md) §9（M3）。
 
 ## 1. 目标与非目标
 
@@ -173,7 +171,7 @@ search_max_bytes: int = 1024 * 1024
 
 | 环节         | 落点                                                                                                                             |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| 目录描述符   | `services/tool-service/tool_service/services/catalog.py` 的 `WEB_SEARCH`（`CATALOG_VERSION` 升 `2026-11-10.p7`）                 |
+| 目录描述符   | `services/tool-service/tool_service/services/catalog/remote_tools.py` 的 `WEB_SEARCH`（`CATALOG_VERSION` 现为 `2026-11-10.p8`）  |
 | 搜索客户端   | `services/tool-service/tool_service/services/executors/web_search.py`（`SearchClient`、`SearchError`、`normalize_results`）      |
 | 执行器分派   | `services/tool-service/tool_service/services/executors/http.py` 的 `HttpToolExecutor(searcher=...)` 与 `_web_search`             |
 | 能力开关     | `services/tool-service/tool_service/services/execution/arguments.py::is_available`（`search_enabled` + provider + key 三者齐备） |

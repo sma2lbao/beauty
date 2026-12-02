@@ -11,8 +11,8 @@
 ## 1. 现状与约束
 
 - **checkpointer 已就绪**：Postgres 用 `AsyncPostgresSaver`（`core/container.py:231-244`，`setup()` 幂等建表），SQLite/dev 回退 `InMemorySaver`（`graph/builder.py:88`）。
-- **图线程标识** `f"{run.id}#{run.attempts}"`（`services/run_execution_approvals.py:165` `_config`）：同一 run 每次 blocked→resume 周期是一个新线程；retry 是另起 run（新 id），所以线程互不重叠。
-- **取消是协作式的**（`services/run_cancel.py`）：状态先落 `cancelled`，执行边界回来时由 `_apply_graph_result` 的 `is_cancelled`（`run_execution_approvals.py:214`）丢弃迟到结果，不强行中断图调用。
+- **图线程标识** `f"{run.id}#{run.attempts}"`（`services/run_execution_approvals/`（包） `_config`）：同一 run 每次 blocked→resume 周期是一个新线程；retry 是另起 run（新 id），所以线程互不重叠。
+- **取消在节点边界真打断**（2026-11-17，见 §9）：`services/run_cancel.py` 先落 `cancelled`，`graph/cancellation.py::raise_if_cancelled` 在节点入口、模型调用前与工具调用前查库探针并抛 `RunCancelled`；早期「只丢迟到结果」的实现已由 §9.2 取代。
 - **retry 不在原地重放**（`run_execution.py:128+`）：`failed` 是终态，重试派生新 run 并继承输入与已批准计划；旧 run 的历史原样保留。P1-C 的 rewind 是**同 run 原地回退**，与该惯例不冲突（rewind 的检查点由用户显式指定，不是"在失败点盲目重放"）。
 - **缺口**：`runs` 无 `timeout_seconds`/`priority`/`started_at` 列；`jobs.claim_next` 只按 `run_at, created_at` 排序（`repositories/job.py:24`）；无检查点/回退/分叉端点。
 - **两套 thread_id 不要混**：过程项投影用 `items.resolve_thread_id`（会话 id 或沿父 run 上溯到根），与图线程 `run.id#attempts` 是不同概念；检查点 API 只认后者。

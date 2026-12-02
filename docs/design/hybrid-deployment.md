@@ -1,7 +1,7 @@
 # 混合部署落地：Vercel + 腾讯云应用机（首尔）+ 基础设施机（PostgreSQL / Redis / sandboxd）
 
 > 状态：落地定稿（2026-11-11，2026-11-21 更新为双机，2026-11-22 交付物切 COS）。本文是**当前部署主线**：Web 静态层放 Vercel，10 个 Python 服务跑在腾讯云轻量应用服务器（首尔）的 Docker Compose 上；PostgreSQL / Redis / sandboxd 都在**同 VPC 的另一台基础设施机**（`10.8.0.14`），不再依赖 Neon/云 Redis/托管沙箱。
-> 关联文档：[serverless-deployment.md](./serverless-deployment.md)（平台横向对比与 Fly / Cloud Run 细节，决策背景）、[architecture.md](../architecture.md)（§10 部署与迁移、ADR-012）、[deploy/tencent/README.md](../../deploy/tencent/README.md)（运维手册）。
+> 关联文档：[architecture.md](../architecture.md)（§10 部署与迁移、ADR-012）、[deploy/tencent/README.md](../../deploy/tencent/README.md)（运维手册）。
 
 ## 1. 结论与范围
 
@@ -10,13 +10,13 @@
 | Web / 官网 | Vercel                                              | 现状不动；`/api/:path*` rewrite 到公网 API 网关                                                                                |
 | 计算       | 腾讯云轻量（首尔）2C4G 30M，Docker Compose          | 应用机：10 个 Python 服务 + Caddy + eval-retention；升配 4C8G                                                                  |
 | 入口       | Caddy 自动 HTTPS，仅暴露 `api.beautymoon.cn`        | 只反代 api-gateway:8007，其余服务仅内网                                                                                        |
-| 数据库     | 基础设施机自建 PostgreSQL 15（含 pgvector），6 个库 | 一服务一库 + 每服务独立 alembic 版本表；knowledge-service 需要 `vector`/`pg_trgm` 扩展；同 VPC 内网 RTT < 1ms（当前经公网 IP） |
+| 数据库     | 基础设施机自建 PostgreSQL 15（含 pgvector），8 个库 | 一服务一库 + 每服务独立 alembic 版本表；knowledge-service 需要 `vector`/`pg_trgm` 扩展；同 VPC 内网 RTT < 1ms（当前经公网 IP） |
 | 缓存/限流  | 基础设施机 Redis（requirepass）                     | account 动态注册限流、gateway 固定窗口限流；未配置时回退进程内                                                                 |
 | 沙箱       | 基础设施机 sandboxd（gVisor + Docker，已落地）      | 应用机无 `/dev/kvm`；`SANDBOX_PROVIDER=sandboxd`；e2b 托管 microVM 为备选                                                      |
 | 交付物     | 腾讯云 COS（已落地，官方 SDK）                      | `ARTIFACT_STORE=cos` + bucket/region/ak/sk；filesystem 仅本地/测试                                                             |
 | 密钥       | 主机 `.env`（600）+ 卷内 PEM                        | 后续可换 Secret Manager / KMS                                                                                                  |
 
-**为什么不是「尽量都放 Vercel」**：api-gateway 要代理 SSE 长流（Vercel 函数时长 Hobby 300s / Pro 800s），agent-orchestrator 跑分钟级 run 与 5 个常驻循环，workspace/connector 也各带常驻循环，这些都不是函数模型能承载的；把 8 个服务放同一台机器还顺带消灭了跨云鉴权与内网延迟问题。详见 serverless-deployment.md §3.2/§3.3。
+**为什么不是「尽量都放 Vercel」**：api-gateway 要代理 SSE 长流（Vercel 函数时长 Hobby 300s / Pro 800s），agent-orchestrator 跑分钟级 run 与 5 个常驻循环，workspace/connector 也各带常驻循环，这些都不是函数模型能承载的；把 10 个服务放同一台机器还顺带消灭了跨云鉴权与内网延迟问题。平台对比见本文 §11 与 git 历史。
 
 **为什么不是 Fly / Cloud Run**：Fly 需要重写沙箱 provider 为 Fly Machines 且多区域/合规弱；Cloud Run 需要拆 worker pool、换 GCS/Cloud SQL/Secret Manager，改造量 13–19 人日。轻量 + Compose 的改造面最小，且成本低一个量级。
 
@@ -84,7 +84,7 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 - PostgreSQL 15 与 Redis 部署在另一台基础设施机；目标形态是同 VPC 内网、不暴露公网（安全组只放行应用机内网 IP）。
 - **扩展前置**：knowledge-service 的迁移会 `CREATE EXTENSION IF NOT EXISTS vector`（≥0.5.0，HNSW 从 0.5.0 起）与 `pg_trgm`。生产库由 DBA 预装扩展（或允许库级 CREATE EXTENSION）;本地/自建 compose 已切 `pgvector/pgvector:pg16` 镜像，原生 `postgres:16-alpine` 没有这些扩展、迁移会失败。
 - **当前生产实际**：基础设施机在另一网络，应用机经公网 IP（`101.33.78.123`）连 5432/6379/8088，安全组仅放行应用机公网出口；PG/Redis 未启用 TLS，属先上线的临时形态，建议尽快切内网或启用 TLS。
-- 6 个库一服务一库（`beauty_account`…`beauty_tool`），每库用独立 `*__ALEMBIC_VERSION_TABLE`（6 条 alembic 链共用默认版本表会互相覆盖）；迁移按 account → agent → connector → knowledge → workspace → tool 串行。
+- 8 个库一服务一库（`beauty_account`…`beauty_blog`），每库用独立 `*__ALEMBIC_VERSION_TABLE`（共用默认版本表会互相覆盖）；迁移按 account → agent → connector → knowledge → workspace → tool → eval → blog 串行。
 - 内网连接不需要 `?ssl=require`；生产 `*__AUTO_CREATE_TABLES=false`，表结构只由 `migrate` 作业推进。
 - 当前 `packages/database/database/session.py` 是 `NullPool`（每请求新建连接）：延迟与连接数都不理想，后续改 `QueuePool + pool_pre_ping`。
 - Redis：`ACCOUNT__REDIS_URL`（动态注册限流）与 `API_GATEWAY__REDIS_URL`（固定窗口限流）指向基础设施机；留空回退进程内实现。
@@ -113,7 +113,7 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 | 3   | 生产 compose + Caddy + 脚本进仓库                          | `deploy/tencent/`（本文件同批落地）                             |
 | 4   | Caddy SSE 配置验证（长 run 不缓冲、不断流）                | `deploy/tencent/Caddyfile`                                      |
 | 5   | 签名 PEM 持久化 + 备份                                     | `ACCOUNT__SIGNING_KEY_PATH=/data/keys/...`，卷 `account-keys`   |
-| 6   | 迁移脚本（6 库串行、幂等）                                 | `deploy/tencent/scripts/migrate.sh`                             |
+| 6   | 迁移脚本（8 库串行、幂等）                                 | `deploy/tencent/scripts/migrate.sh`                             |
 | 7   | 首次部署验收（登录 / SSE / 工具 / 交付物）                 | 见 §9                                                           |
 
 ### P1（上线 2 周内）
@@ -208,12 +208,12 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 
 - **双机同 VPC**：DB/Redis/sandboxd 与应用机内网互通（RTT < 1ms）；后续可把基础设施机独立升配，不影响应用机发布。
 - **4C8G 通用型（¥250/月）**：并发上到 10+ 时升配，编排不变。
-- **Fly / Cloud Run**：见 serverless-deployment.md §7.1/§7.5；若未来要多区域或托管扩缩容再评估。
+- **Fly / Cloud Run**：见本文 §11 与 git 历史；若未来要多区域或托管扩缩容再评估。
 - **纯 Vercel**：只适用于无 SSE、无长任务、无沙箱的静态产品，不适用本仓库。
 
 与旧文档的口径变化：
 
-1. serverless-deployment.md 的「Cloud Run 首选」不再代表当前决策（保留为备选分析）；
+1. 早期「Cloud Run 首选」是历史结论，仅作备选分析（原文见 git 历史）；
 2. 该文档 §4.6「worker 必须单实例 / 租约无续期」在 912e15b 后已过时；
 3. 该文档「Vercel 不推荐」仍然成立（针对全量后端），但**静态层 + rewrite 入口**是当前方案的一部分；
 4. 数据库/Redis/沙箱已从 Neon/云 Redis/托管 microVM 迁到**同 VPC 的基础设施机**（自建 PG 15 + Redis + sandboxd），见 §1/§3.4/§3.5；Neon 连接串仅保留为迁移来源；

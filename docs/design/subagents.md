@@ -1,6 +1,6 @@
 # 子代理委派:独立 context / 工具面 / 权限(P1-E)
 
-> 状态:**已落地(2026-10-28)**。对应 `docs/gap-2026-10/08-refresh-2026-10-27.md` 的
+> 状态:**已落地(2026-10-28;2026-11-17/18 增补异步等待与写确认回路,见 §6.1–§6.3)**。需求来自
 > P1-E「子代理委派(独立 context/工具面/权限)」。本文是**子代理契约的唯一真源**:
 > 数据模型、工具参数、生命周期、事件与过程项、API、用量与前端以本文为准;
 > 过程项分类学本身见 [event-taxonomy.md](./event-taxonomy.md)。
@@ -31,8 +31,8 @@ context,结果是父上下文被细节淹没、长任务无法分治、成本无
 
 **非目标(本期不做)**
 
-- per-run 模型选择已随 P1-G 落地(2026-10-28,见 [model-routing.md](./model-routing.md));子 run 本期沿用父 run 的模型,按子代理覆盖模型留后续;
-- 子 run 异步 worker/并发编排(本期**内联执行**:工具调用期间阻塞父 run);
+- per-run 模型选择已随 P1-G 落地(2026-10-28,见 [model-routing.md](./model-routing.md));子 run 创建时不写 `model` 列(走网关默认),子代理单独覆盖模型留后续;
+- 子 run 并发编排策略(`jobs_enabled=True` 时已队列化 + `subagent_wait` 挂起 + 子 run 终态唤醒,§6.1;`jobs_enabled=False` 仍内联);
 - 子代理注册表/命名代理模板(只支持调用时传 `agent_name` + `instructions`);
 - AG-UI Subagents 事件族映射(适配层留待后续)。
 

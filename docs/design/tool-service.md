@@ -1,33 +1,33 @@
 # 内置工具服务（tool-service）设计
 
-> 状态：设计稿（待评审） · 2026-10-25
-> 关联：[architecture.md](../architecture.md) §11.2 工具注册表目标态、§11.4 沙箱、[roadmap.md](../roadmap.md)、[gap-2026-10/01-repo-inventory.md](../gap-2026-10/01-repo-inventory.md)
+> 状态：**已落地（服务 :8008，2026-10-25 立项；catalog 现 15 个工具）**。本文是「工具服务」的单一真源；契约以本文为准，落地位置与偏差见 §13 与 `services/tool-service/README.md`。
+> 关联：[architecture.md](../architecture.md) §11.2 工具注册表目标态、§11.4 沙箱、[roadmap.md](../roadmap.md)
 > 定位：本文是「工具服务」这一模块的单一真源；架构层面的服务边界仍以 [architecture.md](../architecture.md) 为准，未完成排期以 [roadmap.md](../roadmap.md) 为准。
 
 ## 1. 摘要
 
-一句话：新增第 8 个 Python 服务 **`tool-service`（:8008）**，把「内置工具目录 + 工具执行 + 工具审计」从 agent-orchestrator 里拆出来，统一提供 `read` / `write` / `edit` / `glob` / `grep` / `list_dir` 与交互工具 `ask_question`；文件类工具**只在 workspace-service 的 microVM 沙箱内**执行，orchestrator 继续独占「图编排 / 审批 / 中断 / 事件溯源」。
+一句话：新增第 8 个 Python 服务 **`tool-service`（:8008）**，把「内置工具目录 + 工具执行 + 工具审计」从 agent-orchestrator 里拆出来，统一提供文件工具 `read` / `write` / `edit` / `glob` / `grep` / `list_dir`、沙箱执行 `exec` / `run_code`、检索类 `search_knowledge` / `fetch` / `web_search`、后台作业 `job_start` / `job_output` / `job_kill` 与交互工具 `ask_question`（共 15 个）；文件类工具**只在 workspace-service 的 microVM 沙箱内**执行，orchestrator 继续独占「图编排 / 审批 / 中断 / 事件溯源」。
 
-当前仓库的工具实现散落在 `services/agent-orchestrator/agent_orchestrator/services/`：`tools.py`（目录与注册表）、`code_tools.py`（5 个 `code_*` 工具）、`mcp.py`、`skill_runner.py`。它们与图执行进程强耦合，且存在**写操作未走审批**、**路径越界**、**静默截断**、**无超时**、**无公共工具命名**、**无模型提问通道**等缺陷（§2.2 逐条取证）。本设计同时给出「模块设计 → 与现有系统集成 → 分三期实施步骤」的完整落地路径。
+改造前的工具实现散落在 `services/agent-orchestrator/agent_orchestrator/services/`：`tools.py`（目录与注册表）、已下线的 `code_tools.py`（5 个 `code_*` 工具）、`mcp.py`、`skill_runner.py`（下表为立项时快照）。它们与图执行进程强耦合，且存在**写操作未走审批**、**路径越界**、**静默截断**、**无超时**、**无公共工具命名**、**无模型提问通道**等缺陷（§2.2 逐条取证）。本设计同时给出「模块设计 → 与现有系统集成 → 分三期实施步骤」的完整落地路径。
 
 ### 1.1 关键决策（D1–D14）
 
-| #   | 决策                                                                                                                                                                                     | 理由 / 依据                                                                                                                                                                           |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | 新建 **`services/tool-service`**，Nx/PyPI 名 `tool-service`，import 包 `tool_service`，端口 **:8008**，env 前缀 **`TOOL__`**，入口 `tool_service.main:app`                               | `docs/architecture.md:123`「M1 起把 tool registry 从 orchestrator 内拆出」；命名护栏 `docs/architecture.md:161-164`；8001-8007 已占用                                                 |
-| D2  | **catalog 真源在代码**（`tool_service/services/catalog.py`）；数据库只建 `tool_calls`（审计 + 幂等），不做「工具定义表 / 账号级覆盖」                                                    | 工具集随版本发布、可代码评审、可类型检查；DB 化收益低而迁移成本高（P3 再议）                                                                                                          |
-| D3  | 工具统一**裸名**：`read` `write` `edit` `glob` `grep` `list_dir` `ask_question`；旧 `code_*` 以 **alias** 兼容一个发布周期                                                               | 用户明确点名 read/write/grep/ask_question；OpenCode/DSH 裸名先例；与桌面端工具名统一；存量引用（技能包、run 快照、文档、测试）需要过渡期（§7.8）                                      |
-| D4  | 结果统一 **JSON 信封**：成功 `{"ok":true,...}`、失败 `{"ok":false,"error":{code,message,hint,retryable}}`；`execute` 永不抛异常，错误一律回喂模型                                        | 截断/总数/下一步 offset 必须结构化；错误码可驱动模型自我纠正；沿用现有「错误 JSON 回喂」契约（`services/tools.py:141-154`）                                                           |
-| D5  | 跨服务 wire DTO 放 **`packages/common/common/tools.py`**，不新建 workspace member                                                                                                        | DTO 少（7 个类型）、变更频率低；新建包会扩 CI matrix 与版本门禁（`scripts/check-versions.sh:36-48`），收益不匹配                                                                      |
-| D6  | 文件类工具的执行后端是 **workspace-service 沙箱**（microVM），tool-service 不接触宿主文件系统                                                                                            | 多实例/容器化下本机目录不可共享（`services/code_tools.py:17-29`）；沙箱已是 workspace-service 的一等对象（`docs/architecture.md` §11.4）                                              |
-| D7  | **审批策略与中断留在 orchestrator**；tool-service 只做**风险下限防御**（`destructive` 且未带「已确认」凭据 → `403 tool.confirmation_required`）                                          | LangGraph `interrupt` 只能在 orchestrator 进程内（`graph/nodes.py:326-343`）；审批表/API 也在 orchestrator（`models/approval.py`）                                                    |
-| D8  | `run.tool.called.v1` 仍由 **orchestrator 唯一落库**；tool-service 写自有 `tool_calls` 表（运维查询、幂等、限流计数）                                                                     | 事件 seq 与 SSE 断线回放由 run_events 独占（`services/run_events.py`）；双源会重复/乱序                                                                                               |
-| D9  | `ask_question` 是 **interaction 类工具**：tool-service 只声明目录与参数校验，**中断与答案回填在 orchestrator 图内**（`ask_gate` + `awaiting_input` + `POST /runs/{id}/answer`）          | 同上，跨服务 interrupt 不可行；复用现有 interrupts sweeper / jobs / 事件机制                                                                                                          |
-| D10 | **chat 模式只装配只读工具**；写工具只在 task 模式（有审批闸）                                                                                                                            | 对话内 CONFIRM 被明确拒绝（`services/chat.py:112-116`），装配写工具只会产生必然失败的调用                                                                                             |
-| D11 | **MCP 发现/执行与 `skill_run` 本期不下沉**，仍留 orchestrator                                                                                                                            | 依赖账号 DB、stdio 沙箱池、run 快照（`skill_tools`/`skill_package`）、OAuth 回调，拆分收益小风险大                                                                                    |
-| D12 | 本期 **不经 API 网关** 暴露 `/api/v1/tools*`（仅服务间内部调用）；orchestrator 侧 `TOOL_SERVICE_ENABLED` 双路径可一键回滚                                                                | 控制台暂无工具管理需求；先保证生产路径可回退（对齐现有 feature flag 风格）                                                                                                            |
-| D13 | 新增只读 **`fetch`** 工具（HTTP GET 抓公网文本：SSRF 防护 + 主机允许列表 + 字节/重定向上限），默认关闭（`TOOL__FETCH_ENABLED=false`）                                                    | 产品需要读 GitHub 等公网资料；**不**引入任意命令执行、**不**开沙箱联网（攻击面小、出口边界可自控）；risk=READ 使 chat 与任务两种模式都可用                                            |
-| D14 | 新增一等工具 `run_code`（P5）：模型给的 Python 3 源码**经 stdin** 交给沙箱 `python3 -` 执行（代码不进 argv、不经 shell），risk=`destructive`、默认关闭（`TOOL__RUN_CODE_ENABLED=false`） | 多行脚本用 `exec` 只有 `python3 -c`/heredoc 两条转义路；代码走 stdin 复用 `exec` 的沙箱、审批、审计与结果信封，orchestrator 零改动（设计见 [code-execution.md](./code-execution.md)） |
+| #   | 决策                                                                                                                                                                                        | 理由 / 依据                                                                                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | 新建 **`services/tool-service`**，Nx/PyPI 名 `tool-service`，import 包 `tool_service`，端口 **:8008**，env 前缀 **`TOOL__`**，入口 `tool_service.main:app`                                  | `docs/architecture.md:123`「M1 起把 tool registry 从 orchestrator 内拆出」；命名护栏 `docs/architecture.md:161-164`；8001-8007 已占用                                                 |
+| D2  | **catalog 真源在代码**（`tool_service/services/catalog/` 包：`registry.py` + `file_tools.py` + `remote_tools.py`）；数据库只建 `tool_calls`（审计 + 幂等），不做「工具定义表 / 账号级覆盖」 | 工具集随版本发布、可代码评审、可类型检查；DB 化收益低而迁移成本高（P3 再议）                                                                                                          |
+| D3  | 工具统一**裸名**：`read` `write` `edit` `glob` `grep` `list_dir` `ask_question`；旧 `code_*` 以 **alias** 兼容一个发布周期                                                                  | 用户明确点名 read/write/grep/ask_question；OpenCode/DSH 裸名先例；与桌面端工具名统一；存量引用（技能包、run 快照、文档、测试）需要过渡期（§7.8）                                      |
+| D4  | 结果统一 **JSON 信封**：成功 `{"ok":true,...}`、失败 `{"ok":false,"error":{code,message,hint,retryable}}`；`execute` 永不抛异常，错误一律回喂模型                                           | 截断/总数/下一步 offset 必须结构化；错误码可驱动模型自我纠正；沿用现有「错误 JSON 回喂」契约（`services/tools.py:141-154`）                                                           |
+| D5  | 跨服务 wire DTO 放 **`packages/common/common/tools.py`**，不新建 workspace member                                                                                                           | DTO 少（7 个类型）、变更频率低；新建包会扩 CI matrix 与版本门禁（`scripts/check-versions.sh:36-48`），收益不匹配                                                                      |
+| D6  | 文件类工具的执行后端是 **workspace-service 沙箱**（microVM），tool-service 不接触宿主文件系统                                                                                               | 多实例/容器化下本机目录不可共享（`services/code_tools.py:17-29`）；沙箱已是 workspace-service 的一等对象（`docs/architecture.md` §11.4）                                              |
+| D7  | **审批策略与中断留在 orchestrator**；tool-service 只做**风险下限防御**（`destructive` 且未带「已确认」凭据 → `403 tool.confirmation_required`）                                             | LangGraph `interrupt` 只能在 orchestrator 进程内（`graph/nodes.py:326-343`）；审批表/API 也在 orchestrator（`models/approval.py`）                                                    |
+| D8  | `run.tool.called.v1` 仍由 **orchestrator 唯一落库**；tool-service 写自有 `tool_calls` 表（运维查询、幂等、限流计数）                                                                        | 事件 seq 与 SSE 断线回放由 run_events 独占（`services/run_events.py`）；双源会重复/乱序                                                                                               |
+| D9  | `ask_question` 是 **interaction 类工具**：tool-service 只声明目录与参数校验，**中断与答案回填在 orchestrator 图内**（`ask_gate` + `awaiting_input` + `POST /runs/{id}/answer`）             | 同上，跨服务 interrupt 不可行；复用现有 interrupts sweeper / jobs / 事件机制                                                                                                          |
+| D10 | **chat 模式只装配只读工具**；写工具只在 task 模式（有审批闸）                                                                                                                               | 对话内 CONFIRM 被明确拒绝（`services/chat.py:112-116`），装配写工具只会产生必然失败的调用                                                                                             |
+| D11 | **MCP 发现/执行与 `skill_run` 本期不下沉**，仍留 orchestrator                                                                                                                               | 依赖账号 DB、stdio 沙箱池、run 快照（`skill_tools`/`skill_package`）、OAuth 回调，拆分收益小风险大                                                                                    |
+| D12 | 本期 **不经 API 网关** 暴露 `/api/v1/tools*`（仅服务间内部调用）；orchestrator 侧 `TOOL_SERVICE_ENABLED` 双路径可一键回滚                                                                   | 控制台暂无工具管理需求；先保证生产路径可回退（对齐现有 feature flag 风格）                                                                                                            |
+| D13 | 新增只读 **`fetch`** 工具（HTTP GET 抓公网文本：SSRF 防护 + 主机允许列表 + 字节/重定向上限），默认关闭（`TOOL__FETCH_ENABLED=false`）                                                       | 产品需要读 GitHub 等公网资料；**不**引入任意命令执行、**不**开沙箱联网（攻击面小、出口边界可自控）；risk=READ 使 chat 与任务两种模式都可用                                            |
+| D14 | 新增一等工具 `run_code`（P5）：模型给的 Python 3 源码**经 stdin** 交给沙箱 `python3 -` 执行（代码不进 argv、不经 shell），risk=`destructive`、默认关闭（`TOOL__RUN_CODE_ENABLED=false`）    | 多行脚本用 `exec` 只有 `python3 -c`/heredoc 两条转义路；代码走 stdin 复用 `exec` 的沙箱、审批、审计与结果信封，orchestrator 零改动（设计见 [code-execution.md](./code-execution.md)） |
 
 ### 1.2 分期
 
@@ -74,7 +74,7 @@
 `code_write_file`/`code_edit_file` 的 `ToolSpec.risk` 是默认的 `ToolRisk.READ`（`code_tools.py:273,288`），审批决策器对 READ 一律 AUTO（`services/approval.py:40-54`），因此模型可以直接改文件而不触发任何确认。
 
 **问题 5（能力缺口）· 没有「模型提问 → 用户回答」通道。**
-缺口文档已列（`docs/gap-2026-10/01-repo-inventory.md:142`、`docs/archive/2026-10/feature-gap.md:51`）。现状只有两个 interrupt 点：计划审批（`graph/nodes.py:156`）与危险写确认（`graph/nodes.py:333`），都是一次性放行/拒绝，无法承载「选择题 + 自由输入 + 多题」的交互。
+缺口已在立项时登记（2026-10 缺口册，见 git 历史）。现状只有两个 interrupt 点：计划审批（`graph/nodes.py:156`）与危险写确认（`graph/nodes.py:333`），都是一次性放行/拒绝，无法承载「选择题 + 自由输入 + 多题」的交互。
 
 **问题 6（部署）· 容器/多实例下本机目录语义失效。**
 沙箱与对象存储已归 workspace-service（:8005），而文件工具仍假设「orchestrator 进程能看到目标目录」。一旦 scale-out，每个副本看到不同文件系统；容器化后根本没有 `CODE_ROOTS` 指向的代码目录。
@@ -290,14 +290,14 @@
 
 ### 4.2 非目标
 
-| #   | 非目标                                                            | 原因 / 去向                                                                       |
-| --- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| N1  | 不做「任意 shell 命令」工具                                       | 沙箱有 `exec` 能力，但面向模型的通用 shell 风险不可控；P3 另议                    |
-| N2  | 不做浏览器/网络抓取工具                                           | 外链抓取已在 orchestrator（`HttpFileDownloader`），避免双源                       |
-| N3  | 不做账号自定义工具（上传 OpenAPI/脚本）                           | 需要沙箱池 + 凭证管理 + SSRF 防护，P3；MCP 是当前扩展出口（D11）                  |
-| N4  | 不做工具级计费/成本归因                                           | 成本归因是平台级 P0 缺口（`docs/gap-2026-10/06-refresh-2026-10-25.md`），单独排期 |
-| N5  | 不迁移 MCP / `skill_run` / 外链下载                               | D11                                                                               |
-| N6  | 不替换 orchestrator 的 `ToolkitPort` 语义（`execute` 仍返回 str） | 改图与 LLM 适配层成本高、收益低；用适配器包一层即可                               |
+| #   | 非目标                                                            | 原因 / 去向                                                                                   |
+| --- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| N1  | 不做「任意 shell 命令」工具                                       | 沙箱有 `exec` 能力，但面向模型的通用 shell 风险不可控；P3 另议                                |
+| N2  | 不做浏览器/网络抓取工具                                           | 外链抓取已在 orchestrator（`HttpFileDownloader`），避免双源                                   |
+| N3  | 不做账号自定义工具（上传 OpenAPI/脚本）                           | 需要沙箱池 + 凭证管理 + SSRF 防护，P3；MCP 是当前扩展出口（D11）                              |
+| N4  | 不做工具级计费/成本归因                                           | 成本归因是平台级 P0 项（已由 P0-1 独立落地，见 [cost-attribution.md](./cost-attribution.md)） |
+| N5  | 不迁移 MCP / `skill_run` / 外链下载                               | D11                                                                                           |
+| N6  | 不替换 orchestrator 的 `ToolkitPort` 语义（`execute` 仍返回 str） | 改图与 LLM 适配层成本高、收益低；用适配器包一层即可                                           |
 
 ## 5. 总体架构
 
@@ -321,7 +321,7 @@ apps/web ──SSE/HTTP──▶ api-gateway(:8007) ──▶ agent-orchestrator
                                           │  ToolClient（HTTP, 账号 JWT）
                                           ▼
                                    tool-service(:8008)
-                                     ├─ catalog.py        工具目录（真源，代码内）
+                                     ├─ catalog/           工具目录（真源，代码内的包）
                                      ├─ api/v1/tools.py   GET /v1/tools · POST /v1/tools/{name}:execute
                                      ├─ services/executor.py
                                      │    ├─ sandbox 执行器 ──▶ workspace-service(:8005) 沙箱 exec/write/read
@@ -465,7 +465,7 @@ HTTP 状态码约定：**工具执行错误一律 200**（错误是模型可见�
 ### 6.3 catalog 结构（代码内真源）
 
 ```python
-# services/tool-service/tool_service/services/catalog.py
+# services/tool-service/tool_service/services/catalog/file_tools.py
 CATALOG: tuple[ToolDescriptor, ...] = (
     ToolDescriptor(
         name="read",
@@ -776,10 +776,10 @@ CATALOG: tuple[ToolDescriptor, ...] = (
 
 P0/P1 兼容期曾把 5 个 `code_*` 旧名映射到裸名（`code_read_file→read`、`code_write_file→write`、`code_edit_file→edit`、`code_search_text→grep`、`code_list_files→glob`）。**P2 收口已删除这些映射**：
 
-| 位置                                                                    | 处理                                             |
-| ----------------------------------------------------------------------- | ------------------------------------------------ |
-| `services/tool-service/tool_service/services/catalog.py`                | `ALIASES` 清空、catalog 版本升到 `2026-10-25.p3` |
-| `services/agent-orchestrator/agent_orchestrator/services/code_tools.py` | 整个文件与测试删除，旧进程内文件工具不再存在     |
+| 位置                                                                    | 处理                                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `services/tool-service/tool_service/services/catalog/registry.py`       | `ALIASES` 恒为空，`CATALOG_VERSION` 现为 `2026-11-10.p8`（15 个工具） |
+| `services/agent-orchestrator/agent_orchestrator/services/code_tools.py` | 整个文件与测试删除，旧进程内文件工具不再存在                          |
 
 保留的通用机制：`ToolDescriptor.aliases` 字段与 `find_descriptor()` 的 alias 解析仍保留（供未来工具改名时做版本迁移），但当前 catalog 未登记任何 alias；orchestrator 装配时按主名去重。历史 run 的 `Run.skill_tools` 快照里若含旧名，仅作为历史记录展示，不再解析执行。
 
@@ -1247,7 +1247,9 @@ CREATE INDEX ix_file_reads_run ON file_reads (account_id, run_id, path);
 
 `mcp.py`（MCP 客户端）、`skill_runner.py`（技能包执行）、`documents`（本机文档目录，改为 P2 用 workspace 对象存储重做）——见 D11 与 N5。
 
-## 13. 分阶段实施步骤
+## 13. 分阶段实施步骤（历史清单，已完成）
+
+> 本章是立项时的落地清单，**执行已完成**：服务已在 `services/tool-service` 上线（迁移 0001–0007），catalog 现 15 个工具。保留它只为追溯集成步骤与验收口径，行号锚点是 2026-10-25 的快照，不再维护。
 
 本章是可直接排期执行的落地清单：13.2 是「新增第 8 个 Python 服务」的 16 步集成 checklist（每步带验证命令），13.3–13.5 是三期的任务分解与验收，13.6–13.7 是完成定义与工作量粗估。行号锚点均在 2026-10-25 的仓库快照上实测（基线提交 b3bc69d）。
 
@@ -1291,7 +1293,7 @@ services/tool-service/
 │   ├── repositories.py          # ToolCallRepository / FileReadRepository
 │   ├── schemas/tools.py         # 服务内部 Pydantic 模型（复用 common.tools DTO）
 │   └── services/
-│       ├── catalog.py           # 工具目录真源（第 9 步）
+│       ├── catalog/             # 工具目录真源（第 9 步；已拆成 registry/file_tools/remote_tools）
 │       ├── executor.py          # 按 descriptor.executor 分派 + 超时/审计包裹
 │       ├── sandbox.py           # SandboxClient（或 common.clients.sandbox 的 re-export）
 │       ├── executors/sandbox.py # 文件类工具：ensure 沙箱 + helper stdin
@@ -1409,7 +1411,7 @@ app = create_app()
 
 同时下沉两个 HTTP 客户端（P0 一并做，避免 orchestrator 与 tool-service 各写一份解析逻辑）：TokenBroker → common/security/token_broker.py（原 services/agent-orchestrator/agent_orchestrator/services/token_broker.py:24-85），SandboxClient → common/clients/sandbox.py（原 services/agent-orchestrator/agent_orchestrator/services/sandbox.py）。原位置保留 from common... import ... 的 re-export，现有测试不需要改 import。
 
-#### 第 9 步：tool_service/services/catalog.py
+#### 第 9 步：tool_service/services/catalog/（registry + file_tools + remote_tools）
 
 真源在代码（D2）。结构：
 
@@ -1856,7 +1858,7 @@ run.tool.called.v1 的 type 与语义不变（仍由 orchestrator 在 \_apply_gr
 
 ### 16.3 与既有差距文档的关系
 
-docs/gap-2026-10/06-refresh-2026-10-25.md 列出的 P0/P1 差距里，本设计覆盖：工具注册表分散与命名不统一、写操作未走审批、路径安全、无超时/截断元数据、缺少提问通道（P1 机制「上下文压缩/子代理/hooks/eval」不在本设计范围）。**不覆盖**：成本归因、MCP SSRF、BYOK、多实例 job 正确性——这些需要各自独立立项，本设计只保证工具侧不新增同类问题（R12 的多实例结论）。
+立项时登记（2026-10 缺口册，见 git 历史）的 P0/P1 差距里，本设计覆盖：工具注册表分散与命名不统一、写操作未走审批、路径安全、无超时/截断元数据、缺少提问通道（P1 机制「上下文压缩/子代理/hooks/eval」不在本设计范围）。**不覆盖**：成本归因、MCP SSRF、BYOK、多实例 job 正确性——这些需要各自独立立项，本设计只保证工具侧不新增同类问题（R12 的多实例结论）。
 
 ## 17. 附录
 
@@ -1921,7 +1923,7 @@ docs/gap-2026-10/06-refresh-2026-10-25.md 列出的 P0/P1 差距里，本设计�
 - OpenHands SDK 工具系统：<https://docs.openhands.dev/sdk/arch/tool-system>
 - Python re 语法：<https://docs.python.org/3/library/re.html>；ripgrep 指南：<https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md>
 - POSIX glob 语义：<https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html>
-- 仓库内前置文档：docs/architecture.md §11（Agent 执行模型）、docs/gap-2026-10/06-refresh-2026-10-25.md、docs/gap-2026-10/02b-oss-harnesses.md。
+- 仓库内前置文档：[architecture.md](../architecture.md) §11（Agent 执行模型）。
 
 ### 17.4 术语
 

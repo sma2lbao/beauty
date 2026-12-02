@@ -11,7 +11,7 @@ Vercel（Web 静态）+ 腾讯云应用机（10 个 Python 服务 + Caddy + eval
 | 套餐   | 入门型 2C4G 30Mbps 60GB / 1.5TB；活动价 ¥199/年（续费同价） |
 | 升级位 | 通用型 4C8G 180GB 35Mbps ¥250/月（并发上来后）              |
 | 系统   | Ubuntu 24.04 LTS 64 位纯净镜像                              |
-| 安全组 | 只开 22（限自己 IP）、80、443；**不要开 8001–8008**         |
+| 安全组 | 只开 22（限自己 IP）、80、443；**不要开 8001–8010**         |
 
 30M 是峰值带宽且官方不保障跨境质量；面向国内用户时延约 50–100ms。
 
@@ -65,7 +65,7 @@ docker push "$IMAGE:$TAG"
 
 | 组件          | 监听 | 说明                                                                                                                 |
 | ------------- | ---- | -------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL 15 | 5432 | 6 个库 `beauty_<service>`，一服务一库；与 `deploy/postgres/initdb/01-create-databases.sql` 同构，角色 `beauty_admin` |
+| PostgreSQL 15 | 5432 | 8 个库 `beauty_<service>`，一服务一库；与 `deploy/postgres/initdb/01-create-databases.sql` 同构，角色 `beauty_admin` |
 | Redis         | 6379 | `requirepass`；account-service 动态注册限流、api-gateway 固定窗口限流                                                |
 | sandboxd      | 8088 | gVisor（runsc）+ Docker，提供 `/v1/sandboxes` REST 与 PTY WebSocket                                                  |
 
@@ -186,7 +186,7 @@ bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
 ## 6. 数据库与 Redis（基础设施机）
 
 - PostgreSQL 15（实例 15.20）+ Redis 部署在基础设施机上，应用机经内网或公网 IP 连接；不再依赖 Neon/云 Redis。同 VPC 内网时 RTT 通常 < 1ms，公网跨区时实测约 30–60ms。
-- 6 个库一服务一库，**不能合并**（各自 alembic 链共用默认 `alembic_version` 表）；每个库用独立版本表 `*__ALEMBIC_VERSION_TABLE`。
+- 8 个库一服务一库，**不能合并**（各自 alembic 链共用默认 `alembic_version` 表）；每个库用独立版本表 `*__ALEMBIC_VERSION_TABLE`。
 - 生产 `*__AUTO_CREATE_TABLES=false`，表结构只由 `deploy/tencent/scripts/migrate.sh`（compose 的 `migrate` 作业）推进。
 - 内网连接不需要 `?ssl=require`；如基础设施机启用 TLS，再给 URL 加 `?ssl=require` 并配证书校验。
 - Redis：`ACCOUNT__REDIS_URL` / `API_GATEWAY__REDIS_URL` 指向基础设施机（`redis://:PASS@10.8.0.14:6379`）；两者可留空回退进程内限流，但多副本前必须接 Redis。
@@ -194,7 +194,7 @@ bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
 
 ## 6.1 从 Neon 迁移
 
-旧部署用的是 Neon pooler + `?ssl=require`；切到自建 PG 时把 6 个 `*__DATABASE_URL` 换成基础设施机 URL（去掉 `?ssl=require`、去掉 `-pooler`），并在 `.env` 里保持同样的 `*__ALEMBIC_VERSION_TABLE`。库内容迁移用 `pg_dump`/`pg_restore`（6 个库分别导）。
+旧部署用的是 Neon pooler + `?ssl=require`（历史，现已自建）；切到自建 PG 时把 8 个 `*__DATABASE_URL` 换成基础设施机 URL（去掉 `?ssl=require`、去掉 `-pooler`），并在 `.env` 里保持同样的 `*__ALEMBIC_VERSION_TABLE`。库内容迁移用 `pg_dump`/`pg_restore`（6 个库分别导）。
 
 ## 7. 沙箱
 
@@ -246,7 +246,7 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 
 | 项     | 做法                                                                                               |
 | ------ | -------------------------------------------------------------------------------------------------- |
-| 数据库 | 基础设施机每日 `pg_dump`（6 个库分别导）到 COS/另一块盘；要 PITR 就开 WAL 归档                     |
+| 数据库 | 基础设施机每日 `pg_dump`（8 个库分别导）到 COS/另一块盘；要 PITR 就开 WAL 归档                     |
 | 密钥   | `docker run --rm -v beauty-prod_account-keys:/k alpine tar -C /k -cf - . > keys.tar`               |
 | 交付物 | 已由 workspace 直存 COS（`ARTIFACT_STORE=cos`）；本地 `workspace-artifacts` 卷只剩历史对象，可清理 |
 | 监控   | 云监控看 CPU/内存/磁盘；Caddy 访问日志在卷 `caddy-data`；`docker stats` 周检                       |
@@ -276,5 +276,5 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 
 ## 11. 与旧文档的关系
 
-- 平台横向对比与「为什么不是 Cloud Run / 全 Vercel」：见 [serverless-deployment.md](../../docs/design/serverless-deployment.md)；
+- 平台横向对比与「为什么不是 Cloud Run / 全 Vercel」：见 [hybrid-deployment.md](../../docs/design/hybrid-deployment.md) §11；
 - 本文是**当前落地主线**（2026-11-11；2026-12-01 起生产发布走 GitHub Actions，见 §5），架构决策见 `docs/architecture.md` ADR-012。

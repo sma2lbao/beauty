@@ -70,7 +70,7 @@ UsageCollector（模型调用边界）
 
 ## 7. 残余 / 后续
 
-- **单实例语义**：outbox claim 仍无 `FOR UPDATE SKIP LOCKED`、无租约，dispatcher 走进程内 `EventBus`；多副本部署前需先做 P0-4（outbox claim 锁 + 跨实例传输，如 Redis Streams）。目前多副本会重复 claim 事件，靠 account 幂等兜底不重复计费，但会浪费投递。
+- **多副本**：outbox claim 已于 2026-11-10 补上 PG `FOR UPDATE SKIP LOCKED` + 租约（P0-4，见 [events/outbox.py](../../packages/events/events/outbox.py)），多副本不会重复领取；dispatcher 仍走进程内 `EventBus`，跨实例传输仍是每实例 dispatcher + 消费幂等兜底。
 - 事件只会被 `usage-delivery` 一个消费者消费；若以后出现第二个消费者，需按 consumer 名分别幂等（`processed_events` 已按 consumer 隔离）。
 - account 侧未做用量事件对账/告警（`failed` 事件的告警属运维面，可接 P1-K 成本看板）。
 

@@ -1,6 +1,6 @@
 # beauty-moon 重构标准流程（Refactoring Playbook）
 
-> 版本 v1.7 · 最近更新 2026-10-29 · 生效日期 2026-10-24 · 维护者：重构 Lead（AI）+ 人工审批
+> 版本 v1.9 · 最近更新 2026-12-02 · 生效日期 2026-10-24 · 维护者：重构 Lead（AI）+ 人工审批
 > 适用范围：本仓库所有「结构重构」与「平台化补缺」类变更。产品功能开发不强制走本流程，但仍须遵守第 6 节门禁。
 > 单一真源：本文件。工程约定冲突以根 AGENTS.md 为准；流程冲突以本文件为准。
 > 数值口径：文中「现状基线」类数字是 2026-10-24 立项时的快照，只用于说明改造起点；任何时刻的最新数值以 docs/refactoring/baseline.md 与其波次实测段为准。
@@ -33,18 +33,18 @@
 
 ### 1.1 现状事实（勘察基线，2026-10-24）
 
-- 形态：Nx 23.2.1 polyglot monorepo，15 个 Nx 项目。JS/TS 走 npm workspaces（apps/_、packages/_、tools/\*）；Python 走 uv workspace，共 10 个成员（packages/common、database、events + services/ 下 7 个 FastAPI 服务）。
+- 形态：Nx 23.2.1 polyglot monorepo，15 个 Nx 项目（现状 20 个，见 `AGENTS.md` 项目表）。JS/TS 走 npm workspaces（apps/_、packages/_、tools/\*）；Python 走 uv workspace，共 10 个成员（packages/common、database、events + services/ 下 7 个 FastAPI 服务；现状 14 个成员，见根 `pyproject.toml`）。
 - 规模：Python 源码约 2.82 万行（其中 agent-orchestrator 约 1.59 万行、70 个源文件）、pytest 用例 697 个（103 个测试文件，uv run pytest --collect-only 实测）；TS/TSX 源码 33319 行（236 文件，另有 2226 行 CSS）、vitest 用例 446 个（74 文件）。
 - 已有工程质量：仓储层账号隔离、事务性 outbox、事件溯源 + SSE 断线续传、测试零网络、全仓 TODO 仅 5 处。这些是重构必须保住的资产，也是回归测试的基线。
-- 结构性风险：apps/web/src/pages/chat.tsx 1313 行、mcp.tsx 941 行、components/console/sidebar.tsx 663 行；agent-orchestrator 单服务 70 个源文件、分层契约不完整；七个服务骨架重复；apps/web 与 apps/desktop 存在代码分叉；文档存在 architecture.md 与 architecture-v2.md 双版本、gap 报告与 feature-gap.md 重叠；无 CI（无 .github）；仅根 AGENTS.md 一份，无子树级约定。
+- 结构性风险：apps/web/src/pages/chat.tsx 1313 行、mcp.tsx 941 行、components/console/sidebar.tsx 663 行；agent-orchestrator 单服务 70 个源文件、分层契约不完整；七个服务骨架重复（当时）；apps/web 与 apps/desktop 存在代码分叉；文档存在 architecture.md 与 architecture-v2.md 双版本、gap 报告与 feature-gap.md 重叠；无 CI（无 .github）；仅根 AGENTS.md 一份，无子树级约定。
 
 ### 1.2 为什么现在做
 
 1. 单文件膨胀已经让并行开发与 AI 协作的冲突成本上升（同一文件多人/多 agent 改）；
-2. 服务边界靠约定而非结构表达，新增第八个服务时复制粘贴不可避免；
+2. 服务边界靠约定而非结构表达，新增服务时复制粘贴不可避免（后续已抽 service_kit）；
 3. 文档多版本共存，决策来源不可追溯，agent 读错文档的代价远高于人；
 4. 没有 CI 门禁，重构只能依赖人工全量验证，规模上不去；
-5. gap-2026-10/00-summary.md 已给出 P0/P1/P2 缺口清单，但缺少「怎么改、按什么顺序改、如何验收」的标准流程——本文件补的就是这一层。
+5. 立项时的缺口册（2026-10，已随 2026-12-02 清理删除，见 git 历史）已给出 P0/P1/P2 缺口清单，但缺少「怎么改、按什么顺序改、如何验收」的标准流程——本文件补的就是这一层。
 
 ### 1.3 三类工作的边界
 
@@ -69,7 +69,7 @@
 
 ### 2.1 对照表
 
-下表来自公开文档与仓库内 docs/gap-2026-10/02a-claude-codex.md、02b-oss-harnesses.md 的横评归纳，只提取与「重构/演进」相关的做法：
+下表来自公开文档与仓库内早期缺口册（2026-10，见 git 历史）的横评归纳，只提取与「重构/演进」相关的做法：
 
 | 项目        | 约定文件                        | 权限与隔离                           | 扩展机制                                       | 上下文管理           | 可观测性               | 发布形态             |
 | ----------- | ------------------------------- | ------------------------------------ | ---------------------------------------------- | -------------------- | ---------------------- | -------------------- |
@@ -263,7 +263,7 @@ Definition of Done（每片）：
 
 1. 删除旧路径、死代码、临时适配层（单独 PR，不与其他改动混合）。
 2. 加防回流规则：import 边界检查（Python 用 ruff TID/flake8-tidy-imports 或自写测试；TS 用 eslint import/no-restricted-paths 或 dependency-cruiser）、文件行数上限 lint、目录命名约定。
-3. 更新文档单一真源；过期文档归档到 docs/archive/。
+3. 更新文档单一真源；过期文档直接删除（git 历史即归档），不保留归档目录。
 4. 波次复盘：哪些片超时、哪些冲突、哪些指标未达标；把教训写回本文件或 AGENTS.md。
 5. 更新基线表（下一波次的起点）。
 
@@ -284,7 +284,7 @@ Definition of Done（每片）：
 
 ### 5.2 Python 侧具体做法
 
-1. **服务骨架抽取（service-kit）**：把七个服务重复的 main.py 骨架（lifespan、异常处理器、中间件、健康检查、配置基类、鉴权依赖）抽到共享库，服务只保留"注册哪些组件、按什么顺序"的声明式配置。规则：共享库不得 import 任何服务；用显式配置对象注入差异；先抽 2 个服务试点，稳定后再铺开。
+1. **服务骨架抽取（service-kit）**：把当时七个服务重复的 main.py 骨架（lifespan、异常处理器、中间件、健康检查、配置基类、鉴权依赖）抽到共享库，服务只保留"注册哪些组件、按什么顺序"的声明式配置。规则：共享库不得 import 任何服务；用显式配置对象注入差异；先抽 2 个服务试点，稳定后再铺开。
 2. **orchestrator 分层**：api/ 只做 HTTP 校验与依赖注入；业务编排进 services/；graph/ 只做状态机与节点；models/ 只做持久化实体；schemas/ 是唯一对外契约。禁止 api 直连 ORM，禁止 graph 直接发通知。
 3. **事务与事件边界**：仓储不提交；事务边界只在 session_scope / UnitOfWork；跨服务事件只走 events.outbox；消费方用 mark_processed 幂等。重构时不得为了"少一层"把 outbox 调用移出事务。
 4. **迁移策略**：expand（加列/加表，双写或默认值）→ 回填 → 切换读取 → contract（删旧列/旧路径）。每个 PR 至多一个迁移；改 ORM 必须配迁移并跑 alembic check（AUTO_CREATE_TABLES=false 时缺迁移测试看不出来）。
@@ -317,10 +317,10 @@ Definition of Done（每片）：
 | ORM/迁移        | cd services/<svc> && uv run alembic check；npx nx test <svc>                                  | 模型与迁移一致；测试通过                 | 测试走 create_all，看不出缺迁移；AUTO_CREATE_TABLES=false；**布尔列默认值必须 `sa.false()/sa.true()`**（`text("0")` 在 PG 非法），本地再用 `alembic upgrade head --sql` 复核渲染出的 DDL    |
 | Python 依赖     | npx nx run <项目>:add/remove；npx nx run <项目>:sync                                          | uv.lock 已更新；共享 .venv 同步成功      | 不要直接 pip install；测试依赖必须写进本项目 dev group                                                                                                                                      |
 | JS 依赖         | 改项目 package.json；根目录 npm install                                                       | package-lock.json 更新且无意外版本漂移   | 受限环境用 npm_config_cache=$PWD/.npm-cache                                                                                                                                                 |
-| 端口/配置/脚本  | scripts/dev.sh --status；相关项目测试                                                         | 7 个服务 + web 健康检查通过              | 缺 .env 时会自动复制 .env.example                                                                                                                                                           |
+| 端口/配置/脚本  | scripts/dev.sh --status；相关项目测试                                                         | 10 个服务 + web 健康检查通过             | 缺 .env 时会自动复制 .env.example                                                                                                                                                           |
 | 跨服务契约      | 契约快照测试 + 三端（API 网关/A 服务/B 服务）集成测试                                         | 快照按兼容策略演进                       | 事件 schema 必须至少一次投递语义不变                                                                                                                                                        |
 | 端到端/黄金路径 | bash scripts/golden-run/golden-run.sh                                                         | 9/9 PASS；零网络                         | R-33 契约网：进程内 ASGI + 脚本化 FakeLLM，9 阶段（健康探针/会话流式/建 run/审批/事件序列/SSE 重放/交付物/落库/零网络守卫）；CI job `golden-run` 每次 push 与 PR 都跑，契约变化先改脚本断言 |
-| 文档            | 链接检查 + 事实核对（命令/路径/版本）                                                         | 无失效链接、无与代码冲突的命令           | W0 引入 markdown lint                                                                                                                                                                       |
+| 文档            | 链接检查 + 事实核对（命令/路径/版本）                                                         | 无失效链接、无与代码冲突的命令           | 落地为 `scripts/check-docs.sh`：prettier + 链接/锚点 + `check-doc-drift.cjs`（markdown lint 未引入）                                                                                        |
 | CI / 门禁脚本   | bash scripts/check-\*.sh；在 PR 与 push-to-main 两种场景各看一次 CI                           | 两侧 run 都全绿                          | affected 口径不同：push 时 `--base=origin/main` 等于 HEAD ⇒ 空跑通过，缺陷只在 PR 暴露                                                                                                      |
 
 ### 6.2 一键门禁脚本（阶段 1 交付物）
@@ -379,7 +379,7 @@ CI 结论类证据必须附 run 链接 + 逐 job 结论表，不得只写「CI �
 
 | 维度 | 指标                                        | 当前基线（2026-10-24）                                                          | 目标                                                 | 采集命令                            |
 | ---- | ------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------- |
-| 结构 | 最大 TS 文件行数                            | 1313（apps/web/src/pages/chat.tsx）                                             | ≤ 400（W2 起逐文件收紧；W1 只要求「改动文件 ≤400」） | wc -l 排序                          |
+| 结构 | 最大 TS 文件行数                            | 1313（apps/web/src/pages/chat.tsx；W6 收口后最大非测试源文件 381）              | ≤ 400（W2 起逐文件收紧；W1 只要求「改动文件 ≤400」） | wc -l 排序                          |
 | 结构 | 最大 Python 文件行数                        | 1100（services/agent-orchestrator/agent_orchestrator/services/runs.py）         | ≤ 500                                                | find + wc -l                        |
 | 结构 | 单目录文件数                                | apps/web/src/lib 41 个                                                          | ≤ 20（用子目录分层）                                 | find 计数                           |
 | 结构 | 循环依赖                                    | 已知 1 处：graph/nodes.py:23-30 → services，services/runs.py:28 → graph（双向） | 0                                                    | import 分析脚本                     |
@@ -495,17 +495,17 @@ CI 结论类证据必须附 run 链接 + 逐 job 结论表，不得只写「CI �
 
 ### 9.4 工程系统现状
 
-| 维度       | 现状                                                                                                                             | 差距                                                         |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| CI         | 无 .github，无流水线                                                                                                             | 缺少 lint/typecheck/test/build、迁移检查、零网络约束的自动化 |
-| 本地开发   | scripts/dev.sh 一键起 7 服务 + web，含健康检查/seed/reset                                                                        | 依赖本机环境，无容器化开发环境                               |
-| 部署       | deploy/docker-compose.yml + nginx.conf                                                                                           | 无镜像构建流水线、无环境分层配置                             |
-| 文档       | architecture.md 与 architecture-v2.md 并存；feature-gap.md 与 gap-2026-10 重叠；docs/tasks-m0.md、docs/tasks-m0-13.md 历史任务书 | 无单一真源、无 ADR、无归档策略                               |
-| 约定文件   | 仅根 AGENTS.md（20KB）                                                                                                           | 无子树级 AGENTS.md；无 PR 模板                               |
-| 版本/发布  | 无 CHANGELOG、无版本策略、无发布流程                                                                                             | 重构后无法追踪变更                                           |
-| 覆盖率门禁 | 有报告（reports/、coverage/），无阈值                                                                                            | 质量只能看不能拦                                             |
-| 依赖/安全  | 有锁文件；无依赖更新策略、无安全扫描                                                                                             | 供应链风险                                                   |
-| 代码质量   | ESLint + Prettier + ruff + tsc strict；TODO 债极低                                                                               | 无 import 边界规则、无文件行数上限                           |
+| 维度       | 现状                                                                                                                      | 差距                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| CI         | 无 .github，无流水线                                                                                                      | 缺少 lint/typecheck/test/build、迁移检查、零网络约束的自动化 |
+| 本地开发   | scripts/dev.sh 一键起 7 服务 + web，含健康检查/seed/reset                                                                 | 依赖本机环境，无容器化开发环境                               |
+| 部署       | deploy/docker-compose.yml + nginx.conf                                                                                    | 无镜像构建流水线、无环境分层配置                             |
+| 文档       | architecture.md 与 architecture-v2.md 并存；feature-gap.md 与缺口册重叠；docs/tasks-m0.md、docs/tasks-m0-13.md 历史任务书 | 无单一真源、无 ADR、无归档策略                               |
+| 约定文件   | 仅根 AGENTS.md（20KB）                                                                                                    | 无子树级 AGENTS.md；无 PR 模板                               |
+| 版本/发布  | 无 CHANGELOG、无版本策略、无发布流程                                                                                      | 重构后无法追踪变更                                           |
+| 覆盖率门禁 | 有报告（reports/、coverage/），无阈值                                                                                     | 质量只能看不能拦                                             |
+| 依赖/安全  | 有锁文件；无依赖更新策略、无安全扫描                                                                                      | 供应链风险                                                   |
+| 代码质量   | ESLint + Prettier + ruff + tsc strict；TODO 债极低                                                                        | 无 import 边界规则、无文件行数上限                           |
 
 ### 9.5 必须保住的资产
 
@@ -518,7 +518,7 @@ CI 结论类证据必须附 run 链接 + 逐 job 结论表，不得只写「CI �
 
 ### 9.6 与既有 gap 分析的衔接
 
-gap-2026-10/00-summary.md 已给出 P0/P1/P2 的**能力缺口**；本文件补的是**流程与结构**缺口。两者关系：
+立项时的缺口册（2026-10，已删除，见 git 历史）已给出 P0/P1/P2 的**能力缺口**；本文件补的是**流程与结构**缺口。两者关系：
 
 | gap 类别   | 例子                                     | 本流程处理方式                                     |
 | ---------- | ---------------------------------------- | -------------------------------------------------- |
@@ -543,7 +543,7 @@ gap-2026-10/00-summary.md 已给出 P0/P1/P2 的**能力缺口**；本文件补�
 
 ### 10.1 组织方式
 
-全部候选重构项按依赖与风险分成 5 个波次。每个波次是一组 RFC 的执行批次：波次内可并行的任务进任务板（写明 write scope），波次结束做 L3 门禁 + 指标对比 + 复盘（第 11.5 节模板），并把流程改进写回本文件。
+全部候选重构项按依赖与风险分成 5 个波次（W5/W6 为后续追加波次，均已于 2026-10-29 收口；执行状态见 `docs/refactoring/roadmap.md`）。每个波次是一组 RFC 的执行批次：波次内可并行的任务进任务板（写明 write scope），波次结束做 L3 门禁 + 指标对比 + 复盘（第 11.5 节模板），并把流程改进写回本文件。
 
 | 波次 | 主题                                     | 目标                                           | 出口条件                                                                                      |
 | ---- | ---------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -561,15 +561,15 @@ gap-2026-10/00-summary.md 已给出 P0/P1/P2 的**能力缺口**；本文件补�
 
 #### W0 立门禁、立真源
 
-| ID   | 范围           | 重构项                                                                                                                                                   | 证据                                                                                          | 规模 | 风险 |
-| ---- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---- | ---- |
-| R-01 | 全仓           | 固化 uv 缓存与 Python target 环境（UV_CACHE_DIR/UV_PYTHON_INSTALL_DIR），nx target 内自带默认值                                                          | 受限环境 common lint/test EXIT 1（uv 缓存不可写）；见 9.7                                     | S    | 低   |
-| R-02 | 全仓           | 根 package.json 补 lint/test/format/refactor-gate 脚本；补 engines、.nvmrc                                                                               | 根 package.json 无 test/format script、无 engines                                             | S    | 低   |
-| R-03 | .github        | 最小 CI：6 个 job（setup / affected-js / python-lint / python-test / lock-check / alembic-check）                                                        | 无 .github；test-ci 依赖 Nx Cloud 不可用；JS/Python test 参数不同                             | L    | 中   |
-| R-04 | 全仓           | 给 Python 项目补 Nx implicitDependencies（服务→共享库），让 affected 与 [^build] 生效                                                                    | 9.2 节：Nx 图中 Python 项目无边                                                               | S    | 低   |
-| R-05 | docs           | 文档单一真源：architecture.md 合并 v2 后重写为唯一现行版，v2/feature-gap/tasks-m0\* 移 docs/archive/2026-10/，新建 docs/README.md 索引与 docs/roadmap.md | 9.4 节；审计判定三处权威互斥（architecture.md 自称唯一源、v2 称 v1 仍有效、tasks-m0 依据 v2） | M    | 低   |
-| R-06 | .github / docs | PR 模板 + commit 规范 + 归档检查清单                                                                                                                     | 无 PR 模板；git log 已是 Conventional Commits 实践                                            | S    | 低   |
-| R-07 | 全仓           | 门禁脚本 scripts/refactor-gate.sh（第 6.2 节设计），支持单项目与 affected 两种模式                                                                       | 当前验证完全依赖人工                                                                          | M    | 低   |
+| ID   | 范围           | 重构项                                                                                                                                                                                | 证据                                                                                          | 规模 | 风险 |
+| ---- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---- | ---- |
+| R-01 | 全仓           | 固化 uv 缓存与 Python target 环境（UV_CACHE_DIR/UV_PYTHON_INSTALL_DIR），nx target 内自带默认值                                                                                       | 受限环境 common lint/test EXIT 1（uv 缓存不可写）；见 9.7                                     | S    | 低   |
+| R-02 | 全仓           | 根 package.json 补 lint/test/format/refactor-gate 脚本；补 engines、.nvmrc                                                                                                            | 根 package.json 无 test/format script、无 engines                                             | S    | 低   |
+| R-03 | .github        | 最小 CI：6 个 job（setup / affected-js / python-lint / python-test / lock-check / alembic-check）                                                                                     | 无 .github；test-ci 依赖 Nx Cloud 不可用；JS/Python test 参数不同                             | L    | 中   |
+| R-04 | 全仓           | 给 Python 项目补 Nx implicitDependencies（服务→共享库），让 affected 与 [^build] 生效                                                                                                 | 9.2 节：Nx 图中 Python 项目无边                                                               | S    | 低   |
+| R-05 | docs           | 文档单一真源：architecture.md 合并 v2 后重写为唯一现行版，v2/feature-gap/tasks-m0\* 移出当前文档集（2026-12-02 起改为直接删除，见 §12.3），新建 docs/README.md 索引与 docs/roadmap.md | 9.4 节；审计判定三处权威互斥（architecture.md 自称唯一源、v2 称 v1 仍有效、tasks-m0 依据 v2） | M    | 低   |
+| R-06 | .github / docs | PR 模板 + commit 规范 + 归档检查清单                                                                                                                                                  | 无 PR 模板；git log 已是 Conventional Commits 实践                                            | S    | 低   |
+| R-07 | 全仓           | 门禁脚本 scripts/refactor-gate.sh（第 6.2 节设计），支持单项目与 affected 两种模式                                                                                                    | 当前验证完全依赖人工                                                                          | M    | 低   |
 
 #### W1 前端基座与工程约束
 
@@ -591,7 +591,7 @@ gap-2026-10/00-summary.md 已给出 P0/P1/P2 的**能力缺口**；本文件补�
 | ---- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------- |
 | R-17 | apps/web           | chat.tsx（1313 行）按 features/chat/\* 拆分：数据 hooks、SSE 投影、消息渲染、输入区、审批块分离；同步重写 901 行测试                                   | chat.tsx:72-1171 单组件、8 useQuery、6 useEffect；同时耦合 conversations 与 runs 两域                                                                                                                                                                                                                                                         | L    | 高            |
 | R-18 | apps/web           | mcp.tsx（941）、sidebar.tsx（663）、workspace.tsx（610）、settings.tsx（472）按同法拆分                                                                | 四文件均 >470 行且职责≥3（页面/表单/数据获取/业务规则），行数见 §9.3                                                                                                                                                                                                                                                                          | M    | 中            |
-| R-19 | apps/web + desktop | 抽取 @beauty/console-ui：消息渲染、原语组件、布局外壳共享；desktop 保留 IPC 数据层                                                                     | desktop renderer 与 web 纯拷贝分叉（约 1300 行会话 UI + 311 行原语）                                                                                                                                                                                                                                                                          | L    | 中            |
+| R-19 | apps/web + desktop | 当时抽取共享展示层包：消息渲染、原语组件、布局外壳共享；desktop 保留 IPC 数据层（该包已于 2026-11-19 删除，展示层并入 `@beauty/design`）               | desktop renderer 与 web 纯拷贝分叉（约 1300 行会话 UI + 311 行原语）                                                                                                                                                                                                                                                                          | L    | 中            |
 | R-20 | apps/web + site    | 清理重复：web 站点壳与 About 页、site/web 字节级重复工具（button-class.ts、lib/utils.ts）、重复 logo                                                   | 审计：md5 一致；两份 logo 已分叉                                                                                                                                                                                                                                                                                                              | S    | 低            |
 | R-21 | 全仓 TS            | tsconfig/vitest 收敛：3 份 tsconfig 改为 extends 根 base；vitest 配置收敛；补 site 与 console 组件盲区测试                                             | 审计：tsconfig 全量重写；vitest 4 份；site 零测试；console 21 src 仅 5 test                                                                                                                                                                                                                                                                   | M    | 中            |
 | R-22 | Python 服务        | service-kit：create*service_app + lifespan 钩子 + auth deps 工厂 + health 工厂 + BaseAppSettings.auth*\* + secret_box + 限流；先迁 connector/knowledge | connector 与 knowledge main.py 归一化后 82/88 行相同；health.py 共 7 份、5 种 md5（最大同组仅 2 份）；get_account_id/get_session 各 5 份                                                                                                                                                                                                      | L    | 中            |
@@ -647,12 +647,12 @@ gap-2026-10/00-summary.md 已给出 P0/P1/P2 的**能力缺口**；本文件补�
 
 ### 10.5 需要人工决策的事项
 
-| 决策点                                       | 选项                                                                          | 推荐                                     | 影响                                        |
-| -------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------- |
-| API 前缀口径                                 | A：全部统一为 /api/v1；B：保持 AO=/api/v1、其余=/v1 并在 service-kit 中参数化 | B（先参数化，W3 后再统一切换）           | R-22 的默认值、API 网关路由表、外部集成文档 |
-| architecture.md 与 architecture-v2.md 的关系 | A：v2 合并进 architecture.md 后归档 v2；B：v2 改名 architecture.md、旧版归档  | A                                        | R-05 的执行方式与历史追溯                   |
-| desktop 与 web 的共享边界                    | A：抽 @beauty/console-ui 纯展示层；B：desktop 直接复用 web 包                 | A（数据层留 IPC，展示层共享）            | R-19 的包边界与构建配置                     |
-| 覆盖率阈值起点                               | 行覆盖 70% / 新增 80%；或按包分级                                             | 先用全仓 ratchet（只降不升），再按包分级 | R-31 的门禁强度                             |
+| 决策点                                       | 选项                                                                          | 推荐                                     | 影响                                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ |
+| API 前缀口径                                 | A：全部统一为 /api/v1；B：保持 AO=/api/v1、其余=/v1 并在 service-kit 中参数化 | B（先参数化，W3 后再统一切换）           | R-22 的默认值、API 网关路由表、外部集成文档                                          |
+| architecture.md 与 architecture-v2.md 的关系 | A：v2 合并进 architecture.md 后归档 v2；B：v2 改名 architecture.md、旧版归档  | A                                        | R-05 的执行方式与历史追溯                                                            |
+| desktop 与 web 的共享边界                    | A：抽共享展示层包；B：desktop 直接复用 web 包                                 | A（数据层留 IPC，展示层共享）            | R-19 的包边界与构建配置（该包已于 2026-11-19 下线，展示层统一并入 `@beauty/design`） |
+| 覆盖率阈值起点                               | 行覆盖 70% / 新增 80%；或按包分级                                             | 先用全仓 ratchet（只降不升），再按包分级 | R-31 的门禁强度                                                                      |
 
 ### 10.6 本轮不做（明确排除）
 
@@ -665,7 +665,7 @@ gap-2026-10/00-summary.md 已给出 P0/P1/P2 的**能力缺口**；本文件补�
 
 ### 10.7 与 gap 能力缺口的关系
 
-本路线图只处理结构与工程系统；gap-2026-10 的 P0/P1 能力项（usage 生产者、配额准入、token 预算、审批策略引擎、traceId/Sentry、多实例 job 领取、断点续跑、hooks、Skills DB 化、沙箱）走能力开发流程，不属于重构波次。两者的共同约束是第 6 节门禁：能力项合并前也必须通过 L1/L2；能力项若改变跨服务契约（事件 schema、SSE 帧、认证），必须同步更新第 9 节基线与契约快照。
+本路线图只处理结构与工程系统；2026-10 缺口册的 P0/P1 能力项（usage 生产者、配额准入、token 预算、审批策略引擎、traceId/Sentry、多实例 job 领取、断点续跑、hooks、Skills DB 化、沙箱）走能力开发流程，不属于重构波次。两者的共同约束是第 6 节门禁：能力项合并前也必须通过 L1/L2；能力项若改变跨服务契约（事件 schema、SSE 帧、认证），必须同步更新第 9 节基线与契约快照。
 
 ## 11. 模板
 
@@ -1027,14 +1027,14 @@ scripts/refactor-gate.sh <项目>
 
 ### 12.1 现状问题
 
-| 问题            | 证据                                                           | 影响                           |
-| --------------- | -------------------------------------------------------------- | ------------------------------ |
-| 架构文档双版本  | docs/architecture.md 27KB 与 docs/architecture-v2.md 36KB 并存 | 读者不知以哪个为准             |
-| gap 分析重叠    | docs/feature-gap.md 27KB 与 docs/gap-2026-10/（7 篇）重叠      | 条目重复、状态漂移             |
-| 任务书堆积      | docs/tasks-m0.md、tasks-m0-13.md 与 gap 报告的时间线交叉       | 已完成/未完成边界模糊          |
-| 无 ADR          | 关键决策只散落在文档段落里                                     | 无法追溯"为什么这样选"         |
-| 约定文件单一    | 仅根 AGENTS.md 20KB                                            | 子项目约定无处安放，长文难检索 |
-| 无发布/变更记录 | 无 CHANGELOG、无版本策略                                       | 重构前后无法对照               |
+| 问题            | 证据                                                                               | 影响                           |
+| --------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
+| 架构文档双版本  | 曾并存 architecture.md 与 architecture-v2.md（现已收敛为一份，本节为当时问题记录） | 读者不知以哪个为准             |
+| gap 分析重叠    | 曾并存 feature-gap.md 与一册 7 篇的缺口报告（现已收敛，本节为当时问题记录）        | 条目重复、状态漂移             |
+| 任务书堆积      | docs/tasks-m0.md、tasks-m0-13.md 与 gap 报告的时间线交叉                           | 已完成/未完成边界模糊          |
+| 无 ADR          | 关键决策只散落在文档段落里                                                         | 无法追溯"为什么这样选"         |
+| 约定文件单一    | 仅根 AGENTS.md 20KB                                                                | 子项目约定无处安放，长文难检索 |
+| 无发布/变更记录 | 无 CHANGELOG、无版本策略                                                           | 重构前后无法对照               |
 
 ### 12.2 目标文档地图
 
@@ -1049,17 +1049,17 @@ scripts/refactor-gate.sh <项目>
 | docs/local-dev.md                       | 本地开发与 troubleshooting     | 一键启动/环境变量/常见故障 | Lead       | 脚本或端口变化时   |
 | docs/observability.md                   | 日志/指标/追踪约定             | 可观测性契约               | Lead       | 观测设施变化时     |
 | docs/refactoring-playbook.md            | 重构流程（本文件）             | 流程/门禁/模板/指标        | Lead       | 波次复盘后         |
-| docs/adr/ADR-\*.md                      | 关键决策记录                   | 每个决策一条               | 决策提出者 | 决策时             |
-| docs/gap-\*/                            | 能力缺口需求池                 | 未落地的能力缺口           | Lead       | 缺口状态变化       |
+| docs/architecture.md §1（ADR 表）       | 关键决策记录（ADR 001-012）    | 每个决策一条               | 决策提出者 | 决策时             |
+| docs/roadmap.md（「活跃」段）           | 未落地的能力缺口               | 缺口与未完成计划           | Lead       | 缺口状态变化       |
 | docs/<svc>/README.md                    | 服务运行/配置说明              | 单服务操作手册             | 服务 owner | 服务行为变化       |
 | apps/\*/README.md                       | 应用运行说明                   | 单应用操作手册             | 应用 owner | 应用行为变化       |
 | .github/PULL_REQUEST_TEMPLATE.md        | PR 模板                        | PR 必填项                  | Lead       | 流程变化           |
 
-### 12.3 归档规则
+### 12.3 过期文档处置规则（2026-12-02 起：归档即删）
 
-1. 被新文档取代的旧文档移到 docs/archive/<yyyy-mm>/，文件头加一行「已归档，被 <新路径> 取代（日期）」；
-2. 归档不删除内容，但不再更新，也不再作为依据；
-3. 引用归档文档的地方同步改到新路径；
+1. 被新文档取代的旧文档**直接删除**：git 历史即归档，`git log -- <path>` 可取回，仓库不再保留 `docs/archive/`；
+2. 删除前先做一次「残余摘录」：把旧文档里**仍然成立**的待办/风险搬进 [docs/roadmap.md](./roadmap.md) 的「活跃」，把仍有效的结论搬进现行的单一真源文档——不允许把「已删除」当成「已解决」；
+3. 引用旧文档的地方同步改到新路径或改成需求编号（如 P0-1 / P1-L），不留指向已删文件的链接；
 4. 每波结束时检查一次是否存在"双真源"。
 
 ### 12.4 本文件的演进
@@ -1097,11 +1097,12 @@ scripts/refactor-gate.sh <项目>
 | v1.4 | 2026-10-25 | W2 复盘 retro/w2.md：§3.3 增「共享工作树禁 stash/reset/checkout 他人文件，演练只用 git apply -R --check」；§4.1 增「预算留 30% 给门禁既有债」；§4.5 基线更新为 pytest 724 / vitest 498 并增「跨平台失败先查实现语义」；§6.3 增 Node 下限对齐传递依赖、alembic check 需真 Postgres、本地 lint ≠ CI lint；§6.4 增「CI 结论须附 run 链接与 job 表 + workflow 需解析校验」                                                                                       |
 | v1.7 | 2026-10-29 | W5 复盘 retro/w5.md：§6.2 门禁清单增「Python 单文件体量 ratchet（check-python-size.sh，500 行、白名单只 WARN）」并入 refactor-gate 与 CI；§4.1 增「拆分前置产物：monkeypatch/patch 目标清单 + 私有名重导出清单」；§7 指标表拆「单文件体量（设阈值）」与「总量趋势（只观察）」；§10.3 体量三步 W3 ≤700 → W4 ≤500 → W5 守住 ≤500 并加 ratchet，例外须登记 D 编号与白名单原因                                                                                   |
 | v1.8 | 2026-10-29 | W6 复盘 retro/w6.md：§3.1 立项检查增「编号预检」（git fetch + 远端 rfc 文件清单 + roadmap 波次/R 号段三处核对，撞号先改编号再立项）；§4.1 增「rebase / cherry-pick 前用 git merge-tree 预演冲突面，冲突限于文档才重放」；§7.1 增「拆分/去重导致的文案、格式偏差必须登记 D 编号并说明是否被测试断言」；补记 W5 的 v1.7 行（复盘已声明但表中缺行）；§3.1 编号预检再补「提交信息同样含 R 编号，改编号后须同步重写（filter-branch --msg-filter），并复核树不变」 |
+| v1.9 | 2026-12-02 | 文档治理收口：2026-10/11 缺口册与已被 ADR-012 取代的 serverless 方案移出当前文档集（原地归档后按 §12.3 新规则删除，残余待办已迁入 roadmap）；`docs/README.md` 重排索引（补 security/release/memory/notifications/alerting 等 6 行）；全仓事实修正（10 服务 / 8 库 / 22 处版本字段 / 10 个 CI job / ADR 001-012 / 设计文档代码路径包化）                                                                                                                      |
 
 ### 附录 C 参考
 
 - 根 AGENTS.md（工程约定与命令）
 - docs/architecture.md（目标架构）
-- docs/gap-2026-10/00-summary.md（能力缺口总览）
+- docs/roadmap.md（活跃事项与未完成计划）
 - docs/local-dev.md（本地开发）
 - 行业实践：Claude Code（CLAUDE.md/分层权限/hooks/自动压缩）、OpenAI Codex（AGENTS.md/沙箱审批/headless）、OpenHands（事件流架构）、SWE-agent 与 Aider（repo map 与结构化编辑）

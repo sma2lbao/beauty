@@ -1,6 +1,6 @@
 # 事件分类学:thread / turn / item(P1-D)
 
-> 状态:**已落地(2026-10-28)**。对应 `docs/gap-2026-10/08-refresh-2026-10-27.md` 的 P1-D
+> 状态:**已落地(2026-10-28)**,需求来自 P1-D
 > 「事件分类学(thread/turn/item,plan 一等 item)」。本文是**事件分类契约的唯一真源**:
 > 事件 payload、kind/phase 语义、plan 版本化、投影与渲染规则都以本文为准。
 
@@ -29,7 +29,7 @@ AG-UI 适配层留到后续(见 §9)。
 | ---------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | **thread** | 会话(`ChatConversation`);无会话的 run 以 `run:<root_run_id>` 自成一 thread | `thread_id`                                                                                 | 同 thread 内多 turn 共享上下文与历史                     |
 | **turn**   | run(用户的一次任务请求)                                                    | `turn_id = run.id`                                                                          | retry/resume 是同 thread 的新 turn(`attempt` 区分重跑)   |
-| **item**   | run 内的原子过程项(计划/工具/文件变更/MCP 调用/检索/todo)                  | `item_id = "<run_id>:<attempt>:<kind>:<n>"`;plan 用 `"<run_id>:plan:<version>"`(按版本寻址) | 只增不改,`started/completed` 两条按 `item_id` 合并成一项 |
+| **item**   | run 内的原子过程项(计划/工具/文件变更/MCP 调用/检索/todo/子代理)           | `item_id = "<run_id>:<attempt>:<kind>:<n>"`;plan 用 `"<run_id>:plan:<version>"`(按版本寻址) | 只增不改,`started/completed` 两条按 `item_id` 合并成一项 |
 
 `thread_id` 解析规则(同一份实现,`services/items.py`):
 
@@ -43,22 +43,22 @@ AG-UI 适配层留到后续(见 §9)。
 
 一条 item 事件 = 一个过程项的某个生命周期节点。payload:
 
-| 字段          | 类型            | 必填 | 说明                                                                            |
-| ------------- | --------------- | ---- | ------------------------------------------------------------------------------- |
-| `item_id`     | string          | 是   | 项标识;同项多相位共用同一 `item_id`                                             |
-| `thread_id`   | string          | 是   | 见 §2                                                                           |
-| `turn_id`     | string          | 是   | `run.id`                                                                        |
-| `kind`        | string          | 是   | `plan` / `tool` / `file_change` / `mcp_call` / `search` / `todo`(见 §4)         |
-| `phase`       | string          | 是   | `started` / `delta` / `completed` / `failed`(见 §5)                             |
-| `status`      | string          | 否   | 终态细粒度:`completed` / `failed` / `denied`;`started` 不带(投影视为 `running`) |
-| `node`        | string \| null  | 否   | 产出该事件的图节点(`plan`/`execute`/`tool_exec`);计划编辑、todo 快照为 `null`   |
-| `step_id`     | string \| null  | 否   | 关联的 `run.step.v1` 步骤(07 S1);拿不到时为 `null`                              |
-| `attempt`     | integer         | 是   | run 的尝试次数                                                                  |
-| `title`       | string          | 是   | 短标题,前端直接显示(如 `写入 src/a.ts`、`检索:fastapi`、`计划(第 2 版)`)        |
-| `data`        | object          | 是   | kind 专属结构化内容(见 §4);无内容时为 `{}`                                      |
-| `started_at`  | string(ISO8601) | 否   | 该相位开始时间(started 相位=项开始时间;completed 相位=项开始时间,便于时长计算)  |
-| `finished_at` | string(ISO8601) | 否   | 完成时间,仅 completed/failed 相位带                                             |
-| `duration_ms` | integer         | 否   | 完成相位带,`finished_at - started_at` 的毫秒数                                  |
+| 字段          | 类型            | 必填 | 说明                                                                                 |
+| ------------- | --------------- | ---- | ------------------------------------------------------------------------------------ |
+| `item_id`     | string          | 是   | 项标识;同项多相位共用同一 `item_id`                                                  |
+| `thread_id`   | string          | 是   | 见 §2                                                                                |
+| `turn_id`     | string          | 是   | `run.id`                                                                             |
+| `kind`        | string          | 是   | `plan` / `tool` / `file_change` / `mcp_call` / `search` / `todo` / `subagent`(见 §4) |
+| `phase`       | string          | 是   | `started` / `delta` / `completed` / `failed`(见 §5)                                  |
+| `status`      | string          | 否   | 终态细粒度:`completed` / `failed` / `denied`;`started` 不带(投影视为 `running`)      |
+| `node`        | string \| null  | 否   | 产出该事件的图节点(`plan`/`execute`/`tool_exec`);计划编辑、todo 快照为 `null`        |
+| `step_id`     | string \| null  | 否   | 关联的 `run.step.v1` 步骤(07 S1);拿不到时为 `null`                                   |
+| `attempt`     | integer         | 是   | run 的尝试次数                                                                       |
+| `title`       | string          | 是   | 短标题,前端直接显示(如 `写入 src/a.ts`、`检索:fastapi`、`计划(第 2 版)`)             |
+| `data`        | object          | 是   | kind 专属结构化内容(见 §4);无内容时为 `{}`                                           |
+| `started_at`  | string(ISO8601) | 否   | 该相位开始时间(started 相位=项开始时间;completed 相位=项开始时间,便于时长计算)       |
+| `finished_at` | string(ISO8601) | 否   | 完成时间,仅 completed/failed 相位带                                                  |
+| `duration_ms` | integer         | 否   | 完成相位带,`finished_at - started_at` 的毫秒数                                       |
 
 示例(工具项,两条事件):
 

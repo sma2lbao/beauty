@@ -1,7 +1,7 @@
 # 重构路线图
 
 - 来源：docs/refactoring-playbook.md 第 10 节
-- 当前波次：W6 已收口（2026-10-29）；W0–W5 已收口（2026-10-29）；最近更新：2026-10-29
+- 状态：**无进行中波次**；W0–W6 已全部收口（2026-10-29），本文件转为收官档案，不再更新；后续重构另立 RFC。最近更新：2026-10-29
 - 历史：W0 见 docs/refactoring/retro/w0.md，W1 见 docs/refactoring/retro/w1.md 与 docs/refactoring/verification/002-w1.md，W2 见 docs/refactoring/retro/w2.md 与 docs/refactoring/verification/003-w2.md，W3 见 docs/refactoring/retro/w3.md 与 docs/refactoring/verification/004-w3.md，W4 见 docs/refactoring/retro/w4.md 与 docs/refactoring/verification/005-w4.md，W5 见 docs/refactoring/retro/w5.md 与 docs/refactoring/verification/006-w5.md，W6 见 docs/refactoring/retro/w6.md 与 docs/refactoring/verification/007-w6.md
 
 ## W0（已收口 · 7 项）

@@ -2,7 +2,7 @@
 
 > 状态:**P1-G 落地(2026-10-28)**,本文件是唯一真源;实现若与本文冲突,以本文为准并先改本文。
 > 相关:`docs/architecture.md` §5(模型唯一出口)/§11(统一事件模型)、
-> `docs/design/event-taxonomy.md`(过程项)、`docs/gap-2026-10/08-refresh-2026-10-27.md`(P1-G)。
+> `docs/design/event-taxonomy.md`(过程项)。需求来自 P1-G。
 
 ## 1. 为什么
 
@@ -24,7 +24,7 @@ chain + 事件可见)、能力(JSON Schema 输出、图片输入)。
 
 - 一次 run 可指定模型(`runs.model`),一段对话可指定模型(`conversations.model`),
   前端可选;
-- 网关按 fallback chain 自动切换,切换记录进 run 事件(`llm.fallback.v1`),
+- 网关按 fallback chain 自动切换,切换记录进 run 事件(`run.llm.fallback.v1`),
   UI/回放可见;
 - `response_format` 端到端透传,平台自己用 JSON Schema 输出(意图分流);
 - 图片附件以 `image_url`(data URL)进模型,单条消息可问图;
@@ -54,7 +54,7 @@ llm-gateway:白名单校验 → fallback chain(主模型 → fallback_models)→
   带账号身份时允许集合额外并入该账号 BYOK 声明并在 account 落库的自定义模型
   (`<provider>/<model>`,带 TTL 缓存),否则 BYOK 用户调平台列表外的模型会被拦;
 - **fallback**:网关内部行为,调用方无感;切过模型会在响应里带 `fallbacks`,
-  由 orchestrator 落 `llm.fallback.v1`。
+  由 orchestrator 落 `run.llm.fallback.v1`。
 
 ## 4. 数据模型与迁移
 

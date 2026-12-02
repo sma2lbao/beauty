@@ -36,7 +36,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   与 SSE(避免淹没用户事件流,所以可见事件 seq 有空洞,只能当单调游标);采集在
   一次图调用边界完成,执行中的节点要等该次 `ainvoke` 返回后才出现(未接 astream);
   usage 的 step 维度(S2)与 step↔checkpoint/rewind(S3)未做,见
-  `docs/gap-2026-10/07-run-step-model.md`;
+  `docs/design/event-taxonomy.md` §11（步骤与读模型口径）;
 - **过程项分类学(P1-D,2026-10-28)**:`run.item.v1` 把 run 内原子过程项统一成
   `kind`(plan/tool/file_change/mcp_call/search/todo)× `phase`(started/delta/
   completed/failed),`item_id = {run_id}:{attempt}:{kind}:{n}`,plan 版本化用
@@ -102,7 +102,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   (`GET /v1/usage/quota`,`X-Internal-Secret` + `X-Account-Id`),月度 token 用尽或并发
   run 超限直接 429(`quota.monthly_tokens_exceeded` / `quota.concurrent_runs_exceeded`,
   details 带 limit/used);account 不可用时**fail-open**(配额是保护性限流,不是鉴权)。
-  **已知缺口**:对话直答路径(`services/chat.py`)不走配额闸,见 `docs/gap-2026-10/06-refresh-2026-10-25.md` P0-4。
+  **已知缺口**:对话直答路径(`services/chat.py`)不走配额闸,见 docs/roadmap.md 的 P0-2（对话配额闸已完成）。
   配额结构在 `organizations.quota` JSON:`{"monthly_tokens": N, "max_concurrent_runs": M}`,
   缺省即不限制。token 预算用 `AGENT_ORCHESTRATOR__RUN_TOKEN_BUDGET` 控制单次执行的
   模型用量上限(0=不限制),节点边界检查,用尽则该次执行 failed(错误里写明

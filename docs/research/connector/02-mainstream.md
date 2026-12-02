@@ -76,7 +76,7 @@
 - **Arcade**：org / project / 成员角色 + API key 的分层，token vault 按 user 维度存。
 - **MCP**：租户隔离不在协议里，由 server 的 token 校验 + 资源归属实现；规范专门警告 **token passthrough**（把 client 拿到的 token 直接透传给上游）与 **confused deputy**（<https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md>）。
 
-**【推断】** 对本仓库的直接含义：`TenantMixin` + `TenantRepository`（跨租户 404）已经把边界放在数据访问层，这是对的；**要补的是「连接归属 principal」这一维**——同租户内是「用户私有连接」还是「组织共享连接」，必须显式建模，否则撤销与审计说不清是谁授权的。
+**【推断】** 对本仓库的直接含义：`AccountMixin` + `AccountRepository`（跨账号 404）已经把边界放在数据访问层，这是对的；连接归属 principal 这一维已由 `connections.owner_subject` 建模（组织共享连接随账号模型改造移除）。
 
 ### 2.5 webhook / 事件订阅与增量同步
 
@@ -161,7 +161,7 @@
 
 | 已有能力 | 位置 | 与本调研的关系 |
 | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------- | --------------------- |
-| 连接表：`UniqueConstraint("tenant_id","provider","account")`、`status` active/revoked/expired、`credentials` JSON | `services/connector-service/connector/models/connections.py` | 对应 2.9 的「连接层」，缺 `expires_at` 与归属 principal |
+| 连接表：`UniqueConstraint("account_id","provider","account")`、`status` active/revoked/expired、`credentials` JSON | `services/connector-service/connector/models/connections.py` | 对应 2.9 的「连接层」，缺 `expires_at` 与归属 principal |
 | 信封加密：`{"v":"1","ciphertext":"fernet:<token>"}`，`SecretBox`，历史明文回退，错误码 `connector.credentials_unreadable` | `services/connector-service/connector/core/crypto.py` | 对应 2.3 的「应用层信封加密」，缺 KMS 与 key rotation |
 | 密钥配置 `CONNECTOR__CREDENTIAL_SECRET`（默认值 `dev-connector-secret-change-me`） | `services/connector-service/connector/core/config.py` | 生产必须换 KMS/随机长密钥（README 已注明） |
 | 读端点无凭证字段、跨租户 404、撤销软状态 + 409 `connector.invalid_state` | `services/connector-service/connector/api/v1/connections.py`、`connector/services/connections.py` | 对应 2.7 的撤销与「凭证只进不出」 |

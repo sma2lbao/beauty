@@ -1,7 +1,7 @@
 # 工具执行面设计:exec / web_search / todo(P1-L)
 
-> 状态:**exec MVP(2026-10-27)、todo 第一轮(2026-10-27)、web_search(2026-11-10,M3)与后台任务 job_start/job_output/job_kill(2026-11-10,M2)已落地**;M2 的跨实例持久 shell 会话仍待启动(契约 [background-jobs.md](./background-jobs.md))。范围:exec 在 `services/tool-service`(契约/执行/审批/审计),orchestrator 侧不加新代码(危险工具复用既有审批链);todo 在 `services/agent-orchestrator`(进程内工具 + run 快照 + 事件 + 提示注入 + 只读 API,不进 tool-service 目录)。2026-11-04 补 §7.6「对话内写操作就地确认」(连接器/MCP 写工具),既有 exec 审批链不变。
-> 关联:`docs/gap-2026-10/08-refresh-2026-10-27.md` 的 P1-L 与能力矩阵「工具面(执行/发现)」;`docs/design/tool-service.md`(D13 修订注记);`docs/design/context-engineering.md`(大工具结果 offload);双工具分工与 `run_code` 见 [code-execution.md](./code-execution.md)。
+> 状态:**exec MVP(2026-10-27)、todo 第一轮(2026-10-27)、web_search(2026-11-10,M3)与后台任务 job_start/job_output/job_kill(2026-11-10,M2)已落地**;M2 后半的跨实例持久 shell 已于 2026-11-15 落地(契约 [persistent-shell.md](./persistent-shell.md))。范围:exec 在 `services/tool-service`(契约/执行/审批/审计),orchestrator 侧不加新代码(危险工具复用既有审批链);todo 在 `services/agent-orchestrator`(进程内工具 + run 快照 + 事件 + 提示注入 + 只读 API,不进 tool-service 目录)。2026-11-04 补 §7.6「对话内写操作就地确认」(连接器/MCP 写工具),既有 exec 审批链不变。
+> 关联:需求来自 P1-L(工具面「执行/发现」);`docs/design/tool-service.md`(D13 修订注记);`docs/design/context-engineering.md`(大工具结果 offload);双工具分工与 `run_code` 见 [code-execution.md](./code-execution.md)。
 
 ## 1. 摘要
 
@@ -23,7 +23,7 @@
 
 | 能力         | 落地前                                                                                                                       | 位置                                                                                                  |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 文件工具     | 已有:`read`/`glob`/`grep`/`list_dir`/`write`/`edit`,全部在沙箱内、路径 jail 在 helper                                        | `services/tool-service/tool_service/services/catalog.py`                                              |
+| 文件工具     | 已有:`read`/`glob`/`grep`/`list_dir`/`write`/`edit`,全部在沙箱内、路径 jail 在 helper                                        | `services/tool-service/tool_service/services/catalog/remote_tools.py`                                 |
 | 命令执行     | 缺失:目录 9 个工具里没有 exec,也没有 shell                                                                                   | 同上 `TOOLS`                                                                                          |
 | 内部 exec    | 有,但只服务内部逻辑:上下文文件发现、技能执行                                                                                 | `services/agent-orchestrator/agent_orchestrator/context/sandbox_files.py`、`services/skill_runner.py` |
 | 桌面本地模式 | 有 `run_command`(工作区根目录、默认 120s、>256KB 截断)                                                                       | `apps/desktop/src/main/local/agent.ts`                                                                |
@@ -237,15 +237,15 @@ M1 验收:
 
 ### 12.1 文件清单
 
-| 文件                                                       | 改动                                                                                    |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `services/tool-service/tool_service/services/catalog.py`   | 新增 `EXEC` 描述符(10 个工具);`CATALOG_VERSION` 由 `2026-10-25.p4` 升至 `2026-10-27.p5` |
-| `services/tool-service/tool_service/services/execution.py` | `is_available()` 下放到执行层;`_run_exec()`;cwd 夹取;截断/回缩                          |
-| `services/tool-service/tool_service/services/sandbox.py`   | `SandboxProvider.exec` 增加 `cwd`;HTTP 实现透传                                         |
-| `services/tool-service/tool_service/core/config.py`        | `exec_enabled: bool = False`                                                            |
-| `services/tool-service/tool_service/constants.py`          | exec 输出/命令/超时常量                                                                 |
-| `services/tool-service/tool_service/api/v1/tools.py`       | 复用 `is_available`;execute 也做可用性检查(404)                                         |
-| `services/tool-service/tests/`                             | 新增 `test_tool_exec.py`;替身 `exec` 增加 cwd;目录/可用性用例更新                       |
+| 文件                                                                  | 改动                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `services/tool-service/tool_service/services/catalog/remote_tools.py` | 新增 `EXEC` 描述符;`CATALOG_VERSION` 现为 `2026-11-10.p8`（15 个工具） |
+| `services/tool-service/tool_service/services/execution.py`            | `is_available()` 下放到执行层;`_run_exec()`;cwd 夹取;截断/回缩         |
+| `services/tool-service/tool_service/services/sandbox.py`              | `SandboxProvider.exec` 增加 `cwd`;HTTP 实现透传                        |
+| `services/tool-service/tool_service/core/config.py`                   | `exec_enabled: bool = False`                                           |
+| `services/tool-service/tool_service/constants.py`                     | exec 输出/命令/超时常量                                                |
+| `services/tool-service/tool_service/api/v1/tools.py`                  | 复用 `is_available`;execute 也做可用性检查(404)                        |
+| `services/tool-service/tests/`                                        | 新增 `test_tool_exec.py`;替身 `exec` 增加 cwd;目录/可用性用例更新      |
 
 ### 12.2 与本文的差异
 
@@ -258,7 +258,7 @@ M1 验收:
 - `services/tool-service`:`uv run pytest -q -p no:randomly` → **298 passed**,覆盖率 **88.15%**(门禁 82);`ruff check` / `ruff format --check` 全绿;全部打桩 `FakeSandboxProvider`,零网络。
 - 定向:`tests/test_tool_exec.py` 31 例(描述符/开关/审批/argv/cwd 夹取/截断与体积回缩/超时映射/审计/参数化 cwd 12 例)。
 - **orchestrator 未改代码**:`RemoteToolkit.risk()` 把 `risk=destructive` 经 `packages/common/common/tools.py:65` 映射为 legacy `danger` → `has_dangerous` 为真时 plan 闸自动 interrupt;confirm 闸对 `danger` 回 CONFIRM;chat 只读路径按 `risk()=="read"` 裁剪(`services/conversations_persist.py:245-259`),exec 在对话里不可见。
-- 文档:`services/tool-service/README.md`(工具清单/exec 小节/配置)、`.env.example` 的 `TOOL__EXEC_ENABLED=false`、`docs/design/tool-service.md` 的 D13 修订注记与 P4 分期行、`docs/gap-2026-10/08-refresh-2026-10-27.md` 的 P1-L 与能力矩阵新增行。
+- 文档:`services/tool-service/README.md`(工具清单/exec 小节/配置)、`.env.example` 的 `TOOL__EXEC_ENABLED=false`、`docs/design/tool-service.md` 的 D13 修订注记与 P4 分期行、[tool-service.md](./tool-service.md) §13 的分期表。
 
 ### 12.4 已知残留(未在本期解决)
 
@@ -343,7 +343,7 @@ M1 验收:
 - 迁移:临时 sqlite 上 `alembic upgrade head` 到 `b9e4d1f7c2a8`,`alembic check` 输出 `No new upgrade operations detected.`。
 - OpenAPI 契约快照 `tests/snapshots/openapi.json` 已更新(新增 `GET /runs/{run_id}/todos`,`TodoItem`/`TodoCounts`/`TodoRead` schema)。
 - 既有 6 个断言工具面的测试补上 `todo_write`(`test_container_context`/`test_skill_runner_extras`/`test_knowledge_tools`/`test_tools_providers`/`test_mcp_references`);前端 `npx nx test @beauty/web -- --run` 67 files / 462 tests 通过,`typecheck` 与 `lint` 干净。
-- 文档:本文 §1/§11/§13、`docs/design/tool-service.md` 的「todo 本期不做」修订注记、`docs/gap-2026-10/08-refresh-2026-10-27.md` 的 P1-L 与能力矩阵「工具面」行。
+- 文档:本文 §1/§11/§13、`docs/design/tool-service.md` 的「todo 本期不做」修订注记与 §13 分期表。
 
 ### 13.8 已知残留(未在本期解决)
 

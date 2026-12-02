@@ -104,12 +104,12 @@ api-gateway ──► agent-orchestrator ──► llm-gateway ──► 模型�
 
 **谁上报（按服务区分，不是「全部服务都报」）**：
 
-| 服务                                               | `LANGFUSE_ENABLED` | `TRACING_ENABLED` | 说明                                                                    |
-| -------------------------------------------------- | ------------------ | ----------------- | ----------------------------------------------------------------------- |
-| agent-orchestrator                                 | `true`             | `true`            | run 根 span、图节点 span；trace 的语义与 session/user 在这里定死        |
-| llm-gateway                                        | `true`             | `true`            | `chat {model}` generation span、usage 与 ingested cost                  |
-| api-gateway                                        | **`false`**        | **`true`**        | 只建 span、注入/续传 `traceparent`；通用 HTTP span **不导出**           |
-| account / connector / knowledge / tool / workspace | `false`            | `true`            | 同上：span 只留在进程内（供日志 `trace_id` 串联），不产生 Langfuse 事件 |
+| 服务                                                             | `LANGFUSE_ENABLED` | `TRACING_ENABLED` | 说明                                                                    |
+| ---------------------------------------------------------------- | ------------------ | ----------------- | ----------------------------------------------------------------------- |
+| agent-orchestrator                                               | `true`             | `true`            | run 根 span、图节点 span；trace 的语义与 session/user 在这里定死        |
+| llm-gateway                                                      | `true`             | `true`            | `chat {model}` generation span、usage 与 ingested cost                  |
+| api-gateway                                                      | **`false`**        | **`true`**        | 只建 span、注入/续传 `traceparent`；通用 HTTP span **不导出**           |
+| account / connector / knowledge / tool / workspace / eval / blog | `false`            | `true`            | 同上：span 只留在进程内（供日志 `trace_id` 串联），不产生 Langfuse 事件 |
 
 **为什么这样分层**：
 

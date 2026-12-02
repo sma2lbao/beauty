@@ -1,6 +1,6 @@
 # 管理面 RBAC 与审计（P0-7）
 
-> 状态：P0-7 实施契约（2026-11-10）。范围是**平台运营管理面**：跨账号的账号治理与审计。
+> 状态：**已落地（P0-7，2026-11-10）**；契约与实现位置见下文。范围是**平台运营管理面**：跨账号的账号治理与审计。
 > 认证与账号隔离沿用 [architecture.md](../architecture.md) §3/§10；成本归因见
 > [cost-attribution.md](cost-attribution.md)，用量上报见 [usage-delivery.md](usage-delivery.md)。
 

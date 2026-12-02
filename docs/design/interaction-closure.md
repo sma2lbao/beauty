@@ -2,9 +2,9 @@
 
 状态：**已落地（2026-11-10，落地位置见 §8）**。覆盖四块：消息操作（重生成 / 编辑重发，含服务端 API）、
 会话内计划编辑、代码高亮、错误边界。实现分三处：agent-orchestrator（A 的服务端）、
-Web 对话区（A 的前端 + B）、console-ui 与 Web 壳（C + D）。
+Web 对话区（A 的前端 + B）、`@beauty/design` 与 Web 壳（C + D）。
 
-上游背景：[../gap-2026-11/00-refresh-2026-11-09.md](../gap-2026-11/00-refresh-2026-11-09.md) §5.2 P1-I、§6 前端缺口。
+需求来自 P1-I（交互现场闭环）与前端缺口清单（批次 3）。
 
 ## 1. 目标与非目标
 
@@ -44,7 +44,7 @@ Web 对话区（A 的前端 + B）、console-ui 与 Web 壳（C + D）。
      assistant（任务路径为 null）。
 - **额度闸**：与 `/messages/stream` 相同，在返回 `StreamingResponse` 之前
   `run_quota.enforce_monthly_quota(account_id)`（429）。
-- **实现方式（必须）**：把 `services/conversations_messages.py::stream_message` 的「第二段」抽成
+- **实现方式（必须）**：把 `services/conversations_messages/`（包）的 `stream_message.py::stream_message` 的「第二段」抽成
   内部 `_stream_turn(factory, graph, llm, account_id, conversation, message, content, resolved_model, ...)`，
   `stream_message` 保持现有签名与行为不变（只负责持久化新 user 消息 + 分流后调 `_stream_turn`）；
   新增 `stream_rewrite(...)` 做校验/删除后调同一个 `_stream_turn`。禁止复制两份流式/工具循环逻辑。
@@ -123,7 +123,7 @@ Web 对话区（A 的前端 + B）、console-ui 与 Web 壳（C + D）。
 - 端点：`services/agent-orchestrator/agent_orchestrator/api/v1/conversation_messages.py`
   （`POST /api/v1/conversations/{conversation_id}/messages/{message_id}/rewrite`，SSE；
   开流前 `enforce_monthly_quota` → `precheck_rewrite` → `StreamingResponse`）。
-- 服务层：`agent_orchestrator/services/conversations_messages.py` —— `stream_message` 第二段抽成共用
+- 服务层：`agent_orchestrator/services/conversations_messages/`（包） —— `stream_message` 第二段抽成共用
   `_stream_turn(...)`、新增 `_prepare_turn(...)`（分流 + chat 提示词/task 建 run）、`RewritePlan`、
   `_rewrite_plan(...)`、`precheck_rewrite(...)`、`stream_rewrite(...)`；`services/conversations.py` 重导出。
 - Schema：`agent_orchestrator/schemas/conversations.py::RewriteMessage{content: str|null}`（`max_length=2000`）。

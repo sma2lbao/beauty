@@ -1,8 +1,6 @@
 # 后台任务工具契约（P1-L / M2：job_start / job_output / job_kill）
 
-状态：**已落地（2026-11-10，落地位置见 §11）**。上游背景见
-[../gap-2026-11/00-refresh-2026-11-09.md](../gap-2026-11/00-refresh-2026-11-09.md) §5.2
-与 [tool-execution.md](./tool-execution.md) §9（M2）。
+状态：**已落地（2026-11-10，落地位置见 §11）**。需求来自 P1-L/M2（工具面长尾），同批能力见 [tool-execution.md](./tool-execution.md) §9（M2）。
 
 ## 1. 目标与非目标
 
@@ -299,7 +297,7 @@ job_retention_hours: int = 24
 
 | 关注点         | 位置                                                                                                                                                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 目录与描述符   | `tool_service/services/catalog.py:337`（`JOB_START`，DESTRUCTIVE）、`:362`（`JOB_OUTPUT`，READ）、`:396`（`JOB_KILL`，WRITE）；`CATALOG_VERSION` 升到 `2026-11-10.p8`、`TOOLS` 共 15 个                                          |
+| 目录与描述符   | `tool_service/services/catalog/remote_tools.py:90`（`JOB_START`，DESTRUCTIVE）、`:115`（`JOB_OUTPUT`，READ）、`:149`（`JOB_KILL`，WRITE）；`CATALOG_VERSION` 升到 `2026-11-10.p8`、`TOOLS` 共 15 个                              |
 | 表与迁移       | `tool_service/models/background_job.py`（5 个状态常量、`BackgroundJob`）；`migrations/versions/0005_background_jobs.py`（`down_revision="154f533a1698"`，建表 + 3 索引）                                                         |
 | 仓储           | `tool_service/repositories/background_jobs.py`（`create`/`count_running`/`mark_finished`/`list_terminal_before`/`delete_by_ids`；`repositories.py` 升级为包）                                                                    |
 | 脚本（纯函数） | `tool_service/services/execution/job_scripts.py`：`start_argv`/`status_argv`/`kill_argv`/`cleanup_argv`/`parse_status`/`split_logs`                                                                                              |

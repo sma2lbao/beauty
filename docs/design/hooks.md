@@ -1,6 +1,6 @@
 # 应用级 hooks（P1-B）
 
-> 状态：P1-B 实施契约（2026-11-10）。范围是**账号自定义的五个生命周期挂点**：
+> 状态：**已落地（P1-B，2026-11-10 后端 + 前端）**；实现位置见 §11。范围是**账号自定义的五个生命周期挂点**：
 > PreToolUse / PostToolUse / SessionStart / SessionEnd / PreCompact。
 > 与 [tool-policy.md](tool-policy.md) 共用同一个工具决策点（P1-A 先落，本文件在其后实施）；
 > 工具执行面见 [tool-execution.md](tool-execution.md)，压缩见 [context-engineering.md](context-engineering.md)，
@@ -233,7 +233,7 @@ hooks.invalid_target（非 https / 私网地址 / 解析失败）。
 
 ## 10. 测试清单
 
-- `services/hooks.py`：payload 构造/截断、签名计算、非 2xx/超时/连接失败降级、deny/skip 短路、
+- `services/hooks/`（包：protocol/runner/dispatch/manage/config/constants）：payload 构造/截断、签名计算、非 2xx/超时/连接失败降级、deny/skip 短路、
   note 清洗与截断、fail_closed 语义、总开关关闭空跑、net_guard 拒绝私网；
 - `graph/ports.py`：`NullHooks` 放行；`GraphPorts` 新字段默认值兼容既有构造（1029 测试零改动）；
 - `execute.py`：hook deny 回 tool_error 且不调用 execute/不触发审批副作用；allow 后审批仍生效；
@@ -249,7 +249,7 @@ hooks.invalid_target（非 https / 私网地址 / 解析失败）。
 ## 11. 文件清单（2026-11-10 后端已落地）
 
 后端（已提交 13ec46d）：`models/hook.py`、`repositories/hook.py`、`schemas/hook.py`、
-`services/hooks.py`、`api/v1/hooks.py`、`api/v1/router.py`、`graph/ports.py`、`graph/state.py`、
+`services/hooks/`（包：protocol/runner/dispatch/manage/config/constants）、`api/v1/hooks.py`、`api/v1/router.py`、`graph/ports.py`、`graph/state.py`、
 `graph/nodes/audit.py`、`graph/nodes/execute.py`、`graph/nodes/tool_exec.py`、`services/chat.py`、
 `services/tool_confirmations.py`、`services/compaction.py`、`services/conversations.py`、
 `services/conversations_queries.py`、`services/conversations_messages.py`、

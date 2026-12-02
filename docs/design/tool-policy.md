@@ -1,7 +1,7 @@
 # 工具策略引擎（P1-A）：参数级规则与一次性/会话/长期授权
 
-状态：2026-11-10 设计定稿，开始实现。
-上游缺口：docs/gap-2026-11/00-refresh-2026-11-09.md §5.1（P1-A：工具 policy 引擎）与 §5.2（P1-B 共用决策点）。
+状态：**已落地（2026-11-10 定稿并实现，规则匹配/三档授权/前后端面板全在）**。
+需求来源：P1-A（工具 policy 引擎）与 P1-B（与 hooks 共用的决策点）。
 相关：docs/design/tool-execution.md（exec 默认关、命令前缀 allowlist 的落点）、docs/design/code-execution.md（run_code 静态审查的前置）、docs/design/tool-service.md（工具的服务端风险下限）。
 
 ## 0. 一页结论
@@ -227,6 +227,6 @@ apps/web/src/features/settings/approval-policy-panel.tsx + use-approval-policy-m
 
 ## 11. 实施拆分
 
-- 后端（P1-A）：services/approval.py、models/approval.py、repositories.py（ApprovalPolicyRepository upsert + ConversationApprovalGrantRepository）、schemas/approval.py、api/v1/approval_policies.py、services/tool_confirmations.py、api/v1/tool_confirmations.py、services/run_execution_approvals.py（confirm_run）、api/v1/run_actions.py、graph/nodes/execute.py（传 arguments）、services/chat.py（显式 auto 放行）、services/conversations\*.py（load 传 conversation_id、删除会话清 grant）、迁移、测试。
+- 后端（P1-A）：services/approval.py、models/approval.py、repositories.py（ApprovalPolicyRepository upsert + ConversationApprovalGrantRepository）、schemas/approval.py、api/v1/approval_policies.py、services/tool_confirmations.py、api/v1/tool_confirmations.py、services/run_execution_approvals/（包）（confirm_run）、api/v1/run_actions.py、graph/nodes/execute.py（传 arguments）、services/chat.py（显式 auto 放行）、services/conversations\*.py（load 传 conversation_id、删除会话清 grant）、迁移、测试。
 - 前端：lib/approval-api.ts、features/settings/approval-policy-panel.tsx + model + 测试、features/chat/tool-confirmation-card.tsx、features/runs/run-detail-actions.tsx、approval-block.tsx、lib/runs-api.ts、lib/conversations-api.ts + 相关测试。
-- 文档：本文件、docs/README.md 索引、docs/gap-2026-11 §2/§3/§5.1/§7、docs/roadmap.md。
+- 文档：本文件、docs/README.md 索引、归档缺口册（2026-11）§2/§3/§5.1/§7、docs/roadmap.md。

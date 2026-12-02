@@ -1,7 +1,7 @@
 # 代码执行面设计:run_code(P5)
 
 > 状态:**已落地(2026-11-04)**。范围:在 `services/tool-service` 目录新增一等工具 `run_code`——把模型给的 **Python 3 源码经 stdin** 交给沙箱里的 `python3 -` 执行,返回真实退出码与 stdout/stderr;审批、审计、限额、幂等、账号隔离全部复用既有链路,orchestrator 不加新代码。
-> 关联:`docs/design/tool-service.md`(决策 D14 与分期 P5)、`docs/design/tool-execution.md`(exec 单册,本册的结构范本)、`docs/design/connector.md`(连接器工具的风险分档)、`docs/gap-2026-10/08-refresh-2026-10-27.md`(工具面能力矩阵)。
+> 关联:`docs/design/tool-service.md`(决策 D14 与分期 P5)、`docs/design/tool-execution.md`(exec 单册,本册的结构范本)、`docs/design/connector.md`(连接器工具的风险分档)。
 
 ## 1. 摘要
 
@@ -21,14 +21,14 @@
 
 ## 2. 现状(证据)
 
-| 能力        | 落地前                                                                                                                             | 位置                                                                 |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 命令执行    | 已有 `exec`(P1-L):一次性 `/bin/sh -lc`,cwd 夹在 `/workspace` 内、默认关                                                            | `services/tool-service/tool_service/services/execution/exec_path.py` |
-| 多行 Python | 只能 `python3 -c "..."` 或 heredoc,转义在 20 行以上不可维护                                                                        | 由模型在对话/计划里自行拼接,无工具级入口                             |
-| 执行协议    | `exec` 已确立「不进 helper、直调 `SandboxProvider.exec`」                                                                          | `services/tool-service/tool_service/services/sandbox.py`             |
-| 沙箱隔离    | 内核级隔离默认(microsandbox microVM;可选 E2B 云/阿里云极速版、远端 sandboxd gVisor + Docker),`sandbox_network=deny`,沙箱 TTL 1800s | `services/workspace-service/workspace/services/sandbox_provider/`    |
-| 目录        | 10 个工具(含 `exec`),没有代码执行入口                                                                                              | `services/tool-service/tool_service/services/catalog.py`             |
-| 结果上限    | 整包 25,000 字符;`exec` 已自带 16K/8K 截断与回缩                                                                                   | `services/tool-service/tool_service/constants.py`                    |
+| 能力        | 落地前                                                                                                                             | 位置                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 命令执行    | 已有 `exec`(P1-L):一次性 `/bin/sh -lc`,cwd 夹在 `/workspace` 内、默认关                                                            | `services/tool-service/tool_service/services/execution/exec_path.py`  |
+| 多行 Python | 只能 `python3 -c "..."` 或 heredoc,转义在 20 行以上不可维护                                                                        | 由模型在对话/计划里自行拼接,无工具级入口                              |
+| 执行协议    | `exec` 已确立「不进 helper、直调 `SandboxProvider.exec`」                                                                          | `services/tool-service/tool_service/services/sandbox.py`              |
+| 沙箱隔离    | 内核级隔离默认(microsandbox microVM;可选 E2B 云/阿里云极速版、远端 sandboxd gVisor + Docker),`sandbox_network=deny`,沙箱 TTL 1800s | `services/workspace-service/workspace/services/sandbox_provider/`     |
+| 目录        | 10 个工具(含 `exec`),没有代码执行入口                                                                                              | `services/tool-service/tool_service/services/catalog/remote_tools.py` |
+| 结果上限    | 整包 25,000 字符;`exec` 已自带 16K/8K 截断与回缩                                                                                   | `services/tool-service/tool_service/constants.py`                     |
 
 ## 3. 目标与非目标
 
@@ -295,7 +295,7 @@ P5 验收:
 
 | 文件                                                                     | 改动                                                                                                                   |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `services/tool-service/tool_service/services/catalog.py`                 | 新增 `RUN_CODE` 描述符(共 11 个工具);`CATALOG_VERSION` 升至 `2026-11-04.p6`                                            |
+| `services/tool-service/tool_service/services/catalog/remote_tools.py`    | 新增 `RUN_CODE` 描述符(共 11 个工具);`CATALOG_VERSION` 升至 `2026-11-04.p6`                                            |
 | `services/tool-service/tool_service/services/execution/run_code_path.py` | 新增:`_run_code`(`argv=["python3", "-"]`、代码走 stdin、cwd 夹取、超时口径)                                            |
 | `services/tool-service/tool_service/services/execution/process_path.py`  | 新增:ensure/exec/touch、超时翻译、截断/回缩,exec 与 `run_code` 共用                                                    |
 | `services/tool-service/tool_service/services/execution/exec_path.py`     | 收敛为只做参数校验与 shell argv 组装                                                                                   |
