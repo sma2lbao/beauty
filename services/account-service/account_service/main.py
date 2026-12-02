@@ -1,6 +1,6 @@
 """服务入口:create_app 工厂 + lifespan(装配统一走 common.service_kit)。
 
-启动(项目目录内):uv run uvicorn account.main:app --port 8001
+启动(项目目录内):uv run uvicorn account_service.main:app --port 8001
 Nx(仓库根):npx nx run account-service:serve
 """
 
@@ -14,16 +14,16 @@ from common.security import build_rate_limiter
 from common.service_kit import build_lifespan, create_service_app, install_database
 from fastapi import FastAPI
 
-from account.api.health import health_router
-from account.api.oauth_metadata import router as oauth_metadata_router
-from account.api.v1 import auth as auth_api
-from account.api.v1 import oauth as oauth_api
-from account.api.v1 import oidc as oidc_api
-from account.api.v1.router import api_router
-from account.core.byok_kms import BYOKKms, build_byok_kms
-from account.core.config import Settings
-from account.core.idp import IdPSigner, load_or_create_signer
-from account.models import account as account_models  # noqa: F401  注册 ORM 元数据
+from account_service.api.health import health_router
+from account_service.api.oauth_metadata import router as oauth_metadata_router
+from account_service.api.v1 import auth as auth_api
+from account_service.api.v1 import oauth as oauth_api
+from account_service.api.v1 import oidc as oidc_api
+from account_service.api.v1.router import api_router
+from account_service.core.byok_kms import BYOKKms, build_byok_kms
+from account_service.core.config import Settings
+from account_service.core.idp import IdPSigner, load_or_create_signer
+from account_service.models import account as account_models  # noqa: F401  注册 ORM 元数据
 
 logger = get_logger(__name__)
 

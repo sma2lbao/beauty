@@ -27,18 +27,18 @@ from common.errors import ConflictError, UnauthorizedError
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.core.config import Settings
-from account.core.idp import IdPSigner
-from account.core.oauth import OAuthProfile
-from account.core.roles import ROLE_ADMIN, is_admin_email, role_for_email
-from account.models.account import OAuthIdentity, RefreshToken, User
-from account.repositories import (
+from account_service.core.config import Settings
+from account_service.core.idp import IdPSigner
+from account_service.core.oauth import OAuthProfile
+from account_service.core.roles import ROLE_ADMIN, is_admin_email, role_for_email
+from account_service.models.account import OAuthIdentity, RefreshToken, User
+from account_service.repositories import (
     OAuthIdentityRepository,
     RefreshTokenRepository,
     UserRepository,
 )
-from account.schemas.auth import LoginRequest, RegisterRequest
-from account.services.account import create_session
+from account_service.schemas.auth import LoginRequest, RegisterRequest
+from account_service.services.account import create_session
 
 _hasher = PasswordHasher()  # argon2id,默认参数(OWASP 推荐档位)
 # 登录失败路径的"假哈希":用户不存在时也跑一次校验,消掉时序差

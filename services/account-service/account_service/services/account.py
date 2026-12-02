@@ -1,6 +1,6 @@
 """账号业务逻辑:账号档案与设备会话。
 
-数据访问一律经仓储(`account.repositories`):账号过滤与 404 语义在仓储声明,
+数据访问一律经仓储(`account_service.repositories`):账号过滤与 404 语义在仓储声明,
 这里只写业务规则;仓储不提交,事务边界仍由 API 层的 session_scope 负责。
 """
 
@@ -9,9 +9,9 @@ from __future__ import annotations
 from common.errors import ConflictError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.models.account import Session, User
-from account.repositories import SessionRepository, UserRepository
-from account.schemas.account import AccountUpdate
+from account_service.models.account import Session, User
+from account_service.repositories import SessionRepository, UserRepository
+from account_service.schemas.account import AccountUpdate
 
 
 async def require_account(session: AsyncSession, account_id: str) -> User:

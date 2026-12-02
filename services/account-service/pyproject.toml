@@ -34,11 +34,11 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["account"]
+packages = ["account_service"]
 
 [tool.coverage.run]
 branch = true
-source = ["account"]
+source = ["account_service"]
 
 [tool.coverage.report]
 exclude_lines = ["if TYPE_CHECKING:"]

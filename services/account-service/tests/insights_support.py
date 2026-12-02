@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
-from account.main import create_app
+from account_service.main import create_app
 from common.errors import StorageError
 from fastapi.testclient import TestClient
 

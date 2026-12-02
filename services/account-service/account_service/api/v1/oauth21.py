@@ -11,9 +11,9 @@ from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.api.deps import get_account_id, get_session, get_settings
-from account.core.config import Settings
-from account.schemas.oauth21 import (
+from account_service.api.deps import get_account_id, get_session, get_settings
+from account_service.core.config import Settings
+from account_service.schemas.oauth21 import (
     AuthorizeApprove,
     AuthorizedClientRead,
     AuthorizeResult,
@@ -22,7 +22,7 @@ from account.schemas.oauth21 import (
     OAuthIntrospectRead,
     TokenResponse,
 )
-from account.services import oauth21 as oauth_service
+from account_service.services import oauth21 as oauth_service
 
 router = APIRouter(prefix="/oauth", tags=["oauth21"])
 

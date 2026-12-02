@@ -16,8 +16,8 @@ from database.session import session_scope
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.models.account import AuditLog, User
-from account.repositories import AuditLogRepository
+from account_service.models.account import AuditLog, User
+from account_service.repositories import AuditLogRepository
 
 log = get_logger("account.audit")
 

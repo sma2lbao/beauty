@@ -13,12 +13,12 @@ from database.session import session_scope
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.core.byok_kms import BYOKKms
-from account.core.config import Settings
-from account.core.roles import ROLE_ADMIN, is_admin_email
-from account.models.account import User
-from account.repositories import UserRepository
-from account.services import audit
+from account_service.core.byok_kms import BYOKKms
+from account_service.core.config import Settings
+from account_service.core.roles import ROLE_ADMIN, is_admin_email
+from account_service.models.account import User
+from account_service.repositories import UserRepository
+from account_service.services import audit
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:

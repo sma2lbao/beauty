@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from account.core.config import Settings
+from account_service.core.config import Settings
 
 if TYPE_CHECKING:
-    from account.models.account import User
+    from account_service.models.account import User
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"

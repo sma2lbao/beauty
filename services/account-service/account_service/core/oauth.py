@@ -19,7 +19,7 @@ import httpx
 import jwt
 from common.errors import AppError, UpstreamError
 
-from account.core.config import Settings
+from account_service.core.config import Settings
 
 GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"

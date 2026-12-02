@@ -7,14 +7,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.api.deps import get_account_id, get_session
-from account.schemas.account import (
+from account_service.api.deps import get_account_id, get_session
+from account_service.schemas.account import (
     AccountRead,
     AccountUpdate,
     SessionCreate,
     SessionRead,
 )
-from account.services import account as account_service
+from account_service.services import account as account_service
 
 router = APIRouter(tags=["account"])
 

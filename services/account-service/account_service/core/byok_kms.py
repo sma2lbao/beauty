@@ -24,7 +24,7 @@ import httpx
 from common.errors import AppError, StorageError, UpstreamError
 from common.security import SecretBox
 
-from account.core.config import Settings
+from account_service.core.config import Settings
 
 ENVELOPE_VERSION = 2
 _UNREADABLE = ("byok.unreadable", "BYOK 密钥无法解密")

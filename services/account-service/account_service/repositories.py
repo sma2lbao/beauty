@@ -16,7 +16,7 @@ from database.repository import AccountRepository, Repository
 from sqlalchemy import case, func, select, update
 from sqlalchemy.sql.elements import ColumnElement
 
-from account.models.account import (
+from account_service.models.account import (
     ApiKey,
     AuditLog,
     BYOKKey,

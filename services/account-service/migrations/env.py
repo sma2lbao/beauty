@@ -6,8 +6,8 @@
 
 from __future__ import annotations
 
-from account.core.config import Settings
-from account.models import account as account_models  # noqa: F401  注册 ORM
+from account_service.core.config import Settings
+from account_service.models import account as account_models  # noqa: F401  注册 ORM
 from alembic import context
 from common.alembic_kit import apply_service_config, run_migrations
 from database.base import Base

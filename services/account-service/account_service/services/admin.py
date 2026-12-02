@@ -16,15 +16,15 @@ from common.errors import ConflictError
 from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.models.account import AuditLog, User
-from account.repositories import (
+from account_service.models.account import AuditLog, User
+from account_service.repositories import (
     AdminUsageRepository,
     AuditLogRepository,
     RefreshTokenRepository,
     SessionRepository,
     UserRepository,
 )
-from account.schemas.admin import (
+from account_service.schemas.admin import (
     AdminAccount,
     AdminAccountDetail,
     AdminAccountList,
@@ -41,9 +41,9 @@ from account.schemas.admin import (
     RoleUpdate,
     StatusUpdate,
 )
-from account.schemas.insights import UsageSummary
-from account.services import insights as insights_service
-from account.services.audit import AuditContext, record
+from account_service.schemas.insights import UsageSummary
+from account_service.services import insights as insights_service
+from account_service.services.audit import AuditContext, record
 
 
 def _start_of_month() -> datetime:

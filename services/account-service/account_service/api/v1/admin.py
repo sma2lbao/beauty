@@ -11,9 +11,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.api.deps import get_session, require_admin
-from account.models.account import User
-from account.schemas.admin import (
+from account_service.api.deps import get_session, require_admin
+from account_service.models.account import User
+from account_service.schemas.admin import (
     AdminAccount,
     AdminAccountDetail,
     AdminAccountList,
@@ -23,8 +23,8 @@ from account.schemas.admin import (
     RoleUpdate,
     StatusUpdate,
 )
-from account.services import admin as admin_service
-from account.services import audit
+from account_service.services import admin as admin_service
+from account_service.services import audit
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 

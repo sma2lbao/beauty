@@ -111,7 +111,7 @@ append-only:服务只追加与分页读取,不提供改/删。
 用户自带的模型 API key 以**信封 v2** 落库:密文是 JSON
 `{"v":2,"kms":"local","kid":"local-1","ct":"…"}`,`kid` 指向加密它的 KEK。
 KMS 有 `local`(Fernet + 本地密钥材料)与 `vault`(Vault Transit)两种实现,
-见 `account/core/byok_kms.py`;测试/特殊部署可经 `create_app(byok_kms=…)` 注入。
+见 `account_service/core/byok_kms.py`;测试/特殊部署可经 `create_app(byok_kms=…)` 注入。
 
 - `PUT /v1/byok/{provider}`:按当前 KMS 加密保存(响应只回 masked key);body 中
   `api_key` 可省略(`null`/空串 = **保留原密钥**,只改 `models`;首次保存缺 key 则

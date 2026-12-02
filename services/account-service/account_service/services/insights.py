@@ -1,4 +1,4 @@
-"""用量聚合与 BYOK 存取(信封加密 v2,KMS 见 account.core.byok_kms)。"""
+"""用量聚合与 BYOK 存取(信封加密 v2,KMS 见 account_service.core.byok_kms)。"""
 
 from __future__ import annotations
 
@@ -11,10 +11,14 @@ from common.logging import get_logger
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.core.byok_kms import BYOKKms
-from account.models.account import BYOKKey, UsageEvent
-from account.repositories import BYOKRepository, UsageEventRepository, UserRepository
-from account.schemas.insights import (
+from account_service.core.byok_kms import BYOKKms
+from account_service.models.account import BYOKKey, UsageEvent
+from account_service.repositories import (
+    BYOKRepository,
+    UsageEventRepository,
+    UserRepository,
+)
+from account_service.schemas.insights import (
     BYOKCatalogRead,
     BYOKRead,
     BYOKRotateResult,

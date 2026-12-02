@@ -30,7 +30,7 @@
       "executor": "@nxlv/python:ruff-check",
       "outputs": [],
       "options": {
-        "lintFilePatterns": ["account", "tests"]
+        "lintFilePatterns": ["account_service", "tests"]
       },
       "cache": true
     },
@@ -38,7 +38,7 @@
       "executor": "@nxlv/python:ruff-format",
       "outputs": [],
       "options": {
-        "filePatterns": ["account", "tests"]
+        "filePatterns": ["account_service", "tests"]
       },
       "cache": true
     },
@@ -61,7 +61,7 @@
     "serve": {
       "executor": "@nxlv/python:run-commands",
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run uvicorn account.main:app --port 8001 --no-access-log",
+        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run uvicorn account_service.main:app --port 8001 --no-access-log",
         "env": {
           "_UV_ROOT": "{projectRoot}/../.."
         },
