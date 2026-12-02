@@ -219,34 +219,11 @@ cat backup.sql | docker compose -f deploy/docker-compose.yml exec -T postgres ps
 | `/readyz` 503                 | 多半是 `API_GATEWAY_SESSION_SECRET` 用了默认值或 `INTERNAL_SECRET` 为空，改 `deploy/.env` 后 `up -d api-gateway`                                                                        |
 | BYOK 保存了但一直用平台 key   | 看网关日志有无 `byok_resolved`；确认 `LLM_GATEWAY__ACCOUNT_BASE_URL=http://account-service:8001`、内部密钥与 account 一致；指标 `llm_byok_lookups_total{status="error"}` 抬头即解析失败 |
 | 迁移报 `alembic_version` 冲突 | 说明复用了同一个库；确认 `*__DATABASE_URL` 六个各自指向 `beauty_<服务>`                                                                                                                 |
-| 构建很慢/上下文巨大           | 仓库根缺 `.dockerignore`（见下节建议）                                                                                                                                                  |
+| 构建很慢/上下文巨大           | 检查仓库根 `.dockerignore` 是否被覆盖（默认已收敛 node_modules/.venv/.git/缓存）                                                                                                        |
 
-## 10. 建议补的仓库根 `.dockerignore`
+## 10. 仓库根 `.dockerignore`
 
-当前仓库根没有 `.dockerignore`，本地构建会把 `node_modules`、`.venv`、`.git`、缓存打进构建上下文（CI 干净 checkout 不受影响，本地明显变慢）。建议内容（W4 后续落地）：
-
-```text
-node_modules
-.venv
-.nx
-.cache
-.npm-cache
-.uv-cache
-.uv-python
-.git
-.github
-reports
-coverage
-dist
-**/dist
-**/out-tsc
-**/doc_build
-**/.artifacts
-**/*.db
-docs
-```
-
-注意不要忽略 `deploy/`（镜像要 COPY `deploy/web/nginx.conf`）与 `packages/`、`services/` 的源码。
+仓库根已有 `.dockerignore`（W4 R-36 收口），默认排除 `node_modules`、`.venv`、`.git`、`.github`、缓存、`dist`/`coverage`/`test-output`、本地 `.db` 与服务 `.env`。本地与 CI 的构建上下文一致，无需再手工维护建议清单。
 
 ## 11. 未包含（W4 范围外）
 
