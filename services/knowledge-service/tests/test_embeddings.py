@@ -5,8 +5,8 @@ import pytest
 from common.errors import UpstreamError
 from common.logging import bind_request_context, clear_request_context
 from common.security import ACCOUNT_HEADER, SECRET_HEADER
-from knowledge.core.vectors import EMBEDDING_DIM
-from knowledge.services.embeddings import (
+from knowledge_service.core.vectors import EMBEDDING_DIM
+from knowledge_service.services.embeddings import (
     GatewayEmbeddingProvider,
     LocalHashingEmbeddingProvider,
     build_embedder,

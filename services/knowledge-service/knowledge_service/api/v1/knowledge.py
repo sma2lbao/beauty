@@ -8,15 +8,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from knowledge.api.deps import (
+from knowledge_service.api.deps import (
     get_account_id,
     get_embedder,
     get_reranker,
     get_session,
     get_settings,
 )
-from knowledge.core.config import Settings
-from knowledge.schemas.knowledge import (
+from knowledge_service.core.config import Settings
+from knowledge_service.schemas.knowledge import (
     DocumentContent,
     DocumentCreate,
     DocumentRead,
@@ -24,9 +24,9 @@ from knowledge.schemas.knowledge import (
     SearchRequest,
     SearchResponse,
 )
-from knowledge.services import knowledge as knowledge_service
-from knowledge.services.embeddings import EmbeddingProvider
-from knowledge.services.rerank import Reranker
+from knowledge_service.services import knowledge as knowledge_service
+from knowledge_service.services.embeddings import EmbeddingProvider
+from knowledge_service.services.rerank import Reranker
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 

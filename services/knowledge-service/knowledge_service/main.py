@@ -1,6 +1,6 @@
 """服务入口:service-kit 统一装配(create_service_app + build_lifespan)。
 
-启动(项目目录内):uv run uvicorn knowledge.main:app --port 8006
+启动(项目目录内):uv run uvicorn knowledge_service.main:app --port 8006
 Nx(仓库根):npx nx run knowledge-service:serve
 """
 
@@ -10,15 +10,15 @@ from common.auth import JwtVerifier
 from common.service_kit import build_lifespan, create_service_app, install_database
 from fastapi import FastAPI
 
-from knowledge.api.health import health_router
-from knowledge.api.v1.router import api_router
-from knowledge.core.config import Settings
-from knowledge.models import (
+from knowledge_service.api.health import health_router
+from knowledge_service.api.v1.router import api_router
+from knowledge_service.core.config import Settings
+from knowledge_service.models import (
     knowledge as knowledge_models,  # noqa: F401  注册 ORM 元数据
 )
-from knowledge.services import search as search_service
-from knowledge.services.embeddings import EmbeddingProvider, build_embedder
-from knowledge.services.rerank import Reranker, build_reranker
+from knowledge_service.services import search as search_service
+from knowledge_service.services.embeddings import EmbeddingProvider, build_embedder
+from knowledge_service.services.rerank import Reranker, build_reranker
 
 
 async def _startup(app: FastAPI) -> None:

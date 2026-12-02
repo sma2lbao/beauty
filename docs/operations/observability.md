@@ -141,7 +141,7 @@
 ### 5.3 绑定与清理
 
 - 用 structlog `contextvars`：中间件入口 `bind_contextvars(request_id, method, path)`，响应后 `clear_contextvars()`（避免请求间串味——async 任务复用线程时这是必踩的坑）。
-- 账号/用户在鉴权依赖解析后绑定：各服务 `get_account_id`（如 `services/workspace-service/workspace/api/deps.py`、`services/account-service/account_service/api/deps.py`、`services/agent-orchestrator/agent_orchestrator/api/deps.py`、`services/connector-service/connector_service/api/deps.py`、`services/knowledge-service/knowledge/api/deps.py`）里 `bind_contextvars(account_id=...)`；鉴权失败也记一条（`auth_failed`，带原因码，不带 token）。
+- 账号/用户在鉴权依赖解析后绑定：各服务 `get_account_id`（如 `services/workspace-service/workspace/api/deps.py`、`services/account-service/account_service/api/deps.py`、`services/agent-orchestrator/agent_orchestrator/api/deps.py`、`services/connector-service/connector_service/api/deps.py`、`services/knowledge-service/knowledge_service/api/deps.py`）里 `bind_contextvars(account_id=...)`；鉴权失败也记一条（`auth_failed`，带原因码，不带 token）。
 - SSE 长连接：上下文在连接生命周期内保持；关闭时清理。注意 FastAPI 流式响应的生成器在响应返回后仍执行，清理必须放 `finally`。
 - 后台 asyncio 任务（jobs worker、outbox dispatcher）：`contextvars` 不跨任务自动传播，worker 每轮自行 `clear_contextvars()` 再按 job 绑定。
 

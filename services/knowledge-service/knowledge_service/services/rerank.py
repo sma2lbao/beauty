@@ -4,7 +4,7 @@
 RRF 只看排名、不懂语义,重排能把真正回答问题的块顶上来。
 
 **降级是设计的一部分**:重排是增益不是依赖,网关不可达/超时/返回异常时
-本模块抛 `UpstreamError`,由 `knowledge.services.knowledge.search` 捕获后
+本模块抛 `UpstreamError`,由 `knowledge_service.services.knowledge.search` 捕获后
 退回 RRF 顺序(响应里 `rerank="skipped"`);不把检索拖成 5xx。
 """
 
@@ -15,7 +15,7 @@ from typing import Literal, Protocol
 import httpx
 from common.errors import UpstreamError
 
-from knowledge.services.embeddings import _identity_headers_hook
+from knowledge_service.services.embeddings import _identity_headers_hook
 
 NONE_PROVIDER = "none"
 GATEWAY_PROVIDER = "gateway"
