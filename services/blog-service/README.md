@@ -14,35 +14,13 @@
 浏览器不直连本服务:公开读经 api-gateway 的 `/api/blog/*` 匿名转发;写接口只允许
 带 `X-Internal-Secret` + `X-Account-Id` 的内部调用(api-gateway 的 MCP 工具面)。
 
-## API
+## HTTP API
 
-公开(`/v1/blog`,网关去掉 `/v1` 前缀):
+> 完整端点清单见 [HTTP 端点](../../docs/reference/api-endpoints.md#blog-service)（从 `create_app().openapi()` 生成）。
+> 本节只记**鉴权与错误契约**这类生成物写不出来的东西。
 
-| 方法 | 路径                           | 说明                                    |
-| ---- | ------------------------------ | --------------------------------------- |
-| GET  | `/posts`                       | 已发布列表;tag/series/year/lang/q/分页  |
-| GET  | `/posts/{slug}`                | 文章详情(含正文)                        |
-| GET  | `/posts/{slug}/adjacent`       | 上一篇/下一篇                           |
-| GET  | `/tags`                        | 标签与计数                              |
-| GET  | `/tags/{tag}/posts`            | 按标签列文章                            |
-| GET  | `/series`                      | 系列摘要(按 seriesOrder)                |
-| GET  | `/series/{name}/posts`         | 系列内文章                              |
-| GET  | `/archive`                     | 按年归档                                |
-| GET  | `/feed.xml`                    | RSS 2.0                                 |
-| GET  | `/preview/posts/{slug}?token=` | 签名预览:可读草稿/已下线(见下)          |
-| GET  | `/media/{key}`                 | 图片字节(不可变缓存,支持 If-None-Match) |
-
-管理(`/v1/blog/admin`,需要内部密钥与账号头):
-
-- `GET /posts`(`status`/`include_deleted`)、`GET /posts/{slug}`、`GET /posts/{slug}/revisions`
-- `POST /posts`、`PATCH /posts/{slug}`
-- `POST /posts/{slug}/{publish|unpublish|archive|delete|restore}`(body `expected_version`)
-- `POST /posts/{slug}/rollback`(body `revision_id` + `expected_version`)
-- `POST /posts/{slug}/preview-link` → `{slug,token,url,expires_at}`
-- `POST /media`(body `filename`/`content_type`/`content_base64`/`alt?` → 201 `{key,url,...,alt,markdown}`)
-
-写并发用乐观锁:`expected_version` 与库中 `version` 不一致返回 409
-`blog.version_conflict`;每次写都落一条修订快照。
+- 公共只读 `/v1/blog/*` 匿名可访问，供 api-gateway 代理；管理写 `/v1/blog/admin/*` 需内部密钥 + 账号头。
+- 预览链接用签名 token，不是登录态；软删的文章一律 404。
 
 ## 草稿预览
 
@@ -97,25 +75,16 @@
   (`services/blog-service/.env.example` 即此配置);compose 的 `blog-artifacts`
   卷只服务这个回退场景。
 
-## 配置(`BLOG__` 前缀)
+## 配置（`BLOG__` 前缀）
 
-| 变量                              | 默认                                                            | 说明                                           |
-| --------------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
-| `BLOG__DATABASE_URL`              | `postgresql+asyncpg://beauty:beauty@localhost:5432/beauty_blog` | 数据库                                         |
-| `BLOG__AUTO_CREATE_TABLES`        | `false`                                                         | 仅测试/离线用                                  |
-| `BLOG__INTERNAL_SECRET`           | 空                                                              | 管理接口密钥,必须与网关一致                    |
-| `BLOG__SITE_URL`                  | `https://blog.beautymoon.cn`                                    | feed/绝对链接                                  |
-| `BLOG__SITE_TITLE`/`_DESCRIPTION` | 见 `core/config.py`                                             | RSS 元信息                                     |
-| `BLOG__REVALIDATE_URL`            | 空                                                              | 如 `https://blog.beautymoon.cn/api/revalidate` |
-| `BLOG__REVALIDATE_SECRET`         | 空                                                              | 与 Next 路由共享                               |
-| `BLOG__PREVIEW_SECRET`            | 空                                                              | HMAC 密钥;空 = 预览关闭                        |
-| `BLOG__PREVIEW_TTL_SECONDS`       | `86400`                                                         | 预览链接有效期(60~30 天)                       |
-| `BLOG__ARTIFACT_STORE`            | `cos`                                                           | 图片后端:`cos`/`filesystem`(本地回退)          |
-| `BLOG__ARTIFACT_ROOT`             | `./.artifacts`                                                  | filesystem 根目录                              |
-| `BLOG__ARTIFACT_COS_*`            | 空                                                              | COS 桶/区域/密钥等(必填,同 workspace)          |
-| `BLOG__MEDIA_MAX_BYTES`           | `5242880`                                                       | 单图上限(解码后)                               |
-| `BLOG__PUBLIC_MEDIA_BASE_URL`     | `http://127.0.0.1:8007/api/blog/media`                          | 管理接口返回的图片地址前缀                     |
-| `BLOG__OUTBOX_ENABLED`            | `true`                                                          | 事件投递开关                                   |
+> 完整字段、类型与默认值见 [配置目录](../../docs/reference/config-catalog.md#blog-service)（从 `core/config.py` 生成，永远与代码一致）。
+> 本节只记**必须知道的**：哪些开关会改变行为、哪些默认值在生产必须覆盖。
+
+生产必须覆盖：
+
+- `BLOG__DATABASE_URL`：本地默认指向 compose Postgres，生产用基础设施机地址；
+- `BLOG__AUTH_ENABLED=true` 时需配 `BLOG__AUTH_ISSUER` 指向 account-service；
+- 密钥类（`*_SECRET`、`*_KEY`、`*_TOKEN`）默认留空，只从环境变量注入，不写进仓库。
 
 ## 命令
 

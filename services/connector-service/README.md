@@ -19,32 +19,13 @@
 多账号可各自配置企业应用凭证(`account_apps`),未配置的账号沿用全局应用。详见下文。
 测试用 `tests/demo_provider.py`(provider key `demo`,仅测试进程内注册)驱动全链路。
 
-## 端点
+## HTTP API
 
-浏览器经 API 网关 `/api/connector/v1/...` 访问用户端点;内部端点只给 tool-service,
-网关不转发 `/internal`。
+> 完整端点清单见 [HTTP 端点](../../docs/reference/api-endpoints.md#connector-service)（从 `create_app().openapi()` 生成）。
+> 本节只记**鉴权与错误契约**这类生成物写不出来的东西。
 
-| 方法/路径                                  | 说明                                                                                                                            | 鉴权                         |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `GET /v1/connectors`                       | provider 目录:名称、scope、工具清单(含 risk)、是否配置、是否已连接                                                              | 用户 JWT                     |
-| `POST /v1/connectors/{provider}/authorize` | 建一次性授权会话,返回 `{provider, authorize_url, expires_at}`                                                                   | 用户 JWT                     |
-| `GET /v1/oauth/{provider}/callback`        | 校验 state → 换 token → 拉身份 → 落库 → 302 回 `/connectors?...`                                                                | 无(一次性 nonce)             |
-| `POST /v1/connections`                     | 粘贴静态令牌建连接:`{provider, token, display_name?}` → 201;先校验上游身份再加密落库,`auth_kind=token`                          | 用户 JWT                     |
-| `GET /v1/connections`                      | 列表,可按 `provider`/`status`/`enabled` 过滤;**永不返回 credentials**                                                           | 用户 JWT                     |
-| `GET /v1/connections/{id}`                 | 详情(跨账号一律 404,不泄漏存在性)                                                                                               | 用户 JWT                     |
-| `PATCH /v1/connections/{id}`               | `{display_name?, enabled?}`;关闭启用 ≠ 解绑                                                                                     | 用户 JWT                     |
-| `POST /v1/connections/{id}/refresh`        | 手动刷新(行锁单飞);上游失败返回 400 + `error.code`,连接状态留痕                                                                 | 用户 JWT                     |
-| `POST /v1/connections/{id}/check`          | 连通性探测;失败不 500,只写 `last_error_code`                                                                                    | 用户 JWT                     |
-| `DELETE /v1/connections/{id}`              | 本地撤销(留痕不物理删);仅 active 可撤,重复撤销 409 `connector.invalid_state`                                                    | 用户 JWT                     |
-| `POST /v1/connectors/{provider}/execute`   | `{tool, arguments, run_id}`;成功 `{"ok":true,...}`、失败 HTTP 200 + 错误信封,两者顶层都带 `connection_id`(供 tool-service 审计) | `X-Internal-Secret` + 账号头 |
-| `GET /v1/internal/connectors/tools`        | 按账号返回可用工具(ToolDescriptor 载荷),供 tool-service 装配                                                                    | `X-Internal-Secret` + 账号头 |
-
-`/healthz`、`/readyz` 为存活/就绪探针(数据库可用即就绪)。
-
-**账号来源**:默认(鉴权开启)校验 Bearer token 的 claim;显式关闭鉴权才认
-`X-Account-Id`(仅特殊部署)。内部端点用 `X-Internal-Secret` 鉴权,并用
-`X-Account-Id` 显式传账号;secret 留空 = 内部端点整体关闭(401
-`connector.internal_forbidden`)。
+- 用户侧端点需账号 JWT；OAuth 回调靠一次性 nonce，不校验登录态。
+- 执行面 `POST /v1/connectors/{provider}/execute` 由 tool-service 代理调用，需内部密钥。
 
 ## 安全与凭证
 
@@ -64,26 +45,16 @@
   保持 `active` 并写 `last_error_code`,不逼用户重连。
 - **账号隔离**走 `database.repository.AccountRepository`;跨账号一律 404。
 
-## 配置
+## 配置（`CONNECTOR__` 前缀）
 
-见 [.env.example](.env.example)。核心项:
+> 完整字段、类型与默认值见 [配置目录](../../docs/reference/config-catalog.md#connector-service)（从 `core/config.py` 生成，永远与代码一致）。
+> 本节只记**必须知道的**：哪些开关会改变行为、哪些默认值在生产必须覆盖。
 
-| 变量                                                                                  | 说明                                                                                                                            |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `CONNECTOR__PROVIDERS_ENABLED`                                                        | 启用哪些 provider(逗号分隔,须已注册);内置 `github`                                                                              |
-| `CONNECTOR__INTERNAL_SECRET`                                                          | tool-service → connector-service 的内部鉴权密钥,留空即关闭内部端点                                                              |
-| `CONNECTOR__OAUTH_REDIRECT_BASE`                                                      | `{base}/v1/oauth/{provider}/callback`,须与 provider 后台登记逐字一致;经网关时为 `http://<host>/api/connector`(默认直连 `:8004`) |
-| `CONNECTOR__OAUTH_SUCCESS_REDIRECT`                                                   | 授权结束 302 回前端的地址                                                                                                       |
-| `CONNECTOR__CREDENTIAL_SECRET`                                                        | 连接凭证加密密钥(生产换随机长密钥/KMS)                                                                                          |
-| `CONNECTOR__OUTBOX_ENABLED`                                                           | 是否把连接生命周期事件写 outbox 并后台投递;默认 `false`(降级为结构化日志)                                                       |
-| `CONNECTOR__OUTBOX_DISPATCH_INTERVAL_SECONDS` / `..._BATCH_SIZE` / `..._MAX_ATTEMPTS` | outbox 派发轮询间隔(1s)/每批条数(50)/最大尝试次数(5)                                                                            |
-| `CONNECTOR__REFRESH_PATROL_ENABLED`                                                   | 是否启动 24h 刷新巡检;生产默认 `true`,测试关闭                                                                                  |
-| `CONNECTOR__REFRESH_PATROL_INTERVAL_SECONDS`                                          | 巡检轮询间隔(默认 3600s)                                                                                                        |
-| `CONNECTOR__REFRESH_STALE_SECONDS`                                                    | 超过多久没刷新算「过期」候选(默认 86400s = 24h)                                                                                 |
+生产必须覆盖：
 
-provider 自己的应用凭证字段由该 provider 的 manifest 定义,加在 `Settings`(env 前缀
-`CONNECTOR__`)里;未配置时目录里该 provider 的 `configured=false`。GitHub 的字段是
-`CONNECTOR__GITHUB_CLIENT_ID` / `CONNECTOR__GITHUB_CLIENT_SECRET`。
+- `CONNECTOR__DATABASE_URL`：本地默认指向 compose Postgres，生产用基础设施机地址；
+- `CONNECTOR__AUTH_ENABLED=true` 时需配 `CONNECTOR__AUTH_ISSUER` 指向 account-service；
+- 密钥类（`*_SECRET`、`*_KEY`、`*_TOKEN`）默认留空，只从环境变量注入，不写进仓库。
 
 ## 静态令牌连接(平台能力)
 

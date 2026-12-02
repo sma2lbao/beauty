@@ -1,6 +1,6 @@
 # tool-service(工具服务, :8008)
 
-内置工具的统一执行入口:模型侧只看到裸名工具(`read`/`write`/`edit`/`glob`/`grep`/`list_dir`/`ask_question`),P2 起新增只读知识库工具 `search_knowledge`,P3 起新增只读联网抓取工具 `fetch`(默认关闭),P1-L 起新增沙箱内命令执行 `exec`(默认关闭,risk=destructive),P5 起新增沙箱内 Python 代码执行 `run_code`(默认关闭,risk=destructive,代码经 stdin 直传 `python3 -`),P1-L M2 起新增后台作业三工具 `job_start`/`job_output`/`job_kill`(默认关闭,作业是沙箱内常驻进程),P1-L M3 起新增只读联网搜索工具 `web_search`(默认关闭,服务端出站调 tavily/brave),并启用交互工具 `ask_question`(本服务只校验参数并归一返回,挂起/恢复由 orchestrator 负责)。执行、限额、审计、幂等与账号隔离都由本服务负责,orchestrator 通过 HTTP 客户端调用(设计见 `docs/contracts/tool-service.md`)。
+内置工具的统一执行入口：模型侧只看到裸名工具，目录共 15 个（文件读写、沙箱执行、检索、后台作业、交互提问）——**完整清单与参数 schema 见 [工具目录](../../docs/reference/tool-catalog.md)，不要在这里复写**。执行、限额、审计、幂等与账号隔离都由本服务负责，orchestrator 通过 HTTP 客户端调用；契约见 [tool-service.md](../../docs/contracts/tool-service.md)。
 
 ## 职责边界
 
@@ -22,60 +22,22 @@
 
 ## HTTP API
 
-| 方法 | 路径                            | 说明                                                                              |
-| ---- | ------------------------------- | --------------------------------------------------------------------------------- |
-| GET  | `/v1/tools`                     | 工具清单(默认只返回已启用;kind/executor 过滤;带账号 JWT 时并入该账号的连接器工具) |
-| GET  | `/v1/tools/{name}`              | 单个工具描述;未知或未启用 → 404 `tool.not_found`                                  |
-| POST | `/v1/tools/{name}:execute`      | 执行;业务错误一律 HTTP 200 + 失败信封                                             |
-| GET  | `/v1/tool-calls`                | 调用审计分页(run_id/tool_name/ok 过滤)                                            |
-| GET  | `/v1/tool-calls/{tool_call_id}` | 单条审计(跨账号 404)                                                              |
-| GET  | `/healthz` `/readyz`            | 存活/就绪(就绪探针查 DB)                                                          |
+> 完整端点清单见 [HTTP 端点](../../docs/reference/api-endpoints.md#tool-service)（从 `create_app().openapi()` 生成）。
+> 本节只记**鉴权与错误契约**这类生成物写不出来的东西。
 
-幂等:`tool_call_id` 在账号内唯一;同 id 同参数重复调用返回 `idempotent_replay=true` 的重放结果,参数不同 → 409 `tool.idempotency_conflict`。
+- 鉴权：账号 JWT（`TOOL__AUTH_ENABLED=true` 时由 account-service 签发）；服务间调用需 `X-Internal-Secret`。
+- 目录端点 `/v1/tools` 返回 `catalog_version`，客户端据此判断是否需要刷新工具定义。
 
-## 配置(`TOOL__` 前缀)
+## 配置（`TOOL__` 前缀）
 
-| 变量                                   | 默认                            | 说明                                                                                        |
-| -------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `TOOL__DATABASE_URL`                   | `postgresql+asyncpg://beauty:beauty@localhost:5432/beauty_tool` | 审计库(本地默认 compose Postgres;生产 Neon 同协议;测试/离线可改 SQLite)                     |
-| `TOOL__AUTO_CREATE_TABLES`             | `false`                         | 生产 false,迁移走 alembic                                                                   |
-| `TOOL__AUTH_ENABLED`                   | `true`                          | 校验账号 JWT(内部签发走 account-service)                                                    |
-| `TOOL__AUTH_ISSUER`                    | `http://127.0.0.1:8001`         | 签发方/JWKS 来源                                                                            |
-| `TOOL__INTERNAL_SECRET`                | 空                              | 服务间换取账号 token 的 internal secret                                                     |
-| `TOOL__WORKSPACE_SERVICE_URL`          | `http://127.0.0.1:8005`         | 沙箱来源                                                                                    |
-| `TOOL__WORKSPACE_TIMEOUT_SECONDS`      | `60`                            | 沙箱 HTTP 超时                                                                              |
-| `TOOL__KNOWLEDGE_SERVICE_URL`          | `http://127.0.0.1:8006`         | 知识库检索来源(`search_knowledge` 代理目标)                                                 |
-| `TOOL__KNOWLEDGE_TIMEOUT_SECONDS`      | `20`                            | 知识库 HTTP 超时(单次仍受 descriptor 的 20s 上限约束)                                       |
-| `TOOL__TOOL_TIMEOUT_SECONDS`           | `30`                            | 单次工具执行默认上限                                                                        |
-| `TOOL__SANDBOX_TOOL_TTL_SECONDS`       | `1800`                          | 沙箱滑动 TTL                                                                                |
-| `TOOL__READ_BEFORE_WRITE_ENABLED`      | `true`                          | 写前读校验:同 run 内没 read 过同路径 → `tool.read_required`                                 |
-| `TOOL__MAX_WRITES_PER_RUN`             | `50`                            | 单 run 写操作次数上限(P1)                                                                   |
-| `TOOL__MAX_WRITE_BYTES_PER_RUN`        | `5242880`                       | 单 run 写入字节上限(P1)                                                                     |
-| `TOOL__MAX_TOOL_CALLS_PER_RUN`         | `60`                            | 单 run 工具调用总次数上限(P1)                                                               |
-| `TOOL__FETCH_ENABLED`                  | `false`                         | 开启 `fetch`(只读抓公网文本);关闭时目录不暴露该工具(P3)                                     |
-| `TOOL__FETCH_TIMEOUT_SECONDS`          | `15`                            | fetch HTTP 超时(descriptor 另设 20s 上限)                                                   |
-| `TOOL__FETCH_MAX_BYTES`                | `1048576`                       | 单次响应体字节上限(超出截断)                                                                |
-| `TOOL__FETCH_MAX_REDIRECTS`            | `3`                             | 最多跟随的重定向跳数                                                                        |
-| `TOOL__FETCH_ALLOWED_HOSTS`            | 空                              | 出口收紧:逗号分隔主机允许列表(空=任意公网,`example.com` 含子域)                             |
-| `TOOL__SEARCH_ENABLED`                 | `false`                         | 开启 `web_search`(只读联网搜索);关闭时目录不暴露、执行 404(P1-L M3)                         |
-| `TOOL__SEARCH_PROVIDER`                | `tavily`                        | 搜索提供方:`tavily` 或 `brave`                                                              |
-| `TOOL__SEARCH_API_KEY`                 | 空                              | 提供方 API Key;空=工具不可用(目录仍按开关展示,执行回 `tool.executor_unavailable`)           |
-| `TOOL__SEARCH_BASE_URL`                | 空                              | 覆盖提供方基地址(空=官方地址;自建代理/测试用)                                               |
-| `TOOL__SEARCH_TIMEOUT_SECONDS`         | `10`                            | 搜索 HTTP 超时(descriptor 另设 20s 上限)                                                    |
-| `TOOL__SEARCH_DEFAULT_RESULTS`         | `5`                             | `max_results` 缺省条数                                                                      |
-| `TOOL__SEARCH_MAX_RESULTS`             | `10`                            | `max_results` 上限                                                                          |
-| `TOOL__SEARCH_MAX_BYTES`               | `1048576`                       | 单次响应体字节上限                                                                          |
-| `TOOL__EXEC_ENABLED`                   | `false`                         | 开启沙箱内命令执行 `exec`(risk=destructive);关闭时目录不暴露、执行 404(P1-L)                |
-| `TOOL__RUN_CODE_ENABLED`               | `false`                         | 开启沙箱内 Python 代码执行 `run_code`(risk=destructive);关闭时目录不暴露、执行 404(P5)      |
-| `TOOL__JOBS_ENABLED`                   | `false`                         | 开启后台作业三工具 `job_start`/`job_output`/`job_kill`;关闭时目录不暴露、执行 404(P1-L M2)  |
-| `TOOL__JOB_MAX_RUNTIME_SECONDS`        | `600`                           | 单作业最长运行时间;超时在下一次 `job_output`/`job_kill` 时惰性标记 timeout 并终止           |
-| `TOOL__JOB_MAX_CONCURRENT_PER_ACCOUNT` | `5`                             | 单账号同时 running 的作业数上限(超限 → `tool.budget_exceeded`)                              |
-| `TOOL__JOB_OUTPUT_DEFAULT_CHARS`       | `8000`                          | `job_output` 单路日志默认尾部字符数(`tail_chars` 缺省值)                                    |
-| `TOOL__JOB_OUTPUT_MAX_CHARS`           | `20000`                         | `job_output` 单路日志尾部字符数上限                                                         |
-| `TOOL__JOB_RETENTION_HOURS`            | `24`                            | 作业目录与终态库行的保留小时数(启动新作业时 best-effort 清理)                               |
-| `TOOL__CONNECTOR_INTERNAL_SECRET`      | 空                              | 调用 connector-service 内部端点;空 = 关闭连接器工具(须与 `CONNECTOR__INTERNAL_SECRET` 一致) |
-| `TOOL__CONNECTOR_BASE_URL`             | `http://127.0.0.1:8004`         | connector-service 基地址                                                                    |
-| `TOOL__CONNECTOR_CATALOG_TTL_SECONDS`  | `30`                            | 连接器目录按账号缓存 TTL(新建/撤销连接最长延迟一个 TTL 生效)                                |
+> 完整字段、类型与默认值见 [配置目录](../../docs/reference/config-catalog.md#tool-service)（从 `core/config.py` 生成，永远与代码一致）。
+> 本节只记**必须知道的**：哪些开关会改变行为、哪些默认值在生产必须覆盖。
+
+生产必须覆盖：
+
+- `TOOL__DATABASE_URL`：本地默认指向 compose Postgres，生产用基础设施机地址；
+- `TOOL__AUTH_ENABLED=true` 时需配 `TOOL__AUTH_ISSUER` 指向 account-service；
+- 密钥类（`*_SECRET`、`*_KEY`、`*_TOKEN`）默认留空，只从环境变量注入，不写进仓库。
 
 ## 连接器工具(C2.4)
 

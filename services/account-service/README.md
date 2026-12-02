@@ -89,17 +89,13 @@
 `detail` 记 before/after(**不含任何密钥/令牌**),读端点不审计。`audit_logs`
 append-only:服务只追加与分页读取,不提供改/删。
 
-## API Key
+## HTTP API
 
-- `GET /v1/api-keys`:列出当前账号的 key(只回前缀/掩码,不回明文);
-- `POST /v1/api-keys`:新建,明文只在创建响应出现一次;
-- `POST /v1/api-keys/{id}/rotate`:轮换(旧 key 立即失效);
-- `DELETE /v1/api-keys/{id}`:删除;
-- `POST /v1/api-keys/verify`:**内部**(`X-Internal-Secret`)校验 key 的
-  sha256,响应 `ApiKeyVerifyRead{account_id,api_key_id,scopes,role}`——调用方据
-  `account_id` 决定以哪个账号身份继续;`role` 是有效角色(`admin`/`user`,
-  由 `users.role` 与 `ADMIN_EMAILS` 判定,账号缺失/停用回落 `user`),
-  供 MCP 等内部调用方做写权限判定。
+> 完整端点清单见 [HTTP 端点](../../docs/reference/api-endpoints.md#account-service)（从 `create_app().openapi()` 生成）。
+> 本节只记**鉴权与错误契约**这类生成物写不出来的东西。
+
+- 会话端点走 refresh/access 双令牌；内部签发端点需 `X-Internal-Secret`。
+- 管理面 `/v1/admin/*` 每请求读库校验 `role`，角色不进 JWT。
 
 ## 用量与配额
 
