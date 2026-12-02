@@ -71,6 +71,18 @@ async def test_account_isolation(factory) -> None:
         assert [w.name for w in await repo.list_scoped("t-2")] == ["乙的"]
 
 
+async def test_list_page_filters_orders_and_paginates(factory) -> None:
+    async with session_scope(factory) as session:
+        repo = ThingRepository(session)
+        for name in ["b", "a", "c"]:
+            await repo.add(GlobalThing(name=name))
+        first = await repo.list_page(limit=2, order_by=[GlobalThing.name])
+        second = await repo.list_page(limit=2, offset=2, order_by=[GlobalThing.name])
+        assert [item.name for item in first] == ["a", "b"]
+        assert [item.name for item in second] == ["c"]
+        assert await repo.count() == 3
+
+
 async def test_cross_account_lookup_is_404_not_403(factory) -> None:
     """跨账号探测拿到 404:不泄漏"存在但无权"这一信息。"""
     async with session_scope(factory) as session:

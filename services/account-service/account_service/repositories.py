@@ -57,14 +57,12 @@ class UserRepository(Repository[User]):
         self, *criteria: ColumnElement[bool], limit: int, offset: int = 0
     ) -> list[User]:
         """管理面账号检索(唯一跨账号读):created_at desc, id desc 稳定分页。"""
-        statement = (
-            select(User)
-            .where(*criteria)
-            .order_by(User.created_at.desc(), User.id.desc())
-            .limit(limit)
-            .offset(offset)
+        return await self.list_page(
+            *criteria,
+            limit=limit,
+            offset=offset,
+            order_by=(User.created_at.desc(), User.id.desc()),
         )
-        return list(await self.session.scalars(statement))
 
     async def emails_for(self, account_ids: Sequence[str]) -> dict[str, str]:
         """管理面成本看板的 top 账号 email:跨账号批量读(查不到的不返回)。"""
@@ -204,14 +202,12 @@ class AuditLogRepository(Repository[AuditLog]):
         self, *criteria: ColumnElement[bool], limit: int, offset: int = 0
     ) -> list[AuditLog]:
         """created_at desc, id desc:同秒批量写入也能稳定翻页。"""
-        statement = (
-            select(AuditLog)
-            .where(*criteria)
-            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
-            .limit(limit)
-            .offset(offset)
+        return await super().list_page(
+            *criteria,
+            limit=limit,
+            offset=offset,
+            order_by=(AuditLog.created_at.desc(), AuditLog.id.desc()),
         )
-        return list(await self.session.scalars(statement))
 
 
 class AdminUsageRepository(Repository[UsageEvent]):
