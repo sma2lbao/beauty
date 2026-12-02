@@ -2,7 +2,7 @@
 # check-versions.sh —— W4 R-34 版本一致性门禁。
 #
 # 断言:
-#   1) 22 处版本字段全部 = 0.1.0(JS 7 + 根 pyproject + Python 14 成员);
+#   1) 22 处版本字段全部 = 根 package.json 的 version(JS 7 + 根 pyproject + Python 14 成员);
 #   2) CHANGELOG.md 存在且含 '## 0.1.0' 段;
 #   3) nx.json 含 release 配置(conventionalCommits 与 tagPrefix);
 #   4) Python 解释器下限一致(根 pyproject + 14 成员 = `>=3.12,<4`,.python-version = 3.12)。
@@ -14,7 +14,14 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT"
 
 FAILURES=0
-EXPECTED='0.1.0'
+
+# 版本单一真源:根 package.json 的 version。nx release 做 conventional-commits
+# 升版时它先变,其余 21 处必须跟随;不再硬编码某个版本号(否则首次真实发版即红)。
+EXPECTED=$(node -e "process.stdout.write(require('./package.json').version || '')")
+if [ -z "$EXPECTED" ]; then
+  echo '[FAIL] 根 package.json 缺少 version 字段'
+  exit 1
+fi
 
 # 1) 版本字段逐处断言
 JS_FILES=(

@@ -101,6 +101,11 @@ jobs:
         # W5 R-45：与 refactor-gate.sh 的 py-size 段共用同一脚本（RFC-006 §4）；纯 bash，无依赖。
         run: bash scripts/check-python-size.sh
 
+      - name: Version consistency (22 fields + requires-python + release config)
+        # W7 B0：此前只在文档里被称作发布门禁，CI/gate 均未执行（假门禁）。
+        # 期望版本取自根 package.json；与 refactor-gate.sh 的 versions 段同一脚本。
+        run: bash scripts/check-versions.sh
+
   # ------------------------------------------------------------------
   # Job 3/12：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
   # 生产依赖必须 0 high；dev 工具链漏洞非阻断留报告；允许清单到期即失败。

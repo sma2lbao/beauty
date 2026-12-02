@@ -29,6 +29,15 @@
       "options": { "command": "npm run test", "cwd": "apps/desktop" },
       "cache": true
     },
+    "test:ci": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/test-output/vitest"],
+      "options": {
+        "command": "npx vitest run --config vitest.config.mts --coverage && npx vitest run --config vitest.node.config.mts --coverage",
+        "cwd": "apps/desktop"
+      },
+      "cache": true
+    },
     "package:dir": {
       "executor": "nx:run-commands",
       "options": { "command": "npm run package:dir", "cwd": "apps/desktop" }

@@ -1,0 +1,16 @@
+{
+  "name": "@beauty/web",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "targets": {
+    "test:ci": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/test-output/vitest"],
+      "options": {
+        "command": "npx vitest run --coverage",
+        "cwd": "{projectRoot}",
+        "env": { "VITE_AUTH_MODE": "token" }
+      },
+      "cache": true
+    }
+  }
+}
