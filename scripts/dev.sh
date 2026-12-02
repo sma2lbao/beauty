@@ -187,9 +187,10 @@ cleanup() {
         kill -- -"$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
       fi
     done
-    # 兜底:按命令行特征清掉本脚本拉起的 uvicorn/vite 孤儿(仅限我们的端口)。
+    # 兜底:只清理本脚本记录过的端口上的 uvicorn/vite/node 孤儿。
+    # 不再扫描全部固定端口——那会误杀用户在 800x/5173 上跑的其他进程。
     sleep 1
-    for port in 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010 5173 3000; do
+    for port in $STARTED_PORTS; do
       local orphan
       orphan="$(port_pid "$port")"
       # 空 = 未占用;含「lsof 不可用」= 探测回退模式拿不到 pid,跳过。
@@ -280,6 +281,7 @@ if [ "$WITH_WEB" = "1" ]; then
     echo "▶ 启动 web(:5173)"
     (cd "$ROOT" && npx nx dev @beauty/web) > "$LOG_DIR/web.log" 2>&1 &
     PIDS+=("$!")
+    STARTED_PORTS="$STARTED_PORTS5173 "
   fi
 fi
 
@@ -290,6 +292,7 @@ if [ "$WITH_SITE" = "1" ]; then
     echo "▶ 启动 site(:3000)"
     (cd "$ROOT" && npx nx run @beauty/site:dev) > "$LOG_DIR/site.log" 2>&1 &
     PIDS+=("$!")
+    STARTED_PORTS="$STARTED_PORTS3000 "
   fi
 fi
 
