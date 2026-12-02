@@ -402,7 +402,7 @@ def make_execute_node(
                     update[PENDING_KEY] = pending_subagents
                 return update
             if pending_subagents:
-                # L2:父 run 就此挂起等子代理终态,不占 worker(docs/design/subagents.md)
+                # L2:父 run 挂起等子代理终态,不占 worker(见 docs/contracts/subagents.md)
                 return {
                     "tool_history": messages[len(base) :],
                     PENDING_KEY: pending_subagents,

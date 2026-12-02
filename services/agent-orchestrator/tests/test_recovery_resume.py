@@ -1,4 +1,4 @@
-"""崩溃续跑(P1-C,见 docs/design/recovery.md §8)。
+"""崩溃续跑(P1-C,见 docs/contracts/recovery.md §8)。
 
 recover:执行中(planning/running)的 run 进程崩掉后,从该 run 最近的图 checkpoint
 续跑——attempts 不变、线程不变;没有 checkpoint 才退化为新 attempt 重新规划。

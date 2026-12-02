@@ -3,7 +3,7 @@
 - dev:ConsoleRenderer(人读友好);staging/prod:JSON(机器采集);
 - service/env 通过 contextvars 绑定,服务内所有日志自动带身份;
 - 请求级字段(request_id/account_id/user_id…)由 `common.middleware` 在
-  请求边界绑定,业务代码只读不写(见 docs/observability.md §5)。
+  请求边界绑定,业务代码只读不写(见 docs/operations/observability.md §5)。
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""指标(可观测 P2,见 docs/observability.md §9)。
+"""指标(可观测 P2,见 docs/operations/observability.md §9)。
 
 指标先按"低基数标签"设计:
 

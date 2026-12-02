@@ -5,7 +5,7 @@
 - 其余账号私有表 tenant_id -> account_id,索引/唯一约束按 NAMING_CONVENTION 同步改名。
 
 只重命名列/表,不删业务数据;下行重建的 organizations/tenant_id/role 为空壳,
-旧租户值不还原(设计文档 docs/design/tenancy-to-account.md §4/§6)。
+旧租户值不还原(一次性改造,记录见 git 历史)。
 注意:存量库里若同一 email 存在于多个旧租户,建 UNIQUE(subject) 会失败,
 本地开发库建议 npm run dev:reset 重建。
 

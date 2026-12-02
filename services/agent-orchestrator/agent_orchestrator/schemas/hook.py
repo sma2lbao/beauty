@@ -1,4 +1,4 @@
-"""应用级 hooks 契约(docs/design/hooks.md §3/§4/§7)。
+"""应用级 hooks 契约(docs/contracts/hooks.md §3/§4/§7)。
 
 读端**永不返回 secret**——它只在创建与轮换响应里出现一次;写端只允许局部更新
 matcher/target/timeout_seconds/enabled,事件不可改(要换事件就新建一条)。

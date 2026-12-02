@@ -1,4 +1,4 @@
-"""Langfuse 接入(OTel 原生,见 docs/design/langfuse-observability.md)。
+"""Langfuse 接入(OTel 原生,见 docs/operations/langfuse-observability.md)。
 
 设计:
 
@@ -32,7 +32,8 @@ from common.config import BaseAppSettings
 
 #: OTLP/HTTP trace 导出路径(Langfuse ≥ v3.22;v4 实时摄取建议加 ingestion 头)。
 OTLP_TRACES_PATH = "/api/public/otel/v1/traces"
-#: 公开 Scores API(评分不是 OTLP;走 REST,见 docs/design/langfuse-observability.md §6)。
+#: 公开 Scores API(评分不是 OTLP;走 REST)。见
+#: docs/operations/langfuse-observability.md 的 span 模型一节。
 SCORES_PATH = "/api/public/scores"
 #: 评分上报超时:best-effort 副作用,不能拖住请求。
 SCORE_TIMEOUT_SECONDS = 5.0

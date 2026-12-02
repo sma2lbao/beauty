@@ -1,4 +1,4 @@
-"""rewind/fork 的外部副作用台账(S5,见 docs/design/recovery.md §6/§10)。
+"""rewind/fork 的外部副作用台账(S5,见 docs/contracts/recovery.md §6/§10)。
 
 回退会重放 checkpoint 之后的节点:同一参数同工具的重复调用由稳定幂等键按重放
 返回,但参数变了就是新的外部写,fork 换 run_id 后更是全新的键。所以先给台账

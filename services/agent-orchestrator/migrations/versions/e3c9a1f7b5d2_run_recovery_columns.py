@@ -1,6 +1,6 @@
 """run 超时/优先级与恢复语义所需的列
 
-P1-C(docs/design/recovery.md §3):
+P1-C(docs/contracts/recovery.md §3):
 
 - runs.timeout_seconds:单 run 显式超时(NULL = 用全局 settings 默认);
   runs.priority:调度优先级(默认 0);runs.started_at:首次进入 planning/running

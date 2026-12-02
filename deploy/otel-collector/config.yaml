@@ -9,7 +9,7 @@
 # 端口:4317(gRPC)/4318(HTTP)。LANGFUSE_HOST 不要以 / 结尾(会拼出双斜杠)。
 # 服务侧设置
 #   <SERVICE>__OTLP_COLLECTOR_ENDPOINT=http://otel-collector:4318/v1/traces
-# 即可切换到本链路;不设置则仍直连 Langfuse(见 docs/design/langfuse-observability.md)。
+# 即可切换到本链路;不设置则仍直连 Langfuse(见 docs/operations/langfuse-observability.md)。
 
 receivers:
   otlp:
@@ -60,7 +60,7 @@ exporters:
       authenticator: basicauth/client
     headers:
       # v4 摄取协议必须带(缺了 Langfuse 会静默丢弃或按旧协议解析)。
-      x-langfuse-ingestion-version: "4"
+      x-langfuse-ingestion-version: '4'
 
 extensions:
   basicauth/client:

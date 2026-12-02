@@ -1,4 +1,4 @@
-"""run 的 checkpoint 列表(P1-C,见 docs/design/recovery.md §5)。
+"""run 的 checkpoint 列表(P1-C,见 docs/contracts/recovery.md §5)。
 
 数据源是执行图的 state history(LangGraph checkpointer),不是本服务的表:
 checkpoint 是图线程的产物,按其 configurable.checkpoint_id 寻址。列表按最新

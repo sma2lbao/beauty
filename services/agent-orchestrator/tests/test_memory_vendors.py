@@ -1,7 +1,7 @@
 """P3-C 厂商适配单测:mem0 / Zep 的请求形状、响应解析与失败归一。
 
 零网络:全部走 httpx.MockTransport;断言的是适配层契约,不验证厂商真实可用性
-(那需要部署方的 API key 做 smoke,见 docs/design/memory.md 7.4 节)。
+(那需要部署方的 API key 做 smoke,见 docs/contracts/memory.md 7.4 节)。
 """
 
 from __future__ import annotations

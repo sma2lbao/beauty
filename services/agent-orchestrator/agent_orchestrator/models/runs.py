@@ -87,13 +87,13 @@ class Run(UUIDMixin, AccountMixin, TimestampMixin, Base):
     # 子代理工具面快照(P1-E):为空表示继承父 run 的有效白名单(父也没有则不限)。
     # 非空时 execute 阶段只装配这些工具(见 _allowed_tools_from_snapshot)。
     agent_tools: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
-    # 模型路由快照(P1-G,见 docs/design/model-routing.md §4):建 run 那一刻定下
+    # 模型路由快照(P1-G,见 docs/contracts/model-routing.md §4):建 run 那一刻定下
     # 用哪个模型(显式指定或继承所属对话),之后改会话模型不影响已建 run;
     # 为空表示"未指定",执行时走网关默认路由。
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     # 观测:最近一次执行 trace 的 OTel trace_id(32 位十六进制)。为空表示尚未执行
     # 过或 tracing 未启用;控制台据此给「在 Langfuse 查看」深链(见
-    # docs/design/langfuse-observability.md §6)。
+    # docs/operations/langfuse-observability.md §6)。
     trace_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # 执行超时(P1-C):建 run 时的显式秒数;为空表示用 settings.run_timeout_seconds
     # 的全局默认。生效超时 = coalesce(本列, 全局默认),<= 0 视为关闭。

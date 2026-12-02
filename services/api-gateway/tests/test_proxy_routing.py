@@ -1,7 +1,7 @@
 """网关路径解析:声明式前缀表 →(低基数上游名, 上游 URL)。
 
 路由表是数据:新增服务只往 `_SERVICE_BASES` / `resolve_upstream` 里加一条,
-日志/指标/span 的 `upstream` 维度自动跟着变(见 docs/observability.md §10)。
+日志/指标/span 的 `upstream` 维度自动跟着变(见 docs/operations/observability.md §10)。
 """
 
 from __future__ import annotations

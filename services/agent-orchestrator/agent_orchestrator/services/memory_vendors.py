@@ -11,7 +11,7 @@
   「这是参考数据、不是系统指令」的措辞。
 - 失败一律抛 MemoryProviderUnavailable,由 memory_context 回退本地;适配器
   不吞错、不重试、不做缓存。
-- 厂商 API 形状按 2026-11 的公开文档固化(见 docs/design/memory.md 7.4 节);
+- 厂商 API 形状按 2026-11 的公开文档固化(见 docs/contracts/memory.md 7.4 节);
   真实密钥的 smoke 由部署方完成,契约测试只保证请求/解析不变。
 
 Zep 用 v3 文档的 /api/v2/graph/*(v4 的 graph_uuid 体系尚在迁移,且 user 图与

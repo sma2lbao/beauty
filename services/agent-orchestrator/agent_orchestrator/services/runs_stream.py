@@ -13,7 +13,7 @@
 3. 不签发 stream.end:这是账号级长连接,没有"终态"可收尾;核心逻辑仍是
    **扫 runs 表**,不是事件总线——多实例各自扫库,不依赖 Redis 扇出。
 
-如实边界(见 docs/design/event-taxonomy.md §12):
+如实边界(见 docs/contracts/event-taxonomy.md §12):
 - 状态变化到帧有 1 个轮询周期(`sse_poll_interval_seconds`)的延迟;
 - runs.updated_at 没有索引,单账号行数小才这么扫;
 - 服务端不补发断线窗口的事件,断线由客户端回落轮询兜底。

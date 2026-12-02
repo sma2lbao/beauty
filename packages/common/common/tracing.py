@@ -1,4 +1,4 @@
-"""分布式追踪(OTel,见 docs/observability.md §9/§11)。
+"""分布式追踪(OTel,见 docs/operations/observability.md §9/§11)。
 
 设计:
 
@@ -7,7 +7,7 @@
 - 采样:`TRACE_SAMPLE_RATIO`(0~1,默认 0.1)走父级采样,入口决定下游是否采样;
 - **Langfuse(可换后端)**:配置 `LANGFUSE_*` 三件套后,导出目标切换为
   Langfuse OTLP 端点并挂 baggage 处理器(trace 级属性落到每个 span),
-  见 `common.langfuse` 与 docs/design/langfuse-observability.md;
+  见 `common.langfuse` 与 docs/operations/langfuse-observability.md;
 - **Collector(可选)**:`OTLP_COLLECTOR_ENDPOINT` 非空时先发给 OTel
   Collector(尾部采样),优先级高于 Langfuse 直连;此时 head sampler 应保持
   1.0,由 Collector 按错误/慢请求决定保留哪些 trace;

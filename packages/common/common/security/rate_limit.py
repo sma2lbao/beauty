@@ -2,7 +2,7 @@
 
 未配置 REDIS_URL 时用 SlidingWindowLimiter(单进程计数、重启清零);配置后由
 build_rate_limiter 装配 Redis 后端,多副本共享同一窗口计数。取舍见
-docs/design/rate-limiting.md。
+docs/operations/rate-limiting.md。
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""运维告警:阈值规则评估 + 事件落库(见 docs/design/alerting.md)。
+"""运维告警:阈值规则评估 + 事件落库(见 docs/operations/alerting.md)。
 
 为什么不复用 `/internal/metrics` 做判定:指标要有人抓取才有意义,而当前部署
 没有 Prometheus/Alertmanager(hybrid 部署只跑服务本体)。这里把判定放进进程内的

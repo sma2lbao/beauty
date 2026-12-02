@@ -55,7 +55,7 @@ MAX_TOOL_CHARS = 25_000
 MAX_TOOL_CALLS_PER_RUN = 60
 MAX_ASK_CYCLES = 3
 
-# ---- exec(危险工具,默认关闭;设计见 docs/design/tool-execution.md) ------
+# ---- exec(危险工具,默认关闭;设计见 docs/contracts/tool-execution.md) ------
 #: 命令字符串上限(字符);超出由 schema 拒绝。
 MAX_EXEC_COMMAND_CHARS = 4000
 #: cwd 参数上限(字符)。
@@ -72,7 +72,7 @@ MAX_EXEC_STDERR_CHARS = 8_000
 MIN_EXEC_STDOUT_CHARS = 2_000
 MIN_EXEC_STDERR_CHARS = 1_000
 
-# ---- run_code(P5,危险工具,默认关闭;设计见 docs/design/code-execution.md) --
+# ---- run_code(P5,危险工具,默认关闭;设计见 docs/contracts/code-execution.md) --
 #: Python 代码字符串上限(字符);超出由 schema 拒绝。
 MAX_RUN_CODE_CHARS = 20_000
 #: 默认代码执行超时(秒),同时是 descriptor 声明的 timeout_seconds。

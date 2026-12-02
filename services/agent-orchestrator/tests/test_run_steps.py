@@ -1,6 +1,6 @@
 """步骤视图(S1):run.step.v1 事件投影 + GET /runs/{id}/steps(零迁移)。
 
-契约见 docs/gap-2026-10/07-run-step-model.md:步骤是事件投影而非表;
+契约见 docs/contracts/event-taxonomy.md:步骤是事件投影而非表;
 字段含 step_id/node/phase/attempt/round/status/起止时间/耗时;
 步骤记录不进用户事件回放与 SSE,统一走本端点。
 """

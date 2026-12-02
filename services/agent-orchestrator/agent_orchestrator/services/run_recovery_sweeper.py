@@ -1,4 +1,4 @@
-"""崩溃续跑 sweeper(见 docs/design/recovery.md §8)。
+"""崩溃续跑 sweeper(见 docs/contracts/recovery.md §8)。
 
 为什么需要:worker 在执行图的过程中被杀(进程退出/机器重启/OOM)时,run 的
 状态可能已经随增量提交落库成 planning/running,而正在执行的 job 事务回滚。

@@ -1,6 +1,6 @@
 """分块向量改存 pgvector + HNSW / pg_trgm 索引
 
-K1(见 docs/design/knowledge-and-memory-upgrade.md §5.1):改造前
+K1(见 docs/contracts/knowledge-and-memory-upgrade.md §5.1):改造前
 `document_chunks.embedding` 是 JSON 列,检索把本账号全部块搬回进程内算余弦,
 语料一大就线性变慢。这里换成 `vector(1024)` 并建 HNSW 索引;关键词侧加
 `pg_trgm` 的 GIN 索引,给混合检索的字面粗筛用。

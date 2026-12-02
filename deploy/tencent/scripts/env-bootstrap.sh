@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 从 SOPS 密文（或目录 fixture）渲染 deploy/tencent/env/，供 compose 注入。
-# 设计见 docs/design/cd-env-management.md §4.2。
+# 设计见 docs/operations/cd-env-management.md §4.2。
 #
 # 用法：
 #   env-bootstrap.sh --provider sops [--node <host>] [--out DIR]

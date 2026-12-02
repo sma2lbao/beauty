@@ -1,4 +1,4 @@
-"""可用模型目录与白名单校验(P1-G,见 docs/design/model-routing.md §6.3)。
+"""可用模型目录与白名单校验(P1-G,见 docs/contracts/model-routing.md §6.3)。
 
 数据源是 llm-gateway 的 ``GET /v1/models``,进程内缓存 ``llm_models_cache_seconds``
 (默认 60s)——模型列表变化不频繁,没必要每个请求都打网关。网关不可达/未启用时

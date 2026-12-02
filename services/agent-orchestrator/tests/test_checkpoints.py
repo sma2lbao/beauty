@@ -1,4 +1,4 @@
-"""checkpoint 列表端点(P1-C,见 docs/design/recovery.md §5)。
+"""checkpoint 列表端点(P1-C,见 docs/contracts/recovery.md §5)。
 
 只读、按线程归属、最新在前;摘要字段来自状态投影,不落 audit_logs。
 """

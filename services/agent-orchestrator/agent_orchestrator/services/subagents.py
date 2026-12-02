@@ -1,6 +1,6 @@
 """子代理委派(P1-E):父 run 用 ``spawn_subagent`` 起子 run,等结论回喂。
 
-设计见 ``docs/design/subagents.md``:子 run 复用 runs 表与同一编排图
+设计见 ``docs/contracts/subagents.md``:子 run 复用 runs 表与同一编排图
 (``parent_kind="subagent"``),父 run 只新增一个过程项 ``kind="subagent"``;
 执行是内联的(``jobs_enabled=False`` 语义,不进队列),handler 每 1s 轮询
 子 run 终态 / 子 run 被取消 / 父 run 被取消 / 超时,然后把摘要与用量

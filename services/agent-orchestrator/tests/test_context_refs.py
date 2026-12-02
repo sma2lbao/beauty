@@ -1,6 +1,6 @@
 """输入区显式引用(P1):按 id 解析正文、截断/预算、开流前错误。
 
-口径(设计 docs/design/composer-context-and-commands.md §7):
+口径(设计 docs/contracts/composer-context-and-commands.md §7):
 
 - 只信 kind + id,标题/正文由服务端解析;
 - 单条超长只截断该条并标记 truncated;合计超总预算直接 409(不静默丢弃);

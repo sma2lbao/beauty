@@ -1,6 +1,6 @@
 """上下文装配管线:有序 section providers → 一个可渲染的 ContextPlan。
 
-设计见 `docs/design/context-engineering.md` §6.2。管线本身不做 IO:
+设计见 `docs/contracts/context-engineering.md` §6.2。管线本身不做 IO:
 
 - AGENTS.md 发现(`context/agents.py`)、技能卡(`context/skills.py`)、
   记忆块(services 层已召回)各自实现 `SectionProvider`,由容器按开关注册;

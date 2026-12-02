@@ -4,7 +4,7 @@
 (``run_events`` 是审计流水),这里只读投影;写入侧由 ``graph/items.py`` 采集、
 ``services/run_events.py`` 在图调用边界统一落库。
 
-契约见 ``docs/design/event-taxonomy.md`` §2/§6。
+契约见 ``docs/contracts/event-taxonomy.md`` §2/§6。
 """
 
 from __future__ import annotations

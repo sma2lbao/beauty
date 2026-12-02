@@ -1,4 +1,4 @@
-"""P1-B 应用级 hooks 管理端点(docs/design/hooks.md §8):CRUD + 轮换 + 校验。
+"""P1-B 应用级 hooks 管理端点(docs/contracts/hooks.md §8):CRUD + 轮换 + 校验。
 
 零网络:create_app 启动后重新注入 MockTransport + fake 解析器,出站请求与
 DNS 都不触网(容器装配阶段会先用仅 settings 的 configure_hooks 覆盖一次)。

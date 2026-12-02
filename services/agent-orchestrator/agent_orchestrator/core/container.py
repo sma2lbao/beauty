@@ -261,7 +261,7 @@ class AppContainer(
         setup_logging(settings)
         # Sentry(P1)与 /internal/metrics(P2):DSN 为空/开关关闭时都是 no-op
         install_observability(self._app, settings)
-        # 告警读取面(docs/design/alerting.md §4):关掉时端点不注册 = 404。
+        # 告警读取面(docs/operations/alerting.md §4):关掉时端点不注册 = 404。
         # 惰性导入:api 层(app.deps)反向依赖本模块,顶层导入会成环。
         from agent_orchestrator.api.internal import install_alerts_endpoint
 

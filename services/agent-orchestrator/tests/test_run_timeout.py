@@ -1,4 +1,4 @@
-"""run 执行超时与调度优先级(P1-C,见 docs/design/recovery.md §4)。
+"""run 执行超时与调度优先级(P1-C,见 docs/contracts/recovery.md §4)。
 
 覆盖:生效超时(run 级覆盖全局)、基准 coalesce(started_at, created_at)、
 条件收尾后的事件/固定文案/job 取消、迟到结果丢弃(is_superseded),以及

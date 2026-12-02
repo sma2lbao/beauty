@@ -1,6 +1,6 @@
 """从沙箱工作区发现并注入 AGENTS.md(工作区规则)。
 
-设计见 `docs/design/context-engineering.md` §6.4。要点:
+设计见 `docs/contracts/context-engineering.md` §6.4。要点:
 
 - 文件真源是**沙箱 /workspace**(账号/对话由 scope_key 隔离),不读宿主文件系统;
 - 根 → 深、同层路径字典序;最多 `agents_md_max_files` 个;单文件按

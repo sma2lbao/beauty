@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 线上唯一发布入口。设计见 docs/design/github-cd.md §6.3 与 docs/design/cd-env-management.md。
+# 线上唯一发布入口。设计见 docs/operations/github-cd.md §6.3 与 docs/operations/cd-env-management.md。
 #
 # 调用方式：
 #   - CI 经 SSH 强制命令：SSH_ORIGINAL_COMMAND="release <tag> <compose_sha> <actor> <image>"

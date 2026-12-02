@@ -308,7 +308,7 @@ def test_oauth_token_and_protected_resource_metadata(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 双栈(P1-H,见 docs/design/mcp-dual-stack.md §6):版本头分流
+# 双栈(P1-H,见 docs/contracts/mcp-dual-stack.md §6):版本头分流
 # ---------------------------------------------------------------------------
 
 

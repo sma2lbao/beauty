@@ -2,7 +2,7 @@
 
 各服务不得再自行实现 Fernet 派生/加解密或滑动窗口限流,统一引用本包,
 保证密钥派生规则与历史密文逐字节兼容(R-25)。多副本限流用
-build_rate_limiter + REDIS_URL 装配(见 docs/design/rate-limiting.md)。
+build_rate_limiter + REDIS_URL 装配(见 docs/operations/rate-limiting.md)。
 """
 
 from __future__ import annotations

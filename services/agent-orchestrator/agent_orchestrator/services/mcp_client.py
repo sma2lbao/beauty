@@ -5,7 +5,7 @@ token 只在服务端解密后放进请求头,绝不进入日志/响应。**出�
 (私网/回环/链路本地/元数据地址拒绝,见 services/net_guard.py;确需访问内网
 server 时用 MCP_ALLOWED_HOSTS 白名单放行)。
 
-传输口径(Streamable HTTP,双栈见 docs/design/mcp-dual-stack.md):
+传输口径(Streamable HTTP,双栈见 docs/contracts/mcp-dual-stack.md):
 - 自动协商(protocol_version=None):首个请求前用 `server/discover` 探测
   `2026-07-28`;成功锁无状态栈,失败(400/404/405/JSON-RPC error/空 result/
   连接失败)warning 后回落 legacy;401 仍是 MCPAuthRequired,不算版本不兼容;

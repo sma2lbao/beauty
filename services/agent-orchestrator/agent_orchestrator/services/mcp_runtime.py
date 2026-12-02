@@ -44,7 +44,7 @@ _PROTOCOL_VERSION: str | None = None
 
 
 def configure_protocol_version(value: str | None) -> None:
-    """设置远程 MCP 客户端的协议版本策略(见 docs/design/mcp-dual-stack.md)。"""
+    """设置远程 MCP 客户端的协议版本策略(见 docs/contracts/mcp-dual-stack.md)。"""
     global _PROTOCOL_VERSION
     _PROTOCOL_VERSION = normalize_protocol_version(value)
 

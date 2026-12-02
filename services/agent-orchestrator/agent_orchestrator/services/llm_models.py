@@ -11,7 +11,7 @@ from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-#: 网关回退跳 message 的截断长度(见 docs/design/model-routing.md §5)
+#: 网关回退跳 message 的截断长度(见 docs/contracts/model-routing.md §5)
 FALLBACK_MESSAGE_CHARS = 500
 
 #: 模型路由(P1-G §6.1):调用链级模型偏好。由服务层入口(run 执行/对话)绑定,

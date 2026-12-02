@@ -1,4 +1,4 @@
-"""可观测装配入口(P1 Sentry + P2 指标与追踪,见 docs/observability.md)。
+"""可观测装配入口(P1 Sentry + P2 指标与追踪,见 docs/operations/observability.md)。
 
 每个服务的 `lifespan` 在 `setup_logging` 之后调用一次:
 

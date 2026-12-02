@@ -1,4 +1,4 @@
-"""运维告警事件 ORM(见 docs/design/alerting.md)。
+"""运维告警事件 ORM(见 docs/operations/alerting.md)。
 
 `alerts` 是**运维级**表,不带 account_id:告警说的是"这个部署"的健康度
 (outbox 投递失败、run 卡死、job 连续失败),不是某个账号的私有数据。

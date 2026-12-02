@@ -68,7 +68,7 @@ COPY --chown=10001:10001 --from=builder /app /app
 
 USER 10001:10001
 
-# 存活探针:只打本进程 /healthz(不依赖 DB/下游,见 docs/observability.md 探针约定);
+# 存活探针:只打本进程 /healthz(不依赖 DB/下游,见 docs/operations/observability.md 探针约定);
 # runtime 镜像没有 curl,用标准库 urllib。端口按 SERVICE 映射,与 CMD 同一张表。
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
   CMD ["python", "-c", "import os, urllib.request; ports = {'account-service': 8001, 'agent-orchestrator': 8002, 'llm-gateway': 8003, 'connector-service': 8004, 'workspace-service': 8005, 'knowledge-service': 8006, 'api-gateway': 8007, 'tool-service': 8008, 'eval-service': 8009, 'blog-service': 8010}; urllib.request.urlopen('http://127.0.0.1:%d/healthz' % ports[os.environ['SERVICE']], timeout=2)"]

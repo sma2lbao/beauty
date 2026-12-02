@@ -1,6 +1,6 @@
 """子代理参数校验、工具集裁剪与深度/配额闸(自 subagents.py 拆出)。
 
-契约见 ``docs/design/subagents.md`` §5/§6:工具白名单只收窄、深度与每 run
+契约见 ``docs/contracts/subagents.md`` §5/§6:工具白名单只收窄、深度与每 run
 子代理数有硬上限,越界一律转成 ``subagent.*`` 错误信封回喂模型。
 """
 

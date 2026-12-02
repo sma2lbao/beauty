@@ -1,7 +1,7 @@
 [project]
 name = "eval-service"
 version = "0.1.0"
-description = "评测平台服务:运行上报/索引/用例分页/基线批准(设计见 docs/design/agent-eval-platform.md)"
+description = "评测平台服务:运行上报/索引/用例分页/基线批准(设计见 docs/contracts/agent-eval-platform.md)"
 readme = "README.md"
 requires-python = ">=3.11,<4"
 dependencies = [

@@ -1,4 +1,4 @@
-"""账号级应用 hooks:五个生命周期挂点 → 出站 webhook(docs/design/hooks.md §3)。
+"""账号级应用 hooks:五个生命周期挂点 → 出站 webhook(docs/contracts/hooks.md §3)。
 
 一行 = 一个事件 + 一个 matcher(工具名精确/glob)+ 一个 HTTPS target;同一事件
 允许多条(按 created_at, id 升序串行,首个 deny/skip 短路),因此**不加唯一约束**。

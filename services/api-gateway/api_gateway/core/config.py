@@ -36,7 +36,7 @@ class Settings(BaseAppSettings):
     # 内部签发(stream token)使用的共享密钥;为空则 /api/stream-token 503
     internal_secret: str = ""
     # 每账号/IP 每分钟请求数;配置 REDIS_URL 后走 Redis 固定窗口(多副本共享
-    # 计数),未配置回退进程内滑动窗口(单副本,见 docs/design/rate-limiting.md)
+    # 计数),未配置回退进程内滑动窗口(单副本,见 docs/operations/rate-limiting.md)
     rate_limit_per_minute: int = 120
     # 博客公开只读接口的独立限流桶:SSR/ISR 每次构建会批量取数
     blog_rate_limit_per_minute: int = 600

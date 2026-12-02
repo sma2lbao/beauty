@@ -1,4 +1,4 @@
-"""评测 harness(P1-K M1,契约 docs/design/eval-and-cost-dashboard.md §2)。
+"""评测 harness(P1-K M1,契约 docs/contracts/eval-and-cost-dashboard.md §2)。
 
 在进程内用脚本化模型 + 合成工具跑三类场景(直答/任务审批/策略生效),
 断言 run 事件、工具调用、交付物与 token 用量,并与提交在仓库里的基线

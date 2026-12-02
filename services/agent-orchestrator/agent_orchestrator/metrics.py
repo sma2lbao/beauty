@@ -1,6 +1,6 @@
 """agent-orchestrator 业务指标(W4-R-40:从 `common.metrics` 迁出)。
 
-指标名与标签与迁移前完全一致(docs/observability.md §9):
+指标名与标签与迁移前完全一致(docs/operations/observability.md §9):
 
 - `run_outcomes_total{service,status}`:run 终态计数;
 - `job_failures_total{service,kind}`:后台任务失败计数;
@@ -47,7 +47,7 @@ memory_sweep_account_failures_total = Counter(
     "记忆清扫单账号失败计数",
     ("service",),
 )
-# 告警(docs/design/alerting.md):只记状态切换的次数,当前是否 firing 看
+# 告警(docs/operations/alerting.md):只记状态切换的次数,当前是否 firing 看
 # `/internal/alerts`——指标不适合表达"当前状态"。
 alerts_fired_total = Counter(
     "alerts_fired_total",

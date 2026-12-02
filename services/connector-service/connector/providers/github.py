@@ -1,6 +1,6 @@
 """GitHub 内置 provider(GitHub App,user-to-server token)。
 
-设计约束见 docs/design/connector.md §8.5 C4.1。三个 provider 特有的取舍:
+设计约束见 docs/contracts/connector.md §8.5 C4.1。三个 provider 特有的取舍:
 
 - 授权时带 scope=offline_access:即使 App 没开「Expire user authorization tokens」,
   GitHub 也会返回 8h access token + refresh token,平台才能统一走刷新链路。

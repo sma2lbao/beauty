@@ -223,7 +223,7 @@ async def _toolkit_for(
     拒绝,而是先生成 pending 确认、由用户就地确认后执行(见 tool_confirmations)。
     MCP 工具(extras)按账号 auto_approve 映射出的风险等级走同一口径。
     远端工具箱目录拉取失败也只降级、不报错。
-    extras 里还有记忆工具(见 docs/design/memory.md §10.2):同样参与裁剪,
+    extras 里还有记忆工具(见 docs/contracts/memory.md §10.2):同样参与裁剪,
     memory_write/memory_delete 在对话里也需要就地确认。
     """
     toolkit = toolkit_factory(account_id) if toolkit_factory else None

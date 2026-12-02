@@ -1,4 +1,4 @@
-"""rewind / fork(P1-C,见 docs/design/recovery.md §6/§7)。
+"""rewind / fork(P1-C,见 docs/contracts/recovery.md §6/§7)。
 
 rewind:终态 run 回退到某个 checkpoint 重跑,attempts 不变、走同一线程;
 fork:以父 run 为模板开新 run,可选把某 checkpoint 的状态种入子线程。

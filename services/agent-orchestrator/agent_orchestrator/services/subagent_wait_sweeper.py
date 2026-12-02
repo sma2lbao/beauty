@@ -1,4 +1,4 @@
-"""子代理等待 sweeper(L2,见 docs/design/subagents.md §6.1)。
+"""子代理等待 sweeper(L2,见 docs/contracts/subagents.md §6.1)。
 
 父 run 停在 awaiting_subagent 等子 run 终态唤醒(subagent_wake.notify_parent)。
 两条路会把它永久挂住:

@@ -260,7 +260,7 @@ function TopAccounts({ accounts }: { accounts: AdminCostTopAccount[] }) {
 
 /**
  * 成本页签(P1-K):范围 7/30/90 天、总量统计卡、来源拆分、按天条形图、
- * 按模型表与 Top 账号表。契约 docs/design/eval-and-cost-dashboard.md §4。
+ * 按模型表与 Top 账号表。契约 docs/contracts/eval-and-cost-dashboard.md §4。
  */
 export function AdminCostPanel({ model }: { model: AdminCostModel }) {
   if (model.access) {

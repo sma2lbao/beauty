@@ -1,4 +1,4 @@
-"""图节点过程项采集(P1-D 事件分类学;契约 docs/design/event-taxonomy.md)。
+"""图节点过程项采集(P1-D 事件分类学;契约 docs/contracts/event-taxonomy.md)。
 
 item 是 run 内的原子过程项(plan / tool / file_change / mcp_call / search /
 todo),自带 ``started`` → ``completed`` 生命周期。节点是纯函数、不落库:这里

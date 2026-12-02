@@ -1,7 +1,7 @@
 /**
  * 管理台(P0-7)的数据层:account-service 的 admin 契约。
  *
- * 契约唯一真源是 docs/design/admin-plane.md §3.3:权限由服务端
+ * 契约唯一真源是 docs/contracts/admin-plane.md §3.3:权限由服务端
  * require_admin 每请求查库校验(角色不进 JWT),前端只做展示与转发。
  *
  * 基址/鉴权与账号域一致(见 lib/account-api.ts):session 模式走同源

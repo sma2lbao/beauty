@@ -1,6 +1,6 @@
 """沙箱工作区文件访问:与 tool-service 完全一致的 scope_key 规则。
 
-设计见 `docs/design/context-engineering.md` §6.3。AGENTS.md 发现与大工具结果
+设计见 `docs/contracts/context-engineering.md` §6.3。AGENTS.md 发现与大工具结果
 offload 都走这里,保证与工具看到的是**同一个工作区**:
 
 - 复用粒度 `conversation:<id>` > `run:<id>` > `account:<id>`,与

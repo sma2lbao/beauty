@@ -1,4 +1,4 @@
-"""模型目录端点(P1-G,见 docs/design/model-routing.md §6.3)。
+"""模型目录端点(P1-G,见 docs/contracts/model-routing.md §6.3)。
 
 纯粹是网关 ``GET /v1/models`` 的投影 + 60s 缓存;这里不做路由决策,
 模型校验由写入口(建 run / 会话 / 发消息)调 services.models.validate_model。

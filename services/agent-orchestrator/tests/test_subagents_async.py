@@ -1,6 +1,6 @@
 """异步子代理 L2 单测:入队回执、等待节点中断、唤醒与恢复(零网络)。
 
-覆盖 docs/design/subagents.md 的 L2 最小闭环:
+覆盖 docs/contracts/subagents.md 的 L2 最小闭环:
 - spawn 在 jobs_enabled 时只入队并回 pending 回执,不内联等待;
 - subagent_wait 节点 interrupt 挂起,恢复时把子代理回执写成 user 消息;
 - 子 run 终态唤醒 awaiting_subagent 的父 run(未等待时 no-op);

@@ -1,6 +1,6 @@
 """llm-gateway 业务指标(W4-R-40:从 `common.metrics` 迁出)。
 
-指标名与标签与迁移前完全一致(docs/observability.md §9):
+指标名与标签与迁移前完全一致(docs/operations/observability.md §9):
 
 - `llm_upstream_errors_total{service,provider,code}`:上游错误计数;
 - `llm_tokens_total{service,model,direction}`:token 用量(input/output);

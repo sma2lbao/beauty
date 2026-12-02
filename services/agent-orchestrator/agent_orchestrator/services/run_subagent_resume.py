@@ -1,4 +1,4 @@
-"""异步子代理唤醒后的父 run 恢复(L2,docs/design/subagents.md)。
+"""异步子代理唤醒后的父 run 恢复(L2,docs/contracts/subagents.md)。
 
 谁调:jobs_worker 领到 kind="subagent" 的 job(container 侧 jobs_enabled=True),
 或直接调用(测试/脚本)。语义:

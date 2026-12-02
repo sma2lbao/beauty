@@ -1,6 +1,6 @@
 /**
  * 管理台「成本」页签(P1-K)的数据模型:平台成本汇总(按天/来源/模型/Top 账号)。
- * 契约唯一真源:docs/design/eval-and-cost-dashboard.md §3.2/§4;读端点不写审计。
+ * 契约唯一真源:docs/contracts/eval-and-cost-dashboard.md §3.2/§4;读端点不写审计。
  *
  * 查询只在页签挂载时启用(enabled);403/401 提升成整页闸门口径
  * (与 AdminAccessPanel 一致),其他错误留在面板内就地提示 + 重试。

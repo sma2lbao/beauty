@@ -1,6 +1,6 @@
 """admin RBAC:users.role + audit_logs(P0-7)
 
-管理面契约见 docs/design/admin-plane.md:
+管理面契约见 docs/contracts/admin-plane.md:
 
 - users.role(String(16), NOT NULL, server_default 'user'):既有行由数据库默认值
   回填为 user,空库/既有库都能直接 upgrade;角色不进 JWT,管理面每请求读库;

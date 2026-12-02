@@ -31,7 +31,7 @@ class Connection(UUIDMixin, TimestampMixin, AccountMixin, Base):
         JSON, comment="提供商凭证;读端永不返回;Fernet 信封加密存储"
     )
 
-    # ── 连接平台扩展(设计见 docs/design/connector.md §5.2)────────────────
+    # ── 连接平台扩展(设计见 docs/contracts/connector.md §5.2)────────────────
     owner_subject: Mapped[str | None] = mapped_column(
         String(64), comment="授权用户 subject;无用户身份时为空"
     )

@@ -1,4 +1,4 @@
-"""run 执行超时 sweeper(P1-C,见 docs/design/recovery.md §4)。
+"""run 执行超时 sweeper(P1-C,见 docs/contracts/recovery.md §4)。
 
 为什么需要:run 停在 planning/running/awaiting_* 时若 worker 崩溃、图卡在外部
 调用或模型长尾,任务会永久挂着——既占并发配额,也没有任何人能看见"它为什么不动"。

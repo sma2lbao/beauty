@@ -413,7 +413,12 @@ for (const file of engineeringDocs) {
     let p = m[1].replace(/[.,;:)\]}"']+$/, '');
     if (!p || /[*<>{}]/.test(p)) continue;
     const base = path.basename(p);
-    if (base.startsWith('.env') || base === '.sops.yaml' || base.endsWith('.override.yml')) continue; // 运行期生成/可选的本地文件
+    if (
+      base.startsWith('.env') ||
+      base === '.sops.yaml' ||
+      base.endsWith('.override.yml')
+    )
+      continue; // 运行期生成/可选的本地文件
     // 分层 env 与 SOPS 密文由运维生成（env.enc/ 可选、env/ 被 .gitignore）
     if (/^deploy\/tencent\/env(\.enc)?(\/|$)/.test(p)) continue;
     // 构建产物目录（在 .gitignore 内，干净检出必然不存在）：out / dist / build / test-output / doc_build
@@ -466,6 +471,48 @@ for (const file of liveDocs.concat(docsFiles, readmeFiles)) {
         (hits.length > 3 ? ' …' : '') +
         '；改为写符号名（如 `catalog/registry.py` 的 `TOOLS`）',
     );
+  }
+}
+// ── 9. 源码引用的 docs 路径必须存在 ────────────────────────────────────────
+// 2026-12 重排把 docs/design/ 拆成 contracts/ 与 operations/ 时，源码注释里
+// 310 处 docs/design/*.md 引用一次全断——没有任何门禁发现，是手工 grep 出来的。
+// 现在把所有 tracked 代码文件里的 docs/<子路径>.md 引用都校验一遍。
+const docRefRe = /docs\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.md/g;
+const codeFiles = [];
+for (const base of [
+  'services',
+  'packages',
+  'apps',
+  'deploy',
+  'scripts',
+  'tools',
+]) {
+  const walk = (dir) => {
+    if (!exists(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules' || entry.name === '__pycache__')
+          continue;
+        walk(p);
+      } else if (
+        /\.(py|ts|tsx|js|mjs|cjs|sh|ya?ml|toml|mdx|example)$/.test(entry.name)
+      ) {
+        codeFiles.push(p);
+      }
+    }
+  };
+  walk(base);
+}
+for (const file of codeFiles) {
+  const text = read(file);
+  for (const m of text.matchAll(docRefRe)) {
+    const p = m[0];
+    if (exists(p)) continue;
+    // 生成物与已删除文档：允许出现在「历史说明」里（文档本身由 check-docs-links 管）
+    if (p.startsWith('docs/reference/')) continue;
+    const line = text.slice(0, m.index).split('\n').length;
+    fail(file + ':' + line + ' 引用的文档不存在：' + p);
   }
 }
 // ── 汇总 ──────────────────────────────────────────────────────────────────

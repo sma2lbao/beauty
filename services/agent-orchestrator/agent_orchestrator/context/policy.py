@@ -1,6 +1,6 @@
 """上下文工程策略:开关/预算/注入顺序的唯一真源(纯值对象)。
 
-设计见 `docs/design/context-engineering.md` §6.1。要点:
+设计见 `docs/contracts/context-engineering.md` §6.1。要点:
 
 - `ContextPolicy` 是 settings 的运行期投影,不是第二份配置:起图时由
   `policy_from_settings` 构造一次,快照进 `run.context.assembled.v1` 事件,

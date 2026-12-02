@@ -1,4 +1,4 @@
-"""HTTP 观测装配(docs/observability.md P0)。
+"""HTTP 观测装配(docs/operations/observability.md P0)。
 
 - `RequestContextMiddleware`:纯 ASGI 中间件(不用 BaseHTTPMiddleware,
   避免它把 SSE 的 body 流缓冲起来)。职责:解析/生成 request_id、

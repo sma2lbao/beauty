@@ -1,4 +1,4 @@
-"""子代理等待 sweeper(L2 ④,见 docs/design/subagents.md §6.2)。
+"""子代理等待 sweeper(L2 ④,见 docs/contracts/subagents.md §6.2)。
 
 父 run 停在 awaiting_subagent 等子 run 终态唤醒,两条路会把它永久挂住:
 - 漏唤醒:子 run 已终态但唤醒 job 没落地(崩溃/队列丢失);

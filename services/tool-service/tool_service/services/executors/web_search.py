@@ -1,7 +1,7 @@
 """web_search 执行器:服务端出站调用搜索提供方(tavily / brave)。
 
 与 fetch 同属"直连公网"的只读能力,因此自己守住出口边界(设计
-docs/design/web-search.md §6):
+docs/contracts/web-search.md §6):
 
 - 只允许 https;提供方与 API key 由部署方配置(TOOL__SEARCH_*),模型只能
   传 query / max_results,没有模型级 URL 注入面;

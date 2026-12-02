@@ -1,4 +1,4 @@
-"""模型目录 DTO(P1-G,见 docs/design/model-routing.md §6.3)。"""
+"""模型目录 DTO(P1-G,见 docs/contracts/model-routing.md §6.3)。"""
 
 from __future__ import annotations
 

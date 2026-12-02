@@ -7,7 +7,7 @@
 - 观测:每个上游调用打一条 `proxy_call`(upstream/route/status/duration_ms/stream)
   并记 `http_upstream_*` 指标;路由模板经 `request.state.route_template` 交给
   访问日志中间件,span 名与 `http.route` 同步覆盖 catch-all 的模板
-  (见 docs/observability.md §6/§9/§10)。
+  (见 docs/operations/observability.md §6/§9/§10)。
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def _headers(request: Request, state: dict[str, Any]) -> dict[str, str]:
         value = request.headers.get(name)
         if value:
             headers[name] = value
-    # 观测链路透传(docs/observability.md §5):request_id 与 traceparent
+    # 观测链路透传(docs/operations/observability.md §5):request_id 与 traceparent
     context = current_context()
     request_id = context.get("request_id")
     if request_id:

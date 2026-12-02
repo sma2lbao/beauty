@@ -1,4 +1,4 @@
-"""运维告警事件表(docs/design/alerting.md)
+"""运维告警事件表(docs/operations/alerting.md)
 
 `alerts` 是 append-only 事件流,一行 = 某规则在某时刻的状态切换(firing/resolved)。
 不带 account_id:告警描述的是部署健康度,不是账号私有数据。

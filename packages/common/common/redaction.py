@@ -1,4 +1,4 @@
-"""导出前属性脱敏(SpanProcessor,见 docs/design/langfuse-observability.md §9)。
+"""导出前属性脱敏(SpanProcessor,见 docs/operations/langfuse-observability.md §9)。
 
 为什么需要:OTel 的 span 属性是"导出即离开进程",而 Langfuse SDK 的
 `mask_otel_spans` 只在官方 SDK 中存在,纯 OTel 写入没有等价物。业务代码里的

@@ -1,7 +1,7 @@
 /**
  * 管理台(P0-7):平台运营的跨账号治理入口,只对 role === 'admin' 开放。
  * 页面只做组装:权限闸门、页签与数据都在 features/admin 里。
- * P1-K 增加第三个「成本」页签(契约 docs/design/eval-and-cost-dashboard.md §4)。
+ * P1-K 增加第三个「成本」页签(契约 docs/contracts/eval-and-cost-dashboard.md §4)。
  */
 import { ConsoleTabs, PageHeader } from '@/components/console/ui';
 import { AdminAccessPanel } from '@/features/admin/admin-access-panel';
@@ -9,10 +9,7 @@ import { AdminAccountsPanel } from '@/features/admin/admin-accounts-panel';
 import { AdminAuditPanel } from '@/features/admin/admin-audit-panel';
 import { AdminCostPanel } from '@/features/admin/admin-cost-panel';
 import { useAdminCostModel } from '@/features/admin/use-admin-cost-model';
-import {
-  useAdminModel,
-  type AdminTab,
-} from '@/features/admin/use-admin-model';
+import { useAdminModel, type AdminTab } from '@/features/admin/use-admin-model';
 
 const TABS: { value: AdminTab; label: string }[] = [
   { value: 'accounts', label: '账号' },

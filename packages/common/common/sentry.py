@@ -1,4 +1,4 @@
-"""Sentry 错误聚合(可观测 P1,见 docs/observability.md §8)。
+"""Sentry 错误聚合(可观测 P1,见 docs/operations/observability.md §8)。
 
 - `sentry_dsn` 为空即完全关闭:内网/本地形态默认不初始化,不产生任何网络请求;
 - 只上报 5xx 与未捕获异常:`AppError` 的 4xx 是业务分支,不占用错误配额;

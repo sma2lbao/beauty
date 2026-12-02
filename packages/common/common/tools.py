@@ -1,4 +1,4 @@
-"""内置工具服务的 wire 契约（设计见 docs/design/tool-service.md §6）。
+"""内置工具服务的 wire 契约（设计见 docs/contracts/tool-service.md §6）。
 
 约定：
 

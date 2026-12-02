@@ -1,6 +1,6 @@
 """模型路由与 fallback 策略:选主模型、排候选链、判定能否切下一个候选。
 
-模型选择与 fallback(``docs/design/model-routing.md`` §3/§5.3):
+模型选择与 fallback(``docs/contracts/model-routing.md`` §3/§5.3):
 
 - 主模型 = 请求显式指定,否则网关默认;``AVAILABLE_MODELS`` 非空时做白名单校验;
 - 候选链 = 主模型 + ``FALLBACK_MODELS``(去重、保序);

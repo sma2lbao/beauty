@@ -319,7 +319,7 @@ def build_tools(
 ) -> ToolRegistry:
     """汇总已配置提供方的工具;未配置的能力不暴露(能力即权限边界)。
 
-    代码类工具由 tool-service 提供,不在本进程内注册(见 docs/design/tool-service.md)。
+    代码类工具由 tool-service 提供,不在本进程内注册(见 docs/contracts/tool-service.md)。
     """
     specs: list[ToolSpec] = []
     if documents is not None:

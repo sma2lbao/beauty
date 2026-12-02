@@ -37,7 +37,7 @@ TRANSITIONS: dict[str, frozenset[RunStatus]] = {
     "resume": frozenset({RunStatus.BLOCKED}),
     # 交互提问回答(tool-service §10.2):只有挂起提问时能回答;answer API 专用。
     "answer": frozenset({RunStatus.AWAITING_INPUT}),
-    # 回退重跑(P1-C,见 docs/design/recovery.md §6):终态(完成/失败/取消/阻塞)
+    # 回退重跑(P1-C,见 docs/contracts/recovery.md §6):终态(完成/失败/取消/阻塞)
     # 可回到指定 checkpoint 重跑该点之后的部分;attempts 不变(不是重试,是同线程续跑)。
     "rewind": frozenset(
         {
@@ -47,10 +47,10 @@ TRANSITIONS: dict[str, frozenset[RunStatus]] = {
             RunStatus.BLOCKED,
         }
     ),
-    # 崩溃续跑(内部动作,不作为 API 暴露,见 docs/design/recovery.md §8):执行中
+    # 崩溃续跑(内部动作,不作为 API 暴露,见 docs/contracts/recovery.md §8):执行中
     # 的 run 由图 checkpoint 续跑;不可续时退化为新 attempt 的重新规划。
     "recover": frozenset({RunStatus.PLANNING, RunStatus.RUNNING}),
-    # 异步子代理唤醒(L2,docs/design/subagents.md):父 run 停在 awaiting_subagent
+    # 异步子代理唤醒(L2,docs/contracts/subagents.md):父 run 停在 awaiting_subagent
     # 时由 subagent job 恢复图;子代理未全部终态时动作只做一次检查后收手。
     "subagent": frozenset({RunStatus.AWAITING_SUBAGENT}),
     # 取消(P0-2/S6):非终态都可取消。running/planning 是协作式——节点边界与

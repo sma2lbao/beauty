@@ -1,5 +1,5 @@
 /**
- * 可选模型目录数据层(C1 模型路由,契约见 docs/design/model-routing.md §6.3)。
+ * 可选模型目录数据层(C1 模型路由,契约见 docs/contracts/model-routing.md §6.3)。
  *
  * `GET /api/v1/models` 由 agent-orchestrator 提供,数据来自 llm-gateway 的模型清单
  * (网关不可达时回退服务端配置,再不可用就是空列表——所以空数组是合法结果,不是错误)。

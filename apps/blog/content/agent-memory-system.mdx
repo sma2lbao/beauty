@@ -8,17 +8,17 @@ seriesOrder: 11
 lang: python
 ---
 
-> 本文代码来自 beauty-moon 仓库 `services/agent-orchestrator` 的记忆模块（`services/memory*.py`、`models/memory.py`），设计文档 `docs/design/memory.md` 是模块单一真源。
+> 本文代码来自 beauty-moon 仓库 `services/agent-orchestrator` 的记忆模块（`services/memory*.py`、`models/memory.py`），设计文档 `docs/contracts/memory.md` 是模块单一真源。
 
 ## 「记忆」不是一个东西，是三层
 
 Agent 的「记忆」经常被当成一个模块，实际是三个职责完全不同的层：
 
-| 层 | 解决什么 | 实现 | 生命周期 |
-| --- | --- | --- | --- |
-| 短期（会话内） | 对话太长，窗口装不下 | 压缩摘要（`conversation_summaries`） | 随会话，原始消息永不删 |
-| 长期（跨会话） | 「记住我喜欢中文」「项目用 pnpm」 | `memories` 表 + 检索召回 | 跨会话，带 TTL 与软删 |
-| 程序性 | 固定做法与约定 | `kind=procedure` 常驻注入 | 显式维护，不参与相关性过滤 |
+| 层             | 解决什么                          | 实现                                 | 生命周期                   |
+| -------------- | --------------------------------- | ------------------------------------ | -------------------------- |
+| 短期（会话内） | 对话太长，窗口装不下              | 压缩摘要（`conversation_summaries`） | 随会话，原始消息永不删     |
+| 长期（跨会话） | 「记住我喜欢中文」「项目用 pnpm」 | `memories` 表 + 检索召回             | 跨会话，带 TTL 与软删      |
+| 程序性         | 固定做法与约定                    | `kind=procedure` 常驻注入            | 显式维护，不参与相关性过滤 |
 
 一个容易混淆的点值得先说清：**LangGraph checkpointer 不是记忆**。checkpointer 存的是图执行状态（续跑、重放用），会话状态恢复和「跨会话记住事实」是两码事——主流框架（LangGraph 的 Store 与 checkpointer 分离）也是这么划界的。另一层对照：Claude Code 等编码工具用 `MEMORY.md` + 笔记文件做记忆，但**多账号 SaaS 下文件不能当真源**——没法账号隔离、没法审计、没法合规删除，所以这里把文件换成数据库表，注入预算的思想保留。
 

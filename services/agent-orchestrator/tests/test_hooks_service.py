@@ -1,4 +1,4 @@
-"""P1-B 应用级 hooks 执行器(docs/design/hooks.md §4):协议编解码与降级策略。
+"""P1-B 应用级 hooks 执行器(docs/contracts/hooks.md §4):协议编解码与降级策略。
 
 零网络:HTTP 一律 httpx.MockTransport,解析器注入 fake(不解析真实域名)。
 覆盖:签名/请求体/截断、响应判定(deny 仅 PreToolUse、skip 仅 PreCompact)、

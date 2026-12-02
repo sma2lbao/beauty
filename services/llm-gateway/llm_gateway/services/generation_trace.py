@@ -3,7 +3,7 @@
 放在 llm-gateway:全平台唯一模型出口,所有调用(含 orchestrator/知识库/子代理)
 都会经过这里,因此 generation span 落点最完整。span 语义遵循 OTel GenAI
 semconv + Langfuse 映射(`langfuse.observation.*`、`gen_ai.*`),见
-docs/design/langfuse-observability.md。
+docs/operations/langfuse-observability.md。
 
 隐私:prompt/正文只在 `LOG_CONTENT=true` 时写入 observation 的 input/output
 (与既有 llm_content 日志同一开关);默认只记录模型、token 用量、延迟与错误。

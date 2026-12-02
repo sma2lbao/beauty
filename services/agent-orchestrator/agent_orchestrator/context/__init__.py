@@ -1,6 +1,6 @@
 """上下文工程管线(P1-F):策略 + 有序装配 + 大结果 offload + 技能渐进加载。
 
-入口见 docs/design/context-engineering.md:
+入口见 docs/contracts/context-engineering.md:
 
 - policy:`ContextPolicy` / `policy_from_settings`(开关/预算/顺序的唯一真源);
 - pipeline:`ContextPipeline` / `ContextRequest` / `ContextSection` / `ContextPlan`;

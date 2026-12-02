@@ -1,4 +1,4 @@
-"""模型路由绑定层(P1-G,见 docs/design/model-routing.md §6.1/§6.2)。
+"""模型路由绑定层(P1-G,见 docs/contracts/model-routing.md §6.1/§6.2)。
 
 run 执行与直接对话都会把"本次调用链用哪个模型、网关回退记到哪里"绑定到
 contextvar;调用点只关心 ``with bind_run_llm(session, run)`` / ``with
@@ -32,7 +32,7 @@ from agent_orchestrator.services.run_events import append_event
 
 logger = get_logger(__name__)
 
-#: 模型回退事件类型(规格见 docs/design/model-routing.md §6.2)
+#: 模型回退事件类型(规格见 docs/contracts/model-routing.md §6.2)
 FALLBACK_EVENT = "run.llm.fallback.v1"
 
 

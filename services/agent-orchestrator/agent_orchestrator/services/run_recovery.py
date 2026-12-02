@@ -1,4 +1,4 @@
-"""run 恢复语义(P1-C,见 docs/design/recovery.md §6/§7/§8):续跑、回退重跑与分叉。
+"""run 恢复语义(P1-C,见 docs/contracts/recovery.md §6/§7/§8):续跑、回退重跑与分叉。
 
 recover:执行中途进程崩溃后,从该 run 最近的 checkpoint 继续跑(attempts 不变,
 线程不变)。崩溃时"状态已推进到 planning/running"可能已随增量提交落库,而正在

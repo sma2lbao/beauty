@@ -49,7 +49,7 @@ class Settings(BaseAppSettings):
     notifications_enabled: bool = True
     notifications_sweep_interval_seconds: float = 30.0
     notifications_retention_days: int = 30  # 只清已读旧行,未读是待办不自动删
-    # 主动告警(docs/design/alerting.md):后台 sweeper 周期评估阈值规则,
+    # 主动告警(docs/operations/alerting.md):后台 sweeper 周期评估阈值规则,
     # 状态切换落 alerts 表并打 warning 日志(有 Sentry DSN 时一并上报)。
     # 判定只读本服务库;间隔 <= 0 关闭 sweeper。阈值默认值是按当前部署规模
     # 取的保守值,调整时以"噪声可接受"为准,不要为了少报警把阈值抬到永不触发。
@@ -93,18 +93,18 @@ class Settings(BaseAppSettings):
     # 审批/确认默认 0 是因为它们面向运维动作,暴露面不同。0 = 关闭。
     question_timeout_seconds: int = 900
     interrupt_sweep_interval_seconds: float = 15.0
-    # 单 run 执行超时(P1-C,见 docs/design/recovery.md):生效值 = run.timeout_seconds
+    # 单 run 执行超时(P1-C,见 docs/contracts/recovery.md):生效值 = run.timeout_seconds
     # 覆盖,否则用这里的全局默认;基准是 coalesce(started_at, created_at)。超时后
     # 条件更新为 failed 并记 run.timeout.v1。0 = 关闭(默认),sweeper 仅在
     # jobs_enabled 且 > 0 时启动。
     run_timeout_seconds: int = 0
     run_timeout_sweep_interval_seconds: float = 30.0
-    # 崩溃续跑(P1-C,见 docs/design/recovery.md §8):执行中(planning/running)但
+    # 崩溃续跑(P1-C,见 docs/contracts/recovery.md §8):执行中(planning/running)但
     # 已静默超过 grace 秒、且没有 live job 的 run,由 sweeper 入队 recover 从最近
     # 的图 checkpoint 续跑。interval <= 0 关闭 sweeper(默认开启,依赖 jobs_enabled)。
     run_recovery_grace_seconds: int = 60
     run_recovery_sweep_interval_seconds: float = 30.0
-    # 关闭兜底(AppContainer.stop,见 docs/design/recovery.md §11):单个后台任务/
+    # 关闭兜底(AppContainer.stop,见 docs/contracts/recovery.md §11):单个后台任务/
     # 资源关闭最多等这么久。超时只记一条 warning 并放手——避免一个永不完成的
     # await 让进程/测试退出无限挂住;正常关闭远快于此值。
     stop_timeout_seconds: float = 5.0
@@ -116,7 +116,7 @@ class Settings(BaseAppSettings):
     # 出站 SSRF 校验(P0-6):MCP server 的 host 解析到私网/回环/链路本地/元数据
     # 地址一律拒绝;这里按 host 精确放行(小写比较),给自建内网 MCP 开口子。
     mcp_allowed_hosts: list[str] = []
-    # MCP 协议版本策略(P1-H,见 docs/design/mcp-dual-stack.md):auto = 先探测
+    # MCP 协议版本策略(P1-H,见 docs/contracts/mcp-dual-stack.md):auto = 先探测
     # 2026-07-28 无状态栈,不可用则回落 2025-03-26 有状态栈;也可强制
     # "2025-03-26"/"2026-07-28"(强制 stateless 时探测失败直接报错)。
     mcp_protocol_version: str = "auto"
@@ -153,7 +153,7 @@ class Settings(BaseAppSettings):
     # 流式只在"开流前"重试——增量一旦发出,重发会拼出重复正文。
     llm_retry_attempts: int = 2
     llm_retry_backoff_seconds: float = 1.5
-    # P1-G 模型路由(见 docs/design/model-routing.md):GET /v1/models 的可用模型
+    # P1-G 模型路由(见 docs/contracts/model-routing.md):GET /v1/models 的可用模型
     # 60s 缓存 TTL;网关不可达时回退 LLM_AVAILABLE_MODELS(空 = 不校验模型白名单)。
     llm_models_cache_seconds: float = 60.0
     llm_available_models: list[str] = []  # 网关不可达时的白名单回退(空 = 不校验)
@@ -165,14 +165,14 @@ class Settings(BaseAppSettings):
     # P0-3 token 预算:单次执行(plan 或 approve 的一次图调用)允许的最大模型用量,
     # 0 = 不限制。用尽时该次执行 failed(可在新 run 里续做)。
     run_token_budget: int = 0
-    # run 级任务清单(M4,见 docs/design/tool-execution.md 第 13 节):模型用
+    # run 级任务清单(M4,见 docs/contracts/tool-execution.md 第 13 节):模型用
     # todo_write 覆盖写清单,快照落 runs.todos(一行 JSON),变更落
     # run.todo.updated.v1;execute 每轮把最新清单注入提示词。默认开——
     # 清单是纯增量收益,不用清单的 run 行为不变。
     todo_enabled: bool = True
     todo_max_items: int = 20
     todo_max_content_chars: int = 200
-    # 子代理委派(P1-E,见 docs/design/subagents.md):父 run 通过 spawn_subagent
+    # 子代理委派(P1-E,见 docs/contracts/subagents.md):父 run 通过 spawn_subagent
     # 起一个子 run 并把结论回喂。默认开——不用子代理的 run 行为不变。
     subagent_enabled: bool = True
     # 每个父 run 最多派生几个子代理(防止模型无限扩散)
@@ -193,7 +193,7 @@ class Settings(BaseAppSettings):
     # 工具(架构 §8):execute 走 function-calling 调各能力提供方(文档/知识库;
     # 代码类工具由 tool-service 提供,见下方的 tool_service_enabled)
     tools_enabled: bool = False
-    # 内置工具服务(docs/design/tool-service.md):开启后内置工具的目录与执行
+    # 内置工具服务(docs/contracts/tool-service.md):开启后内置工具的目录与执行
     # 全部委托给 tool-service(:8008);关闭时退回进程内注册表(仅文档/知识库;
     # 代码类工具只由 tool-service 提供)。
     tool_service_enabled: bool = False
@@ -276,7 +276,7 @@ class Settings(BaseAppSettings):
     memory_remote_timeout_seconds: float = 10.0
     # 厂商适配(mem0/Zep):API key 为空时装配会告警并回退本地;base_url 留空用
     # 厂商默认地址(自建/代理时覆盖)。Zep 的账号即 user 图,Zep 侧不按工作区
-    # 过滤(工作区只写 metadata),需要隔离时的做法见 docs/design/memory.md 7.4。
+    # 过滤(工作区只写 metadata),需要隔离时的做法见 docs/contracts/memory.md 7.4。
     memory_vendor_api_key: str = ""
     memory_vendor_base_url: str = ""
     memory_vendor_timeout_seconds: float = 10.0

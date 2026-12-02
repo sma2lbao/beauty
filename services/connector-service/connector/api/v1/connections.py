@@ -22,7 +22,7 @@ DBSession = Annotated[AsyncSession, Depends(get_session)]
 AccountId = Annotated[str, Depends(get_account_id)]
 OwnerSubject = Annotated[str | None, Depends(get_owner_subject)]
 
-#: ProviderError → HTTP 状态,与 docs/design/connector.md §5.7 的错误码表一致。
+#: ProviderError → HTTP 状态,与 docs/contracts/connector.md §5.7 的错误码表一致。
 #: 瞬时故障(限流/超时/5xx)用可重试状态码,凭据类问题用 409 引导重连。
 _FAILURE_STATUS: dict[str, int] = {
     "connector.auth_expired": 409,

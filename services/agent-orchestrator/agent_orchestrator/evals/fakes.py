@@ -2,7 +2,7 @@
 
 与 ``scripts/golden-run/golden_run.py`` 的口径一致(脚本不足即失败、DANGER
 工具真实记录已发送参数),但放在包内:CLI 不能依赖 tests 目录,包内实现也
-让 lint 与覆盖率门禁覆盖到这些替身(设计 docs/design/eval-and-cost-dashboard.md §2)。
+让 lint 与覆盖率门禁覆盖到这些替身(设计 docs/contracts/eval-and-cost-dashboard.md §2)。
 """
 
 from __future__ import annotations

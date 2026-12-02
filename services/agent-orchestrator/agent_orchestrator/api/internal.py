@@ -27,7 +27,7 @@ from agent_orchestrator.services import mcp_oauth
 
 router = APIRouter(prefix="/internal", tags=["internal"])
 
-#: 运维告警读取面(见 docs/design/alerting.md §4);不进 /api/v1 公共契约。
+#: 运维告警读取面(见 docs/operations/alerting.md §4);不进 /api/v1 公共契约。
 ALERTS_PATH = "/internal/alerts"
 
 DBSession = Annotated[AsyncSession, Depends(get_session)]

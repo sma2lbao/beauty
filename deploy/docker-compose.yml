@@ -33,7 +33,7 @@ x-db-depends: &db-depends
   migrate:
     condition: service_completed_successfully
 
-# 观测栈(Langfuse v4)四件依赖就绪后才启动 web/worker,见 docs/design/langfuse-observability.md。
+# 观测栈(Langfuse v4)四件依赖就绪后才启动 web/worker,见 docs/operations/langfuse-observability.md。
 x-langfuse-depends: &langfuse-depends
   langfuse-postgres:
     condition: service_healthy
@@ -71,7 +71,7 @@ services:
 
   redis:
     # 限流后端:api-gateway 与 account-service 配置 <PREFIX>__REDIS_URL 后走 Redis
-    # 固定窗口(多副本共享计数);不配则回退进程内滑动窗口(见 docs/design/rate-limiting.md)。
+    # 固定窗口(多副本共享计数);不配则回退进程内滑动窗口(见 docs/operations/rate-limiting.md)。
     # 本容器只被这两个服务使用,其余服务仍为纯进程内限流。
     image: redis:7-alpine
     ports:
@@ -163,7 +163,7 @@ services:
       # 工作台对话走真实模型(见 README「接入真实模型」)。
       AGENT_ORCHESTRATOR__LLM_ENABLED: ${LLM_ENABLED:-false}
       AGENT_ORCHESTRATOR__TOOLS_ENABLED: 'false'
-      # 内置工具服务(docs/design/tool-service.md):默认 false 走进程内旧路径;
+      # 内置工具服务(docs/contracts/tool-service.md):默认 false 走进程内旧路径;
       # 置 TOOL_SERVICE_ENABLED=true 且 account/workspace 鉴权可达后走 tool-service。
       AGENT_ORCHESTRATOR__TOOL_SERVICE_ENABLED: ${TOOL_SERVICE_ENABLED:-false}
       AGENT_ORCHESTRATOR__TOOL_SERVICE_URL: http://tool-service:8008
@@ -315,7 +315,7 @@ services:
       TOOL__INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
       # 账号 JWT 由 account-service 内部签发(TokenBroker);容器内不能用 127.0.0.1
       TOOL__AUTH_ISSUER: http://account-service:8001
-      # 沙箱统一经 workspace-service 的 :ensure 接口(见 docs/design/tool-service.md)
+      # 沙箱统一经 workspace-service 的 :ensure 接口(见 docs/contracts/tool-service.md)
       TOOL__WORKSPACE_SERVICE_URL: http://workspace-service:8005
       # 连接器工具:代理到 connector-service 内部端点(须与其 INTERNAL_SECRET 同值)
       TOOL__CONNECTOR_BASE_URL: http://connector-service:8004
@@ -443,7 +443,7 @@ services:
       API_GATEWAY__REDIS_URL: redis://redis:6379/0
       # 观测:网关只建 span、注入/续传 traceparent,不上报 Langfuse
       # (TRACING_ENABLED 默认 true;LANGFUSE_ENABLED 保持 false)。
-      # 一次 UI 对话的 trace 根是业务服务 span,见 docs/design/langfuse-observability.md §5.1。
+      # 一次 UI 对话的 trace 根是业务服务 span,见 docs/operations/langfuse-observability.md §5.1。
     depends_on:
       <<: *db-depends
       redis:
@@ -508,7 +508,7 @@ services:
     restart: unless-stopped
 
   # ── 观测:Langfuse v4(可选 profile,默认不启动) ───────────────────────────
-  # 设计见 docs/design/langfuse-observability.md。启用:
+  # 设计见 docs/operations/langfuse-observability.md。启用:
   #   docker compose -f deploy/docker-compose.yml --profile observability up -d
   #   LANGFUSE_ENABLED=true docker compose -f deploy/docker-compose.yml up -d \
   #     agent-orchestrator llm-gateway        # 重新创建服务才会读到新环境变量

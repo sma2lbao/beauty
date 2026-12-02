@@ -1,7 +1,7 @@
 [project]
 name = "tool-service"
 version = "0.1.0"
-description = "内置工具服务:工具目录(catalog)/执行/审计,沙箱经 workspace-service(设计见 docs/design/tool-service.md)"
+description = "内置工具服务:工具目录(catalog)/执行/审计,沙箱经 workspace-service(设计见 docs/contracts/tool-service.md)"
 readme = "README.md"
 requires-python = ">=3.11,<4"
 dependencies = [

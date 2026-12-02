@@ -81,7 +81,7 @@ vitest.config.*.timestamp*
 .env
 # 应用机发布指针（release.sh 原子写，见 deploy/tencent/release.env.example）
 deploy/tencent/release.env
-# P1 分层 env（含密钥，只存在于服务器；见 docs/design/cd-env-management.md）
+# P1 分层 env（含密钥，只存在于服务器；见 docs/operations/cd-env-management.md）
 deploy/tencent/env/
 deploy/tencent/env.bak.*
 /reports

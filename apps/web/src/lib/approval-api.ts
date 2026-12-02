@@ -1,7 +1,7 @@
 /**
  * 工具审批策略数据层(P1-A):账号级规则整表读/写。
  *
- * 规则语义见 docs/design/tool-policy.md §2/§6:工具级行(arg_name 为空)是兜底,
+ * 规则语义见 docs/contracts/tool-policy.md §2/§6:工具级行(arg_name 为空)是兜底,
  * 参数级行更具体、优先命中;PUT 提交的是更新后的**完整**策略集,
  * 所以「删除一行」也是整表 PUT。服务在 agent-orchestrator,沿用 /api/v1 前缀。
  */

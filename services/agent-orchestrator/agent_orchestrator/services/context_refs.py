@@ -1,6 +1,6 @@
 """显式引用的资料(P1):按 id 解析正文,拼成可注入的引用块。
 
-设计见 docs/design/composer-context-and-commands.md §7。三条约束:
+设计见 docs/contracts/composer-context-and-commands.md §7。三条约束:
 
 - **只信 kind + id**:标题与正文由服务端解析,客户端不能伪造引用内容;
 - **账号隔离**:知识文档与交付物走各自服务的账号校验,沙箱文件走

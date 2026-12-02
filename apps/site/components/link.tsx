@@ -18,7 +18,7 @@ export const GITHUB_URL = 'https://github.com/sma2lbao/beauty';
 
 /**
  * 周边站点:独立子域 + 独立 Vercel 项目,官网只做外链、不做反代
- * (见 docs/design/blog.md:博客用子域,不占官网 /blog)。
+ * (见 docs/contracts/blog.md:博客用子域,不占官网 /blog)。
  */
 export const ECOSYSTEM_LINKS = [
   {

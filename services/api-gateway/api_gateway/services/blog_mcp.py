@@ -1,6 +1,6 @@
 """公开博客 MCP Server:JSON-RPC 方法、工具目录与 account-service 鉴权。
 
-传输与公开 MCP 契约对齐 agent-orchestrator(见 docs/design/mcp-dual-stack.md):
+传输与公开 MCP 契约对齐 agent-orchestrator(见 docs/contracts/mcp-dual-stack.md):
 
 - 双栈:`2026-07-28` 无状态自包含 + `2025-03-26` legacy;版本由 HTTP 层
   按 `MCP-Protocol-Version` 头分流,本模块只负责方法分派;

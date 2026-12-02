@@ -177,7 +177,7 @@ export type StepStatus =
   'running' | 'completed' | 'failed' | 'blocked' | 'cancelled';
 
 /**
- * 过程项分类(P1-D 事件分类学,契约见 docs/design/event-taxonomy.md §4):
+ * 过程项分类(P1-D 事件分类学,契约见 docs/contracts/event-taxonomy.md §4):
  * 计划/工具/文件变更/MCP 调用/检索/任务清单,以及 P1-E 的子代理委派。
  * item 是「过程项」维度,与节点步骤(step)正交,通过 `step_id` 挂到步骤上。
  */

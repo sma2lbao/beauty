@@ -1,4 +1,4 @@
-"""P1-G 模型路由/回退/多模态(契约见 docs/design/model-routing.md)。
+"""P1-G 模型路由/回退/多模态(契约见 docs/contracts/model-routing.md)。
 
 覆盖 §6.1 模型解析优先级与 contextvar 绑定、§6.2 网关回退事件、§6.3 /models
 与白名单、§6.4 triage 的 response_format、§6.5 工具参数校验、§7 图片 parts 预算。

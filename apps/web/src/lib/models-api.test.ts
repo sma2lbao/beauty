@@ -1,5 +1,5 @@
 /**
- * C1 模型路由:可选模型目录的数据层契约(docs/design/model-routing.md §6.3)。
+ * C1 模型路由:可选模型目录的数据层契约(docs/contracts/model-routing.md §6.3)。
  * 断言端点、鉴权头与响应形状;空目录是合法结果(网关不可达时服务端回退配置)。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';

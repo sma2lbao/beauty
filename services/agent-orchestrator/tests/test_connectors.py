@@ -1,6 +1,6 @@
 """输入区显式引用的连接器(P1):provider 校验、提示词与工具过滤。
 
-口径(设计 docs/design/composer-context-and-commands.md §7.9):
+口径(设计 docs/contracts/composer-context-and-commands.md §7.9):
 
 - 连接器是能力绑定,不进 context_refs;请求里是 provider 列表;
 - 空选择 = 不限制(零下游请求),非空选择必须能在工具目录里找到;

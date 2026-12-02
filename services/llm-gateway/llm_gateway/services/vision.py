@@ -13,7 +13,7 @@ litellm 的 DeepSeek 适配层在 ``supports_vision(model)`` 为 False 时,会�
   能力表(``litellm.register_model``,跨成本表 reload 保持),服务启动时调一次;
 - ``require_image_support``:请求带图但模型仍然不支持时返回 400
   ``llm.model_no_vision``——**绝不静默丢图**(丢图的代价是模型答非所问,
-  比明确报错更难排查,见 docs/design/model-routing.md §7)。
+  比明确报错更难排查,见 docs/contracts/model-routing.md §7)。
 
 只覆盖 ``supports_vision`` 一个字段:价格、上下文长度等沿用 litellm 原值,
 不复制价目表(那会随版本漂移)。

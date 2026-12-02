@@ -1,4 +1,4 @@
-"""评测 harness 自测(P1-K M1,契约 docs/design/eval-and-cost-dashboard.md §2)。
+"""评测 harness 自测(P1-K M1,契约 docs/contracts/eval-and-cost-dashboard.md §2)。
 
 覆盖:脚本化模型与零网络守卫、断言逐键、用例 schema 校验、三个内置套件
 端到端、报告与基线比对、CLI 退出码(0/1/2)与 --suite/--suite-json/

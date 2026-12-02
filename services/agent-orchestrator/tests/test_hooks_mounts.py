@@ -1,4 +1,4 @@
-"""P1-B 应用级 hooks 挂点:图内自动分支与人工确认后重放(docs/design/hooks.md §6/§10)。
+"""P1-B 应用级 hooks 挂点:图内自动分支与人工确认后重放(docs/contracts/hooks.md §6/§10)。
 
 钉住顺序约束:PreToolUse 先于审批策略(deny 不产生 pending)、PostToolUse 在
 真正执行之后只向模型可见内容追加 note。对话执行点见 test_hooks_mounts_chat.py,

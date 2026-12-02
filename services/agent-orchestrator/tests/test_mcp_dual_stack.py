@@ -1,4 +1,4 @@
-"""MCP 双栈客户端行为(契约 docs/design/mcp-dual-stack.md §6)。
+"""MCP 双栈客户端行为(契约 docs/contracts/mcp-dual-stack.md §6)。
 
 覆盖:auto 探测成功锁无状态栈、探测失败回落 legacy、401 不回落、
 强制版本跳过/不回落、legacy 会话失效重连不回归。全部走 httpx.MockTransport,

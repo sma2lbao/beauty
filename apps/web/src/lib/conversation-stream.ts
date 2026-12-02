@@ -1,7 +1,7 @@
 /**
  * 会话 SSE 流式回合的公共开流器:发消息(/messages/stream)与
  * 编辑重发 / 重新生成(/messages/{id}/rewrite)共用同一套帧解析与错误契约,
- * 解析器只在这里维护一份(契约见 docs/design/interaction-closure.md §2)。
+ * 解析器只在这里维护一份(契约见 docs/contracts/interaction-closure.md §2)。
  */
 
 import type { StreamMessageHandlers } from '@/lib/conversations-api';

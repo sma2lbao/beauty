@@ -1,6 +1,6 @@
 """大工具结果 offload:完整结果落沙箱工作区,消息流只留引用信封 + 预览。
 
-设计见 `docs/design/context-engineering.md` §6.6。判定与降级:
+设计见 `docs/contracts/context-engineering.md` §6.6。判定与降级:
 
 - 关闭 / 未超阈值 / 取不到 ToolContext / 写沙箱失败 → **原样返回**(行为与改造前
   一致,offload 不该把工具结果弄丢);

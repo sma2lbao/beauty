@@ -3,7 +3,7 @@
 tools/tool_calls 保持 OpenAI 原生嵌套形状(``function.name/arguments``)——
 上层服务回传历史消息时无需再做形状转换,litellm 直接可用。
 
-多模态(``docs/design/model-routing.md`` §5.1):``messages[].content`` 可以是
+多模态(``docs/contracts/model-routing.md`` §5.1):``messages[].content`` 可以是
 字符串,也可以是 ``ContentPart`` 列表(文本片段 + 图片片段);图片以
 ``image_url`` data URL 形式进模型。语义校验(长度/张数/URL 协议)由
 ``validate_request`` 负责——URL 与数量上限依赖配置,不宜放进 pydantic 模型。

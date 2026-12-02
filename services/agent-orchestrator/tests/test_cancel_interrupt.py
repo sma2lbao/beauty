@@ -1,4 +1,4 @@
-"""取消在节点边界生效(S3,见 docs/design/recovery.md §9)。
+"""取消在节点边界生效(S3,见 docs/contracts/recovery.md §9)。
 
 两段覆盖:
 - 节点级:注入"已取消"探针后,包装层在节点开工前抛 RunCancelled,节点根本没跑;

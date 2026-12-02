@@ -362,7 +362,7 @@
         "type": "object"
       },
       "CheckpointRead": {
-        "description": "run 的一个 graph checkpoint(P1-C,见 docs/design/recovery.md §5)。\n\ncheckpoint_id 是回退/分叉的寻址键;created_at 取 checkpoint 时间戳,缺失时\n回退 run.updated_at;runnable=True 表示该点之后还有节点待跑。",
+        "description": "run 的一个 graph checkpoint(P1-C,见 docs/contracts/recovery.md §5)。\n\ncheckpoint_id 是回退/分叉的寻址键;created_at 取 checkpoint 时间戳,缺失时\n回退 run.updated_at;runnable=True 表示该点之后还有节点待跑。",
         "properties": {
           "checkpoint_id": {
             "title": "Checkpoint Id",

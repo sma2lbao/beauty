@@ -1,6 +1,6 @@
 """过程项(P1-D 事件分类学)采集、投影与 API 测试。
 
-覆盖契约 docs/design/event-taxonomy.md 的关键面:
+覆盖契约 docs/contracts/event-taxonomy.md 的关键面:
 
 - ``classify_tool_kind`` 分类规则与标题/data 组装(纯函数);
 - ``ItemProjector`` 把 started + completed 合并为一个过程项(sink 快照);

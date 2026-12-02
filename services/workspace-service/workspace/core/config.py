@@ -94,7 +94,7 @@ class Settings(BaseAppSettings):
     sandbox_local_root: str = "./.sandboxes"
     # 持久 shell 会话(#2):会话表仍在进程内,但会话的"归属"落库
     # (shell_sessions 表),因此多副本时能给出明确 409、持有实例消失后还能
-    # 由 provider 接管(e2b 的 pty.connect)。见 docs/design/persistent-shell.md。
+    # 由 provider 接管(e2b 的 pty.connect)。见 docs/contracts/persistent-shell.md。
     # 实例身份:显式配置优先;留空时用 "主机名:pid",同机多 worker 也不会
     # 同时认为自己持有同一个 pty。注意 pid 参与身份 → 重启后要等租约过期
     # (sandbox_shell_lease_seconds)才能接管自己重启前的会话。

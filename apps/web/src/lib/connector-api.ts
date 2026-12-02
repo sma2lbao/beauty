@@ -4,7 +4,7 @@
  * 网关把 `/api/connector/<rest>` 转发到 connector-service 的 `/v1/<rest>`,
  * 所以这里只写服务内路径(如 `/connections/{id}`)。
  *
- * 契约(docs/design/connector.md §5.3/§5.7):
+ * 契约(docs/contracts/connector.md §5.3/§5.7):
  * - provider 目录来自后端 manifest,含工具清单与风险等级;目录响应可能是
  *   `{providers:[...]}` 或裸数组,provider key 可能叫 `name` 或 `provider`,
  *   这里统一归一成前端形状,页面不必感知后端包封差异;
@@ -79,8 +79,7 @@ type RawConnectorProvider = {
 
 /** 后端目录响应:当前实现是 `{providers}`,旧契约/文档是裸数组。 */
 type RawProviderCatalog =
-  | RawConnectorProvider[]
-  | { providers?: RawConnectorProvider[] };
+  RawConnectorProvider[] | { providers?: RawConnectorProvider[] };
 
 /** 连接状态:active 可用;expired 需重新连接;revoked 已撤销。 */
 export type ConnectorStatus = 'active' | 'expired' | 'revoked';
