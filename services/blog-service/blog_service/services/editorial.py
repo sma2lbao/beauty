@@ -23,7 +23,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
-from blog_service.api.v1.schemas import PostCreate, PostUpdate, clean_demo
 from blog_service.core.reading import estimate_reading_minutes
 from blog_service.models.blog import (
     ARCHIVED,
@@ -35,6 +34,7 @@ from blog_service.models.blog import (
     Tag,
 )
 from blog_service.repositories import PostRepository, RevisionRepository
+from blog_service.schemas import PostCreate, PostUpdate, clean_demo
 
 
 def _now() -> datetime:

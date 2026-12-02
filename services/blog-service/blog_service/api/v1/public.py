@@ -10,7 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Query, Response
 
 from blog_service.api.deps import DBSession, SettingsDep, StoreDep
-from blog_service.api.v1.schemas import (
+from blog_service.schemas import (
     AdjacentOut,
     ArchiveYearOut,
     PostMetaOut,
