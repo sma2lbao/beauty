@@ -76,7 +76,9 @@ if [ "$AFFECTED" -eq 1 ]; then
   # 已知缺口:affected 的 test 集合同时含 Python 与 TS 项目,`nx affected -t test` 无法向两类项目分别透传
   # --run / --coverage（`--` 后的参数会整体传给每个被执行 target）,因此本模式不收集覆盖率;
   # 需要覆盖率门禁请逐项目跑（CI 的 affected 范围由 .github/workflows/ci.yml 的 affected-js job 负责）。
-  run_step "affected" npx nx affected -t lint,typecheck,test --base=origin/main
+  # test:ci 是 vitest run(--coverage)的非 atomized target；不再用 `nx affected -t test`
+  # （nx.json testMode=watch 时会挂住本地），也不依赖 Nx Cloud。
+  run_step "affected" npx nx affected -t lint,typecheck,test:ci --base=origin/main
 else
   if [ -z "$PROJECT" ]; then
     echo "错误: 缺少项目名（或用 --affected）" >&2
@@ -88,8 +90,8 @@ else
     exit 2
   fi
 
-  # 一次解析: Python 与否 + typecheck/test/build 是否存在
-  read -r IS_PYTHON HAS_TYPECHECK HAS_TEST HAS_BUILD < <(python3 - "$LOG_PROJECT" <<'PYEOF'
+  # 一次解析: Python 与否 + typecheck/test/test:ci/build 是否存在
+  read -r IS_PYTHON HAS_TYPECHECK HAS_TEST HAS_TEST_CI HAS_BUILD < <(python3 - "$LOG_PROJECT" <<'PYEOF'
 import json, sys
 d = json.load(open(sys.argv[1]))
 targets = d.get("targets", {})
@@ -97,8 +99,9 @@ lint_exec = (targets.get("lint", {}) or {}).get("executor", "")
 is_python = "1" if lint_exec.startswith("@nxlv/python") else "0"
 has_typecheck = "1" if "typecheck" in targets else "0"
 has_test = "1" if "test" in targets else "0"
+has_test_ci = "1" if "test:ci" in targets else "0"
 has_build = "1" if "build" in targets else "0"
-print(f"{is_python} {has_typecheck} {has_test} {has_build}")
+print(f"{is_python} {has_typecheck} {has_test} {has_test_ci} {has_build}")
 PYEOF
 )
 
@@ -116,6 +119,9 @@ PYEOF
 
   if [ "$NO_TEST" -eq 1 ]; then
     echo "[SKIP] test       (--no-test)"
+  elif [ "$HAS_TEST_CI" = "1" ] && [ "$COVERAGE" -eq 1 ]; then
+    # W7 B0:优先用 test:ci(vitest run + coverage,含 desktop 双配置),不再为 desktop 写特例。
+    run_step "test:ci" npx nx run "$PROJECT:test:ci"
   elif [ "$HAS_TEST" = "1" ]; then
     if [ "$IS_PYTHON" = "1" ]; then
       # Python 覆盖率阈值在各项目 pyproject addopts 中自动生效（与 ci.yml python-test 等价）,不追加参数。
@@ -162,6 +168,10 @@ run_step "workspace" bash scripts/check-workspace.sh
 # W5 R-45:Python 体量 ratchet(services/packages 源与测试文件 ≤500 行,例外走白名单)。
 # 同属全局检查,失败计入 FAILURES 判 FAIL;详见 docs/refactoring/rfc/006-w5.md §4。
 run_step "py-size" bash scripts/check-python-size.sh
+
+# W7 B0:版本一致性(22 处版本字段 + requires-python + CHANGELOG + release 配置)。
+# 此前文档称其为发布门禁,但 CI/gate 均未执行,属假门禁;现纳入全局段。
+run_step "versions" bash scripts/check-versions.sh
 
 echo "== 汇总: ${STEPS_TOTAL} 步执行, ${FAILURES} 失败 =="
 if [ "$FAILURES" -gt 0 ]; then

@@ -108,9 +108,10 @@ htmlcov/
 apps/desktop/Singleton*
 apps/desktop/chrome_debug.log
 
-# agent 工作树/会话产物(DSH/Claude 在本仓内创建的工作树与缓存)
+# agent 工作树/会话产物(DSH/Claude/ZCode 在本仓内创建的工作树与缓存)
 /.agents/
 /.claude/
+/.zcode/
 
 # 编辑器临时文件
 *.swp
