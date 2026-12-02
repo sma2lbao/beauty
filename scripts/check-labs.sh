@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-labs.sh —— P2「案例实验室」围栏校验。
 #
-# 断言（对应 docs/design/blog.md §6.3/§6.4）:
+# 断言（对应 docs/contracts/blog.md §6.3/§6.4）:
 #   1. labs/ 整体被 git 忽略（内容不会进 clone/CI/安全扫描）;
 #   2. labs/ 下没有已跟踪文件（防止 git add -f 绕过）;
 #   3. Nx 项目图不含 labs/ 下的项目（.nxignore 生效）;

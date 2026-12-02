@@ -1,7 +1,7 @@
 # 腾讯云轻量（首尔）部署
 
 Vercel（Web 静态）+ 腾讯云应用机（10 个 Python 服务 + Caddy + eval-retention）+ 基础设施机（PostgreSQL 15 / Redis / sandboxd）。
-设计取舍与逐项分析见 [docs/design/hybrid-deployment.md](../../docs/design/hybrid-deployment.md)。
+设计取舍与逐项分析见 [docs/operations/hybrid-deployment.md](../../docs/operations/hybrid-deployment.md)。
 
 ## 1. 机器与系统
 
@@ -36,7 +36,7 @@ mkdir -p /srv/beauty
 
 轻量机器构建太慢，**镜像由 GitHub Actions 构建 amd64 并推 TCR，机器只 pull**（`.github/workflows/release.yml`）：
 `main` 上 CI 绿后构建 `deploy/docker/python-service.Dockerfile`，tag 用提交的 sha7（不可变，不推 latest），
-随后经人工审批 SSH 到应用机执行 `release.sh`。设计见 [docs/design/github-cd.md](../../docs/design/github-cd.md)。
+随后经人工审批 SSH 到应用机执行 `release.sh`。设计见 [docs/operations/github-cd.md](../../docs/operations/github-cd.md)。
 
 手工兜底（CI 不可用或首次验证）仍可在本机构建推送：
 
@@ -150,7 +150,7 @@ bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不
 | Environment | `production`         | 可选 required reviewers；审批落在这里   |
 
 服务器侧（`deploy` 用户、`/srv/beauty`、强制命令 `authorized_keys`、`release.env`）的完整命令见
-[docs/design/github-cd.md](../../docs/design/github-cd.md) §7.3。
+[docs/operations/github-cd.md](../../docs/operations/github-cd.md) §7.3。
 
 ### 5.2 环境变量（P1 分层已启用）
 
@@ -159,7 +159,7 @@ bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不
 - 分层由 `scripts/split-deploy-env.sh` 从平铺 `.env` 生成（别名 `SANDBOXD_URL` → `WORKSPACE__SANDBOX_SANDBOXD_URL`），
   生成后自动跑 `env-audit`，通过才落盘；旧目录备份为 `env.bak.<ts>`。
 - `release.sh` 发布前用同一个 audit 校验 `env/`（失败 exit 2，不碰线上）；CI 用 `.env.example` 跑 splitter + `compose config`。
-- 配置源演进（SOPS+age 加密入库 + 启动渲染，零成本；SSM 可选）见 [cd-env-management.md](../../docs/design/cd-env-management.md) §4.2。
+- 配置源演进（SOPS+age 加密入库 + 启动渲染，零成本；SSM 可选）见 [cd-env-management.md](../../docs/operations/cd-env-management.md) §4.2。
 - 手工审计：
 
 ```bash
@@ -276,5 +276,5 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 
 ## 11. 与旧文档的关系
 
-- 平台横向对比与「为什么不是 Cloud Run / 全 Vercel」：见 [hybrid-deployment.md](../../docs/design/hybrid-deployment.md) §11；
+- 平台横向对比与「为什么不是 Cloud Run / 全 Vercel」：见 [hybrid-deployment.md](../../docs/operations/hybrid-deployment.md) §11；
 - 本文是**当前落地主线**（2026-11-11；2026-12-01 起生产发布走 GitHub Actions，见 §5），架构决策见 `docs/architecture.md` ADR-012。

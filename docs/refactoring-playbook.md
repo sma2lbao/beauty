@@ -1047,7 +1047,7 @@ scripts/refactor-gate.sh <项目>
 | docs/refactoring/roadmap.md             | 波次路线图（由第 10 节派生）   | 执行状态与排期             | Lead       | 每波开始/结束      |
 | docs/refactoring/verification/NNN-\*.md | 验证报告                       | 单片的验证证据             | Verifier   | 单片验收时         |
 | docs/local-dev.md                       | 本地开发与 troubleshooting     | 一键启动/环境变量/常见故障 | Lead       | 脚本或端口变化时   |
-| docs/observability.md                   | 日志/指标/追踪约定             | 可观测性契约               | Lead       | 观测设施变化时     |
+| docs/operations/observability.md        | 日志/指标/追踪约定             | 可观测性契约               | Lead       | 观测设施变化时     |
 | docs/refactoring-playbook.md            | 重构流程（本文件）             | 流程/门禁/模板/指标        | Lead       | 波次复盘后         |
 | docs/architecture.md §1（ADR 表）       | 关键决策记录（ADR 001-012）    | 每个决策一条               | 决策提出者 | 决策时             |
 | docs/roadmap.md（「活跃」段）           | 未落地的能力缺口               | 缺口与未完成计划           | Lead       | 缺口状态变化       |

@@ -384,9 +384,14 @@ const engineeringDocs = new Set([
   'docs/README.md',
   'docs/architecture.md',
   'docs/local-dev.md',
-  'docs/security.md',
-  'docs/observability.md',
-  'docs/release.md',
+  'docs/contracts/README.md',
+  'docs/operations/README.md',
+  'docs/guides/add-a-service.md',
+  'docs/guides/add-a-tool.md',
+  'docs/guides/add-a-migration.md',
+  'docs/operations/security.md',
+  'docs/operations/observability.md',
+  'docs/operations/release.md',
 ]);
 for (const f of readmeFiles) engineeringDocs.add(f);
 for (const f of walkDocs('deploy', [])) engineeringDocs.add(f);

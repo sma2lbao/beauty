@@ -185,7 +185,7 @@ dev 显式失败)。
 | `SANDBOX_SANDBOXD_TOKEN`(None)                                          | 仅 `provider=sandboxd`:控制面 Bearer token(留空回退 `SANDBOXD_TOKEN`;不要写进仓库)                                                                                                                      |
 | `SANDBOX_SANDBOXD_IMAGE`(python:3.11-slim)                              | 仅 `provider=sandboxd`:请求 `image` 为 `python` 别名时使用的 Docker 镜像                                                                                                                                |
 | `SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS`(30)                          | 仅 `provider=sandboxd`:创建/列目录/续期等普通请求超时(文件与 exec 另放宽)                                                                                                                               |
-| `INSTANCE_ID`("") / `SANDBOX_SHELL_LEASE_SECONDS`(120)                  | 实例身份(空= 主机名:pid)与 shell 会话租约;跨实例归属/接管见 [design/persistent-shell.md](../../docs/design/persistent-shell.md)                                                                         |
+| `INSTANCE_ID`("") / `SANDBOX_SHELL_LEASE_SECONDS`(120)                  | 实例身份(空= 主机名:pid)与 shell 会话租约;跨实例归属/接管见 [design/persistent-shell.md](../../docs/contracts/persistent-shell.md)                                                                         |
 | `SANDBOX_SHELL_IDLE_SECONDS`(1800)                                      | 持久 shell 会话空闲回收 TTL(无输入/输出/订阅满该时长即关)                                                                                                                                               |
 | `SANDBOX_SHELL_SWEEP_INTERVAL_SECONDS`(30)                              | 空闲回收 sweeper 周期                                                                                                                                                                                   |
 | `SANDBOX_SHELL_CLOSED_RETENTION_SECONDS`(300)                           | 已关闭会话在内存里保留多久,供断线重连回放(之后按 404 处理)                                                                                                                                              |
@@ -255,7 +255,7 @@ data: {"seq": 2, "code": "sandbox.session_error", "message": "..."}
 ### 跨实例归属与接管
 
 会话的**身份**落 `shell_sessions` 表,**输出流**仍在持有实例内存里;设计与取舍见
-[design/persistent-shell.md](../../docs/design/persistent-shell.md)。
+[design/persistent-shell.md](../../docs/contracts/persistent-shell.md)。
 
 - 每行记 `provider`/`runtime_name`/`provider_pid`/`owner_instance`/`lease_expires_at`,
   以及 `status`(`running`/`closed`/`lost`);`owner_instance` 默认 `主机名:pid`,

@@ -1,6 +1,6 @@
 # connector-service
 
-连接器服务(架构 §8,设计见 [docs/design/connector.md](../../docs/design/connector.md)):
+连接器服务(架构 §8,设计见 [docs/contracts/connector.md](../../docs/contracts/connector.md)):
 把外部 SaaS 账号接入本平台账号,凭证只进不出,并把 provider 能力暴露成 agent 可调用的工具。
 
 **内置 provider:GitHub**(GitHub App,user-to-server token;8 读 + 3 写工具)。
@@ -247,7 +247,7 @@ SQLAlchemy async 经 greenlet 桥接同步 DB 调用,不声明会丢掉 await �
 本服务随仓库在腾讯云轻量服务器（首尔）上用 Docker Compose 部署；Vercel 只承载
 `apps/web` / `apps/site` 静态层。编排见
 [deploy/tencent/docker-compose.cvm.yml](../../deploy/tencent/docker-compose.cvm.yml)，
-方案与验收见 [hybrid 部署方案](../../docs/design/hybrid-deployment.md) 与
+方案与验收见 [hybrid 部署方案](../../docs/operations/hybrid-deployment.md) 与
 [deploy/tencent/README.md](../../deploy/tencent/README.md)。
 
 服务目录不再包含 Vercel 导出配置（`vercel.json` / `.python-version` /

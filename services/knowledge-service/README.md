@@ -60,7 +60,7 @@ BYOK 密钥;该值须与 account-service / llm-gateway 的 `INTERNAL_SECRET` 一
 本服务随仓库在腾讯云轻量服务器（首尔）上用 Docker Compose 部署；Vercel 只承载
 `apps/web` / `apps/site` 静态层。编排见
 [deploy/tencent/docker-compose.cvm.yml](../../deploy/tencent/docker-compose.cvm.yml)，
-方案与验收见 [hybrid 部署方案](../../docs/design/hybrid-deployment.md) 与
+方案与验收见 [hybrid 部署方案](../../docs/operations/hybrid-deployment.md) 与
 [deploy/tencent/README.md](../../deploy/tencent/README.md)。
 
 服务目录不再包含 Vercel 导出配置（`vercel.json` / `.python-version` /

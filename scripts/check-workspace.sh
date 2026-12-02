@@ -28,22 +28,27 @@ else
   echo "  [PASS] 无归档副本"
 fi
 
-# ── 检查 2: 文档索引覆盖 ──────────────────────────────────────────
-echo "== 检查 2/4: docs/README.md 索引覆盖 =="
+# ── 检查 2: 文档索引覆盖（无孤儿页） ──────────────────────────────
+# 判据：docs/ 下每份 md 必须被「另一份 md」引用（文件名出现在其内容里）。
+# 这样既有 docs/README.md 总入口，又允许子目录用自己的 README/index 做二级入口。
+echo "== 检查 2/4: 文档索引覆盖（无孤儿页）=="
 INDEX_MISSING=$(python3 -c '
-import sys
 from pathlib import Path
 
-readme = Path("docs/README.md").read_text(encoding="utf-8")
-tracked = sorted(str(p) for p in Path("docs").glob("**/*.md"))
+docs = sorted(Path("docs").glob("**/*.md"))
+texts = {}
+for p in docs:
+    texts[str(p)] = p.read_text(encoding="utf-8")
 missing = []
-for s in tracked:
-    if "docs/archive/" in s or s == "docs/README.md":
+for p in docs:
+    if str(p) == "docs/README.md":
         continue
-    p = Path(s)
-    covered = p.name in readme or (str(p.parent) + "/") in readme
+    name = p.name
+    covered = any(
+        name in content for other, content in texts.items() if other != str(p)
+    )
     if not covered:
-        missing.append(s)
+        missing.append(str(p))
 if missing:
     print(chr(10).join(missing))
 ' || true)

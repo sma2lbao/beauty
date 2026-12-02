@@ -1,4 +1,4 @@
-# 生产发布（CD）。设计方案与取舍见 docs/design/github-cd.md。
+# 生产发布（CD）。设计方案与取舍见 docs/operations/github-cd.md。
 #
 # 触发（唯一入口）：
 #   - main 上 CI 完成且成功（workflow_run）→ 构建 amd64 镜像 → 推 TCR → 审批 → SSH 发布；

@@ -1,6 +1,6 @@
 # WorkBuddy 连接器调研
 
-> 外部产品事实截至 2026-11-03；文末「本仓库现状对照」已过期，现状以 [design/connector.md](../../design/connector.md) 为准。
+> 外部产品事实截至 2026-11-03；文末「本仓库现状对照」已过期，现状以 [design/connector.md](../../contracts/connector.md) 为准。
 
 > 调研时间：2026-11-03 ｜ 调研人：workbuddy-researcher
 > 结论分两档：**事实**（带来源 URL / 仓库路径）与**推断**（无直接证据，标注依据）。未能联网核实项集中列在文末。

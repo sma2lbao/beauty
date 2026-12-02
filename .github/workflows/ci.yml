@@ -131,7 +131,7 @@ jobs:
         run: npm audit --registry=https://registry.npmjs.org || true
 
       - name: Audit allowlist validity (blocking)
-        # 允许清单条目到期即失败,强制季度复核(docs/security.md)。
+        # 允许清单条目到期即失败,强制季度复核(docs/operations/security.md)。
         run: node scripts/check-audit-allowlist.cjs
 
       - name: Install uv

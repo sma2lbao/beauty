@@ -1,5 +1,5 @@
 # 依赖自动更新(W0 R-06 建,W4 R-35 补分组与标签)。
-# 策略(docs/security.md §4):patch/minor 自动发 PR(major 手工评估,防破坏性升级闯门禁);
+# 策略(docs/operations/security.md §4):patch/minor 自动发 PR(major 手工评估,防破坏性升级闯门禁);
 # dev 与 prod 分组,安全更新合并为一个 PR 减噪音;所有 PR 过全套 CI 门禁。
 version: 2
 updates:

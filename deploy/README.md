@@ -14,7 +14,7 @@
 | [tencent/](./tencent)                                                  | 生产主线：腾讯云轻量（首尔）应用机 + 同 VPC 基础设施机的 Caddy/Compose/脚本，见 [tencent/README.md](./tencent/README.md)                                                                                                          |
 
 生产架构取舍（Vercel 静态层 + 腾讯云应用机 + 基础设施机的分工）见
-[docs/design/hybrid-deployment.md](../docs/design/hybrid-deployment.md)。
-镜像发布属部署流程，不在 `nx release` 范围（见 [docs/release.md](../docs/release.md)）。
+[docs/operations/hybrid-deployment.md](../docs/operations/hybrid-deployment.md)。
+镜像发布属部署流程，不在 `nx release` 范围（见 [docs/operations/release.md](../docs/operations/release.md)）。
 生产发布（构建镜像 → 迁移 → 切版本 → 自检 → 失败回滚）由 GitHub Actions 的 `Release` workflow 驱动，
-见 [docs/design/github-cd.md](../docs/design/github-cd.md)。
+见 [docs/operations/github-cd.md](../docs/operations/github-cd.md)。

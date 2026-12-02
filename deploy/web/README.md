@@ -105,12 +105,12 @@ compose 里所有可覆盖项都写成 `${VAR:-演示默认值}`，可用环境�
 | `VITE_AUTH_MODE`                                                             | web 构建期鉴权模式                                                                   | 默认 `session`（同源 API 网关 Cookie）；见 §4.2                                                  |
 | `READY_PROBE_UPSTREAMS`                                                      | API 网关 `/readyz` 是否探上游                                                        | 编排层想用就绪探针时设 `true`                                                                    |
 
-**BYOK（账号自带模型密钥）部署要点**：契约见 [docs/design/byok.md](../../docs/design/byok.md)，服务侧操作见 [account-service README](../../services/account-service/README.md) 与 [llm-gateway README](../../services/llm-gateway/README.md)。容器里有两处**必须显式配**：
+**BYOK（账号自带模型密钥）部署要点**：契约见 [docs/contracts/byok.md](../../docs/contracts/byok.md)，服务侧操作见 [account-service README](../../services/account-service/README.md) 与 [llm-gateway README](../../services/llm-gateway/README.md)。容器里有两处**必须显式配**：
 
 - `LLM_GATEWAY__INTERNAL_SECRET`——compose 已从 `INTERNAL_SECRET` 同源注入；留空等于关闭 BYOK（同时模型端点也不鉴权，仅本地 dev 可接受）；
 - `LLM_GATEWAY__ACCOUNT_BASE_URL=http://account-service:8001`——compose 已提供该覆盖（2026-10-26 补齐）；自建编排必须显式补，否则网关解析全部失败、静默回退平台 key（表现就是「BYOK 保存了但不生效」）。
 
-换 `ACCOUNT__BYOK_SECRET`（或从 `local` 切 `vault`）前先按 [docs/design/byok.md](../../docs/design/byok.md) §6.5 的轮换步骤加 `ACCOUNT__BYOK_PREVIOUS_SECRETS` 并跑 `POST /v1/byok/rotate`，否则存量密文会 `byok.unreadable`；网关侧最多 `BYOK_CACHE_TTL_SECONDS`（默认 300s）后生效。
+换 `ACCOUNT__BYOK_SECRET`（或从 `local` 切 `vault`）前先按 [docs/contracts/byok.md](../../docs/contracts/byok.md) §6.5 的轮换步骤加 `ACCOUNT__BYOK_PREVIOUS_SECRETS` 并跑 `POST /v1/byok/rotate`，否则存量密文会 `byok.unreadable`；网关侧最多 `BYOK_CACHE_TTL_SECONDS`（默认 300s）后生效。
 
 `VITE_*` 是**构建期**变量：改了要 `up -d --build web` 重新构建，运行期改环境变量无效。
 
@@ -184,7 +184,7 @@ services:
 - `/readyz` 是**就绪**语义：API 网关检查关键配置（session/internal 密钥齐全且非默认值），可选 `READY_PROBE_UPSTREAMS=true` 时再探下游；各业务服务返回自身依赖状态。nginx 已把这两个路径反代到 API 网关，不会被 SPA 回退吃掉。
 - compose 内部只把 `service_healthy` 当作启动顺序依据（用 `/healthz`）。如果编排层（K8s/ECS）要做流量摘除，用 `/readyz` 而不是 `/healthz`。
 - `/api/` 的访问日志用自定义 `log_format api_gateway`（JSON：`request_id`/`uri`/`status`/`$remote_addr` + `$upstream_addr`/`$upstream_status`/`$upstream_response_time`/`$request_time`），与网关自己的 `proxy_call` 一起区分「接入层慢 / 网关慢 / 后端慢」；`/healthz`、`/readyz` 保持 `access_log off`。
-- 探针约定与日志降噪见 [docs/observability.md](../../docs/observability.md)。
+- 探针约定与日志降噪见 [docs/operations/observability.md](../../docs/operations/observability.md)。
 
 ## 8. 升级、回滚与备份
 

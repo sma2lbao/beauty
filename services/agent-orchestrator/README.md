@@ -36,7 +36,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   与 SSE(避免淹没用户事件流,所以可见事件 seq 有空洞,只能当单调游标);采集在
   一次图调用边界完成,执行中的节点要等该次 `ainvoke` 返回后才出现(未接 astream);
   usage 的 step 维度(S2)与 step↔checkpoint/rewind(S3)未做,见
-  `docs/design/event-taxonomy.md` §11（步骤与读模型口径）;
+  `docs/contracts/event-taxonomy.md` §11（步骤与读模型口径）;
 - **过程项分类学(P1-D,2026-10-28)**:`run.item.v1` 把 run 内原子过程项统一成
   `kind`(plan/tool/file_change/mcp_call/search/todo)× `phase`(started/delta/
   completed/failed),`item_id = {run_id}:{attempt}:{kind}:{n}`,plan 版本化用
@@ -46,7 +46,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   `record_outbox=False` 但**对用户可见**(进 `GET /runs/{id}/events` 与 SSE 回放);
   工具项由图节点经 `runtime.items` 上报、`_item_stream` 在图调用边界落库,plan 由
   `_invoke_plan`/`update_plan` 直接落,todo 由 `todo_write` 快照落;契约见
-  `docs/design/event-taxonomy.md`;
+  `docs/contracts/event-taxonomy.md`;
 - **子代理委派(P1-E,2026-10-28)**:任务执行的注入工具多一个 `spawn_subagent`
   (`services/subagents.py`,`WRITE` 级、不进确认闸),让主 run 把一段子任务派给
   **子 run** 独立跑完再取摘要——子 run 是真正的 run(自己的事件流/交付物/用量),
@@ -74,7 +74,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   - 用量:`_usage_boundary` 退出时按采集器落一条 `run.usage.v1`(`record_outbox=False`,
     payload `{calls, prompt_tokens, completion_tokens, total_tokens, models}`,无采样不落),
     `GET /runs/{id}/usage` 按模型聚合投影;`GET /runs/{id}/subagents` 列子 run
-    (含最近一次摘要与用量);契约见 `docs/design/subagents.md`;
+    (含最近一次摘要与用量);契约见 `docs/contracts/subagents.md`;
 - 生命周期 API:`POST /runs/{id}/plan`、`PATCH /runs/{id}/plan`(等待人工审批时编辑计划)、
   `POST /runs/{id}/approve`、`POST /runs/{id}/reject`、`POST /runs/{id}/resume`
   (blocked → 重新进闸,保留已编辑计划,§6.2 goal 语义)、
@@ -113,7 +113,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   精确工具 > `*` > **风险等级默认值**(DANGER 需确认、READ/WRITE 自动),
   空表即等价于旧行为;策略快照随状态进图(节点仍纯函数),命中 `deny` 不执行并把
   原因回喂模型,对话路径也走同一套判定(`confirm` 在 chat 里降级为"请改用任务");
-- **应用级 hooks**(P1-B,契约 `docs/design/hooks.md`):账号级 webhook,在五个事件
+- **应用级 hooks**(P1-B,契约 `docs/contracts/hooks.md`):账号级 webhook,在五个事件
   (`PreToolUse`/`PostToolUse`/`SessionStart`/`SessionEnd`/`PreCompact`)上同步回调。
   顺序硬约束:**PreToolUse 先于审批策略**(deny 直接短路、不产生 pending;allow
   也不能绕过审批),PostToolUse 在结果落审计后只向模型可见内容追加 `note`。
@@ -157,7 +157,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
   `AGENT_ORCHESTRATOR__INTERNAL_AUTH_SECRET`,与 account/llm-gateway 的
   `INTERNAL_SECRET` 一致),网关据此解析该账号的 BYOK 密钥;密钥留空时只带
   账号头,按平台默认密钥解析。
-- 模型路由(P1-G,契约见 `docs/design/model-routing.md`):run/会话/消息都能指定
+- 模型路由(P1-G,契约见 `docs/contracts/model-routing.md`):run/会话/消息都能指定
   `model`,解析顺序是「消息 > 会话 > 网关默认」;run 在创建时把模型固化成快照
   (`runs.model`),之后的 plan/审批/回答恢复都用同一快照(上下文绑定见
   `services/llm_binding.py`,GatewayClient 取模型:调用参数 > `LLM_MODEL` > 绑定值)。
@@ -181,7 +181,7 @@ Agent 编排服务:会话与运行编排的控制面(工具面/审批/事件流/
     向量检索,让模型"先查资料再回答"(`docs/architecture.md` §9);
   - 内置代码工具(`TOOL_SERVICE_ENABLED`):`read`/`glob`/`grep`/`list_dir`/
     `write`/`edit` 由 tool-service(:8008)提供,本服务不再直读宿主目录;
-    旧的代码工具与本机目录配置已随该迁移下线(见 `docs/design/tool-service.md`);
+    旧的代码工具与本机目录配置已随该迁移下线(见 `docs/contracts/tool-service.md`);
     **工具执行失败不炸图**:错误文本回喂让模型决策,每次调用落
     `run.tool.called.v1` 事件(name/arguments/ok/detail),SSE 实时可见;
 - 确认闸只拦**危险操作**(§6.2):工具按 `ToolRisk` 分级——`READ` 直接执行;
@@ -341,7 +341,7 @@ SKILL_NODE_IMAGE`,TTL `SKILL_SANDBOX_TTL_SECONDS`,网络取快照
   - chat 路径没有 `run_id`,`skill_run` 不会出现在对话直答的工具列表里
     (能力边界由 ToolContext 决定)。
 
-- **评测 harness(P1-K M1,契约 `docs/design/eval-and-cost-dashboard.md` §2)**:包内
+- **评测 harness(P1-K M1,契约 `docs/contracts/eval-and-cost-dashboard.md` §2)**:包内
   `agent_orchestrator/evals/`,`bash scripts/eval/eval.sh`(等价
   `uv run python -m agent_orchestrator.evals`)在**进程内**用脚本化模型 +
   合成工具跑用例,断言 run 事件/工具调用/交付物/token 用量,并与提交在仓库里的

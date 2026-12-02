@@ -99,14 +99,14 @@ OAuth 按钮只有在 account-service 配了 client id/secret 时才可用;本�
 
 ## 3.2 连接器平台与 MCP 预设(Notion 走 MCP)
 
-- **定位**:connector-service(:8004) 是**通用连接器平台**(OAuth 授权会话、凭证托管、连接生命周期:刷新单飞 + 24h 巡检 + outbox 生命周期事件;支持 OAuth 授权与静态令牌两种连接方式)。**内置 GitHub provider**:GitHub App user-to-server,8 读 + 3 写,配置 `CONNECTOR__GITHUB_CLIENT_ID/SECRET` 并设 `CONNECTOR__PROVIDERS_ENABLED=github`;内置飞书 provider 已于 2026-11-04 上旬移除,内置 Notion provider 也已于 2026-11-04 二次规划移除(Notion 走官方 MCP)。设计见 [design/connector.md](./design/connector.md)。
+- **定位**:connector-service(:8004) 是**通用连接器平台**(OAuth 授权会话、凭证托管、连接生命周期:刷新单飞 + 24h 巡检 + outbox 生命周期事件;支持 OAuth 授权与静态令牌两种连接方式)。**内置 GitHub provider**:GitHub App user-to-server,8 读 + 3 写,配置 `CONNECTOR__GITHUB_CLIENT_ID/SECRET` 并设 `CONNECTOR__PROVIDERS_ENABLED=github`;内置飞书 provider 已于 2026-11-04 上旬移除,内置 Notion provider 也已于 2026-11-04 二次规划移除(Notion 走官方 MCP)。设计见 [design/connector.md](contracts/connector.md)。
 - **Notion 改走官方 MCP**(`https://mcp.notion.com/mcp`):凭证、工具与授权都在 **agent-orchestrator** 侧(`mcp_server_auth` + `mcp_oauth`),不再经过 connector-service;`/connectors` 页面从「provider 目录」改为 **MCP 预设连接器**(一键授权)+「我的 MCP 服务」区(自定义 server),已是 MCP 的唯一入口(侧栏不再单列)。
 - **三步用起来**:
   1. 启动服务(`connector-service` 无需任何 Notion 凭证;确认 `agent-orchestrator` 的 `AGENT_ORCHESTRATOR__MCP_OAUTH_*` 开启,默认开)。
   2. 打开 Web `/connectors`,Notion 卡片点「连接 Notion」→ 前端 `POST /api/v1/mcp/presets/notion`(幂等 ensure server)+ `POST /api/v1/mcp/servers/{id}/oauth/start {"next":"/connectors"}` → 整页跳转授权服务器 → 浏览器授权 → 回跳 `/connectors?oauth=success&server=Notion`。
      也可以在连接器页「我的 MCP 服务」区手动「添加 server」:URL 填 `https://mcp.notion.com/mcp`,测试出现「需要授权」后点「去授权」;从连接器页发起会回 `/connectors?oauth=success`,`/mcp` 只是兼容直链页(从那里发起才回 `/mcp?oauth=success`)。
   3. 回会话(`/`),在输入区「MCP」选择器里选 `Notion`(或深链 `/?mcp=<server_id>`),让模型用 Notion 工具;不选 = 装配全部已启用 server 的 MCP 工具。
-- **工具面**:以 server `tools/list` 为准(当前约 70 个),命名 `mcp__notion__<tool>`;风险按工具粒度分级(`annotations` + 预设只读前缀,详见 [design/connector.md](./design/connector.md) §7):只读工具直接执行;写工具在对话里出确认卡(`/v1/conversations/{cid}/tool-confirmations/*`);`destructiveHint=true` 等 DANGER 工具不进对话。
+- **工具面**:以 server `tools/list` 为准(当前约 70 个),命名 `mcp__notion__<tool>`;风险按工具粒度分级(`annotations` + 预设只读前缀,详见 [design/connector.md](contracts/connector.md) §7):只读工具直接执行;写工具在对话里出确认卡(`/v1/conversations/{cid}/tool-confirmations/*`);`destructiveHint=true` 等 DANGER 工具不进对话。
 - **默认只授权了什么**:预设 server 以 `auto_approve=false` 创建——未声明 `readOnlyHint`、也未命中预设只读前缀的工具一律按 DANGER 处理(对话里不执行);把连接器页「我的 MCP 服务」的 server 详情「免确认执行」打开后,这类工具降为 WRITE,对话里出确认卡后执行。这比内置 provider 时的直连写更保守,属预期行为。
 - **接口(MCP 预设)**:`GET /v1/mcp/presets`(预设目录)、`POST /v1/mcp/presets/{key}`(幂等 ensure server)、`POST /v1/mcp/servers/{id}/oauth/start`(body 可带 `{"next":"/mcp"|"/connectors"}`,决定回调 302 落点)、`GET /v1/mcp/servers`(连接状态:`has_oauth`/`oauth_authorized`/工具数等)。旧 provider 接口(`/v1/connectors`、`/v1/connections` 等)仍保留,GitHub 使用这些接口;未启用 provider 时目录为空。
 - **执行链(平台侧,保留)**:orchestrator → tool-service(`TOOL__CONNECTOR_*`)→ connector-service(工具名 `<Provider>__<tool>`;`risk=write` 走对话确认)——未启用任何 provider(或没有 active 连接)时不会装配连接器工具。
@@ -116,7 +116,7 @@ OAuth 按钮只有在 account-service 配了 client id/secret 时才可用;本�
 
 - 连接器页「我的 MCP 服务」区（`/connectors#mcp-servers`，左列标题「我的 MCP」+ 添加按钮）：注册 MCP server、测试/刷新工具、启用/停用、删除；`/mcp` 只是兼容直链页（旧书签与 OAuth `state` 验签失败兜底回跳），内容相同。交互是左侧列表 + 右侧定义详情（传输方式、地址/命令、参数、环境变量键名、超时、工具清单）。
 - 传输二选一：`http` 是远程 Streamable HTTP（Server URL + 可选 Token）；`stdio` 由 orchestrator 沙箱拉起本地进程（命令/参数/环境变量/运行时/镜像都在页面里定义，命令须命中 allowlist）。沙箱不可用时测试会如实报错。
-- 工具命名空间：`mcp__<server>__<tool>`；统一注入执行图。风险按**工具粒度**分级：`annotations.destructiveHint=true` → DANGER、`annotations.readOnlyHint=true` 或命中内置预设(Notion)的只读前缀 → READ、账号开启「免确认执行」→ WRITE、其余 → DANGER(见 [design/connector.md](./design/connector.md) §7)。
+- 工具命名空间：`mcp__<server>__<tool>`；统一注入执行图。风险按**工具粒度**分级：`annotations.destructiveHint=true` → DANGER、`annotations.readOnlyHint=true` 或命中内置预设(Notion)的只读前缀 → READ、账号开启「免确认执行」→ WRITE、其余 → DANGER(见 [design/connector.md](contracts/connector.md) §7)。
 - 「免确认执行」（`auto_approve`，默认关）是每个 server 的信任开关：开了它，
   未被 `annotations` 判为只读、也未命中预设只读前缀的工具按 `WRITE` 处理（对话里出确认卡后执行，
   任务里也不再逐次确认）；关着时这类工具是 `DANGER`，对话里只会回喂「请改用任务」。
@@ -198,7 +198,7 @@ curl -s http://127.0.0.1:8002/mcp \
   `skill_tools` 快照里的旧名不再解析。
 - 公开 MCP Server 按 catalog 的「`kind=function` 且 `risk=read`」生成只读白名单，不暴露 `ask_question` 与写工具。
 - Skills 的 `coding.repo-readonly-review` 已改绑新名 `glob`/`read`/`grep`。
-- 设计与验收见 [design/tool-service.md](./design/tool-service.md)；端口 8008 见 §2 端口表与 `scripts/dev.sh`。
+- 设计与验收见 [design/tool-service.md](contracts/tool-service.md)；端口 8008 见 §2 端口表与 `scripts/dev.sh`。
 
 ## 3.9 附件解析与上下文注入
 
@@ -224,7 +224,7 @@ orchestrator 默认开启本地 worker(`AGENT_ORCHESTRATOR__JOBS_ENABLED=true`):
 
 - `/usage`：今日/本月 tokens、请求次数、按模型分布；没有数据时显示空态。
 - 顶栏模型 chip 读取 llm-gateway 的 `/v1/models`（当前默认 `deepseek/deepseek-chat`）。
-- 设置页 BYOK：**已参与模型调用**——保存后 llm-gateway 按账号向 account 解析密钥，命中即用账号 key、否则回退平台 `LLM_GATEWAY__API_KEY`；列表只回掩码与末 4 位。契约见 [design/byok.md](./design/byok.md)。
+- 设置页 BYOK：**已参与模型调用**——保存后 llm-gateway 按账号向 account 解析密钥，命中即用账号 key、否则回退平台 `LLM_GATEWAY__API_KEY`；列表只回掩码与末 4 位。契约见 [design/byok.md](contracts/byok.md)。
 - 本地没有模型 key 时用量页为空是正常现象；可用 account-service 的内部上报接口造数：
 
 ```sh
@@ -238,7 +238,7 @@ curl -X POST http://127.0.0.1:8001/v1/usage/events \
  -d '{"model":"deepseek/deepseek-chat","prompt_tokens":1200,"completion_tokens":400}'
 ```
 
-BYOK 本地联调要点（契约见 [design/byok.md](./design/byok.md)）：
+BYOK 本地联调要点（契约见 [design/byok.md](contracts/byok.md)）：
 
 1. 三个服务配**同一个**内部密钥再重启：`ACCOUNT__INTERNAL_SECRET`、`LLM_GATEWAY__INTERNAL_SECRET`、`KNOWLEDGE__INTERNAL_SECRET`。任一处留空都等于 BYOK 静默停用（account 内部端点关闭 / 网关不解析）。
 2. 设置页保存一把 key（等价 `PUT /v1/byok/deepseek`），列表只显示 `••••` + 末 4 位。
@@ -314,7 +314,7 @@ Postgres 未启动/未装 asyncpg 时跳过库重置,只清文件。
 | 想用真实模型           | 配 LLM_GATEWAY\_\_API_KEY(+可选 API_BASE)后重启 llm-gateway                                                                                                                                                                                                                  |
 | BYOK 不生效/烧平台 key | 三处 internal_secret 必须同一值（account/gateway/knowledge）；容器内 `ACCOUNT_BASE_URL` 要指向 `http://account-service:8001`；看 `llm_byok_lookups_total{status}` 与 `byok_lookup_failed` 日志                                                                               |
 | 附件上传失败           | 检查大小 ≤10MB、类型(文本/Markdown/CSV/JSON/PDF/图片)与 orchestrator 是否最新                                                                                                                                                                                                |
-| 要串一条请求链路       | 浏览器 Network 看响应头 `X-Request-ID`,再在服务日志里筛 `request_id="..."`;规则见 `docs/observability.md` §5                                                                                                                                                                 |
+| 要串一条请求链路       | 浏览器 Network 看响应头 `X-Request-ID`,再在服务日志里筛 `request_id="..."`;规则见 `docs/operations/observability.md` §5                                                                                                                                                      |
 | 想强开 JSON 日志       | `<SERVICE>__LOG_JSON=true`(dev 默认人读格式);关访问日志用 `<SERVICE>__ACCESS_LOG_ENABLED=false`,慢请求阈值 `<SERVICE>__SLOW_REQUEST_MS`                                                                                                                                      |
 | 想看指标               | 抓 `GET /internal/metrics`(Prometheus 文本,只在服务进程内,不经 API 网关);关掉用 `<SERVICE>__METRICS_ENABLED=false`,要令牌用 `<SERVICE>__METRICS_TOKEN`                                                                                                                       |
 | 想接 Sentry            | 配 `<SERVICE>__SENTRY_DSN`(+可选 `SERVICE__SENTRY_RELEASE`);不配则完全不初始化,内网形态零副作用                                                                                                                                                                              |

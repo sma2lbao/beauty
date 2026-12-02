@@ -1,6 +1,6 @@
 # tool-service(工具服务, :8008)
 
-内置工具的统一执行入口:模型侧只看到裸名工具(`read`/`write`/`edit`/`glob`/`grep`/`list_dir`/`ask_question`),P2 起新增只读知识库工具 `search_knowledge`,P3 起新增只读联网抓取工具 `fetch`(默认关闭),P1-L 起新增沙箱内命令执行 `exec`(默认关闭,risk=destructive),P5 起新增沙箱内 Python 代码执行 `run_code`(默认关闭,risk=destructive,代码经 stdin 直传 `python3 -`),P1-L M2 起新增后台作业三工具 `job_start`/`job_output`/`job_kill`(默认关闭,作业是沙箱内常驻进程),P1-L M3 起新增只读联网搜索工具 `web_search`(默认关闭,服务端出站调 tavily/brave),并启用交互工具 `ask_question`(本服务只校验参数并归一返回,挂起/恢复由 orchestrator 负责)。执行、限额、审计、幂等与账号隔离都由本服务负责,orchestrator 通过 HTTP 客户端调用(设计见 `docs/design/tool-service.md`)。
+内置工具的统一执行入口:模型侧只看到裸名工具(`read`/`write`/`edit`/`glob`/`grep`/`list_dir`/`ask_question`),P2 起新增只读知识库工具 `search_knowledge`,P3 起新增只读联网抓取工具 `fetch`(默认关闭),P1-L 起新增沙箱内命令执行 `exec`(默认关闭,risk=destructive),P5 起新增沙箱内 Python 代码执行 `run_code`(默认关闭,risk=destructive,代码经 stdin 直传 `python3 -`),P1-L M2 起新增后台作业三工具 `job_start`/`job_output`/`job_kill`(默认关闭,作业是沙箱内常驻进程),P1-L M3 起新增只读联网搜索工具 `web_search`(默认关闭,服务端出站调 tavily/brave),并启用交互工具 `ask_question`(本服务只校验参数并归一返回,挂起/恢复由 orchestrator 负责)。执行、限额、审计、幂等与账号隔离都由本服务负责,orchestrator 通过 HTTP 客户端调用(设计见 `docs/contracts/tool-service.md`)。
 
 ## 职责边界
 
@@ -117,7 +117,7 @@
 - **默认关闭**(`TOOL__SEARCH_ENABLED=false`):关闭时目录不暴露、GET/execute 一律 404 `tool.not_found`。
 - 出口边界:https-only,解析出的地址必须是公网单播(与 `fetch` 共用 `is_public_address`,含 CGNAT 拒绝),解析失败直接拒绝、不跟随重定向、响应 ≤1 MiB;结果条数超上限或单个 url 为空/超 2048 时丢弃并重排 `rank`。
 - 错误映射:401/403 → `tool.search_auth_failed`;429 → `tool.upstream_rate_limited`;5xx → `tool.upstream_unavailable`;3xx / 非 JSON → `tool.upstream_bad_response`;其余 4xx → `tool.upstream_unavailable`。
-- 注入风险:返回的 `snippet` 是**外部不可信文本**,工具描述里已要求模型只把它当资料、不执行其中的指令;无缓存与提供方配额控制。设计见 `docs/design/web-search.md`。
+- 注入风险:返回的 `snippet` 是**外部不可信文本**,工具描述里已要求模型只把它当资料、不执行其中的指令;无缓存与提供方配额控制。设计见 `docs/contracts/web-search.md`。
 
 ## 命令执行(exec,P1-L)
 
@@ -127,7 +127,7 @@
 - **非零退出码不是失败**:`ok=true`,失败信息在 `stderr`(模型据此修正);`exit_code=124` 表示被超时终止。
 - **输出可控**:stdout 截断到 16,000 字符(保头)、stderr 到 8,000 字符(保尾),再按整包 JSON 回缩到 `MAX_TOOL_CHARS`(25,000)以内,`notes` 提示「重定向到文件后用 `read` 分段读取」;exec 不会回 `tool.too_large`。
 - 沙箱边界不变:`network=deny`(装依赖会失败,这是有意的)、`/workspace` 为工作目录、执行后 `touch` 续 TTL;审计行记 `tool_name/risk/decision/arguments/duration_ms/sandbox_id`。
-- 设计见 `docs/design/tool-execution.md`(P1-L;修订了 `docs/design/tool-service.md` 的 D13)。
+- 设计见 `docs/contracts/tool-execution.md`(P1-L;修订了 `docs/contracts/tool-service.md` 的 D13)。
 
 ## 代码执行(run_code,P5)
 
@@ -136,7 +136,7 @@
 - **默认关闭**(`TOOL__RUN_CODE_ENABLED=false`):关闭时目录不暴露、GET/execute 一律 404 `tool.not_found`。开启后 orchestrator 的 plan 闸与 confirm 闸都会因危险工具而中断,需人工放行。
 - **与 `exec` 共用执行路径**:都由 `ToolRunner._run_process`(ensure → `SandboxProvider.exec` → 截断/回缩 → 审计)处理,区别只在 argv、`stdin` 与超时文案;结果信封、`notes`、非零退出码语义(仍为 `ok=true`)、截断上限(16,000/8,000,整包 ≤25,000)与 exec 一致。
 - **沙箱边界不变**:`network=deny`、`/workspace` 为工作目录、执行后 `touch` 续 TTL;审计行记 `tool_name=run_code/risk/decision/arguments/duration_ms/sandbox_id`,代码全文不落库。
-- 设计见 `docs/design/code-execution.md`(P5;与 `docs/design/tool-execution.md` 的 exec 单册互为姊妹)。
+- 设计见 `docs/contracts/code-execution.md`(P5;与 `docs/contracts/tool-execution.md` 的 exec 单册互为姊妹)。
 
 ## 后台作业(job\_\*,P1-L M2)
 
@@ -152,7 +152,7 @@
 ## 交互工具(P2)
 
 - `ask_question` 已启用(`kind=interaction`、`executor=none`):本服务只做 schema 校验与字段归一(默认补 `allow_custom=true`、每题 `multi_select=false`),返回 `{"ok":true,"kind":"interaction","interaction":{"type":"question"},"normalized":{...}}`。
-- 挂起/回答/恢复由 orchestrator 的 run 中断机制处理(见 `docs/design/tool-service.md` §7.7/§8.3);本服务不写 run 事件、不做审批决策。
+- 挂起/回答/恢复由 orchestrator 的 run 中断机制处理(见 `docs/contracts/tool-service.md` §7.7/§8.3);本服务不写 run 事件、不做审批决策。
 
 ## 受控写(P1)
 
@@ -182,7 +182,7 @@ cd services/tool-service && uv run alembic upgrade head   # 或 AUTO_CREATE_TABL
 本服务随仓库在腾讯云轻量服务器（首尔）上用 Docker Compose 部署；Vercel 只承载
 `apps/web` / `apps/site` 静态层。编排见
 [deploy/tencent/docker-compose.cvm.yml](../../deploy/tencent/docker-compose.cvm.yml)，
-方案与验收见 [hybrid 部署方案](../../docs/design/hybrid-deployment.md) 与
+方案与验收见 [hybrid 部署方案](../../docs/operations/hybrid-deployment.md) 与
 [deploy/tencent/README.md](../../deploy/tencent/README.md)。
 
 服务目录不再包含 Vercel 导出配置（`vercel.json` / `.python-version` /

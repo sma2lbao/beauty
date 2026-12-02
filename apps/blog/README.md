@@ -73,7 +73,7 @@ curl -X POST http://127.0.0.1:8010/v1/blog/admin/posts \
   }'
 ```
 
-也可以经 MCP 工具(`create_post` / `update_post` / `publish_post`)操作,见 `docs/design/blog.md`。
+也可以经 MCP 工具(`create_post` / `update_post` / `publish_post`)操作,见 `docs/contracts/blog.md`。
 
 ## 通过 MCP 操作(操作指引)
 
@@ -87,7 +87,7 @@ curl -X POST http://127.0.0.1:8010/v1/blog/admin/posts \
 - 版本冲突(409)时先 `list_revisions` 取最新 `version` 再重试;`delete_post` 是软删,
   必须传 `confirm_slug`。
 
-完整的工具表与授权边界见 `docs/design/blog.md` §6.2。
+完整的工具表与授权边界见 `docs/contracts/blog.md` §6.2。
 
 站点上另有面向读者的 `/mcp` 指引页;工具面变化时两处一起更新(`guide` 工具文本仍是事实来源)。
 
@@ -132,4 +132,4 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export   # 校验往返
 
 ## 设计
 
-见 `docs/design/blog.md`。
+见 `docs/contracts/blog.md`。

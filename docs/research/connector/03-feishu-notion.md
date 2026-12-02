@@ -1,6 +1,6 @@
 # 飞书（Lark）与 Notion 接入调研 —— 连接器实现清单输入
 
-> 外部平台事实截至 2026-11-03；本仓库现状以 [design/connector.md](../../design/connector.md) 为准。
+> 外部平台事实截至 2026-11-03；本仓库现状以 [design/connector.md](../../contracts/connector.md) 为准。
 
 > 调研时间 2026-11-03。方法：逐页读官方文档（飞书开放平台文档站是 SPA，但每页 URL 后加 `.md` 即返回纯 markdown；Notion 全站同样支持 `.md`，另有 <https://developers.notion.com/llms.txt>）。
 > 可信度标记：**【事实】**＝官方文档/仓库代码原文可指认（带 URL 或路径）；**【推断】**＝基于事实的工程判断，原文未明写。

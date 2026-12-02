@@ -10,20 +10,20 @@ beauty-moon 服务基础设施共享库。架构定位见 `docs/architecture.md`
 - `common.config`:`BaseAppSettings` 基类(env_file、service_name/env/log_level);
 - `common.logging`:structlog 装配(dev 彩色、staging/prod JSON)与 `get_logger`;
   `bind_request_context`/`clear_request_context` 管请求级字段、`redact` 脱敏;
-- `common.middleware`:观测装配(docs/observability.md P0)——
+- `common.middleware`:观测装配(docs/operations/observability.md P0)——
   `RequestContextMiddleware`(纯 ASGI:request_id/traceparent、访问日志分级、
   慢请求、SSE 建连/关闭、未捕获异常带栈、上下文清理)、
   `install_app_error_handler`(AppError → JSON + error_code 日志)、
   `inject_request_headers`(httpx 出站透传);
-- `common.metrics`:指标装配(docs/observability.md P2)——进程内 Prometheus
+- `common.metrics`:指标装配(docs/operations/observability.md P2)——进程内 Prometheus
   计数器/直方图(`http_requests_total`、`http_request_duration_seconds`、
   `run_outcomes_total`、`job_failures_total`、`llm_upstream_errors_total`)、
   `observe_*` 业务上报(service 默认取日志上下文)、
   `install_metrics_endpoint`(挂 `GET /internal/metrics`,`<SERVICE>__METRICS_ENABLED=false` 不注册);
-- `common.sentry`:错误聚合装配(docs/observability.md P1)——`<SERVICE>__SENTRY_DSN` 为空
+- `common.sentry`:错误聚合装配(docs/operations/observability.md P1)——`<SERVICE>__SENTRY_DSN` 为空
   即完全不初始化;`before_send` 丢弃业务 4xx、脱敏请求头/cookie/query/body,
   并把 `request_id`/`trace_id`/`account_id`/`user_id` 写进 tags;
-- `common.tracing`:链路追踪装配(docs/observability.md P2)——`init_tracing` 建进程级
+- `common.tracing`:链路追踪装配(docs/operations/observability.md P2)——`init_tracing` 建进程级
   provider(资源属性 service.name/deployment.environment/version、`<SERVICE>__TRACE_SAMPLE_RATIO`
   默认 0.1 父级采样);`<SERVICE>__OTLP_ENDPOINT` 空则零出口(span 只用于日志串联),
   配了才挂 OTLP/HTTP 批量导出;服务端 span 由 FastAPI 原生 telemetry 产生,探针与

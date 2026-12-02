@@ -1,6 +1,6 @@
 # Changelog
 
-本文件由 `npx nx release changelog` 生成并维护(conventional commits 汇总);发布流程见 docs/release.md。
+本文件由 `npx nx release changelog` 生成并维护(conventional commits 汇总);发布流程见 docs/operations/release.md。
 
 ## 0.1.0 (2026-10-25)
 
