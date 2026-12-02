@@ -1,6 +1,4 @@
 /**
- * 用量页数字格式化:千分位(zh-CN)。
+ * 用量页数字格式化:单一实现见 lib/presentation/format。
  */
-export function formatNumber(value: number): string {
-  return new Intl.NumberFormat('zh-CN').format(value);
-}
+export { formatNumber } from '@/lib/presentation/format';

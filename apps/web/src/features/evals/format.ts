@@ -3,16 +3,14 @@
  */
 import type { EvalTotals } from '@/lib/eval-api';
 
+export { formatNumber } from '@/lib/presentation/format';
+
 export function formatPercent(rate: number): string {
   if (!Number.isFinite(rate)) return '—';
   const percent = rate * 100;
   return (
     (Number.isInteger(percent) ? percent.toFixed(0) : percent.toFixed(1)) + '%'
   );
-}
-
-export function formatNumber(value: number): string {
-  return new Intl.NumberFormat('zh-CN').format(value);
 }
 
 export function formatDuration(ms: number): string {
