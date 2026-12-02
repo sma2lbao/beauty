@@ -1,7 +1,7 @@
 """博客 MCP 工具声明:名称前缀、入参 schema 与 tools/list 目录。
 
-与执行器(blog_mcp.py)拆开,避免单文件越过体量 ratchet 的 500 行口径;
-写权限(scope/admin)判定仍在 blog_mcp.call_tool。
+与执行器(blog_mcp/)拆开,避免单文件越过体量 ratchet 的 500 行口径;
+写权限(scope/admin)判定仍在 blog_mcp.tools.call_tool。
 """
 
 from __future__ import annotations
