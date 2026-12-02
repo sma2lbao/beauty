@@ -6,7 +6,7 @@
 
 | 关注点                                 | 归属                                                                                     |
 | -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 工具目录(catalog)、参数 schema、限额   | tool-service(代码即真源,`tool_service/services/catalog.py`)                              |
+| 工具目录(catalog)、参数 schema、限额   | tool-service(代码即真源,`tool_service/services/catalog/`)                                |
 | 工具执行(沙箱内 helper 脚本)           | tool-service → workspace-service 沙箱                                                    |
 | 命令执行(`exec`,默认关)                | tool-service → workspace-service 沙箱 `POST /exec`(`/bin/sh -lc`,不经 helper)            |
 | 代码执行(`run_code`,默认关)            | tool-service → workspace-service 沙箱 `POST /exec`(`python3 -`,代码经 stdin,不经 helper) |

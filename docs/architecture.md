@@ -197,7 +197,7 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 
 ### 5.2 认证与会话
 
-- 登录：account-service 自建 IdP——注册 + 邮箱密码登录（argon2id）+ **旋转式刷新令牌**（旧令牌一次性，重用即吊销该用户全部）+ 内部签发 `POST /v1/auth/issue` + OIDC 发现/JWKS（签名密钥经 `SIGNING_KEY_PATH` 持久化）；**不用托管 IdP**；社交 OAuth 已接入 GitHub（Google 入口隐藏）；
+- 登录：account-service 自建 IdP——注册 + 邮箱密码登录（argon2id）+ **旋转式刷新令牌**（旧令牌一次性，重用即吊销该用户全部）+ 内部签发 `POST /v1/auth/issue` + OIDC 发现/JWKS（签名密钥经 `ACCOUNT__SIGNING_KEY_PATH` 持久化）；**不用托管 IdP**；社交 OAuth 已接入 GitHub（Google 入口隐藏）；
 - API 网关回调后建立 **httpOnly, Secure, SameSite=Lax Cookie**；SPA 不接触 refresh token（session 模式）；
 - API 网关调 runtime 时签发短时服务 JWT（account/sub/scope）；服务间内部调用一律经 TokenBroker（账号来自签名 claim，无 `X-Account-Id` 裸调路径）；
 - 开放平台/API Key 请求绕过 API 网关，直连 public API，用 API Key → 短时 JWT；
@@ -233,9 +233,9 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 | ---------------------------------------------------------------- | ---------------------------------- | ------------------ | ------------------------------------------------------ |
 | runs / run_events / conversations / chat_messages / instructions | 基础设施机 PG                      | 本机 PG            | 事件 append-only；seq 单调；SSE 断线回放从 Postgres 读 |
 | connections / credentials                                        | 基础设施机 PG                      | 本机 PG            | 凭证加密暂用应用层密钥；KMS 后置                       |
-| workspaces / artifacts / sandboxes                               | 基础设施机 PG + 内容存 DB/文件系统 | 本机 PG + 本地目录 | 对象存储后置；单实例 filesystem 可用                   |
+| workspaces / artifacts / sandboxes                               | 基础设施机 PG + 内容存 DB/文件系统 | 本机 PG + 本地目录 | 生产 COS（2026-11-22）；filesystem 仅本地/测试         |
 | knowledge_documents / chunks                                     | 基础设施机 PG（pgvector 扩展）     | 本机 PG            | 需允许 `CREATE EXTENSION vector` / `pg_trgm`           |
-| orgs / members / quotas / usage_ledger / api_keys                | 基础设施机 PG                      | 本机 PG            | usage ledger 新增；Stripe 后置                         |
+| orgs / members / quotas / usage_events / api_keys                | 基础设施机 PG                      | 本机 PG            | usage ledger 新增；Stripe 后置                         |
 | session / rate limit / locks                                     | 基础设施机 Redis（已接）           | 本地 Redis（可选） | 未配置时降级为进程内实现                               |
 | jobs                                                             | 基础设施机 PG（job 表）            | 本机 PG job 表     | 队列与重试；worker 轮询                                |
 
@@ -244,7 +244,7 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 - 开发：本机 compose Postgres:16，每服务独立库（见 `deploy/docker-compose.yml`）；离线/测试可显式改回 SQLite，`AUTO_CREATE_TABLES=true` 仅作兜底建表；
 - 生产：基础设施机 PostgreSQL 15（实例 15.20）+ Alembic 迁移（迁移只用通用类型，SQLite/PG 兼容）；
 - CI 必须对 **Postgres** 跑一遍迁移 + 集成测试（testcontainers），避免「SQLite 过、PG 挂」；
-- 多实例部署时 **filesystem artifact store 不可用**，必须用 database 模式或共享盘；对象存储接入后替换。
+- 多实例部署时 **filesystem artifact store 不可用**，必须用 database 模式或共享盘；生产已切 COS。
 
 ---
 
@@ -252,7 +252,7 @@ packages/design      组件库（bd- 前缀 BEM + --bd-* 令牌）
 
 - **身份**：account-service 维持自建 IdP（邮箱密码 + 计划补 Google/GitHub OAuth）；各服务沿用 JWT/JWKS 验签（同一个 `JwtVerifier`，不设后门；换 IdP 时各服务只改 `AUTH_ISSUER`）；
 - **会话**：API 网关 httpOnly Cookie；服务间短时 JWT；API Key 独立通道；
-- **Free 配额**：`usage_ledger` 记录 token 用量（tool call / 存储维度待补，见 06 P0-1）；按月聚合 → 配额检查（402/429）；
+- **Free 配额**：`usage_events` 记录 token 用量（tool call / 存储维度待补，见 06 P0-1）；按月聚合 → 配额检查（402/429）；
 - **BYOK**：账号级 provider key 经**信封 v2 加密**存储，KMS 可切 `local` / Vault Transit；llm-gateway 按 `X-Account-Id` + `X-Internal-Secret` 向 account 的内部端点解析并短时缓存（300s / 负缓存 30s），**失败一律回退平台 `settings.api_key`**；账号 key 只覆盖 `api_key`、不覆盖 `api_base`；BYOK 不扣模型 credits（用量来源尚未在 `usage_events` 区分，属 06 P0-1）。契约见 [design/byok.md](contracts/byok.md)；
 - **订阅/支付**：Stripe 暂不做；先只支持 Free 档 + 手动开通内部档；付费自助后续补；
 - **限流**：基础设施机 Redis（account 动态注册 / gateway 固定窗口；不可用时回退进程内）；账号/IP/Key 三级；Turnstile 后置；
@@ -424,7 +424,7 @@ run: pending → planning → awaiting_approval(按需:无 DANGER 工具时自�
 
 - 执行引擎 **LangGraph + PG checkpointer**（Postgres 默认用 `AsyncPostgresSaver`；SQLite 覆盖/未配置时用 InMemorySaver）；
 - run 启动/恢复走 **PG job 表 + worker**：入队 → worker 领取（`FOR UPDATE SKIP LOCKED`）→ 执行；心跳与 lease 续租已实现（`jobs_worker._heartbeat_loop` + `renew_lease`，收尾校验 `status`/`locked_by`），见 roadmap P0-4；
-- 同一 run 同一时刻只由一个 worker 执行（领取时行锁；lease 无续租），崩溃后按 checkpoint 恢复；
+- 同一 run 同一时刻只由一个 worker 执行（领取时行锁 + 心跳续租），崩溃后按 checkpoint 恢复；
 - **plan**：产出可编辑的 Markdown 计划 artifact（存对象存储，画布上直接改），不是 yes/no 门；
 - **confirm**：按需人审中断——装配工具里没有 DANGER 级（未信任 MCP、对外不可逆写）时计划生成后自动放行（`AGENT_ORCHESTRATOR__PLAN_AUTO_APPROVE`，默认 true），有 DANGER 工具才挂起；
 - **cancel**：`POST /api/v1/runs/{id}/cancel`（body `{reason?}`）——非终态均可取消，落 `cancelled` + `status_reason`、撤掉 queued job、写 `run.cancelled.v1` 事件；终态再取消回 409 `run.invalid_state`；
@@ -441,13 +441,13 @@ ToolDescriptor {   # v2 契约，真源 packages/common/common/tools.py
   input_schema, output_schema?,
   risk: read | write | destructive,
   kind: function | interaction,
-  executor: sandbox | http | none,
+  executor: sandbox | http | connector | none,
   timeout_seconds,
   scopes, aliases, enabled, version
 }
 ```
 
-> 状态注记（2026-10-25，P2 收口）：v2 契约真源是 `packages/common/common/tools.py` 的 `ToolDescriptor`（设计见 [tool-service.md](contracts/tool-service.md) §6.1）；内置文件/知识/联网工具已迁到独立 `tool-service`（:8008，`read`/`write`/`edit`/`glob`/`grep`/`list_dir`/`search_knowledge`，P3 起可选只读 `fetch`，默认 `TOOL__FETCH_ENABLED=false`），orchestrator 经 `RemoteToolkit` 消费该契约，装配开关 `AGENT_ORCHESTRATOR__TOOL_SERVICE_ENABLED`；旧 `code_*` 进程内实现与 alias 已于 P2 删除，进程内只剩 `list_documents`/`read_document`/`search_knowledge` 与 MCP/skill 工具。审批策略仍由 `approval_policies` 表控制（见 06 §2.3 #6）。
+> 状态注记（2026-10-25，P2 收口）：v2 契约真源是 `packages/common/common/tools.py` 的 `ToolDescriptor`（设计见 [tool-service.md](contracts/tool-service.md) §6.1）；内置文件/知识/联网工具已迁到独立 `tool-service`（:8008，`read`/`write`/`edit`/`glob`/`grep`/`list_dir`/`search_knowledge`，P3 起可选只读 `fetch`，默认 `TOOL__FETCH_ENABLED=false`），orchestrator 经 `RemoteToolkit` 消费该契约，装配开关 `AGENT_ORCHESTRATOR__TOOL_SERVICE_ENABLED`；旧 `code_*` 进程内实现已删除；历史别名仍经 `tool_names.LEGACY_TOOL_NAMES` 兼容解析，进程内只剩 `list_documents`/`read_document`/`search_knowledge` 与 MCP/skill 工具。审批策略仍由 `approval_policies` 表控制（见 06 §2.3 #6）。
 
 - 按 **Workspace 类型**注册工具集：`repo` / `mailbox` / `docs` / `kb`；
 - 第三方工具（MCP）以 `mcp__<server>__<tool>` 命名空间接入；
@@ -493,5 +493,5 @@ P3 起支持**用户上传技能包**（SKILL.md + 可选 skill.json + scripts/�
 ### 11.5 事件溯源与对话
 
 - `run_events` 表：append-only、`seq` 单调编号、`type` + payload（JSONB），落 Postgres；Redis Streams 只做实时分发；**SSE 断线回放从 Postgres 读**（`Last-Event-ID`）；
-- **节点步骤（S1，2026-10-25）**：`plan/execute/tool_exec/verify/deliver` 每个节点执行完落一条 `run.step.v1`（payload `{step_id, node, phase, attempt, round, status, started_at, finished_at, duration_ms}`，`record_outbox=False`），`step_id = {run_id}:{attempt}:{node}:{round}` 是可寻址身份；该事件**不进** `GET /runs/{id}/events` 与 SSE（避免淹没用户事件流，可见事件 seq 因此有空洞，只能当单调游标），专用只读端点 `GET /api/v1/runs/{id}/steps` 按 seq 升序返回投影，前端「执行步骤」时间线读它；采集仍由 `graph/steps.py` 的 `StepProjector` + `instrument_node` 做，但**每个节点一结束就落库并提交**（2026-11-17，S4：`StepProjector.flush` → `_RunStepSink.flush`，不引入 `astream`），所以整段图还在跑时前端轮询就能看到已完成的节点；`ainvoke` 边界仍兜底一次，工具明细（`run.item.v1`）仍在该边界落库，节点内部的 running 相位不落事件；S2（usage 的 step 维度）与 S3（step ↔ checkpoint / rewind）未做，见 `07-run-step-model.md`；
+- **节点步骤（S1，2026-10-25）**：`plan/execute/tool_exec/verify/deliver` 每个节点执行完落一条 `run.step.v1`（payload `{step_id, node, phase, attempt, round, status, started_at, finished_at, duration_ms}`，`record_outbox=False`），`step_id = {run_id}:{attempt}:{node}:{round}` 是可寻址身份；该事件默认**不进** `GET /runs/{id}/events` 与 SSE（订阅时显式传 `include_steps=1` 可一并推送）（避免淹没用户事件流，可见事件 seq 因此有空洞，只能当单调游标），专用只读端点 `GET /api/v1/runs/{id}/steps` 按 seq 升序返回投影，前端「执行步骤」时间线读它；采集仍由 `graph/steps.py` 的 `StepProjector` + `instrument_node` 做，但**每个节点一结束就落库并提交**（2026-11-17，S4：`StepProjector.flush` → `_RunStepSink.flush`，不引入 `astream`），所以整段图还在跑时前端轮询就能看到已完成的节点；`ainvoke` 边界仍兜底一次，工具明细（`run.item.v1`）仍在该边界落库，节点内部的 running 相位不落事件；S2（usage 的 step 维度）与 S3（step ↔ checkpoint / rewind）未做，见 `07-run-step-model.md`；
 - `token.delta.v1` 是正文增量（payload `{text, phase}`，phase ∈ plan/execute/verify/deliver）：执行图四个正文节点把模型流式输出攒批落成事件，前端订阅 run 事件流就能在 run 还没终态时看到正文；增量事件不进 outbox，开关 `RUN_DELTA_STREAMING`（默认 true）；

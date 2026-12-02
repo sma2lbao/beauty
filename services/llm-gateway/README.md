@@ -22,13 +22,13 @@
   失败帧 `{"error": {"code", "message"}}`——HTTP 头已按 200 发出,错误只能换载体
   (与 complete 的 502 同 code);对话据此"边输出边显示";
 - `POST /v1/embeddings`:文本批量向量化(litellm `aembedding`,默认
-  `DEFAULT_EMBEDDING_MODEL`);调用方可以一次提交整篇文档的全部块,网关按
+  `LLM_GATEWAY__DEFAULT_EMBEDDING_MODEL`);调用方可以一次提交整篇文档的全部块,网关按
   `EMBEDDING_BATCH_SIZE`(默认 **10**,百炼 text-embedding-v3/v4 的单请求行数上限;
   OpenAI 等可上调)切批,逐批调用后**按原顺序拼接向量**、usage 累加;任一批条数与
   输入不一致或上游失败 → 502 `llm.embedding_error`(details 带 `batch`/`batch_size`)。
   knowledge-service 等经此向量化,不直连模型提供商(§5);
 - `POST /v1/rerank`:检索结果重排(litellm `arerank`,默认
-  `DEFAULT_RERANK_MODEL`);入参 `{model?, query, documents[], top_n?}`,
+  `LLM_GATEWAY__DEFAULT_RERANK_MODEL`);入参 `{model?, query, documents[], top_n?}`,
   出参 `results[{index, relevance_score}]` **按分数降序**(上游已降序也再排一次,
   响应顺序是契约);下标越界 / 空结果 / 上游失败 → 502 `llm.rerank_error`。
   知识库把混合检索的粗排候选送进来,拿回分数自己截断;
