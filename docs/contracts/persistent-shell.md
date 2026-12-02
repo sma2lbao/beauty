@@ -1,7 +1,7 @@
 # 持久 shell 的跨实例归属与接管
 
 > 状态:已落地(2026-11-15),P1-L/M2 后半。
-> 代码:`services/workspace-service/workspace/services/shell_sessions/`(registry/placement/pump/manager/events/state)、`workspace/models/shell.py`、迁移 `b6f1d3c8e2a7_shell_sessions.py`。
+> 代码:`services/workspace-service/workspace_service/services/shell_sessions/`(registry/placement/pump/manager/events/state)、`workspace_service/models/shell.py`、迁移 `b6f1d3c8e2a7_shell_sessions.py`。
 > 关联:[background-jobs.md](background-jobs.md)(同批工具面能力,P1-L/M2)。
 
 ## 1. 问题
@@ -27,7 +27,7 @@
 
 ## 3. 数据模型
 
-新表 `shell_sessions`(模型 `workspace/models/shell.py::ShellSessionRecord`,`AccountMixin` 自动带 `account_id`):
+新表 `shell_sessions`(模型 `workspace_service/models/shell.py::ShellSessionRecord`,`AccountMixin` 自动带 `account_id`):
 
 | 列                                                            | 说明                                                                                                   |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
