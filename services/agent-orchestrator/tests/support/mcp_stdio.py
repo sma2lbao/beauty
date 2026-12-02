@@ -4,13 +4,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.models.mcp import MCPServer
 from agent_orchestrator.services import mcp as mcp_service
 from agent_orchestrator.services.mcp_stdio import MARKER
 from agent_orchestrator.services.sandbox import SandboxExecResult, SandboxInfo
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, _settings, verifier
 
 HTTP_SERVER = {

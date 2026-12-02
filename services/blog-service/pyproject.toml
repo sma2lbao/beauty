@@ -3,7 +3,7 @@ name = "blog-service"
 version = "0.1.0"
 description = "学习博客服务:文章/标签/系列/归档的存储、发布与 RSS(架构 §9)"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = [
     "alembic>=1.20.0",
     # 共享库(uv workspace,本地 editable)
@@ -55,14 +55,3 @@ addopts = """
  --disable-socket --allow-unix-socket
 """
 asyncio_mode = "auto"
-
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []

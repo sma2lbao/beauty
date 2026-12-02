@@ -7,8 +7,8 @@
 from __future__ import annotations
 
 import pytest
-
 from api_gateway.api.proxy import Upstream, resolve_upstream
+
 from tests.conftest import settings
 
 BASES = {

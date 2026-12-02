@@ -15,7 +15,6 @@ from database.base import Base
 from database.session import create_session_factory, session_scope
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from workspace.core.config import Settings
 from workspace.models.shell import ShellSessionRecord
 from workspace.services.shell_sessions import (

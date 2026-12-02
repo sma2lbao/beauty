@@ -6,9 +6,9 @@ import base64
 import hashlib
 from pathlib import Path
 
+from account.main import create_app
 from fastapi.testclient import TestClient
 
-from account.main import create_app
 from tests.conftest import (
     _IDP,
     ACCOUNT,

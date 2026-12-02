@@ -12,10 +12,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-from sqlalchemy import select
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.models.runs import Job, Run, RunEvent
 from agent_orchestrator.repositories import JobRepository
@@ -25,6 +21,10 @@ from agent_orchestrator.services import run_timeout_sweeper
 from agent_orchestrator.services import runs as runs_service
 from agent_orchestrator.services.run_events import is_superseded
 from agent_orchestrator.services.run_execution_approvals import _apply_graph_result
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from tests.conftest import _IDP, _settings
 
 TIMEOUT_REASON = "执行超时（1 秒），可重试"

@@ -3,7 +3,7 @@ name = "events"
 version = "0.1.0"
 description = "事件共享库:事件信封、命名与版本约定、事件总线抽象、outbox"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = [
     "common",
     "database",
@@ -37,16 +37,6 @@ addopts = """
 """
 asyncio_mode = "auto"
 
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []
 
 [tool.uv.sources]
 common = { workspace = true }

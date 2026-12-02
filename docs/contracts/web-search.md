@@ -34,7 +34,12 @@ WEB_SEARCH = ToolDescriptor(
         "type": "object",
         "properties": {
             "query": {"type": "string", "minLength": 1, "maxLength": 500},
-            "max_results": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
+            "max_results": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "default": 5,
+            },
         },
         "required": ["query"],
         "additionalProperties": False,
@@ -43,7 +48,7 @@ WEB_SEARCH = ToolDescriptor(
     kind=ToolKind.FUNCTION,
     executor=ExecutorKind.HTTP,
     timeout_seconds=20.0,
-    enabled=True,          # 目录启用；真正可见由 search_enabled + 配置完整度决定
+    enabled=True,  # 目录启用；真正可见由 search_enabled + 配置完整度决定
 )
 ```
 
@@ -105,11 +110,11 @@ WEB_SEARCH = ToolDescriptor(
 ## 7. 配置（`services/tool-service/tool_service/core/config.py`）
 
 ```python
-search_enabled: bool = False            # 默认关；属于 NETWORK_SWITCHES，测试钉 False
-search_provider: str = "tavily"         # tavily | brave
-search_api_key: str = ""                # 空 = 未配置，工具不可见
-search_base_url: str = ""               # 空 = 用提供方默认 https 地址
-search_timeout_seconds: float = 10.0    # 单次搜索超时（descriptor 20s 内）
+search_enabled: bool = False  # 默认关；属于 NETWORK_SWITCHES，测试钉 False
+search_provider: str = "tavily"  # tavily | brave
+search_api_key: str = ""  # 空 = 未配置，工具不可见
+search_base_url: str = ""  # 空 = 用提供方默认 https 地址
+search_timeout_seconds: float = 10.0  # 单次搜索超时（descriptor 20s 内）
 search_default_results: int = 5
 search_max_results: int = 10
 search_max_bytes: int = 1024 * 1024

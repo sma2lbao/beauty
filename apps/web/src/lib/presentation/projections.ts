@@ -49,10 +49,7 @@ const STATUS_NEUTRAL_EVENTS = new Set([
 ]);
 
 /** 计划可能变化的事件:规划完成、审批前编辑计划、重规划(新 attempt)。 */
-const PLAN_EVENTS = new Set([
-  'run.planned.v1',
-  'run.plan.edited.v1',
-]);
+const PLAN_EVENTS = new Set(['run.planned.v1', 'run.plan.edited.v1']);
 
 function asNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -291,7 +288,10 @@ export function lastSubagentEventSeq(events: readonly RunEvent[]): number {
 export function lastStatusEventSeq(events: readonly RunEvent[]): number {
   let seq = 0;
   for (const event of events) {
-    if (event.type.startsWith('run.') && !STATUS_NEUTRAL_EVENTS.has(event.type)) {
+    if (
+      event.type.startsWith('run.') &&
+      !STATUS_NEUTRAL_EVENTS.has(event.type)
+    ) {
       seq = event.seq;
     }
   }

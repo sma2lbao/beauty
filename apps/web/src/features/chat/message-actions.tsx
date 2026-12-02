@@ -68,7 +68,10 @@ export function MessageActionRow({
           </span>
         ) : null}
         {copyState === 'failed' ? (
-          <span role="status" className="px-1 font-mono text-[11px] text-ha-danger">
+          <span
+            role="status"
+            className="px-1 font-mono text-[11px] text-ha-danger"
+          >
             复制失败
           </span>
         ) : null}
@@ -87,7 +90,10 @@ export function MessageActionRow({
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="text-right font-mono text-[11px] text-ha-danger">
+        <p
+          role="alert"
+          className="text-right font-mono text-[11px] text-ha-danger"
+        >
           {error}
         </p>
       ) : null}
@@ -138,14 +144,24 @@ export function EditMessageForm({
         <span className="mr-auto font-mono text-[11px] text-ha-faint">
           保存后从这条消息重新生成回复 · {draft.trim().length}/2000
         </span>
-        <ConsoleButton variant="secondary" size="sm" disabled={busy} onClick={onCancel}>
+        <ConsoleButton
+          variant="secondary"
+          size="sm"
+          disabled={busy}
+          onClick={onCancel}
+        >
           取消
         </ConsoleButton>
-        <ConsoleButton variant="primary" size="sm" disabled={busy} onClick={submit}>
+        <ConsoleButton
+          variant="primary"
+          size="sm"
+          disabled={busy}
+          onClick={submit}
+        >
           确认重发
         </ConsoleButton>
       </div>
-      {localError ?? error ? (
+      {(localError ?? error) ? (
         <p role="alert" className="font-mono text-[11px] text-ha-danger">
           {localError ?? error}
         </p>

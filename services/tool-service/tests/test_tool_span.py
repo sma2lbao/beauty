@@ -13,9 +13,9 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 from opentelemetry.trace import StatusCode
+from tool_service.services.execution import finish_tool_span, tool_span
 
 from tests.execution_support import execution_context
-from tool_service.services.execution import finish_tool_span, tool_span
 
 DESCRIPTOR = ToolDescriptor(
     name="read",

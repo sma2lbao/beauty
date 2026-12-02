@@ -3,7 +3,11 @@
  */
 import { Eye, Package, Trash2 } from 'lucide-react';
 
-import { ConsoleButton, ConsolePanel, EmptyPanel } from '@/components/console/ui';
+import {
+  ConsoleButton,
+  ConsolePanel,
+  EmptyPanel,
+} from '@/components/console/ui';
 import { formatDateTime, formatSize } from '@/lib/presentation';
 
 import { SectionHeading } from './section-heading';

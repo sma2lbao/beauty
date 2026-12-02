@@ -7,9 +7,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
-from database.session import session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.models.runs import Job
 from agent_orchestrator.repositories import JobRepository
@@ -17,6 +14,9 @@ from agent_orchestrator.schemas.runs import RunCreate
 from agent_orchestrator.services import jobs as jobs_service
 from agent_orchestrator.services import jobs_worker
 from agent_orchestrator.services import runs as runs_service
+from database.session import session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, ACCOUNT, _settings
 
 
@@ -68,9 +68,8 @@ def test_claim_and_expired_lease_reclaim(tmp_path: Path) -> None:
 
 async def test_claim_statement_is_locked_on_postgres() -> None:
     """PG 多实例靠 FOR UPDATE SKIP LOCKED 领取,SQLite 没有行锁只能先查后改。"""
-    from sqlalchemy.dialects import postgresql
-
     from agent_orchestrator.repositories import _claim_statement
+    from sqlalchemy.dialects import postgresql
 
     statement = _claim_statement(datetime.now(UTC)).with_for_update(skip_locked=True)
     sql = str(statement.compile(dialect=postgresql.dialect())).upper()

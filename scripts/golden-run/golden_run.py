@@ -41,9 +41,6 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 
-from common.testing import TestIdP  # noqa: E402  (uv workspace 共享库)
-from fastapi.testclient import TestClient  # noqa: E402
-
 from agent_orchestrator.core.config import Settings  # noqa: E402
 from agent_orchestrator.main import create_app  # noqa: E402
 from agent_orchestrator.services.llm import LLMReply, LLMStreamEvent, ToolCall  # noqa: E402
@@ -52,6 +49,8 @@ from agent_orchestrator.services.tools import (  # noqa: E402
     ToolSpec,
     build_tools,
 )
+from common.testing import TestIdP  # noqa: E402  (uv workspace 共享库)
+from fastapi.testclient import TestClient  # noqa: E402
 
 ACCOUNT_ID = "0123456789abcdef0123456789abcdef"
 _IDP = TestIdP()
@@ -433,8 +432,13 @@ def main(argv: list[str] | None = None) -> int:
 
     def phase_health() -> None:
         response = ctx.client.get("/healthz")
-        check(response.status_code == 200, f"/healthz 期望 200,实际 {response.status_code}")
-        check(response.json() == {"status": "ok"}, f"/healthz 响应异常:{response.json()}")
+        check(
+            response.status_code == 200,
+            f"/healthz 期望 200,实际 {response.status_code}",
+        )
+        check(
+            response.json() == {"status": "ok"}, f"/healthz 响应异常:{response.json()}"
+        )
         response = ctx.client.get("/readyz")
         check(
             response.status_code == 200,
@@ -468,7 +472,9 @@ def main(argv: list[str] | None = None) -> int:
         check(names[-1] == "done", f"末帧应为 done,实际 {names[-3:]}")
         check("delta" in names, "chat 流没有 delta 增量帧")
         meta = frames[0][2] or {}
-        check(meta.get("mode") == "chat", f"meta.mode 期望 chat,实际 {meta.get('mode')}")
+        check(
+            meta.get("mode") == "chat", f"meta.mode 期望 chat,实际 {meta.get('mode')}"
+        )
         check(meta.get("run") is None, "chat 模式不应创建 run")
         streamed = "".join(
             str(data.get("text", ""))
@@ -534,12 +540,16 @@ def main(argv: list[str] | None = None) -> int:
             plan.get("status") == "awaiting_approval",
             f"/plan 期望 awaiting_approval,实际 {plan.get('status')}",
         )
-        check("执行计划" in plan.get("plan_markdown", ""), "计划正文未落在 plan_markdown")
+        check(
+            "执行计划" in plan.get("plan_markdown", ""), "计划正文未落在 plan_markdown"
+        )
 
         detail = ctx.client.get(
             f"/api/v1/conversations/{ctx.conversation_id}", headers=ACCOUNT
         ).json()
-        check(detail.get("active_run_id") == ctx.run_id, "会话 active_run_id 未指向新 run")
+        check(
+            detail.get("active_run_id") == ctx.run_id, "会话 active_run_id 未指向新 run"
+        )
         messages = ctx.client.get(
             f"/api/v1/conversations/{ctx.conversation_id}/messages", headers=ACCOUNT
         ).json()
@@ -549,7 +559,9 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     def phase_approve_and_confirm() -> None:
-        response = ctx.client.post(f"/api/v1/runs/{ctx.run_id}/approve", headers=ACCOUNT)
+        response = ctx.client.post(
+            f"/api/v1/runs/{ctx.run_id}/approve", headers=ACCOUNT
+        )
         check(
             response.status_code == 200,
             f"审批期望 200,实际 {response.status_code}:{response.text[:300]}",
@@ -630,14 +642,14 @@ def main(argv: list[str] | None = None) -> int:
         required_index = types.index("run.confirmation.required.v1")
         received_index = types.index("run.confirmation.received.v1")
         read_index = next(
-            index
-            for index, type_ in enumerate(types)
-            if type_ == "run.tool.called.v1"
+            index for index, type_ in enumerate(types) if type_ == "run.tool.called.v1"
         )
         write_index = len(types) - 1 - types[::-1].index("run.tool.called.v1")
         check(read_index < required_index, "只读工具应在确认需求之前执行")
         check(write_index > received_index, "写操作应在人工确认之后执行")
-        check(write_index < types.index("run.completed.v1"), "写操作应在 completed 之前")
+        check(
+            write_index < types.index("run.completed.v1"), "写操作应在 completed 之前"
+        )
         completed = next(e for e in events if e["type"] == "run.completed.v1")
         check(completed["payload"].get("rounds", 0) >= 1, "run.completed 缺少轮次")
         check("run.failed.v1" not in types, "链路中出现 run.failed.v1")
@@ -731,9 +743,7 @@ def main(argv: list[str] | None = None) -> int:
             # services/run_events.py 的 list_events);run.item.v1 是 P1-D 过程项。
             # 两者都先剔除,再与主链序列对齐。
             event_types = [
-                row[0]
-                for row in rows
-                if row[0] not in ("run.step.v1", "run.item.v1")
+                row[0] for row in rows if row[0] not in ("run.step.v1", "run.item.v1")
             ]
             check(event_types == ctx.expected_events, f"DB 事件序列不符:{event_types}")
             step_count = sum(1 for row in rows if row[0] == "run.step.v1")

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import httpx
 import pytest
-
 from connector.core.config import Settings
 from connector.providers.base import Credentials
 from connector.providers.errors import ProviderError
+
 from tests.demo_provider import DemoProvider
 
 

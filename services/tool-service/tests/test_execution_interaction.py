@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from tests.conftest import FakeSandboxProvider
-from tests.execution_support import execution_context, make_runner
 from tool_service.services.execution import (
     audit_columns,
 )
+
+from tests.conftest import FakeSandboxProvider
+from tests.execution_support import execution_context, make_runner
 
 # ---- ask_question:交互工具在 tool-service 侧只校验+归一,不执行 ----------
 

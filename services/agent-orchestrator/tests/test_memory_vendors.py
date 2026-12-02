@@ -11,7 +11,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from agent_orchestrator.services import memory as memory_service
 from agent_orchestrator.services.memory_remote import MemoryProviderUnavailable
 from agent_orchestrator.services.memory_vendors import (
@@ -21,6 +20,7 @@ from agent_orchestrator.services.memory_vendors import (
     ZepMemoryProvider,
     render_facts,
 )
+
 from tests.conftest import _settings
 
 ACCOUNT = "t-vendor"

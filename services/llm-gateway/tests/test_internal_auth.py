@@ -12,7 +12,6 @@ import litellm
 import pytest
 from common.service_testkit import build_settings
 from fastapi.testclient import TestClient
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 

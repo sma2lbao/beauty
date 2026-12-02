@@ -9,11 +9,11 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from agent_orchestrator.evals.memory_quality import run_golden_suite
 from database.base import Base
 from database.session import create_session_factory
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_orchestrator.evals.memory_quality import run_golden_suite
 from tests.conftest import _settings
 
 

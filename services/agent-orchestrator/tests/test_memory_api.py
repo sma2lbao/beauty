@@ -12,13 +12,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from agent_orchestrator.main import create_app
+from agent_orchestrator.models.memory import Memory, MemoryReview
 from database.base import Base
 from database.session import create_session_factory, session_scope
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
-from agent_orchestrator.main import create_app
-from agent_orchestrator.models.memory import Memory, MemoryReview
 from tests.conftest import ACCOUNT, OTHER, _settings, verifier
 
 PREFIX = "/api/v1/memories"

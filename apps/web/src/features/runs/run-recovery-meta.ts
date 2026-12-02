@@ -20,7 +20,9 @@ export function isTimeoutFailure(
 }
 
 /** 超时配置文案:null/undefined = 平台默认,0 = 不限,其余为秒数。 */
-export function timeoutLabel(timeoutSeconds: number | null | undefined): string {
+export function timeoutLabel(
+  timeoutSeconds: number | null | undefined,
+): string {
   if (timeoutSeconds === null || timeoutSeconds === undefined) {
     return '超时 平台默认';
   }

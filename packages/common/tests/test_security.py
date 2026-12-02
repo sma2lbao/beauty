@@ -8,10 +8,6 @@ from types import SimpleNamespace
 from typing import Annotated
 
 import pytest
-from cryptography.fernet import Fernet
-from fastapi import Depends, FastAPI
-from fastapi.testclient import TestClient
-
 from common.errors import AppError
 from common.middleware import install_app_error_handler
 from common.security import (
@@ -20,6 +16,9 @@ from common.security import (
     derive_key,
     require_internal_secret,
 )
+from cryptography.fernet import Fernet
+from fastapi import Depends, FastAPI
+from fastapi.testclient import TestClient
 
 
 def _legacy_key(secret: str) -> bytes:

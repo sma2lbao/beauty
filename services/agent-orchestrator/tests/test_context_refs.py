@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from common.errors import AppError
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.schemas.conversations import ContextRefCreate, ContextRefKind
 from agent_orchestrator.services import context_refs as refs_service
+from common.errors import AppError
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, verifier
 from tests.conftest import _settings as base_settings
 

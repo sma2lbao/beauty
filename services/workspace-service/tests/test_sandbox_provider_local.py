@@ -15,6 +15,14 @@ from pathlib import Path
 
 import pytest
 from common.errors import UpstreamError
+from workspace.core.config import Settings
+from workspace.services.sandbox_provider import (
+    LOCAL_HOME_SUBDIR,
+    LOCAL_TMP_SUBDIR,
+    LOCAL_WORKSPACE_SUBDIR,
+    LocalSandboxProvider,
+    build_sandbox_provider,
+)
 
 from tests.support.sandbox_local import (
     MAX_OUTPUT_BYTES,
@@ -26,14 +34,6 @@ from tests.support.sandbox_local import (
     posix_only,
     provider,
     sandbox,
-)
-from workspace.core.config import Settings
-from workspace.services.sandbox_provider import (
-    LOCAL_HOME_SUBDIR,
-    LOCAL_TMP_SUBDIR,
-    LOCAL_WORKSPACE_SUBDIR,
-    LocalSandboxProvider,
-    build_sandbox_provider,
 )
 
 # 夹具经 import 引入,由 pytest 在收集用例时解析;列入 `__all__` 以免 ruff

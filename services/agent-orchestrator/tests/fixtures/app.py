@@ -15,14 +15,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from common.service_testkit import client_fixture, settings_factory
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import models as models_service
 from agent_orchestrator.services import usage as usage_service
 from agent_orchestrator.services.tools import ToolSpec, build_tools
+from common.service_testkit import client_fixture, settings_factory
+from fastapi.testclient import TestClient
+
 from tests.fixtures.auth import _IDP, ACCOUNT
 from tests.fixtures.knowledge import FakeKnowledge
 from tests.fixtures.llm import FakeLLM

@@ -9,7 +9,6 @@ from __future__ import annotations
 from alembic import context
 from common.alembic_kit import apply_service_config, run_migrations
 from database.base import Base
-
 from workspace.core.config import Settings
 from workspace.models import sandbox as sandbox_models  # noqa: F401  注册 ORM
 from workspace.models import shell as shell_models  # noqa: F401  注册 ORM

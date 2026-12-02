@@ -14,17 +14,16 @@ from typing import Any
 import httpx
 import pytest
 import structlog
+from common import tracing
+from common.config import BaseAppSettings
+from common.logging import setup_logging
+from common.middleware import RequestContextMiddleware
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 from structlog.testing import capture_logs
-
-from common import tracing
-from common.config import BaseAppSettings
-from common.logging import setup_logging
-from common.middleware import RequestContextMiddleware
 
 TRACE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 SPAN_ID_RE = re.compile(r"^[0-9a-f]{16}$")

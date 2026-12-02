@@ -10,14 +10,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import mcp as mcp_service
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.skill_runner import UNPACK_PATH
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRisk
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, FakeWorkspace, _settings, verifier
 from tests.support.skill_runner import FakeSandbox, plain_package
 

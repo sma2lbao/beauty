@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-
 from workspace.services.sandbox_provider import SandboxSpec
 from workspace.services.sandbox_provider import e2b_sandbox as provider_impl
 

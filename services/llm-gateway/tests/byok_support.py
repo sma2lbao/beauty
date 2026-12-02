@@ -11,7 +11,6 @@ import httpx
 from common.metrics import service_label
 from common.service_testkit import build_settings
 from fastapi.testclient import TestClient
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.metrics import llm_byok_lookups_total

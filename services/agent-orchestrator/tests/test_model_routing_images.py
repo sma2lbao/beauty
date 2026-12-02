@@ -10,10 +10,10 @@ import base64
 from pathlib import Path
 from types import SimpleNamespace
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import history, triage
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, ACCOUNT, FakeLLM, _client, _settings
 from tests.support.conversations import _sse_events
 

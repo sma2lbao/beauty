@@ -23,7 +23,12 @@ import { LocalAgent } from './local/agent';
 import { runCommand } from './local/command-runner';
 import { SessionStore } from './local/session-store';
 import { SettingsStore } from './local/settings-store';
-import { describeWorkspace, readTextFile, resolveWithin, workspaceApi } from './local/workspace';
+import {
+  describeWorkspace,
+  readTextFile,
+  resolveWithin,
+  workspaceApi,
+} from './local/workspace';
 
 export interface DesktopServiceOptions {
   /** Electron 的 app.getPath('userData')。 */
@@ -47,7 +52,9 @@ export class DesktopService {
   constructor(options: DesktopServiceOptions) {
     this.onEvent = options.onEvent;
     this.settings = new SettingsStore({ userDataDir: options.userDataDir });
-    this.sessions = new SessionStore(path.join(options.userDataDir, 'sessions'));
+    this.sessions = new SessionStore(
+      path.join(options.userDataDir, 'sessions'),
+    );
     this.agent = new LocalAgent({
       sessions: this.sessions,
       workspace: workspaceApi,
@@ -88,7 +95,9 @@ export class DesktopService {
     // 选中目录必须存在且可解析,避免把无效路径写进设置后每个操作都报错。
     await resolveWithin(chosen);
     const updated = await this.settings.update({ workspaceRoot: chosen });
-    return updated.workspaceRoot ? describeWorkspace(updated.workspaceRoot) : null;
+    return updated.workspaceRoot
+      ? describeWorkspace(updated.workspaceRoot)
+      : null;
   }
 
   async listWorkspace(relPath = ''): Promise<FileEntry[]> {
@@ -120,7 +129,10 @@ export class DesktopService {
 
   async createSession(title?: string): Promise<LocalSession> {
     const settings = await this.settings.read();
-    return this.sessions.create({ title, workspaceRoot: settings.workspaceRoot });
+    return this.sessions.create({
+      title,
+      workspaceRoot: settings.workspaceRoot,
+    });
   }
 
   renameSession(id: string, title: string): Promise<LocalSession> {

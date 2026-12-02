@@ -127,7 +127,9 @@ describe('listConversationToolCalls', () => {
     const result = await listConversationToolCalls('conv-1');
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('/api/v1/conversations/conv-1/tool-calls?limit=200&offset=0');
+    expect(url).toBe(
+      '/api/v1/conversations/conv-1/tool-calls?limit=200&offset=0',
+    );
     expect(init.headers).toMatchObject({
       'Content-Type': 'application/json',
       Authorization: 'Bearer test-jwt',
@@ -170,7 +172,12 @@ describe('listConversationToolCalls', () => {
 
     const result = await listConversationToolCalls('conv-1');
 
-    expect(result).toMatchObject({ total: 0, limit: 200, offset: 0, degraded: false });
+    expect(result).toMatchObject({
+      total: 0,
+      limit: 200,
+      offset: 0,
+      degraded: false,
+    });
     expect(result.items[0]).toMatchObject({
       id: '',
       toolCallId: '',
@@ -257,7 +264,12 @@ describe('fileLineStats', () => {
             linesRemoved: 4,
             paths: ['/workspace/src/a.ts', '/workspace/src/b.ts'],
           }),
-          call({ id: 'tc-3', toolName: 'read', linesAdded: 9, linesRemoved: 9 }),
+          call({
+            id: 'tc-3',
+            toolName: 'read',
+            linesAdded: 9,
+            linesRemoved: 9,
+          }),
           call({ id: 'tc-4', linesAdded: null, linesRemoved: null }),
         ] as never,
       }),
@@ -285,7 +297,9 @@ describe('useConversationToolCalls', () => {
   it('没有会话 id 时不发请求', async () => {
     setStoredToken('test-jwt');
     const fetchMock = mockFetch(200, page());
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
 
     const { result } = renderHook(() => useConversationToolCalls(undefined), {
       wrapper: wrapper(client),
@@ -298,7 +312,9 @@ describe('useConversationToolCalls', () => {
   it('有 id 时按会话拉取', async () => {
     setStoredToken('test-jwt');
     const fetchMock = mockFetch(200, page({ total: 2 }));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
 
     const { result } = renderHook(() => useConversationToolCalls('conv-1'), {
       wrapper: wrapper(client),

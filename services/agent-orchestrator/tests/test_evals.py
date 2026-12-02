@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from agent_orchestrator.evals.__main__ import main as cli_main
 from agent_orchestrator.evals.assertions import evaluate
 from agent_orchestrator.evals.fakes import (

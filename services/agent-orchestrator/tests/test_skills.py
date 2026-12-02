@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.services.skills import load_skills
 from agent_orchestrator.services.tools import ToolRegistry, ToolSpec
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT
 
 

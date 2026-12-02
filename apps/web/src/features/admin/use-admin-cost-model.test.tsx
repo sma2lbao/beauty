@@ -43,7 +43,13 @@ const summary: AdminCostSummary = {
     },
   ],
   by_model: [
-    { model: 'gpt-x', events: 80, tokens: 30000, cost_usd: 0.9, unpriced_events: 0 },
+    {
+      model: 'gpt-x',
+      events: 80,
+      tokens: 30000,
+      cost_usd: 0.9,
+      unpriced_events: 0,
+    },
   ],
   top_accounts: [
     {

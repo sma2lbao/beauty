@@ -12,8 +12,8 @@ vi.mock('@/lib/auth', () => ({
 /** 登录页探针:把守卫送来时的 state.from.pathname 显示出来。 */
 function LoginProbe() {
   const location = useLocation();
-  const from = (location.state as { from?: { pathname?: string } } | null)
-    ?.from?.pathname;
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from
+    ?.pathname;
   return <div data-testid="login-probe">{from ?? '(无来路)'}</div>;
 }
 

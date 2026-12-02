@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import asyncio
 
+from agent_orchestrator.models.runs import Run
+from agent_orchestrator.services.artifacts import persist_file_artifact
 from database.session import create_session_factory, session_scope
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.models.runs import Run
-from agent_orchestrator.services.artifacts import persist_file_artifact
 from tests.conftest import ACCOUNT, OTHER, FakeLLM, _client, _create_run
 
 # 最小 PNG 头 + 填充:只为断言字节往返,不参与解码

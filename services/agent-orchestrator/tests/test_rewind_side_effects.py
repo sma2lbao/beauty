@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import asyncio
 
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.repositories.constants import TOOL_CALLED_EVENT
 from agent_orchestrator.services.run_events import append_event
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     ACCOUNT,
     FakeLLM,

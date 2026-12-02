@@ -3,8 +3,6 @@
 import json
 
 import pytest
-from common.errors import UpstreamError
-
 from agent_orchestrator.services import mcp as mcp_service
 from agent_orchestrator.services.mcp_client import MCPError
 from agent_orchestrator.services.mcp_stdio import (
@@ -14,6 +12,8 @@ from agent_orchestrator.services.mcp_stdio import (
     StdioSandboxPool,
 )
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
+from common.errors import UpstreamError
+
 from tests.support.mcp_stdio import (
     FakePool,
     FakeSandbox,

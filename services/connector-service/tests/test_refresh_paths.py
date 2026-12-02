@@ -12,8 +12,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-
 from connector.models.connections import Connection
 from connector.providers.base import Credentials, Identity
 from connector.repositories import ConnectionRepository
@@ -23,6 +21,8 @@ from connector.services.connections import (
     refresh_if_expiring,
     upsert_authorized_connection,
 )
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, _settings, demo_credentials, insert_connection
 
 

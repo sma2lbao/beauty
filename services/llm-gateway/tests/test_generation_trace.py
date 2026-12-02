@@ -11,16 +11,15 @@ from typing import Any
 
 import pytest
 from litellm.types.utils import Usage as LiteLLMUsage
+from llm_gateway.core.config import Settings
+from llm_gateway.schemas.completions import CompletionRequest, UsageOut
+from llm_gateway.services import completion_response, generation_trace
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
-
-from llm_gateway.core.config import Settings
-from llm_gateway.schemas.completions import CompletionRequest, UsageOut
-from llm_gateway.services import completion_response, generation_trace
 
 # OTel 全局 provider 一个进程只能设一次:模块级装一次,后续用例复用 exporter。
 _EXPORTER = InMemorySpanExporter()

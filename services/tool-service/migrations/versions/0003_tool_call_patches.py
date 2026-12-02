@@ -23,9 +23,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column("tool_calls", sa.Column("patch", sa.Text(), nullable=True))
     op.add_column("tool_calls", sa.Column("lines_added", sa.Integer(), nullable=True))
-    op.add_column(
-        "tool_calls", sa.Column("lines_removed", sa.Integer(), nullable=True)
-    )
+    op.add_column("tool_calls", sa.Column("lines_removed", sa.Integer(), nullable=True))
     op.add_column(
         "tool_calls",
         sa.Column(

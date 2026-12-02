@@ -18,8 +18,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.graph.nodes import (
     MAX_ASK_CYCLES,
     QUESTION_DECLINED_REPLY,
@@ -31,6 +29,8 @@ from agent_orchestrator.repositories import (
     TOOL_CALLED_EVENT,
 )
 from agent_orchestrator.services.llm import LLMReply, ToolCall
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     _IDP,
     ACCOUNT,

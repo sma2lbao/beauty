@@ -11,9 +11,9 @@
 
 from pathlib import Path
 
+from agent_orchestrator.main import create_app
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import ACCOUNT, FakeWorkspace, _settings, verifier
 
 #: FakeWorkspace 登记过的工作区(id 存在即校验通过,未登记即 404)

@@ -5,8 +5,10 @@ import { cn } from '../../lib/utils.js';
 
 export type InputSize = 'sm' | 'md' | 'lg';
 
-export interface InputProps
-  extends Omit<ComponentPropsWithRef<'input'>, 'size' | 'prefix'> {
+export interface InputProps extends Omit<
+  ComponentPropsWithRef<'input'>,
+  'size' | 'prefix'
+> {
   /** 尺寸,与同尺寸的 Button 保持一致高度 */
   size?: InputSize;
   /** 校验失败态,展示危险色边框 */

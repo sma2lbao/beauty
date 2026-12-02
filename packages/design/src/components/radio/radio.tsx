@@ -20,11 +20,10 @@ const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
 
 export type RadioGroupOrientation = 'vertical' | 'horizontal';
 
-export interface RadioGroupProps
-  extends Omit<
-    ComponentPropsWithRef<'div'>,
-    'onChange' | 'defaultValue' | 'value'
-  > {
+export interface RadioGroupProps extends Omit<
+  ComponentPropsWithRef<'div'>,
+  'onChange' | 'defaultValue' | 'value'
+> {
   /** 受控选中值 */
   value?: string;
   /** 非受控初始值 */
@@ -93,8 +92,10 @@ export function RadioGroup({
   );
 }
 
-export interface RadioProps
-  extends Omit<ComponentPropsWithRef<'input'>, 'type' | 'onChange' | 'value'> {
+export interface RadioProps extends Omit<
+  ComponentPropsWithRef<'input'>,
+  'type' | 'onChange' | 'value'
+> {
   /** 该项的值 */
   value: string;
   /** 选项文字 */

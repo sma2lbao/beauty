@@ -16,7 +16,6 @@ account-service 换密钥),INTERNAL_SECRET 留空(本地 dev 放行语义)。
 from __future__ import annotations
 
 from common.service_testkit import client_fixture, settings_factory
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 

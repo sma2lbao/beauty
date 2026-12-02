@@ -11,8 +11,10 @@ export type SelectSize = 'sm' | 'md' | 'lg';
  * 自定义箭头用 SVG 绘制,选项通过 children 传入(原生 option/optgroup)。
  */
 
-export interface SelectProps
-  extends Omit<ComponentPropsWithRef<'select'>, 'size'> {
+export interface SelectProps extends Omit<
+  ComponentPropsWithRef<'select'>,
+  'size'
+> {
   /** 尺寸,与同尺寸的 Input 保持一致高度 */
   size?: SelectSize;
   /** 校验失败态,展示危险色边框 */

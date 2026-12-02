@@ -9,10 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from agent_orchestrator.main import create_app
 from common.errors import UpstreamError
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import _IDP, ACCOUNT, OTHER, _settings
 
 

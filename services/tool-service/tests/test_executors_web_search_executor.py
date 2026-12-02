@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from tool_service.services.executors.http import HttpToolExecutor
+
 from tests.web_search_support import (
     json_handler,
     respond,
     search_client,
     tavily_payload,
 )
-from tool_service.services.executors.http import HttpToolExecutor
 
 
 async def test_executor_reports_missing_client() -> None:

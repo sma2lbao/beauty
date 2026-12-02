@@ -4,7 +4,8 @@
 # 断言:
 #   1) 22 处版本字段全部 = 0.1.0(JS 7 + 根 pyproject + Python 14 成员);
 #   2) CHANGELOG.md 存在且含 '## 0.1.0' 段;
-#   3) nx.json 含 release 配置(conventionalCommits 与 tagPrefix)。
+#   3) nx.json 含 release 配置(conventionalCommits 与 tagPrefix);
+#   4) Python 解释器下限一致(根 pyproject + 14 成员 = `>=3.12,<4`,.python-version = 3.12)。
 # 任一不满足退出非 0。
 set -uo pipefail
 
@@ -58,6 +59,20 @@ for f in "${PY_FILES[@]}"; do
   fi
 done
 
+# 4) Python 解释器下限一致
+PY_REQUIRES_EXPECTED='>=3.12,<4'
+for f in "${PY_FILES[@]}"; do
+  actual=$(grep -m1 '^requires-python' "$f" | sed 's/requires-python *= *"\([^"]*\)".*/\1/')
+  if [ "$actual" != "$PY_REQUIRES_EXPECTED" ]; then
+    echo "[FAIL] $f requires-python='$actual' (期望 '$PY_REQUIRES_EXPECTED')"
+    FAILURES=$((FAILURES + 1))
+  fi
+done
+if ! grep -q '^3\.12' .python-version 2>/dev/null; then
+  echo "[FAIL] .python-version 不是 3.12(实际: $(tr -d '\n' < .python-version 2>/dev/null))"
+  FAILURES=$((FAILURES + 1))
+fi
+
 # 2) CHANGELOG 段存在
 if ! grep -q "## $EXPECTED" CHANGELOG.md 2>/dev/null; then
   echo "[FAIL] CHANGELOG.md 缺 '## $EXPECTED' 段"
@@ -70,5 +85,5 @@ if ! node -e "const n=require('./nx.json');const r=n.release||{};process.exit(r.
   FAILURES=$((FAILURES + 1))
 fi
 
-echo "== versions 汇总: ${FAILURES} 失败(22 版本字段 + CHANGELOG + release 配置) =="
+echo "== versions 汇总: ${FAILURES} 失败(22 版本字段 + requires-python + CHANGELOG + release 配置) =="
 [ "$FAILURES" -eq 0 ]

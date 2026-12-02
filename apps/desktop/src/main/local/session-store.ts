@@ -6,10 +6,22 @@
  * 同一会话的写操作用 Promise 队列串行化,防止「读-改-写」互相覆盖。
  */
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 
-import type { ChatMessage, ChatRole, LocalSession, SessionSummary } from '@shared/contract';
+import type {
+  ChatMessage,
+  ChatRole,
+  LocalSession,
+  SessionSummary,
+} from '@shared/contract';
 
 /** 会话 id 只允许 URL 安全字符,同时挡住 `../` 之类的路径穿越。 */
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -36,7 +48,9 @@ export interface AppendMessageResult {
 }
 
 /** 消息的可更新字段(角色与 id 不可改)。 */
-export type ChatMessagePatch = Partial<Pick<ChatMessage, 'content' | 'toolStatus' | 'toolName'>>;
+export type ChatMessagePatch = Partial<
+  Pick<ChatMessage, 'content' | 'toolStatus' | 'toolName'>
+>;
 
 function assertSessionId(id: unknown): string {
   if (typeof id !== 'string' || !SESSION_ID_PATTERN.test(id)) {
@@ -71,23 +85,31 @@ function normalizeMessage(value: unknown): ChatMessage | null {
   };
   if (typeof value.toolName === 'string') message.toolName = value.toolName;
   const status = value.toolStatus;
-  if (status === 'running' || status === 'ok' || status === 'error') message.toolStatus = status;
+  if (status === 'running' || status === 'ok' || status === 'error')
+    message.toolStatus = status;
   return message;
 }
 
 /** 把磁盘上的原始数据规整成 LocalSession;损坏到无法识别时返回 null。 */
 function normalizeSession(value: unknown): LocalSession | null {
   if (!isRecord(value)) return null;
-  if (typeof value.id !== 'string' || !SESSION_ID_PATTERN.test(value.id)) return null;
+  if (typeof value.id !== 'string' || !SESSION_ID_PATTERN.test(value.id))
+    return null;
   const nowIso = new Date().toISOString();
   const createdAt = normalizeIso(value.createdAt, nowIso);
   const messages = Array.isArray(value.messages)
-    ? value.messages.map(normalizeMessage).filter((item): item is ChatMessage => item !== null)
+    ? value.messages
+        .map(normalizeMessage)
+        .filter((item): item is ChatMessage => item !== null)
     : [];
   return {
     id: value.id,
-    title: typeof value.title === 'string' && value.title.trim() ? value.title.trim() : DEFAULT_SESSION_TITLE,
-    workspaceRoot: typeof value.workspaceRoot === 'string' ? value.workspaceRoot : null,
+    title:
+      typeof value.title === 'string' && value.title.trim()
+        ? value.title.trim()
+        : DEFAULT_SESSION_TITLE,
+    workspaceRoot:
+      typeof value.workspaceRoot === 'string' ? value.workspaceRoot : null,
     createdAt,
     updatedAt: normalizeIso(value.updatedAt, createdAt),
     messageCount: messages.length,
@@ -114,7 +136,10 @@ function nextTimestamp(previous: string | undefined): string {
   return new Date(nextMs).toISOString();
 }
 
-function createChatMessage(input: AppendMessageInput, createdAt: string): ChatMessage {
+function createChatMessage(
+  input: AppendMessageInput,
+  createdAt: string,
+): ChatMessage {
   const message: ChatMessage = {
     id: randomUUID(),
     role: input.role,
@@ -175,17 +200,20 @@ export class SessionStore {
     return sessions
       .filter((session): session is LocalSession => session !== null)
       .sort((a, b) => {
-        if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+        if (a.updatedAt !== b.updatedAt)
+          return a.updatedAt < b.updatedAt ? 1 : -1;
         return a.id < b.id ? -1 : 1;
       })
       .map(toSummary);
   }
 
   async get(id: string): Promise<LocalSession | null> {
-    const raw = await readFile(this.filePath(id), 'utf8').catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null;
-      throw error;
-    });
+    const raw = await readFile(this.filePath(id), 'utf8').catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      },
+    );
     if (raw === null) return null;
     let parsed: unknown;
     try {
@@ -199,7 +227,10 @@ export class SessionStore {
   }
 
   async create(input: CreateSessionInput = {}): Promise<LocalSession> {
-    const title = typeof input.title === 'string' && input.title.trim() ? input.title.trim() : DEFAULT_SESSION_TITLE;
+    const title =
+      typeof input.title === 'string' && input.title.trim()
+        ? input.title.trim()
+        : DEFAULT_SESSION_TITLE;
     const now = new Date().toISOString();
     const session: LocalSession = {
       id: randomUUID(),
@@ -235,7 +266,10 @@ export class SessionStore {
     });
   }
 
-  async appendMessage(id: string, input: AppendMessageInput): Promise<AppendMessageResult> {
+  async appendMessage(
+    id: string,
+    input: AppendMessageInput,
+  ): Promise<AppendMessageResult> {
     return this.withLock(id, async () => {
       const session = await this.require(id);
       const updatedAt = nextTimestamp(session.updatedAt);
@@ -251,10 +285,16 @@ export class SessionStore {
     });
   }
 
-  async updateMessage(id: string, messageId: string, patch: ChatMessagePatch): Promise<LocalSession> {
+  async updateMessage(
+    id: string,
+    messageId: string,
+    patch: ChatMessagePatch,
+  ): Promise<LocalSession> {
     return this.withLock(id, async () => {
       const session = await this.require(id);
-      const index = session.messages.findIndex((message) => message.id === messageId);
+      const index = session.messages.findIndex(
+        (message) => message.id === messageId,
+      );
       if (index < 0) throw new Error('要更新的消息不存在。');
       const current = session.messages[index];
       const updated: ChatMessage = { ...current };
@@ -276,7 +316,9 @@ export class SessionStore {
   async removeMessage(id: string, messageId: string): Promise<LocalSession> {
     return this.withLock(id, async () => {
       const session = await this.require(id);
-      const messages = session.messages.filter((message) => message.id !== messageId);
+      const messages = session.messages.filter(
+        (message) => message.id !== messageId,
+      );
       if (messages.length === session.messages.length) return session;
       const next: LocalSession = {
         ...session,
@@ -300,7 +342,10 @@ export class SessionStore {
     await mkdir(this.directory, { recursive: true });
     const filePath = this.filePath(session.id);
     const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
-    const payload: LocalSession = { ...session, messageCount: session.messages.length };
+    const payload: LocalSession = {
+      ...session,
+      messageCount: session.messages.length,
+    };
     try {
       await writeFile(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
       await rename(tmpPath, filePath);

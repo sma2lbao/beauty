@@ -39,11 +39,11 @@ class ToolDescriptor:
 
 **风险三档**是整个安全体系的骨架：
 
-| 档位 | 语义 | 执行策略 |
-| --- | --- | --- |
-| READ | 只读（read/grep/search_knowledge…） | 直接执行 |
-| WRITE | 受控写（workspace 文件、沙箱内执行、已信任集成） | 权限边界内自动执行 |
-| DESTRUCTIVE | 对外不可逆（建 issue、发评论）、未信任工具 | **绝不直接执行**，人工确认 |
+| 档位        | 语义                                             | 执行策略                   |
+| ----------- | ------------------------------------------------ | -------------------------- |
+| READ        | 只读（read/grep/search_knowledge…）              | 直接执行                   |
+| WRITE       | 受控写（workspace 文件、沙箱内执行、已信任集成） | 权限边界内自动执行         |
+| DESTRUCTIVE | 对外不可逆（建 issue、发评论）、未信任工具       | **绝不直接执行**，人工确认 |
 
 分级的判定尽量机器可算：工具自述 `annotations.destructiveHint=true` → DANGER；`readOnlyHint=true` 或命中内置预设的只读前缀 → READ；其余看信任开关。文档里有一句清醒的注解：「annotations 由 server 自述、不可全信」——**自报的风险等级只对受信任的来源生效**，第三方工具一律从严。
 

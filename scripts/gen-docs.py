@@ -76,14 +76,16 @@ def run_py(workdir: Path, code: str) -> str:
         fail("subprocess failed in " + str(workdir) + ": " + proc.stderr.strip()[-700:])
     for line in proc.stdout.splitlines():
         if line.startswith(SENTINEL):
-            return line[len(SENTINEL):]
+            return line[len(SENTINEL) :]
     fail("subprocess in " + str(workdir) + " produced no sentinel line")
     return ""
 
 
 def _prepend_summary(lines: list[str], summary: str) -> list[str]:
     """把总计行插到前言末尾（第一条 '## ' 之前），避免落在第一个章节标题之后。"""
-    idx = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+    idx = next(
+        (i for i, line in enumerate(lines) if line.startswith("## ")), len(lines)
+    )
     return lines[:idx] + [summary, ""] + lines[idx:]
 
 
@@ -176,7 +178,9 @@ def render_config_catalog() -> str:
         "",
     ]
     total = 0
-    targets = [(name, ROOT / "services" / name, mod) for name, (mod, _port) in SERVICES.items()]
+    targets = [
+        (name, ROOT / "services" / name, mod) for name, (mod, _port) in SERVICES.items()
+    ]
     for lib, rel in LIBRARIES.items():
         targets.append((lib, ROOT / rel, lib))
     for name, workdir, module in targets:
@@ -187,15 +191,25 @@ def render_config_catalog() -> str:
         prefix = data["prefix"] or "（无前缀）"
         rows = data["rows"]
         total += len(rows)
-        lines += [f"## {name}", "", f"环境变量前缀：`{prefix}`，共 {len(rows)} 项。", ""]
+        lines += [
+            f"## {name}",
+            "",
+            f"环境变量前缀：`{prefix}`，共 {len(rows)} 项。",
+            "",
+        ]
         lines += ["| 字段 | 类型 | 默认 |", "| --- | --- | --- |"]
         for row in rows:
             mark = "*" if row["secret"] else ""
-            default = "—" if row["secret"] or not row["default"] else "`" + row["default"] + "`"
+            default = (
+                "—"
+                if row["secret"] or not row["default"]
+                else "`" + row["default"] + "`"
+            )
             lines.append(f"| `{row['name']}`{mark} | {row['type']} | {default} |")
         lines.append("")
     lines = _prepend_summary(
-        lines, f"覆盖 {len(SERVICES)} 个服务与 {len(LIBRARIES)} 个共享库，共 **{total}** 个配置项。"
+        lines,
+        f"覆盖 {len(SERVICES)} 个服务与 {len(LIBRARIES)} 个共享库，共 **{total}** 个配置项。",
     )
     return "\n".join(lines).rstrip() + "\n"
 
@@ -330,7 +344,9 @@ def main() -> int:
             print("[gen-docs] 生成物过期：", file=sys.stderr)
             for item in stale:
                 print("  - " + item, file=sys.stderr)
-            print("[gen-docs] 跑 `python scripts/gen-docs.py` 重新生成", file=sys.stderr)
+            print(
+                "[gen-docs] 跑 `python scripts/gen-docs.py` 重新生成", file=sys.stderr
+            )
             return 1
         print("[gen-docs] 生成物与源码一致（" + str(len(expected)) + " 个）")
         return 0

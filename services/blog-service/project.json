@@ -30,10 +30,7 @@
       "executor": "@nxlv/python:ruff-check",
       "outputs": [],
       "options": {
-        "lintFilePatterns": [
-          "blog",
-          "tests"
-        ]
+        "lintFilePatterns": ["blog", "tests"]
       },
       "cache": true
     },
@@ -41,10 +38,7 @@
       "executor": "@nxlv/python:ruff-format",
       "outputs": [],
       "options": {
-        "filePatterns": [
-          "blog",
-          "tests"
-        ]
+        "filePatterns": ["blog", "tests"]
       },
       "cache": true
     },
@@ -75,10 +69,6 @@
       }
     }
   },
-  "implicitDependencies": [
-    "common",
-    "database",
-    "events"
-  ],
+  "implicitDependencies": ["common", "database", "events"],
   "tags": []
 }

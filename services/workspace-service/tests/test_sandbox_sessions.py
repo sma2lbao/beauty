@@ -19,9 +19,9 @@ import pytest
 from common.errors import UpstreamError
 from database.session import session_scope
 from fastapi.testclient import TestClient
+from workspace.models.sandbox import SandboxInstance
 
 from tests.conftest import ACCOUNT, OTHER, FakeSandboxProvider
-from workspace.models.sandbox import SandboxInstance
 
 # --- HTTP 辅助 -------------------------------------------------------------
 

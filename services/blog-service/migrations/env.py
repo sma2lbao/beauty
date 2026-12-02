@@ -7,12 +7,11 @@
 from __future__ import annotations
 
 from alembic import context
+from blog.core.config import Settings
+from blog.models import blog as blog_models  # noqa: F401  注册 ORM
 from common.alembic_kit import apply_service_config, run_migrations
 from database.base import Base
 from events import outbox as outbox_models  # noqa: F401  注册 outbox 表
-
-from blog.core.config import Settings
-from blog.models import blog as blog_models  # noqa: F401  注册 ORM
 
 config = context.config
 apply_service_config(config, Settings())

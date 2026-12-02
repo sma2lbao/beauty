@@ -20,10 +20,10 @@ from database.session import create_session_factory, session_scope
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from tests.conftest import ACCOUNT, FakeSandboxProvider
 from workspace.models.shell import ShellSessionRecord
 from workspace.services.shell_sessions import ShellSessionManager, ShellSessionRegistry
+
+from tests.conftest import ACCOUNT, FakeSandboxProvider
 
 ACCOUNT_ID = "t-1"
 SANDBOX_ID = "sb-1"

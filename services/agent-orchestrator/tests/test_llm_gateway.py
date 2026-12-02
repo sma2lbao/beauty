@@ -4,11 +4,10 @@ import json
 
 import httpx
 import pytest
+from agent_orchestrator.services.llm import GatewayClient, ToolCall
 from common.errors import UpstreamError
 from common.logging import bind_request_context, clear_request_context
 from common.security import ACCOUNT_HEADER, SECRET_HEADER
-
-from agent_orchestrator.services.llm import GatewayClient, ToolCall
 
 
 async def test_gateway_client_success() -> None:

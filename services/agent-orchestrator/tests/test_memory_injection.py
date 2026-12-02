@@ -12,8 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.core.container_assemblies import ContainerAssemblyMixin
 from agent_orchestrator.graph.deliver_nodes import (
@@ -41,6 +39,8 @@ from agent_orchestrator.services.run_execution import (
 from agent_orchestrator.services.run_execution_approvals import _tool_context
 from agent_orchestrator.services.tool_context import ToolContext, current_tool_context
 from agent_orchestrator.services.tools import ToolRisk
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, _create_run, _settings, verifier
 
 #: 召回块由 services 层整体拼好(自带小标题),节点只负责前置空行。

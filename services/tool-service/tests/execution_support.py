@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from tests.conftest import FakeSandboxProvider, _settings
 from tool_service.services.execution import ExecutionContext, ToolRunner
 from tool_service.services.executors.http import HttpToolExecutor
+
+from tests.conftest import FakeSandboxProvider, _settings
 
 
 def execution_context(**overrides: Any) -> ExecutionContext:

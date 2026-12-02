@@ -5,7 +5,15 @@
  * 拒绝绝对路径、`..` 逃逸和「符号链接指向工作区外」三类越界。
  * 纯 Node 逻辑,不依赖 electron,工作区根目录由调用方传入。
  */
-import { lstat, mkdir, open, readdir, realpath, stat, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 import type { FileContent, FileEntry, WorkspaceInfo } from '@shared/contract';
@@ -41,7 +49,10 @@ export class WorkspaceError extends Error {
 
 function isPathWithin(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  return (
+    relative === '' ||
+    (!relative.startsWith('..') && !path.isAbsolute(relative))
+  );
 }
 
 /**
@@ -56,14 +67,20 @@ function normalizeRelativePath(relPath: string): string {
     throw new WorkspaceError('invalid-path', '路径包含非法字符。');
   }
   if (path.isAbsolute(relPath) || path.win32.isAbsolute(relPath)) {
-    throw new WorkspaceError('invalid-path', '请使用相对工作区根目录的路径,不要使用绝对路径。');
+    throw new WorkspaceError(
+      'invalid-path',
+      '请使用相对工作区根目录的路径,不要使用绝对路径。',
+    );
   }
   const segments = relPath
     .replace(/\\/g, '/')
     .split('/')
     .filter((segment) => segment !== '' && segment !== '.');
   if (segments.includes('..')) {
-    throw new WorkspaceError('outside-root', '路径不能通过 .. 跳出工作区目录。');
+    throw new WorkspaceError(
+      'outside-root',
+      '路径不能通过 .. 跳出工作区目录。',
+    );
   }
   return segments.join('/');
 }
@@ -92,7 +109,10 @@ async function realpathOfNearestExisting(target: string): Promise<string> {
  * 除字面量检查外,还会对「目标或最近的已存在祖先」做 realpath 前缀校验,
  * 因此 `root/link -> /etc` 这种符号链接逃逸也会被拒绝(即便目标尚不存在)。
  */
-export async function resolveWithin(root: string, relPath = ''): Promise<string> {
+export async function resolveWithin(
+  root: string,
+  relPath = '',
+): Promise<string> {
   if (typeof root !== 'string' || !root.trim()) {
     throw new WorkspaceError('root-missing', '尚未选择工作区目录。');
   }
@@ -106,7 +126,10 @@ export async function resolveWithin(root: string, relPath = ''): Promise<string>
   }
   const resolvedExisting = await realpathOfNearestExisting(absolute);
   if (!isPathWithin(realRoot, resolvedExisting)) {
-    throw new WorkspaceError('outside-root', '路径通过符号链接指向了工作区之外,已拒绝访问。');
+    throw new WorkspaceError(
+      'outside-root',
+      '路径通过符号链接指向了工作区之外,已拒绝访问。',
+    );
   }
   return absolute;
 }
@@ -151,28 +174,38 @@ export async function listDirectory(
 
   const dirents = await readdir(absolute, { withFileTypes: true });
   const entries = await Promise.all(
-    dirents.slice(0, Math.max(0, maxEntries)).map(async (dirent): Promise<FileEntry> => {
-      const childPath = path.join(absolute, dirent.name);
-      const linkInfo = await lstat(childPath).catch(() => null);
-      let kind: FileEntry['kind'] = dirent.isDirectory() ? 'directory' : 'file';
-      if (!dirent.isDirectory() && (dirent.isSymbolicLink() || linkInfo?.isSymbolicLink())) {
-        // 符号链接按指向对象的类型归类(只用于展示,读取仍会再走一次守卫)。
-        const targetInfo = await stat(childPath).catch(() => null);
-        kind = targetInfo?.isDirectory() ? 'directory' : 'file';
-      }
-      return {
-        path: joinPosix(safeRel, dirent.name),
-        name: dirent.name,
-        kind,
-        size: kind === 'directory' ? 0 : (linkInfo?.size ?? 0),
-        modifiedAt: (linkInfo?.mtime ?? new Date(0)).toISOString(),
-      };
-    }),
+    dirents
+      .slice(0, Math.max(0, maxEntries))
+      .map(async (dirent): Promise<FileEntry> => {
+        const childPath = path.join(absolute, dirent.name);
+        const linkInfo = await lstat(childPath).catch(() => null);
+        let kind: FileEntry['kind'] = dirent.isDirectory()
+          ? 'directory'
+          : 'file';
+        if (
+          !dirent.isDirectory() &&
+          (dirent.isSymbolicLink() || linkInfo?.isSymbolicLink())
+        ) {
+          // 符号链接按指向对象的类型归类(只用于展示,读取仍会再走一次守卫)。
+          const targetInfo = await stat(childPath).catch(() => null);
+          kind = targetInfo?.isDirectory() ? 'directory' : 'file';
+        }
+        return {
+          path: joinPosix(safeRel, dirent.name),
+          name: dirent.name,
+          kind,
+          size: kind === 'directory' ? 0 : (linkInfo?.size ?? 0),
+          modifiedAt: (linkInfo?.mtime ?? new Date(0)).toISOString(),
+        };
+      }),
   );
 
   entries.sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
-    return a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' });
+    return a.name.localeCompare(b.name, 'en', {
+      numeric: true,
+      sensitivity: 'base',
+    });
   });
   return entries;
 }
@@ -190,14 +223,18 @@ function looksBinary(buffer: Buffer): boolean {
  * 读取工作区内的文本文件。
  * 超过 MAX_TEXT_FILE_BYTES 时只读前缀并标记 truncated;二进制文件抛出可读错误。
  */
-export async function readTextFile(root: string, relPath: string): Promise<FileContent> {
+export async function readTextFile(
+  root: string,
+  relPath: string,
+): Promise<FileContent> {
   const safeRel = normalizeRelativePath(relPath);
   if (!safeRel) {
     throw new WorkspaceError('not-file', '请指定要读取的文件路径。');
   }
   const absolute = await resolveWithin(root, safeRel);
   const info = await stat(absolute).catch(() => null);
-  if (!info) throw new WorkspaceError('not-found', '文件不存在,可能已被删除或移动。');
+  if (!info)
+    throw new WorkspaceError('not-found', '文件不存在,可能已被删除或移动。');
   if (info.isDirectory()) {
     throw new WorkspaceError('not-file', '这是一个目录,不能作为文件读取。');
   }
@@ -210,7 +247,10 @@ export async function readTextFile(root: string, relPath: string): Promise<FileC
     const { bytesRead } = await handle.read(buffer, 0, readLength, 0);
     const data = buffer.subarray(0, bytesRead);
     if (looksBinary(data)) {
-      throw new WorkspaceError('binary', '这是二进制文件,暂不支持在文本编辑器中打开。');
+      throw new WorkspaceError(
+        'binary',
+        '这是二进制文件,暂不支持在文本编辑器中打开。',
+      );
     }
     return {
       path: safeRel,
@@ -235,7 +275,8 @@ export async function writeTextFile(
   content: string,
 ): Promise<WriteTextFileResult> {
   const safeRel = normalizeRelativePath(relPath);
-  if (!safeRel) throw new WorkspaceError('invalid-path', '请指定要写入的文件路径。');
+  if (!safeRel)
+    throw new WorkspaceError('invalid-path', '请指定要写入的文件路径。');
   const absolute = await resolveWithin(root, safeRel);
   await mkdir(path.dirname(absolute), { recursive: true });
   const payload = typeof content === 'string' ? content : String(content ?? '');
@@ -247,8 +288,16 @@ export async function writeTextFile(
 export interface WorkspaceApi {
   listDirectory(root: string, relPath?: string): Promise<FileEntry[]>;
   readTextFile(root: string, relPath: string): Promise<FileContent>;
-  writeTextFile(root: string, relPath: string, content: string): Promise<WriteTextFileResult>;
+  writeTextFile(
+    root: string,
+    relPath: string,
+    content: string,
+  ): Promise<WriteTextFileResult>;
 }
 
 /** 真实实现,注入给 agent。 */
-export const workspaceApi: WorkspaceApi = { listDirectory, readTextFile, writeTextFile };
+export const workspaceApi: WorkspaceApi = {
+  listDirectory,
+  readTextFile,
+  writeTextFile,
+};

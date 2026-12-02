@@ -379,45 +379,54 @@ apps/web ──SSE/HTTP──▶ api-gateway(:8007) ──▶ agent-orchestrator
 ```python
 # 工具风险：与 OpenAI/Claude 的只读-写-危险三档对齐
 class ToolRisk(StrEnum):
-    READ = "read"            # 无副作用，可自动执行
-    WRITE = "write"          # 产生持久副作用，需审批策略裁决
+    READ = "read"  # 无副作用，可自动执行
+    WRITE = "write"  # 产生持久副作用，需审批策略裁决
     DESTRUCTIVE = "destructive"  # 不可逆/高风险，必须人工确认
 
+
 class ToolKind(StrEnum):
-    FUNCTION = "function"        # 普通工具，返回结果
+    FUNCTION = "function"  # 普通工具，返回结果
     INTERACTION = "interaction"  # 需要用户输入的交互工具（ask_question）
 
+
 class ExecutorKind(StrEnum):
-    SANDBOX = "sandbox"      # 在 workspace-service 沙箱内执行
-    HTTP = "http"            # 代理到下游服务（knowledge 等）
-    NONE = "none"            # 无副作用，tool-service 内完成（如 ask_question 的校验）
+    SANDBOX = "sandbox"  # 在 workspace-service 沙箱内执行
+    HTTP = "http"  # 代理到下游服务（knowledge 等）
+    NONE = "none"  # 无副作用，tool-service 内完成（如 ask_question 的校验）
+
 
 @dataclass(frozen=True, slots=True)
 class ToolDescriptor:
     name: str
     description: str
-    input_schema: dict[str, Any]       # JSON Schema（Object）
+    input_schema: dict[str, Any]  # JSON Schema（Object）
     output_schema: dict[str, Any] | None
     risk: ToolRisk
     kind: ToolKind
     executor: ExecutorKind
     timeout_seconds: float
-    scopes: tuple[str, ...] = ()       # 需要的能力，如 ("fs.read",)
+    scopes: tuple[str, ...] = ()  # 需要的能力，如 ("fs.read",)
     aliases: tuple[str, ...] = ()
     enabled: bool = True
     version: str = "1"
 
+
 @dataclass(frozen=True, slots=True)
 class ToolExecuteRequest:
-    tool_call_id: str                  # 本次调用 id（模型 call id 或 orchestrator 生成）
-    idempotency_key: str | None = None # 跨 attempt 稳定键（仅写操作），缺省回落 tool_call_id
+    tool_call_id: str  # 本次调用 id（模型 call id 或 orchestrator 生成）
+    idempotency_key: str | None = (
+        None  # 跨 attempt 稳定键（仅写操作），缺省回落 tool_call_id
+    )
     arguments: dict[str, Any]
     run_id: str | None = None
     conversation_id: str | None = None
     workspace_id: str | None = None
-    sandbox_scope: str | None = None   # 缺省="conversation:<conversation_id>" 或 "run:<run_id>"
+    sandbox_scope: str | None = (
+        None  # 缺省="conversation:<conversation_id>" 或 "run:<run_id>"
+    )
     timeout_seconds: float | None = None
-    approved: bool = False             # 仅 destructive/write 需要；由 orchestrator 审批闸写入
+    approved: bool = False  # 仅 destructive/write 需要；由 orchestrator 审批闸写入
+
 
 @dataclass(frozen=True, slots=True)
 class ToolError:
@@ -426,10 +435,11 @@ class ToolError:
     hint: str = ""
     retryable: bool = False
 
+
 @dataclass(frozen=True, slots=True)
 class ToolExecuteResponse:
     ok: bool
-    result: dict[str, Any] | None = None      # 成功时顶层平铺进响应
+    result: dict[str, Any] | None = None  # 成功时顶层平铺进响应
     error: ToolError | None = None
     truncated: bool = False
     duration_ms: int = 0
@@ -470,8 +480,8 @@ CATALOG: tuple[ToolDescriptor, ...] = (
     ToolDescriptor(
         name="read",
         description="读取工作区内的文本文件，返回带行号的内容与截断元数据。",
-        input_schema=READ_SCHEMA,        # 见 §7.1
-        output_schema=None,               # 信封结构固定，schema 只做文档
+        input_schema=READ_SCHEMA,  # 见 §7.1
+        output_schema=None,  # 信封结构固定，schema 只做文档
         risk=ToolRisk.READ,
         kind=ToolKind.FUNCTION,
         executor=ExecutorKind.SANDBOX,
@@ -479,7 +489,7 @@ CATALOG: tuple[ToolDescriptor, ...] = (
         scopes=("fs.read",),
         aliases=("code_read_file",),
     ),
-    ...
+    ...,
 )
 ```
 
@@ -1356,7 +1366,9 @@ tool_service/core/config.py：
 
 ```python
 class Settings(ServiceSettings):
-    model_config = SettingsConfigDict(env_prefix="TOOL__", env_nested_delimiter="__", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="TOOL__", env_nested_delimiter="__", extra="ignore"
+    )
 
     sandbox_service_url: str = "http://127.0.0.1:8005"
     sandbox_timeout_seconds: float = 60.0
@@ -1366,7 +1378,7 @@ class Settings(ServiceSettings):
     knowledge_service_url: str = "http://127.0.0.1:8006"
     http_executor_enabled: bool = True
     tool_call_retention_days: int = 30
-    read_before_write: bool = True   # P1；P0 先落字段但写工具未注册
+    read_before_write: bool = True  # P1；P0 先落字段但写工具未注册
 ```
 
 ServiceSettings 已带 database_url（必填）、auto_create_tables=False、auth_enabled、auth_issuer、auth_audience、auth_account_claim，与其约定一致（packages/common/common/service_kit/）。
@@ -1378,13 +1390,19 @@ ServiceSettings 已带 database_url（必填）、auto_create_tables=False、aut
 照 services/connector-service/connector/main.py-41 写：
 
 ```python
-from common.service_kit import build_lifespan, create_health_router, create_service_app, install_database
+from common.service_kit import (
+    build_lifespan,
+    create_health_router,
+    create_service_app,
+    install_database,
+)
 
 from tool_service.api.v1.router import api_router
 from tool_service.core.config import Settings
 
 _lifespan = build_lifespan(startup=install_database)
 health_router = create_health_router()
+
 
 def create_app(settings: Settings | None = None, token_verifier=None):
     return create_service_app(
@@ -1394,6 +1412,7 @@ def create_app(settings: Settings | None = None, token_verifier=None):
         routers=[(health_router, ""), (api_router, "/v1")],
         state={"token_verifier": token_verifier},
     )
+
 
 app = create_app()
 ```
@@ -1423,9 +1442,16 @@ class ToolEntry:
     aliases: tuple[str, ...] = ()
     enabled: bool = True
 
+
 CATALOG_VERSION = "2026-10-25.1"
 TOOLS: tuple[ToolEntry, ...] = (read, write, edit, glob, grep, list_dir, ask_question)
-ALIASES: dict[str, str] = {"code_read_file": "read", "code_write_file": "write", "code_edit_file": "edit", "code_search_text": "grep", "code_list_files": "glob"}
+ALIASES: dict[str, str] = {
+    "code_read_file": "read",
+    "code_write_file": "write",
+    "code_edit_file": "edit",
+    "code_search_text": "grep",
+    "code_list_files": "glob",
+}
 ```
 
 首版（P0）只注册 read、glob、grep、list_dir 加 5 个 alias；write、edit、ask_question 用 enabled=False 预埋（P1/P2 打开，避免单个 PR 过大）。单测：工具名与 alias 唯一、risk 与 executor 组合合法（interaction 等价于 executor=none）、每个 input_schema 可 json.dumps、description 非空且不超过 1,024 字符。

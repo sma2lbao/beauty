@@ -6,10 +6,9 @@ import json
 
 import httpx
 import pytest
-from common.errors import UpstreamError
-
 from agent_orchestrator.services.knowledge import KnowledgeClient
 from agent_orchestrator.services.token_broker import TokenBroker
+from common.errors import UpstreamError
 
 ISSUE_BODY = {"access_token": "tok-1", "expires_in": 3600, "account_id": "t-a"}
 

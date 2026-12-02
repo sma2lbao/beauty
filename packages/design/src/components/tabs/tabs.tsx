@@ -16,8 +16,10 @@ export interface TabItem {
   disabled?: boolean;
 }
 
-export interface TabsProps
-  extends Omit<ComponentPropsWithoutRef<'div'>, 'onChange' | 'defaultValue'> {
+export interface TabsProps extends Omit<
+  ComponentPropsWithoutRef<'div'>,
+  'onChange' | 'defaultValue'
+> {
   /** 页签数据 */
   items: TabItem[];
   /** 受控选中值 */

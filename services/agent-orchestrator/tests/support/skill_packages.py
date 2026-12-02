@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from agent_orchestrator.main import create_app
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import ACCOUNT, FakeWorkspace, _settings, verifier
 
 SKILL_MD = "# 周报生成\n\n按模板整理本周日程。\n"

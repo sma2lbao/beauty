@@ -43,10 +43,7 @@ type Phase =
 
 /** 收尾状态通知父卡片,用于把标题栏的「待确认」换成最终结果。 */
 export type ToolConfirmationStatus =
-  | 'confirmed'
-  | 'failed'
-  | 'cancelled'
-  | 'resolved';
+  'confirmed' | 'failed' | 'cancelled' | 'resolved';
 
 /** 409/404 表示这张确认已经失效:给出原因并刷新会话,不再保留按钮。 */
 function resolvedMessage(failure: ApiError): string {

@@ -124,9 +124,7 @@ describe('ChangesPage', () => {
       .spyOn(URL, 'createObjectURL')
       .mockReturnValue('blob:mock');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
-      () => {},
-    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     renderPage();
 
     expect(await screen.findByText('weekly-report.md')).toBeInTheDocument();

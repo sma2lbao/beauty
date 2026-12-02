@@ -4,9 +4,8 @@ import asyncio
 import json
 
 import httpx
-from events.envelope import EventEnvelope
-
 from blog.services.revalidate import RevalidateConsumer, revalidate_tags
+from events.envelope import EventEnvelope
 
 
 def test_tags_include_post_slug():

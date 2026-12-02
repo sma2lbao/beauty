@@ -6,12 +6,12 @@ from datetime import timedelta
 
 import httpx
 import pytest
-
 from connector.core.clock import utcnow
 from connector.core.config import Settings
 from connector.providers.base import Credentials
 from connector.providers.errors import ProviderError
 from connector.providers.github import REFRESH_TOKEN_TTL_SECONDS, GithubProvider
+
 from tests.github_mock import GithubMock, token_payload
 
 CID = "gh-client-id"

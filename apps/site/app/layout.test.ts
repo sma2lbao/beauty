@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./globals.css', () => ({}));
 
-const { metadata } = await vi.importActual<typeof import('./layout')>('./layout');
+const { metadata } =
+  await vi.importActual<typeof import('./layout')>('./layout');
 
 describe('site layout metadata', () => {
   beforeEach(() => {

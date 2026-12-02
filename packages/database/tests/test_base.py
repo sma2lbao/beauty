@@ -1,9 +1,8 @@
 """命名约定是否真正落到元数据上(constraint 名决定迁移可回滚性)。"""
 
+from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from sqlalchemy import PrimaryKeyConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column
-
-from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 
 
 class SampleRow(UUIDMixin, AccountMixin, TimestampMixin, Base):

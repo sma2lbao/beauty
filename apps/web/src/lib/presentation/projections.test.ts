@@ -98,7 +98,11 @@ describe('itemsFrom', () => {
 describe('读模型与事件定位器', () => {
   it('步骤投影只取 run.step.v1,缺失字段兜底', () => {
     const steps = stepsFrom([
-      event(1, 'run.step.v1', { step_id: 's1', node: 'plan', status: 'cancelled' }),
+      event(1, 'run.step.v1', {
+        step_id: 's1',
+        node: 'plan',
+        status: 'cancelled',
+      }),
       event(2, 'run.item.v1', baseItem),
     ]);
 

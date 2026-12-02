@@ -6,11 +6,11 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import jwt
 import pytest
+from agent_orchestrator.main import create_app
 from common.auth import JwtVerifier
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import _settings
 
 ISSUER = "https://idp.example.com/oidc"

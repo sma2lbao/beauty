@@ -6,7 +6,6 @@ import json
 
 import httpx
 import pytest
-
 from common.errors import UpstreamError
 from common.security.token_broker import (
     DEFAULT_SUBJECT,

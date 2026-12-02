@@ -5,12 +5,12 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+from agent_orchestrator.main import create_app
 from database.session import create_session_factory, session_scope
 from events.envelope import EventEnvelope
 from events.outbox import FAILED, PENDING, OutboxRepository
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import ACCOUNT, OTHER, RecordingBus, _settings, verifier
 from tests.test_outbox import _outbox_client
 

@@ -108,9 +108,9 @@ describe('parseSessionEvent', () => {
   }
 
   it('output 帧带 seq 与文本', () => {
-    expect(parseSessionEvent(makeFrame('output', { seq: 3, data: 'hi' }, 3))).toEqual(
-      { seq: 3, kind: 'output', data: 'hi' },
-    );
+    expect(
+      parseSessionEvent(makeFrame('output', { seq: 3, data: 'hi' }, 3)),
+    ).toEqual({ seq: 3, kind: 'output', data: 'hi' });
   });
 
   it('payload 没有 seq 时用 id 行兜底', () => {
@@ -122,14 +122,19 @@ describe('parseSessionEvent', () => {
   });
 
   it('exit / error 帧', () => {
-    expect(parseSessionEvent(makeFrame('exit', { seq: 2, exit_code: 0 }))).toEqual(
-      { seq: 2, kind: 'exit', exitCode: 0 },
-    );
+    expect(
+      parseSessionEvent(makeFrame('exit', { seq: 2, exit_code: 0 })),
+    ).toEqual({ seq: 2, kind: 'exit', exitCode: 0 });
     expect(
       parseSessionEvent(
         makeFrame('error', { seq: 1, code: 'sandbox.error', message: '炸了' }),
       ),
-    ).toEqual({ seq: 1, kind: 'error', code: 'sandbox.error', message: '炸了' });
+    ).toEqual({
+      seq: 1,
+      kind: 'error',
+      code: 'sandbox.error',
+      message: '炸了',
+    });
   });
 
   it('坏 JSON / 未知事件 / 无游标都返回 null', () => {
@@ -138,7 +143,11 @@ describe('parseSessionEvent', () => {
     ).toBeNull();
     expect(parseSessionEvent(makeFrame('ping', { seq: 1 }))).toBeNull();
     expect(
-      parseSessionEvent({ event: 'output', data: '{"data":"x"}', raw: 'data: {}' }),
+      parseSessionEvent({
+        event: 'output',
+        data: '{"data":"x"}',
+        raw: 'data: {}',
+      }),
     ).toBeNull();
   });
 });
@@ -164,14 +173,17 @@ describe('SandboxTerminal', () => {
     );
     const open = calls.find((call) => call.url.endsWith('/sessions'));
     expect(open?.url).toBe('/workspace-api/v1/sandboxes/sb-1/sessions');
-    expect(JSON.parse(String(open?.init.body))).toEqual({ cols: 120, rows: 32 });
+    expect(JSON.parse(String(open?.init.body))).toEqual({
+      cols: 120,
+      rows: 32,
+    });
     const stream = calls.find((call) => call.url.endsWith('/stream'));
     expect(stream?.url).toBe(
       '/workspace-api/v1/sandboxes/sb-1/sessions/ss-1/stream',
     );
-    expect(
-      (stream?.init.headers as Record<string, string>).Accept,
-    ).toBe('text/event-stream');
+    expect((stream?.init.headers as Record<string, string>).Accept).toBe(
+      'text/event-stream',
+    );
   });
 
   it('回车把输入原样写 stdin,Ctrl-C 写 \x03', async () => {
@@ -185,9 +197,9 @@ describe('SandboxTerminal', () => {
 
     render(<SandboxTerminal sandboxId="sb-1" />);
     await waitFor(() =>
-      expect(screen.getByTestId('sandbox-terminal-output').textContent).toContain(
-        '$',
-      ),
+      expect(
+        screen.getByTestId('sandbox-terminal-output').textContent,
+      ).toContain('$'),
     );
 
     const input = screen.getByLabelText('终端命令');
@@ -236,9 +248,9 @@ describe('SandboxTerminal', () => {
       '已退出',
     );
     // 退出后输入框禁用(不再往后写 stdin)
-    expect((screen.getByLabelText('终端命令') as HTMLInputElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByLabelText('终端命令') as HTMLInputElement).disabled,
+    ).toBe(true);
   });
 
   it('开会话失败时降级为单命令模式,仍能执行命令', async () => {

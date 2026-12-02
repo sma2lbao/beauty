@@ -15,8 +15,6 @@ import httpx
 from common.service_testkit.client import app_client
 from common.tools import ToolDescriptor, ToolExecuteResponse
 from fastapi.testclient import TestClient
-
-from tests.conftest import FakeKnowledgeClient, FakeSandboxProvider, _settings, verifier
 from tool_service.main import create_app
 from tool_service.services.connectors import (
     CATALOG_PATH,
@@ -25,6 +23,8 @@ from tool_service.services.connectors import (
 )
 from tool_service.services.execution import ToolRunner
 from tool_service.services.executors.http import HttpToolExecutor
+
+from tests.conftest import FakeKnowledgeClient, FakeSandboxProvider, _settings, verifier
 
 SECRET = "connector-internal-secret"
 

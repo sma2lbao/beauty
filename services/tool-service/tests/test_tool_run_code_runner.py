@@ -9,9 +9,6 @@ from pathlib import Path
 import pytest
 from common.clients.sandbox import SandboxExecResult
 from common.errors import UpstreamError
-
-from tests.conftest import FakeSandboxProvider
-from tests.run_code_support import run_code_context, run_code_runner
 from tool_service.constants import (
     MAX_EXEC_STDERR_CHARS,
     MAX_EXEC_STDOUT_CHARS,
@@ -20,6 +17,9 @@ from tool_service.constants import (
 from tool_service.services import catalog, execution
 from tool_service.services.execution import audit_columns
 from tool_service.services.execution import limits as execution_limits
+
+from tests.conftest import FakeSandboxProvider
+from tests.run_code_support import run_code_context, run_code_runner
 
 # ---- runner 层行为 ------------------------------------------------------
 

@@ -123,11 +123,13 @@ class HookDecision(StrEnum):
     DENY = "deny"
     SKIP = "skip"
 
+
 @dataclass(frozen=True, slots=True)
 class HookOutcome:
     decision: HookDecision = HookDecision.ALLOW
     reason: str = ""
     note: str = ""
+
 
 class HookPort(Protocol):
     async def run(

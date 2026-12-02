@@ -65,7 +65,9 @@ describe('UserBlock 消息操作行(interaction-closure §2.2)', () => {
     fireEvent.change(textarea, { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: '确认重发' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('内容长度需为 1–2000 字。');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '内容长度需为 1–2000 字。',
+    );
     expect(onResend).not.toHaveBeenCalled();
 
     fireEvent.change(textarea, { target: { value: '改过的内容' } });

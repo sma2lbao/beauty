@@ -16,10 +16,6 @@ from typing import Any
 
 import httpx
 import pytest
-from common.errors import AppError, UpstreamError
-from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import connectors as connectors_service
 from agent_orchestrator.services.tool_client import (
@@ -28,6 +24,10 @@ from agent_orchestrator.services.tool_client import (
     ToolClient,
 )
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
+from common.errors import AppError, UpstreamError
+from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, verifier
 from tests.conftest import _settings as base_settings
 

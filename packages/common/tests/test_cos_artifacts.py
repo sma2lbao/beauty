@@ -5,8 +5,6 @@ from __future__ import annotations
 import io
 
 import pytest
-from qcloud_cos import CosClientError, CosServiceError
-
 from common.artifacts import (
     COS_BACKEND,
     DEFAULT_CONTENT_TYPE,
@@ -14,6 +12,7 @@ from common.artifacts import (
 )
 from common.cos_artifacts import CosArtifactConfig, CosArtifactStore
 from common.errors import StorageError
+from qcloud_cos import CosClientError, CosServiceError
 
 BUCKET = "demo-1250000000"
 KEY = "t-1/run-1/a.md"

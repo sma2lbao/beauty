@@ -49,9 +49,9 @@ describe('AdminQuotaDialog 配额编辑', () => {
     expect(screen.getByLabelText('每月 tokens(留空表示不限)')).toHaveValue(
       '1000',
     );
-    expect(
-      screen.getByLabelText('最大并发 run(留空表示不限)'),
-    ).toHaveValue('2');
+    expect(screen.getByLabelText('最大并发 run(留空表示不限)')).toHaveValue(
+      '2',
+    );
 
     submit();
     expect(onSubmit).toHaveBeenCalledWith({

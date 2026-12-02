@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from adapter_fixture import RecordingAdapter
 from conftest import simple_case, write_dataset
-
 from evalkit.config import PlatformConfig, SuiteConfig
 from evalkit.errors import ConfigError, RunnerError
 from evalkit.runner import CaseRun, SuiteRun, run_suite, run_suites

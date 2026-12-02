@@ -20,11 +20,11 @@ import os
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
+from database.base import Base
+from database.session import create_session_factory, session_scope
 from sqlalchemy import String
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from database.base import Base
-from database.session import create_session_factory, session_scope
 from tests.test_repository import Widget, WidgetRepository
 
 POSTGRES_IMAGE = "postgres:16-alpine"

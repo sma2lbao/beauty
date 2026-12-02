@@ -6,13 +6,12 @@
 from __future__ import annotations
 
 import pytest
+from blog.core.config import Settings
+from blog.main import create_app  # noqa: F401  注册全部模型与 outbox 表
 from common.service_testkit import client_fixture, settings_factory
 from database.base import Base
 from database.session import create_session_factory, session_scope
 from fastapi.testclient import TestClient
-
-from blog.core.config import Settings
-from blog.main import create_app  # noqa: F401  注册全部模型与 outbox 表
 
 _settings = settings_factory(
     Settings,

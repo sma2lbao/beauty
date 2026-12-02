@@ -9,8 +9,10 @@ import { cn } from '../../lib/utils.js';
  * 高度交由使用方通过 rows/style 指定。
  */
 
-export interface TextareaProps
-  extends Omit<ComponentPropsWithRef<'textarea'>, 'size'> {
+export interface TextareaProps extends Omit<
+  ComponentPropsWithRef<'textarea'>,
+  'size'
+> {
   /** 校验失败态,展示危险色边框 */
   invalid?: boolean;
 }

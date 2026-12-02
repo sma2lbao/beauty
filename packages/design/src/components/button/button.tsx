@@ -11,11 +11,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils.js';
 
 export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'outline'
-  | 'ghost'
-  | 'danger';
+  'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 

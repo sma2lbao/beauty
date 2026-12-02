@@ -8,12 +8,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
-    InMemorySpanExporter,
-)
-
 from common import langfuse
 from common.redaction import (
     MAX_ATTRIBUTE_CHARS,
@@ -21,6 +15,11 @@ from common.redaction import (
     TRUNCATION_MARKER,
     AttributeRedactionSpanProcessor,
     sanitize_attributes,
+)
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+    InMemorySpanExporter,
 )
 
 

@@ -251,11 +251,13 @@ connector-service 的 provider 用代码 manifest 声明能力（`BaseProvider` 
 
 ```python
 class BaseProvider:
-    name: str          # 目录 key，如 "notion"
-    prefix: str        # 工具名前缀，如 "Notion"
+    name: str  # 目录 key，如 "notion"
+    prefix: str  # 工具名前缀，如 "Notion"
     display_name: str
-    auth_kind: str     # "user"（OAuth）/ "token"（静态令牌）
-    tools: tuple[ToolSpec, ...]  # ToolSpec(name, title, description, input_schema, risk)
+    auth_kind: str  # "user"（OAuth）/ "token"（静态令牌）
+    tools: tuple[
+        ToolSpec, ...
+    ]  # ToolSpec(name, title, description, input_schema, risk)
 ```
 
 **内置 provider 现有 GitHub**（§5.9，11 个工具）：`/v1/connectors` 在 `CONNECTOR__PROVIDERS_ENABLED=github` 且注册表命中时展示它。内置 Notion provider（4 只读 + 2 写）已于 2026-11-04 随规划移除；Notion 的工具面改由官方 MCP 提供（§6/§7）。平台 manifest 注册/编译/执行链路继续供后续 provider 接入。

@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from connector.services import patrol
 from fastapi.testclient import TestClient
 
-from connector.services import patrol
 from tests.conftest import _settings, demo_credentials, insert_connection
 
 

@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from common.clients.sandbox import SandboxExecResult
 from common.errors import UpstreamError
+from tool_service.services import execution
+from tool_service.services.execution import limits as execution_limits
 
 from tests.conftest import FakeSandboxProvider
 from tests.execution_support import execution_context, make_runner
-from tool_service.services import execution
-from tool_service.services.execution import limits as execution_limits
 
 
 class SlowExecProvider(FakeSandboxProvider):

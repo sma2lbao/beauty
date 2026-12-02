@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-
 from connector.providers.base import Credentials
 from connector.providers.errors import ProviderError
 

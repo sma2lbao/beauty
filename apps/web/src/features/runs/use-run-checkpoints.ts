@@ -49,7 +49,10 @@ export function checkpointErrorMessage(
  * 让台账没拉到(例如打开弹窗后又有新的写)时弹窗仍能列出「到底写过什么」。
  */
 export function sideEffectsFromError(error: unknown): RunSideEffect[] {
-  if (!(error instanceof ApiError) || error.code !== 'run.side_effects_present') {
+  if (
+    !(error instanceof ApiError) ||
+    error.code !== 'run.side_effects_present'
+  ) {
     return [];
   }
   const items = error.details?.side_effects;
@@ -71,10 +74,10 @@ export function sideEffectsFromError(error: unknown): RunSideEffect[] {
           typeof record.tool_call_id === 'string' ? record.tool_call_id : null,
         name: record.name,
         risk: typeof record.risk === 'string' ? record.risk : 'write',
-        decision: typeof record.decision === 'string' ? record.decision : 'auto',
+        decision:
+          typeof record.decision === 'string' ? record.decision : 'auto',
         ok: record.ok === true,
-        arguments:
-          typeof record.arguments === 'string' ? record.arguments : '',
+        arguments: typeof record.arguments === 'string' ? record.arguments : '',
       },
     ];
   });
@@ -128,11 +131,15 @@ export function useRunCheckpoints({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.run(runId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.runs }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.runCheckpoints(runId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.runCheckpoints(runId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.runSteps(runId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.runItems(runId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.runTodos(runId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.runSideEffects(runId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.runSideEffects(runId),
+        }),
       ]);
     },
   });
@@ -165,7 +172,8 @@ export function useRunCheckpoints({
     fetchedEffects.length > 0
       ? fetchedEffects
       : sideEffectsFromError(rewindMutation.error ?? forkMutation.error);
-  const blockedBySideEffects = sideEffects.length > 0 && !acknowledgeSideEffects;
+  const blockedBySideEffects =
+    sideEffects.length > 0 && !acknowledgeSideEffects;
 
   return {
     checkpoints: checkpointsQuery.data ?? [],

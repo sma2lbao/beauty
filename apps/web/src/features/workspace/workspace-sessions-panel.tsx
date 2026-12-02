@@ -41,7 +41,10 @@ export function WorkspaceSessionsPanel({
             activeWorkspaceId ? (
               <Link
                 to={'/?workspace=' + activeWorkspaceId + '&new=1'}
-                className={consoleButtonClass({ variant: 'primary', size: 'sm' })}
+                className={consoleButtonClass({
+                  variant: 'primary',
+                  size: 'sm',
+                })}
               >
                 新建会话
               </Link>

@@ -77,12 +77,9 @@ describe('rewriteMessage(interaction-closure §2.1)', () => {
   it('重新生成:省略 content 时 body 为空对象(不落 content 键)', async () => {
     const fetchMock = vi.fn(async () =>
       fakeStreamResponse(
-        [
-          'event: done',
-          'data: {"mode":"chat","reply":null}',
-          '',
-          '',
-        ].join('\n'),
+        ['event: done', 'data: {"mode":"chat","reply":null}', '', ''].join(
+          '\n',
+        ),
       ),
     );
     vi.stubGlobal('fetch', fetchMock);

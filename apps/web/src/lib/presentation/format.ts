@@ -10,12 +10,7 @@
  */
 
 export type Tone =
-  | 'neutral'
-  | 'accent'
-  | 'info'
-  | 'success'
-  | 'warning'
-  | 'danger';
+  'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger';
 
 type ToneClasses = {
   /** 小面积底(标签/状态点背景) */

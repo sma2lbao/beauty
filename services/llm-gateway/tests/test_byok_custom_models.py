@@ -8,10 +8,10 @@ from __future__ import annotations
 import httpx
 import litellm
 from fastapi.testclient import TestClient
-
 from llm_gateway.main import create_app
 from llm_gateway.services.byok import ByokResolver
 from llm_gateway.services.byok_catalog import ByokCatalog
+
 from tests.byok_support import (
     BODY,
     HEADERS,

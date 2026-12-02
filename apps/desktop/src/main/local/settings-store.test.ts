@@ -7,7 +7,11 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { SETTINGS_FILE_NAME, SettingsStore, createDefaultSettings } from './settings-store';
+import {
+  SETTINGS_FILE_NAME,
+  SettingsStore,
+  createDefaultSettings,
+} from './settings-store';
 
 let userDataDir: string;
 
@@ -34,7 +38,10 @@ describe('SettingsStore', () => {
     const store = new SettingsStore({ userDataDir });
     await store.update({ workspaceRoot: '/tmp/project' });
 
-    const raw = await readFile(path.join(userDataDir, SETTINGS_FILE_NAME), 'utf8');
+    const raw = await readFile(
+      path.join(userDataDir, SETTINGS_FILE_NAME),
+      'utf8',
+    );
     expect(JSON.parse(raw)).toMatchObject({ workspaceRoot: '/tmp/project' });
 
     const reopened = new SettingsStore({ userDataDir });
@@ -45,13 +52,19 @@ describe('SettingsStore', () => {
     const store = new SettingsStore({ userDataDir });
     const defaults = createDefaultSettings();
 
-    const updated = await store.update({ model: { ...defaults.model, model: 'qwen2.5-coder' } });
+    const updated = await store.update({
+      model: { ...defaults.model, model: 'qwen2.5-coder' },
+    });
     expect(updated.model.model).toBe('qwen2.5-coder');
     expect(updated.model.baseUrl).toBe(defaults.model.baseUrl);
   });
 
   it('文件损坏时回落到默认值而不抛错', async () => {
-    await writeFile(path.join(userDataDir, SETTINGS_FILE_NAME), '{ not json', 'utf8');
+    await writeFile(
+      path.join(userDataDir, SETTINGS_FILE_NAME),
+      '{ not json',
+      'utf8',
+    );
     const store = new SettingsStore({ userDataDir });
     await expect(store.read()).resolves.toMatchObject({ mode: 'local' });
   });

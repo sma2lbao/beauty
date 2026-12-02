@@ -56,7 +56,10 @@ interface ShellInvocation {
 }
 
 /** 按平台选择 shell 调用方式。 */
-export function resolveShellInvocation(command: string, platform: NodeJS.Platform): ShellInvocation {
+export function resolveShellInvocation(
+  command: string,
+  platform: NodeJS.Platform,
+): ShellInvocation {
   if (platform === 'win32') {
     return {
       file: 'cmd.exe',
@@ -64,7 +67,11 @@ export function resolveShellInvocation(command: string, platform: NodeJS.Platfor
       windowsVerbatimArguments: true,
     };
   }
-  return { file: '/bin/sh', args: ['-c', command], windowsVerbatimArguments: false };
+  return {
+    file: '/bin/sh',
+    args: ['-c', command],
+    windowsVerbatimArguments: false,
+  };
 }
 
 /** 有上限的输出收集器:超过 limit 的字节直接丢弃并标记 truncated。 */
@@ -103,10 +110,16 @@ class OutputCollector {
 /**
  * 执行一条命令。返回句柄而非直接 Promise,这样调用方可以先拿到 kill。
  */
-export function runCommand(command: string, options: RunCommandOptions): CommandHandle {
+export function runCommand(
+  command: string,
+  options: RunCommandOptions,
+): CommandHandle {
   const trimmed = typeof command === 'string' ? command.trim() : '';
   if (!trimmed) {
-    return { promise: Promise.reject(new Error('命令不能为空。')), kill: () => undefined };
+    return {
+      promise: Promise.reject(new Error('命令不能为空。')),
+      kill: () => undefined,
+    };
   }
 
   const startedAt = Date.now();
@@ -204,7 +217,10 @@ export function runCommand(command: string, options: RunCommandOptions): Command
         child.stdout?.destroy();
         child.stderr?.destroy();
         if (timedOut) {
-          finish(EXIT_CODE_TIMEOUT, `\n[命令执行超时(${timeoutMs}ms),已被终止]`);
+          finish(
+            EXIT_CODE_TIMEOUT,
+            `\n[命令执行超时(${timeoutMs}ms),已被终止]`,
+          );
           return;
         }
         finish(EXIT_CODE_CANCELLED, '\n[命令已被取消]');
@@ -226,7 +242,9 @@ export function runCommand(command: string, options: RunCommandOptions): Command
       cancelled = true;
       terminate();
     };
-    options.signal?.addEventListener('abort', externalAbortListener, { once: true });
+    options.signal?.addEventListener('abort', externalAbortListener, {
+      once: true,
+    });
 
     child.stdout?.on('data', (chunk: Buffer | string) => {
       stdout.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);

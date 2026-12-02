@@ -6,7 +6,6 @@ import json
 
 import httpx
 import pytest
-
 from agent_orchestrator.services.mcp_client import MCPAuthRequired, MCPClient
 
 

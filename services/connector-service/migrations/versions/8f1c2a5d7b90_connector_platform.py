@@ -31,9 +31,7 @@ _NEW_CONNECTION_COLUMNS: tuple[sa.Column, ...] = (
     sa.Column("external_workspace", sa.String(length=128), nullable=True),
     sa.Column("scopes", sa.JSON(), nullable=True),
     sa.Column("metadata", sa.JSON(), nullable=True),
-    sa.Column(
-        "enabled", sa.Boolean(), nullable=False, server_default=sa.true()
-    ),
+    sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
     sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
     sa.Column("refresh_expires_at", sa.DateTime(timezone=True), nullable=True),
     sa.Column("last_refreshed_at", sa.DateTime(timezone=True), nullable=True),
@@ -130,7 +128,9 @@ def upgrade() -> None:
         sa.Column("id", sa.String(length=32), nullable=False),
         *_TIMESTAMP_COLUMNS,
         sa.PrimaryKeyConstraint("id", name=op.f("pk_tenant_apps")),
-        sa.UniqueConstraint("tenant_id", "provider", name=op.f("uq_tenant_apps_tenant_id")),
+        sa.UniqueConstraint(
+            "tenant_id", "provider", name=op.f("uq_tenant_apps_tenant_id")
+        ),
         comment="按租户覆盖 provider 应用凭证",
     )
     op.create_index(

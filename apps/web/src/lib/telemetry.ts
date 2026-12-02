@@ -104,7 +104,9 @@ export function redactSentryEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
 /**
  * 面包屑脱敏:console 面包屑默认丢弃正文(可能带用户输入),其余只清 URL 与敏感键。
  */
-export function redactBreadcrumb(breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
+export function redactBreadcrumb(
+  breadcrumb: Sentry.Breadcrumb,
+): Sentry.Breadcrumb {
   const next: Sentry.Breadcrumb = { ...breadcrumb };
   if (next.data) {
     next.data = redactValue(next.data) as typeof next.data;

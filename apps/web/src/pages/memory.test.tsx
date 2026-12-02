@@ -257,9 +257,8 @@ describe('MemoryPage', () => {
     const { container } = renderPage();
     await waitFor(() => expect(memoryApi.list).toHaveBeenCalled());
 
-    const input = container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    );
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]');
     expect(input).not.toBeNull();
     const payload = JSON.stringify({
       exported_at: '2026-10-20T08:00:00+00:00',
@@ -267,7 +266,9 @@ describe('MemoryPage', () => {
     });
     fireEvent.change(input as HTMLInputElement, {
       target: {
-        files: [new File([payload], 'memory.json', { type: 'application/json' })],
+        files: [
+          new File([payload], 'memory.json', { type: 'application/json' }),
+        ],
       },
     });
 
@@ -283,12 +284,13 @@ describe('MemoryPage', () => {
     const { container } = renderPage();
     await waitFor(() => expect(memoryApi.list).toHaveBeenCalled());
 
-    const input = container.querySelector<HTMLInputElement>(
-      'input[type="file"]',
-    );
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]');
     fireEvent.change(input as HTMLInputElement, {
       target: {
-        files: [new File(['not-json'], 'bad.json', { type: 'application/json' })],
+        files: [
+          new File(['not-json'], 'bad.json', { type: 'application/json' }),
+        ],
       },
     });
 

@@ -80,10 +80,7 @@ export function matchPresetServer(
 
 /** 卡片四态:未创建 / 待授权(含授权失败) / 已连接 / 已停用。 */
 export type McpPresetCardState =
-  | 'not_linked'
-  | 'needs_auth'
-  | 'connected'
-  | 'disabled';
+  'not_linked' | 'needs_auth' | 'connected' | 'disabled';
 
 /** 已建 server 但授权没走完,或最近一次授权/刷新失败。 */
 export function needsReauthorize(server: MCPServer): boolean {

@@ -3,7 +3,7 @@ name = "common"
 version = "0.1.0"
 description = "服务基础设施共享库:统一错误模型、配置基类、日志、认证依赖、观测装配"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = [
     "cos-python-sdk-v5>=1.9.45",
     "cryptography>=50.0.2",
@@ -48,16 +48,6 @@ addopts = """
 """
 asyncio_mode = "auto"
 
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []
 
 [dependency-groups]
 dev = [

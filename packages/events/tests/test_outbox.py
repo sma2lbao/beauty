@@ -9,8 +9,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from database.base import Base
 from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-
 from events.bus import EventBus, InMemoryEventBus
 from events.envelope import EventEnvelope
 from events.outbox import (
@@ -26,6 +24,7 @@ from events.outbox import (
     is_processed,
     mark_processed,
 )
+from sqlalchemy import select
 
 
 class RecordingBus:

@@ -22,8 +22,8 @@ export function ServerToolsCard({ model }: { model: McpPageModel }) {
       <CardHeader>
         <CardTitle>工具</CardTitle>
         <CardDescription>
-          以 mcp.&lt;server&gt;.&lt;tool&gt;
-          注入任务;开了「免确认执行」的工具在 会话里也能直接调用,其余仍需人工确认;点「测试/刷新」重新拉取。
+          以 mcp.&lt;server&gt;.&lt;tool&gt; 注入任务;开了「免确认执行」的工具在
+          会话里也能直接调用,其余仍需人工确认;点「测试/刷新」重新拉取。
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -41,9 +41,7 @@ export function ServerToolsCard({ model }: { model: McpPageModel }) {
                   className="rounded-md border border-ha-border bg-ha-panel-2/60 px-2.5 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <Mono className="truncate text-ha-text-2">
-                      {tool.name}
-                    </Mono>
+                    <Mono className="truncate text-ha-text-2">{tool.name}</Mono>
                     <span className="shrink-0 font-mono text-[10px] text-ha-faint">
                       {paramCount} 个参数
                     </span>

@@ -5,9 +5,9 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from account.main import create_app
 from fastapi.testclient import TestClient
 
-from account.main import create_app
 from tests.conftest import (
     _IDP,
     ACCOUNT,

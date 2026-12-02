@@ -11,10 +11,7 @@
           "score": 1.0,
           "tokens": 0,
           "metrics": {},
-          "events": [
-            "run.cancelled.v1",
-            "run.created.v1"
-          ],
+          "events": ["run.cancelled.v1", "run.created.v1"],
           "tool_calls": []
         },
         "run-resilience/tool-error-recovery": {
@@ -34,10 +31,7 @@
             "run.tool.called.v1",
             "run.usage.v1"
           ],
-          "tool_calls": [
-            "external_publish",
-            "missing_tool"
-          ]
+          "tool_calls": ["external_publish", "missing_tool"]
         },
         "run-resilience/fork-completes-independently": {
           "ok": true,

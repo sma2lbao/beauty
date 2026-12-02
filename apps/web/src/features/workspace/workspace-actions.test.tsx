@@ -22,7 +22,10 @@ const fakeMutation = () => ({
 });
 vi.mock('@/lib/workspace-mutations', () => ({
   workspaceErrorMessage: (error: unknown) => String(error),
-  useWorkspaceMutations: () => ({ rename: fakeMutation(), remove: fakeMutation() }),
+  useWorkspaceMutations: () => ({
+    rename: fakeMutation(),
+    remove: fakeMutation(),
+  }),
 }));
 
 const workspace: Workspace = {
@@ -35,7 +38,9 @@ const workspace: Workspace = {
 };
 
 function openMenu(overrides: Partial<Workspace> = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   render(
     <QueryClientProvider client={client}>
       <WorkspaceActions workspace={{ ...workspace, ...overrides }} />
@@ -54,12 +59,20 @@ describe('WorkspaceActions', () => {
   it('默认工作区的删除项禁用并给出解释,重命名仍可用', () => {
     openMenu({ is_default: true });
     expect(
-      (screen.getByRole('menuitem', { name: '删除工作区' }) as HTMLButtonElement).disabled,
+      (
+        screen.getByRole('menuitem', {
+          name: '删除工作区',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
     // 「默认工作区不能删除,可重命名」的解释文案存在
     expect(screen.getByText(/默认工作区不能删除/)).toBeTruthy();
     expect(
-      (screen.getByRole('menuitem', { name: '重命名工作区' }) as HTMLButtonElement).disabled,
+      (
+        screen.getByRole('menuitem', {
+          name: '重命名工作区',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
 

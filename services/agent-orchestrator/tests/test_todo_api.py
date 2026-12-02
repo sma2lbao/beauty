@@ -10,12 +10,12 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services.todos import TODO_TOOL_NAME, build_todo_tool
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, OTHER, _create_run, _settings, verifier
 
 ITEMS: list[dict[str, str]] = [

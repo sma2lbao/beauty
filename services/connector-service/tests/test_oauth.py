@@ -9,9 +9,9 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from connector.main import create_app
 from fastapi.testclient import TestClient
 
-from connector.main import create_app
 from tests.conftest import (
     _IDP,
     ACCOUNT,

@@ -8,11 +8,11 @@ from pathlib import Path
 
 import httpx
 import pytest
+from account.core.byok_kms import LocalByokKms, VaultByokKms, build_byok_kms
+from account.core.config import Settings
 from common.errors import AppError, StorageError, UpstreamError
 from common.security import SecretBox
 
-from account.core.byok_kms import LocalByokKms, VaultByokKms, build_byok_kms
-from account.core.config import Settings
 from tests.conftest import _settings
 
 

@@ -10,7 +10,9 @@ import { useEffect, useRef } from 'react';
 import { queryKeys } from '@/lib/query-keys';
 import { conversationSandbox } from '@/lib/sandbox-api';
 
-export function useConversationSandbox(conversationId: string | null | undefined) {
+export function useConversationSandbox(
+  conversationId: string | null | undefined,
+) {
   return useQuery({
     queryKey: queryKeys.conversationSandbox(conversationId ?? ''),
     queryFn: () => conversationSandbox(conversationId as string),

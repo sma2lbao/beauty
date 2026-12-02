@@ -324,9 +324,23 @@
 
 ```python
 class MemoryProvider(Protocol):
-    async def recall(self, session, account_id, query, *, workspace_id=None, limit=5, max_chars=2000) -> str: ...
-    async def remember(self, session, account_id, content, *, kind="note", scope="account", workspace_id=None,
-                       source_type="manual", source_id=None, pinned=False, ttl_days=None) -> str: ...
+    async def recall(
+        self, session, account_id, query, *, workspace_id=None, limit=5, max_chars=2000
+    ) -> str: ...
+    async def remember(
+        self,
+        session,
+        account_id,
+        content,
+        *,
+        kind="note",
+        scope="account",
+        workspace_id=None,
+        source_type="manual",
+        source_id=None,
+        pinned=False,
+        ttl_days=None,
+    ) -> str: ...
     async def forget(self, session, account_id, memory_id) -> None: ...
 ```
 

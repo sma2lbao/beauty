@@ -12,10 +12,10 @@ import pytest
 from common.errors import NotFoundError, UpstreamError
 from database.session import session_scope
 from fastapi.testclient import TestClient
-
-from tests.conftest import ACCOUNT, OTHER, FakeSandboxProvider
 from workspace.models.sandbox import SandboxInstance
 from workspace.schemas.sandbox import MAX_TREE_ENTRIES
+
+from tests.conftest import ACCOUNT, OTHER, FakeSandboxProvider
 
 
 def _create(client: TestClient, **payload: Any) -> dict[str, Any]:

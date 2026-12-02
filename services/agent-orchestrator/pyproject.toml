@@ -3,7 +3,7 @@ name = "agent-orchestrator"
 version = "0.1.0"
 description = "Agent 编排服务:会话与运行编排、graph 状态机、事件溯源、SSE(架构见 docs/architecture.md §6)"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = [
     "alembic>=1.20.0",
     "asyncpg>=0.32.0",
@@ -64,14 +64,3 @@ addopts = """
  --disable-socket --allow-unix-socket
 """
 asyncio_mode = "auto"
-
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []

@@ -125,7 +125,10 @@ describe('sandboxApi', () => {
       truncated: true,
     });
 
-    const tree = await sandboxTree('sb-1', { path: '/workspace/src', depth: 2 });
+    const tree = await sandboxTree('sb-1', {
+      path: '/workspace/src',
+      depth: 2,
+    });
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       '/workspace-api/v1/sandboxes/sb-1/tree?path=%2Fworkspace%2Fsrc&depth=2',

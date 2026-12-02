@@ -5,9 +5,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from common.errors import NotFoundError
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.models.mcp import MCPServer
 from agent_orchestrator.services import mcp as mcp_service
 from agent_orchestrator.services import mcp_runtime
@@ -19,6 +16,9 @@ from agent_orchestrator.services.mcp_presets import (
     preset_for_url,
 )
 from agent_orchestrator.services.tools import ToolRisk
+from common.errors import NotFoundError
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT
 
 OTHER_MCP_URL = "http://mcp.example.com/mcp"

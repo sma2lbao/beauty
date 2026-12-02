@@ -43,8 +43,11 @@ JOB_START = ToolDescriptor(
         "required": ["command"],
         "additionalProperties": False,
     },
-    risk=ToolRisk.DESTRUCTIVE, kind=ToolKind.FUNCTION, executor=ExecutorKind.SANDBOX,
-    timeout_seconds=30.0, enabled=True,
+    risk=ToolRisk.DESTRUCTIVE,
+    kind=ToolKind.FUNCTION,
+    executor=ExecutorKind.SANDBOX,
+    timeout_seconds=30.0,
+    enabled=True,
 )
 
 JOB_OUTPUT = ToolDescriptor(
@@ -58,14 +61,27 @@ JOB_OUTPUT = ToolDescriptor(
         "type": "object",
         "properties": {
             "job_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
-            "tail_chars": {"type": "integer", "minimum": 1000, "maximum": 20000, "default": 8000},
-            "wait_seconds": {"type": "integer", "minimum": 0, "maximum": 15, "default": 0},
+            "tail_chars": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 20000,
+                "default": 8000,
+            },
+            "wait_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15,
+                "default": 0,
+            },
         },
         "required": ["job_id"],
         "additionalProperties": False,
     },
-    risk=ToolRisk.READ, kind=ToolKind.FUNCTION, executor=ExecutorKind.SANDBOX,
-    timeout_seconds=30.0, enabled=True,
+    risk=ToolRisk.READ,
+    kind=ToolKind.FUNCTION,
+    executor=ExecutorKind.SANDBOX,
+    timeout_seconds=30.0,
+    enabled=True,
 )
 
 JOB_KILL = ToolDescriptor(
@@ -80,8 +96,11 @@ JOB_KILL = ToolDescriptor(
         "required": ["job_id"],
         "additionalProperties": False,
     },
-    risk=ToolRisk.WRITE, kind=ToolKind.FUNCTION, executor=ExecutorKind.SANDBOX,
-    timeout_seconds=20.0, enabled=True,
+    risk=ToolRisk.WRITE,
+    kind=ToolKind.FUNCTION,
+    executor=ExecutorKind.SANDBOX,
+    timeout_seconds=20.0,
+    enabled=True,
 )
 ```
 
@@ -240,8 +259,8 @@ echo KILLED
 ## 7. 配置（`tool_service/core/config.py`）
 
 ```python
-jobs_enabled: bool = False                   # NETWORK_SWITCHES 口径，测试钉 False
-job_max_runtime_seconds: int = 600           # lazy 超时上限
+jobs_enabled: bool = False  # NETWORK_SWITCHES 口径，测试钉 False
+job_max_runtime_seconds: int = 600  # lazy 超时上限
 job_max_concurrent_per_account: int = 5
 job_output_default_chars: int = 8000
 job_output_max_chars: int = 20000

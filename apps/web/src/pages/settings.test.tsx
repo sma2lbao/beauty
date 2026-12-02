@@ -40,9 +40,7 @@ vi.mock('@/lib/approval-api', async () => {
 
 vi.mock('@/lib/hooks-api', async () => {
   const actual =
-    await vi.importActual<typeof import('@/lib/hooks-api')>(
-      '@/lib/hooks-api',
-    );
+    await vi.importActual<typeof import('@/lib/hooks-api')>('@/lib/hooks-api');
   return {
     ...actual,
     hooksApi: {

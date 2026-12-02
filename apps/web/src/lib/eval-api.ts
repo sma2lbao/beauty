@@ -313,7 +313,9 @@ export const evalApi = {
       };
     } catch {
       const report = await loadReport(runId);
-      const all = (report.suites.find((item) => item.name === suite)?.cases ?? [])
+      const all = (
+        report.suites.find((item) => item.name === suite)?.cases ?? []
+      )
         .filter((testCase) => {
           if (options.status === 'passed') return testCase.ok;
           if (options.status === 'failed') return !testCase.ok;

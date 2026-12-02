@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-
 from api_gateway.api.blog_public import resolve_blog_upstream
 from api_gateway.main import create_app
+from fastapi.testclient import TestClient
+
 from tests.conftest import handler, settings
 
 

@@ -15,7 +15,12 @@ const TREE = {
     { path: '/workspace/src', name: 'src', kind: 'dir', size_bytes: null },
     { path: '/workspace/src/a.ts', name: 'a.ts', kind: 'file', size_bytes: 12 },
     { path: '/workspace/src/b.ts', name: 'b.ts', kind: 'file', size_bytes: 34 },
-    { path: '/workspace/README.md', name: 'README.md', kind: 'file', size_bytes: 56 },
+    {
+      path: '/workspace/README.md',
+      name: 'README.md',
+      kind: 'file',
+      size_bytes: 56,
+    },
   ],
 };
 
@@ -107,14 +112,22 @@ describe('SandboxFileTree 增删行数', () => {
   });
 
   it('没有会话 id 时不请求 tool-calls,也不显示行数', async () => {
-    const fetchMock = mockFetch({ items: [], total: 0, limit: 200, offset: 0, degraded: false });
+    const fetchMock = mockFetch({
+      items: [],
+      total: 0,
+      limit: 200,
+      offset: 0,
+      degraded: false,
+    });
 
     renderTree();
 
     expect(await screen.findByText('src')).toBeTruthy();
     expect(screen.queryByText('+3')).toBeNull();
     expect(
-      fetchMock.mock.calls.every(([url]) => !String(url).includes('/tool-calls')),
+      fetchMock.mock.calls.every(
+        ([url]) => !String(url).includes('/tool-calls'),
+      ),
     ).toBe(true);
   });
 

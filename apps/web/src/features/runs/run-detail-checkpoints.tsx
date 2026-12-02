@@ -35,7 +35,9 @@ export function RunDetailCheckpointsPanel({
   onSelectRun?: (nextRunId: string) => void;
 }) {
   const model = useRunCheckpoints({ runId, onSelectRun });
-  const statusRewindable = run ? REWINDABLE_RUN_STATUSES.includes(run.status) : false;
+  const statusRewindable = run
+    ? REWINDABLE_RUN_STATUSES.includes(run.status)
+    : false;
 
   return (
     <>
@@ -66,9 +68,15 @@ export function RunDetailCheckpointsPanel({
             className="mt-3 rounded-md border border-ha-danger-border bg-ha-danger-bg px-2.5 py-2"
           >
             <p className="text-[12px] leading-5 text-ha-danger">
-              读取检查点失败:{checkpointErrorMessage(model.error, '请稍后重试。')}
+              读取检查点失败:
+              {checkpointErrorMessage(model.error, '请稍后重试。')}
             </p>
-            <ConsoleButton size="sm" variant="secondary" className="mt-1.5" onClick={model.refetch}>
+            <ConsoleButton
+              size="sm"
+              variant="secondary"
+              className="mt-1.5"
+              onClick={model.refetch}
+            >
               重试
             </ConsoleButton>
           </div>
@@ -102,16 +110,18 @@ export function RunDetailCheckpointsPanel({
         onClose={model.closeRewind}
         footer={
           <>
-            <ConsoleButton variant="secondary" size="md" onClick={model.closeRewind}>
+            <ConsoleButton
+              variant="secondary"
+              size="md"
+              onClick={model.closeRewind}
+            >
               取消
             </ConsoleButton>
             <ConsoleButton
               variant="primary"
               size="md"
               disabled={model.rewindPending || model.rewindBlocked}
-              title={
-                model.rewindBlocked ? '请先勾选「我已知悉」' : undefined
-              }
+              title={model.rewindBlocked ? '请先勾选「我已知悉」' : undefined}
               onClick={model.confirmRewind}
             >
               {model.rewindPending ? '回退中…' : '确认回退'}
@@ -153,7 +163,11 @@ export function RunDetailCheckpointsPanel({
         onClose={model.closeFork}
         footer={
           <>
-            <ConsoleButton variant="secondary" size="md" onClick={model.closeFork}>
+            <ConsoleButton
+              variant="secondary"
+              size="md"
+              onClick={model.closeFork}
+            >
               取消
             </ConsoleButton>
             <ConsoleButton
@@ -183,7 +197,9 @@ export function RunDetailCheckpointsPanel({
             <Input
               id="run-fork-title"
               value={model.forkTitle}
-              placeholder={run ? run.title + '(分叉)' : '默认沿用父 run 标题(分叉)'}
+              placeholder={
+                run ? run.title + '(分叉)' : '默认沿用父 run 标题(分叉)'
+              }
               onChange={(event) => model.setForkTitle(event.target.value)}
             />
           </Field>
@@ -234,7 +250,10 @@ function CheckpointRow({
           <ToneBadge tone="neutral">已推进</ToneBadge>
         )}
       </div>
-      <p className="mt-1.5 truncate font-mono text-[11px] text-ha-dim" title={checkpoint.checkpoint_id}>
+      <p
+        className="mt-1.5 truncate font-mono text-[11px] text-ha-dim"
+        title={checkpoint.checkpoint_id}
+      >
         id {checkpoint.checkpoint_id}
       </p>
       <p className="mt-1 truncate font-mono text-[11px] text-ha-faint">

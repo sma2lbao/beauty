@@ -343,9 +343,7 @@ describe('DropdownMenu', () => {
       </DropdownMenu>,
     );
 
-    expect(ref.current).toBe(
-      screen.getByRole('link', { name: '运行' }),
-    );
+    expect(ref.current).toBe(screen.getByRole('link', { name: '运行' }));
   });
 
   it('关闭后焦点被选中项卸载时回到触发器', () => {

@@ -18,11 +18,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from agent_orchestrator.context.pipeline import (
     ContextPipeline,
     ContextRequest,
@@ -31,6 +26,10 @@ from agent_orchestrator.context.pipeline import (
 from agent_orchestrator.context.policy import SECTION_MEMORY, ContextPolicy
 from agent_orchestrator.models.runs import Run, RunEvent
 from agent_orchestrator.services import context_service
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @asynccontextmanager

@@ -7,13 +7,12 @@ from typing import Any
 
 import pytest
 from common.errors import NotFoundError
-from sqlalchemy import JSON, String
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import Mapped, mapped_column
-
 from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from database.repository import AccountRepository, Repository
 from database.session import create_session_factory, session_scope
+from sqlalchemy import JSON, String
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import Mapped, mapped_column
 
 
 class Widget(UUIDMixin, AccountMixin, TimestampMixin, Base):

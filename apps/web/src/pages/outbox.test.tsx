@@ -10,7 +10,9 @@ import { OutboxPage } from './outbox';
 
 vi.mock('@/lib/outbox-api', async () => {
   const actual =
-    await vi.importActual<typeof import('@/lib/outbox-api')>('@/lib/outbox-api');
+    await vi.importActual<typeof import('@/lib/outbox-api')>(
+      '@/lib/outbox-api',
+    );
   return {
     ...actual,
     outboxApi: {
@@ -34,7 +36,8 @@ const failedEvent: OutboxEvent = {
   payload: { run_id: 'run-1' },
   available_at: '2026-10-13T00:00:00+00:00',
   dispatched_at: null,
-  last_error: 'HandlerError: KnowledgeIngestConsumer: UpstreamError 知识库不可达',
+  last_error:
+    'HandlerError: KnowledgeIngestConsumer: UpstreamError 知识库不可达',
   created_at: '2026-10-13T00:00:00+00:00',
 };
 
@@ -64,7 +67,9 @@ describe('OutboxPage', () => {
     renderPage();
 
     // 「已失败」既是计数卡标题也是事件状态徽标 → 用 findAll
-    expect((await screen.findAllByText('已失败')).length).toBeGreaterThanOrEqual(2);
+    expect(
+      (await screen.findAllByText('已失败')).length,
+    ).toBeGreaterThanOrEqual(2);
     expect(await screen.findByText('3')).toBeTruthy(); // failed 计数(等计数到位)
     expect(await screen.findByText('run.delivered.v1')).toBeTruthy();
     expect(screen.getByText('已尝试 5 次')).toBeTruthy();

@@ -14,11 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.graph import items
 from agent_orchestrator.models.runs import PARENT_KIND_SUBAGENT, Run, RunEvent
 from agent_orchestrator.services import subagents, usage_events
@@ -26,6 +21,11 @@ from agent_orchestrator.services import usage as usage_service
 from agent_orchestrator.services.items import append_item_event, resolve_thread_id
 from agent_orchestrator.services.run_events import append_event
 from agent_orchestrator.services.run_quota import _usage_boundary
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import _create_run, _settings, bearer
 
 ACCOUNT = "t-1"

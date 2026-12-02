@@ -26,6 +26,13 @@ export const ignores = [
   '**/.pytest_cache/**',
   '**/.ruff_cache/**',
   '**/.playwright-mcp/**',
+  // agent / IDE 工作树(DSH、Claude 会在仓库内创建工作树,不属于源码)
+  '**/.agents/**',
+  '**/.claude/**',
+  '**/.git/**',
+  // 本地运行产物
+  '**/tmp/**',
+  '**/test-output/**',
 ];
 
 /**

@@ -12,7 +12,6 @@ import httpx
 import pytest
 from common.errors import UpstreamError
 from fastapi.testclient import TestClient
-
 from knowledge.main import create_app
 from knowledge.services import knowledge as knowledge_service
 from knowledge.services import search as search_service
@@ -22,6 +21,7 @@ from knowledge.services.rerank import (
     _scores,
     build_reranker,
 )
+
 from tests.conftest import ACCOUNT, _ingest, _settings, verifier
 
 CONTRACT = "本周与客户 A 的合同评审安排在周四下午,需要准备报价单。"

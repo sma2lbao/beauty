@@ -13,10 +13,10 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import hooks as hooks_service
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, OTHER, _settings, verifier
 
 PUBLIC_ADDRESS = "93.184.216.34"

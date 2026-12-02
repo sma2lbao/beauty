@@ -346,6 +346,7 @@ fork 用例还暴露血缘快照，便于断言“子 run 成功且父 run 不�
 ```python
 class Adapter(Protocol):
     name: str
+
     def run(self, case: Case) -> Observation: ...
     def close(self) -> None: ...
 ```

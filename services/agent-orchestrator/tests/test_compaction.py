@@ -12,13 +12,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from agent_orchestrator.models.conversations import ChatMessage
+from agent_orchestrator.repositories import ConversationSummaryRepository
+from agent_orchestrator.services import compaction
 from database.base import Base
 from database.session import create_session_factory, session_scope
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agent_orchestrator.models.conversations import ChatMessage
-from agent_orchestrator.repositories import ConversationSummaryRepository
-from agent_orchestrator.services import compaction
 from tests.conftest import FakeLLM
 
 #: 与 sqlite 读回的 naive datetime 同口径(真实链路里 rows 也是 ORM 装载的 naive 值)

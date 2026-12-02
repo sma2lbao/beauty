@@ -56,20 +56,20 @@ async def list_for_run(self, account_id, run_id, *, after: int = 0):
 
 **用户可见事件**（进 `GET /runs/{id}/events` 与 SSE 回放）：
 
-| 事件 | 内容 |
-| --- | --- |
-| `run.created.v1` | run 创建（子代理事件带 parent_run_id） |
-| `run.planned.v1` | 计划产出（带 auto_approved 标记） |
-| `run.approved.v1` / `run.rejected.v1` | 审批结论 |
-| `run.confirmation.required.v1` / `received.v1` | 危险操作确认的挂起与结论 |
-| `run.question.required.v1` / `answered.v1` | 模型提问与回答 |
-| `run.tool.called.v1` | 每次工具调用（name/arguments/ok/detail） |
-| `run.item.v1` | 过程项：计划/工具/文件变更/MCP 调用/待办的统一分类 |
-| `token.delta.v1` | 正文增量（边产出边推） |
-| `run.delivered.v1` | 交付（artifact_ids 及逐件元数据） |
-| `run.usage.v1` | token 用量（按模型聚合） |
-| `run.cancelled.v1` / `run.failed.v1` | 终态 |
-| `run.instruction.queued.v1` / `consumed.v1` | 追加指令 |
+| 事件                                           | 内容                                               |
+| ---------------------------------------------- | -------------------------------------------------- |
+| `run.created.v1`                               | run 创建（子代理事件带 parent_run_id）             |
+| `run.planned.v1`                               | 计划产出（带 auto_approved 标记）                  |
+| `run.approved.v1` / `run.rejected.v1`          | 审批结论                                           |
+| `run.confirmation.required.v1` / `received.v1` | 危险操作确认的挂起与结论                           |
+| `run.question.required.v1` / `answered.v1`     | 模型提问与回答                                     |
+| `run.tool.called.v1`                           | 每次工具调用（name/arguments/ok/detail）           |
+| `run.item.v1`                                  | 过程项：计划/工具/文件变更/MCP 调用/待办的统一分类 |
+| `token.delta.v1`                               | 正文增量（边产出边推）                             |
+| `run.delivered.v1`                             | 交付（artifact_ids 及逐件元数据）                  |
+| `run.usage.v1`                                 | token 用量（按模型聚合）                           |
+| `run.cancelled.v1` / `run.failed.v1`           | 终态                                               |
+| `run.instruction.queued.v1` / `consumed.v1`    | 追加指令                                           |
 
 **内部投影事件**：`run.step.v1`（节点步骤）。它记录每个图节点的执行时长、轮次、状态，给前端「执行步骤」时间线用——但它**不进**事件流与 SSE：
 

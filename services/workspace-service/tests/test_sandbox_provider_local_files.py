@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 from common.errors import AppError, NotFoundError, UpstreamError
+from workspace.services.sandbox_provider import (
+    LocalSandboxProvider,
+)
 
 from tests.support.sandbox_local import (
     NAME,
@@ -16,9 +19,6 @@ from tests.support.sandbox_local import (
     posix_only,
     provider,
     sandbox,
-)
-from workspace.services.sandbox_provider import (
-    LocalSandboxProvider,
 )
 
 # 夹具经 import 引入,由 pytest 在收集用例时解析;列入 `__all__` 以免 ruff

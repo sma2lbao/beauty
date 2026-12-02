@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from common.errors import NotFoundError
 from common.tools import ToolExecuteResponse
+from tool_service.services.execution import audit_columns, connector_path
 
 from tests.connectors_support import FakeConnectorGateway, make_connector_runner
 from tests.execution_support import execution_context
-from tool_service.services.execution import audit_columns, connector_path
 
 # ---- ToolRunner 分派 ----------------------------------------------------
 

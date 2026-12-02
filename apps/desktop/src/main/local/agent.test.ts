@@ -8,7 +8,11 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { AgentEvent, CommandResult, DesktopSettings } from '@shared/contract';
+import type {
+  AgentEvent,
+  CommandResult,
+  DesktopSettings,
+} from '@shared/contract';
 
 import { LocalAgent } from './agent';
 import { SessionStore } from './session-store';
@@ -38,7 +42,10 @@ function sseResponse(frames: string[]): Response {
       controller.close();
     },
   });
-  return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  return new Response(stream, {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream' },
+  });
 }
 
 function sseFrame(payload: unknown): string {
@@ -49,7 +56,9 @@ function chatChunk(delta: Record<string, unknown>): string {
   return sseFrame({ choices: [{ index: 0, delta }] });
 }
 
-function settings(overrides: Partial<DesktopSettings['model']> = {}): DesktopSettings {
+function settings(
+  overrides: Partial<DesktopSettings['model']> = {},
+): DesktopSettings {
   return {
     mode: 'local',
     cloudConsoleUrl: 'http://127.0.0.1:5173/',
@@ -95,7 +104,10 @@ describe('LocalAgent', () => {
   it('执行一轮工具调用后把结果回填给模型并落库', async () => {
     const requests: Array<Record<string, unknown>> = [];
     let call = 0;
-    const fetchImpl = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const fetchImpl = (async (
+      _input: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ) => {
       requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       call += 1;
       if (call === 1) {
@@ -143,13 +155,19 @@ describe('LocalAgent', () => {
     expect(stored).not.toBeNull();
     const roles = stored?.messages.map((message) => message.role);
     expect(roles).toEqual(['user', 'tool', 'assistant']);
-    expect(stored?.messages[1]).toMatchObject({ toolName: 'list_files', toolStatus: 'ok' });
+    expect(stored?.messages[1]).toMatchObject({
+      toolName: 'list_files',
+      toolStatus: 'ok',
+    });
     expect(stored?.messages[2]?.content).toBe('工作区是空的。');
 
     // 事件:开始 → 增量 → 结束(ok)
     expect(events.some((event) => event.type === 'run.started')).toBe(true);
     expect(
-      events.some((event) => event.type === 'assistant.delta' && event.delta.includes('工作区')),
+      events.some(
+        (event) =>
+          event.type === 'assistant.delta' && event.delta.includes('工作区'),
+      ),
     ).toBe(true);
     expect(events.at(-1)).toMatchObject({ type: 'run.finished', status: 'ok' });
   });
@@ -176,7 +194,10 @@ describe('LocalAgent', () => {
           'data: [DONE]\n\n',
         ]);
       }
-      return sseResponse([chatChunk({ content: '已写入。' }), 'data: [DONE]\n\n']);
+      return sseResponse([
+        chatChunk({ content: '已写入。' }),
+        'data: [DONE]\n\n',
+      ]);
     }) as typeof fetch;
 
     const session = await sessions.create({ workspaceRoot });
@@ -203,14 +224,19 @@ describe('LocalAgent', () => {
 
     const finished = events.at(-1);
     expect(finished).toMatchObject({ type: 'run.finished', status: 'error' });
-    expect(finished && 'error' in finished ? finished.error : '').toContain('baseUrl');
+    expect(finished && 'error' in finished ? finished.error : '').toContain(
+      'baseUrl',
+    );
   });
 
   it('HTTP 非 2xx 时给出状态码与响应片段', async () => {
     const session = await sessions.create({ workspaceRoot });
     const { agent, events } = createAgent({
       fetchImpl: (async () =>
-        new Response('model not found', { status: 404, statusText: 'Not Found' })) as typeof fetch,
+        new Response('model not found', {
+          status: 404,
+          statusText: 'Not Found',
+        })) as typeof fetch,
     });
 
     await agent.send({ sessionId: session.id, text: '你好' });
@@ -237,7 +263,10 @@ describe('LocalAgent', () => {
     await agent.cancel(session.id);
     await agent.waitForIdle(session.id);
 
-    expect(events.at(-1)).toMatchObject({ type: 'run.finished', status: 'cancelled' });
+    expect(events.at(-1)).toMatchObject({
+      type: 'run.finished',
+      status: 'cancelled',
+    });
   });
 
   it('同一会话执行期间再次 send 会被拒绝', async () => {
@@ -254,9 +283,9 @@ describe('LocalAgent', () => {
     });
 
     await agent.send({ sessionId: session.id, text: '第一条' });
-    await expect(agent.send({ sessionId: session.id, text: '第二条' })).rejects.toThrow(
-      '正在执行',
-    );
+    await expect(
+      agent.send({ sessionId: session.id, text: '第二条' }),
+    ).rejects.toThrow('正在执行');
     release?.();
     await agent.waitForIdle(session.id);
   });
@@ -267,7 +296,8 @@ describe('LocalAgent', () => {
       fetchImpl: (async () => {
         throw new Error('不应该真的发请求');
       }) as typeof fetch,
-      readSettings: () => Promise.resolve({ ...settings(), workspaceRoot: null }),
+      readSettings: () =>
+        Promise.resolve({ ...settings(), workspaceRoot: null }),
     });
 
     await agent.send({ sessionId: session.id, text: '你好' });
@@ -275,6 +305,8 @@ describe('LocalAgent', () => {
 
     const finished = events.at(-1);
     expect(finished).toMatchObject({ type: 'run.finished', status: 'error' });
-    expect(finished && 'error' in finished ? finished.error : '').toContain('工作区');
+    expect(finished && 'error' in finished ? finished.error : '').toContain(
+      '工作区',
+    );
   });
 });

@@ -2,11 +2,10 @@
 
 from datetime import datetime
 
-from sqlalchemy import String, select
-from sqlalchemy.orm import Mapped, mapped_column
-
 from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from database.session import create_session_factory, session_scope
+from sqlalchemy import String, select
+from sqlalchemy.orm import Mapped, mapped_column
 
 
 class ProbeRow(UUIDMixin, AccountMixin, TimestampMixin, Base):

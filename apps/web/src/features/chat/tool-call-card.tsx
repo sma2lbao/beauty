@@ -83,8 +83,8 @@ export function ToolCallCard({
   const rows = call.detail ? parseUnifiedDiff(call.detail) : null;
   const pendingConfirmation = Boolean(
     call.errorCode === 'tool.confirmation_required' &&
-      call.confirmationId &&
-      conversationId,
+    call.confirmationId &&
+    conversationId,
   );
   const status = live
     ? '运行中'
@@ -104,12 +104,12 @@ export function ToolCallCard({
   const sha256After = call.sha256After ? shortSha(call.sha256After) : '';
   const hasMeta = Boolean(
     call.decision ||
-      call.errorCode ||
-      call.resultChars !== undefined ||
-      call.truncated ||
-      paths.length > 0 ||
-      sha256Before ||
-      sha256After,
+    call.errorCode ||
+    call.resultChars !== undefined ||
+    call.truncated ||
+    paths.length > 0 ||
+    sha256Before ||
+    sha256After,
   );
   const statusNote = live ? '执行中' : duration;
   const outputPieces = [

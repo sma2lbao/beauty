@@ -11,12 +11,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from agent_orchestrator.models.conversations import ChatMessage, Conversation
+from agent_orchestrator.services import chat
 from database.base import Base
 from database.session import create_session_factory, session_scope
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from agent_orchestrator.models.conversations import ChatMessage, Conversation
-from agent_orchestrator.services import chat
 
 NOW = datetime(2026, 10, 25, 12, 0)
 

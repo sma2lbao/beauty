@@ -13,7 +13,6 @@ from common.errors import NotFoundError, UpstreamError
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
 from fastapi.testclient import TestClient
-
 from workspace.core.config import Settings
 from workspace.main import create_app
 from workspace.services.sandbox_provider import ExecResult, FileEntry, SandboxSpec

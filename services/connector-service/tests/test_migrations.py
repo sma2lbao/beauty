@@ -8,7 +8,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from common.alembic_kit import check, heads, upgrade
-
 from connector.core.config import Settings
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"

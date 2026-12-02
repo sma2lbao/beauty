@@ -9,13 +9,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-from common.errors import AppError
-from database.session import session_scope
-
 from agent_orchestrator.models.mcp import MCPServer
 from agent_orchestrator.repositories import MCPServerAuthRepository
 from agent_orchestrator.services import mcp_oauth
 from agent_orchestrator.services.mcp_crypto import decrypt_token
+from common.errors import AppError
+from database.session import session_scope
+
 from tests.support.mcp_oauth import (
     AUTHORIZE_ENDPOINT,
     ISSUER,

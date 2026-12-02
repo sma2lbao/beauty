@@ -11,7 +11,6 @@ from enum import Enum
 from typing import Any
 
 import pytest
-
 from workspace.services.sandbox_provider import SandboxSpec
 from workspace.services.sandbox_provider import microsandbox as provider_impl
 

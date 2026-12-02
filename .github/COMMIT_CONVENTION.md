@@ -1,6 +1,7 @@
 # 提交规范（Conventional Commits）
 
-> W0 R-06 约定文档。本仓库 git log 实践已是该风格（feat/chore/docs + 可选 scope），此处固化为唯一约定；不引入 commitlint 工具链（W0 非目标），由 PR 自查与 review 把关。
+> 本仓库 git log 实践已是该风格（feat/chore/docs + 可选 scope），此处固化为唯一约定。
+> 由 `.githooks/commit-msg`（本地）与 CI 的 `commit-lint` job（PR 标题 + 提交序列）强制。
 
 ## 格式
 

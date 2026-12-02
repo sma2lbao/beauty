@@ -11,8 +11,6 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from common.service_testkit import app_client
-from fastapi.testclient import TestClient
-
 from connector.core.config import Settings
 from connector.core.crypto import decrypt_credentials
 from connector.main import create_app
@@ -20,6 +18,8 @@ from connector.repositories import ConnectionRepository
 from connector.services import connections as connections_service
 from connector.services.connections import refresh_if_expiring
 from connector.services.events import CONNECTION_EXPIRED
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     _IDP,
     ACCOUNT,

@@ -11,7 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 import { BrowserWindow, Menu, app, session, shell } from 'electron';
 
-import { createDesktopService, registerIpcHandlers, unregisterIpcHandlers } from './ipc';
+import {
+  createDesktopService,
+  registerIpcHandlers,
+  unregisterIpcHandlers,
+} from './ipc';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -176,9 +180,11 @@ function installApplicationMenu(): void {
 
 /** 权限策略:本地模式只需要剪贴板写入等少量能力,其余一律拒绝。 */
 function configureSessionPermissions(): void {
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
-    callback(permission === 'clipboard-sanitized-write');
-  });
+  session.defaultSession.setPermissionRequestHandler(
+    (_contents, permission, callback) => {
+      callback(permission === 'clipboard-sanitized-write');
+    },
+  );
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -191,34 +197,37 @@ if (!hasSingleInstanceLock) {
     mainWindow.focus();
   });
 
-  void app.whenReady().then(() => {
-    configureSessionPermissions();
-    installApplicationMenu();
+  void app
+    .whenReady()
+    .then(() => {
+      configureSessionPermissions();
+      installApplicationMenu();
 
-    // service 依赖 app.getPath('userData'),必须等 ready 之后再建。
-    service = createDesktopService();
-    registerIpcHandlers(service);
+      // service 依赖 app.getPath('userData'),必须等 ready 之后再建。
+      service = createDesktopService();
+      registerIpcHandlers(service);
 
-    mainWindow = createMainWindow();
+      mainWindow = createMainWindow();
 
-    // 冒烟测试入口:CI/本地验证时用 BEAUTY_SMOKE=1 启动,窗口起来后自动退出。
-    if (process.env.BEAUTY_SMOKE === '1') {
-      setTimeout(() => {
-        console.warn('[desktop] 冒烟测试完成,自动退出。');
-        app.quit();
-      }, 1500);
-    }
-
-    app.on('activate', () => {
-      // macOS:点 dock 图标且没有窗口时重开一个。
-      if (BrowserWindow.getAllWindows().length === 0) {
-        mainWindow = createMainWindow();
+      // 冒烟测试入口:CI/本地验证时用 BEAUTY_SMOKE=1 启动,窗口起来后自动退出。
+      if (process.env.BEAUTY_SMOKE === '1') {
+        setTimeout(() => {
+          console.warn('[desktop] 冒烟测试完成,自动退出。');
+          app.quit();
+        }, 1500);
       }
+
+      app.on('activate', () => {
+        // macOS:点 dock 图标且没有窗口时重开一个。
+        if (BrowserWindow.getAllWindows().length === 0) {
+          mainWindow = createMainWindow();
+        }
+      });
+    })
+    .catch((error: unknown) => {
+      console.error('[desktop] 启动失败:', error);
+      app.quit();
     });
-  }).catch((error: unknown) => {
-    console.error('[desktop] 启动失败:', error);
-    app.quit();
-  });
 }
 
 app.on('window-all-closed', () => {

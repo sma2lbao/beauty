@@ -37,7 +37,13 @@ describe('approvalApi', () => {
 
   it('replace 把整表 PUT 到同一路径', async () => {
     const fetchMock = mockFetch(200, [
-      { tool: 'exec', action: 'auto', arg_name: '', arg_match: '', arg_value: '' },
+      {
+        tool: 'exec',
+        action: 'auto',
+        arg_name: '',
+        arg_match: '',
+        arg_value: '',
+      },
     ]);
 
     const policies = await approvalApi.replace([

@@ -38,7 +38,9 @@ export function AdminQuotaDialog({
   onSubmit: (patch: QuotaPatch) => void;
 }) {
   const [tokens, setTokens] = useState(
-    account.quota.monthly_tokens == null ? '' : String(account.quota.monthly_tokens),
+    account.quota.monthly_tokens == null
+      ? ''
+      : String(account.quota.monthly_tokens),
   );
   const [runs, setRuns] = useState(
     account.quota.max_concurrent_runs == null
@@ -57,7 +59,12 @@ export function AdminQuotaDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" size="sm" disabled={pending} onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={onClose}
+          >
             取消
           </Button>
           <Button

@@ -10,7 +10,12 @@ export default {
     buildResources: 'resources',
   },
   // 只打运行时产物,源码与测试不进包
-  files: ['dist/main/**/*', 'dist/preload/**/*', 'dist/renderer/**/*', 'package.json'],
+  files: [
+    'dist/main/**/*',
+    'dist/preload/**/*',
+    'dist/renderer/**/*',
+    'package.json',
+  ],
   asar: true,
   mac: {
     category: 'public.app-category.productivity',

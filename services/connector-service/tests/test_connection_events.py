@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from events.bus import InMemoryEventBus
-from events.outbox import DISPATCHED, OutboxDispatcher
-from fastapi.testclient import TestClient
-
 from connector.providers.base import Credentials, Identity
 from connector.providers.errors import ProviderError
 from connector.services import connections as connections_service
 from connector.services import events as events_service
+from events.bus import InMemoryEventBus
+from events.outbox import DISPATCHED, OutboxDispatcher
+from fastapi.testclient import TestClient
+
 from tests.conftest import _settings, demo_credentials, insert_connection
 
 _EVENT_TYPE = {

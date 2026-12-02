@@ -93,7 +93,9 @@ describe('SandboxFileViewer', () => {
 
     expect(await screen.findByText('const a = 1;')).toBeTruthy();
     expect(screen.getByText('a.ts')).toBeTruthy();
-    expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[0]).toBe(
+    expect(
+      (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[0],
+    ).toBe(
       '/workspace-api/v1/sandboxes/sb-1/files?path=%2Fworkspace%2Fsrc%2Fa.ts',
     );
   });

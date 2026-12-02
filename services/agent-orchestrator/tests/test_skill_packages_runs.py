@@ -10,9 +10,9 @@ import json
 import sqlite3
 from pathlib import Path
 
+from agent_orchestrator.main import create_app
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import ACCOUNT, FakeWorkspace, _settings, verifier
 from tests.support.skill_packages import (
     BASE_MANIFEST,

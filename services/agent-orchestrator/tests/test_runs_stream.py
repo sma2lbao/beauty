@@ -10,12 +10,6 @@ import json
 from datetime import UTC, datetime
 
 import pytest
-from common.errors import AppError
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.repositories.run import RunRepository
@@ -26,6 +20,12 @@ from agent_orchestrator.services.runs_stream import (
     parse_runs_cursor,
     runs_stream,
 )
+from common.errors import AppError
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import ACCOUNT, _settings
 
 ACCOUNT_ID = "t-1"

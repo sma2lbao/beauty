@@ -11,8 +11,6 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
-
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.services.run_execution import _allowed_tools_from_snapshot
 from agent_orchestrator.services.tool_client import (
@@ -24,6 +22,7 @@ from agent_orchestrator.services.tool_names import (
     LEGACY_TOOL_NAMES,
     normalize_tool_names,
 )
+from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
 
 BASE_URL = "http://tool.local"
 CATALOG_TOOLS: tuple[str, ...] = ("read", "write", "edit", "glob", "grep")

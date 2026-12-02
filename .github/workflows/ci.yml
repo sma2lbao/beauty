@@ -15,6 +15,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
 concurrency:
@@ -30,7 +31,7 @@ env:
 
 jobs:
   # ------------------------------------------------------------------
-  # Job 1/10：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
+  # Job 1/12：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
   # ------------------------------------------------------------------
   setup:
     name: setup (deps + caches)
@@ -69,7 +70,7 @@ jobs:
         run: npx nx run common:sync
 
   # ------------------------------------------------------------------
-  # Job 2/10：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
+  # Job 2/12：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
   # 与本地等价：bash scripts/check-docs.sh（纯 bash+node，无 Python 依赖，可与 setup 并行）
   # ------------------------------------------------------------------
   docs-check:
@@ -101,7 +102,7 @@ jobs:
         run: bash scripts/check-python-size.sh
 
   # ------------------------------------------------------------------
-  # Job 3/10：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
+  # Job 3/12：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
   # 生产依赖必须 0 high；dev 工具链漏洞非阻断留报告；允许清单到期即失败。
   # ------------------------------------------------------------------
   security-audit:
@@ -151,7 +152,7 @@ jobs:
           uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/pip-audit-ignore.cjs)
 
   # ------------------------------------------------------------------
-  # Job 4/10：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
+  # Job 4/12：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
   # ------------------------------------------------------------------
   affected-js:
     name: affected-js (lint+typecheck+build+test)
@@ -205,7 +206,7 @@ jobs:
         run: npx vitest run --config vitest.node.config.mts --coverage
 
   # ------------------------------------------------------------------
-  # Job 5/10：python-lint——14 个 Python 项目逐个 npx nx lint
+  # Job 5/12：python-lint——14 个 Python 项目逐个 npx nx lint
   # ------------------------------------------------------------------
   python-lint:
     name: python-lint (${{ matrix.project }})
@@ -264,7 +265,7 @@ jobs:
         run: npx nx lint ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 6/10：python-test——14 个 Python 项目逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
+  # Job 6/12：python-test——14 个 Python 项目逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
   # ------------------------------------------------------------------
   python-test:
     name: python-test (${{ matrix.project }})
@@ -326,7 +327,7 @@ jobs:
         run: npx nx test ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 7/10：lock-check——uv.lock 与 package-lock.json 与清单一致
+  # Job 7/12：lock-check——uv.lock 与 package-lock.json 与清单一致
   # ------------------------------------------------------------------
   lock-check:
     name: lock-check (uv + npm)
@@ -368,7 +369,7 @@ jobs:
 
   # ------------------------------------------------------------------
   # ------------------------------------------------------------------
-  # Job 8/10：alembic-check——8 个有迁移的服务模型与迁移一致
+  # Job 8/12：alembic-check——8 个有迁移的服务模型与迁移一致
   # ------------------------------------------------------------------
   alembic-check:
     name: alembic-check (${{ matrix.service }})
@@ -455,7 +456,7 @@ jobs:
           uv run alembic check
 
   # ------------------------------------------------------------------
-  # Job 9/10：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
+  # Job 9/12：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
   # 等价本地：docker compose -f deploy/docker-compose.yml config -q
   # ------------------------------------------------------------------
   docker-build:
@@ -539,7 +540,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
 
   # ------------------------------------------------------------------
-  # Job 10/10：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
+  # Job 10/12：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
   # 本地等价：bash scripts/golden-run/golden-run.sh / bash scripts/eval/eval.sh /
   # bash scripts/eval/platform.sh / node scripts/eval/upload.mjs。第一步断言 REST/SSE 契约、run 状态机、交付物字节与
   # sqlite 落库；第二步跑 AO 内置 3 个评测套件并与 evals/baseline.json 比对；第三步跑 evalkit
@@ -607,3 +608,82 @@ jobs:
             sleep 1
           done
           node scripts/eval/upload.mjs
+
+  # ------------------------------------------------------------------
+  # Job 11/12：format-check——全仓格式门禁（Prettier + ruff format）
+  # 本地等价：npm run format:check。格式不参与 code review 讨论，CI 直接判红。
+  # ------------------------------------------------------------------
+  format-check:
+    name: format-check (prettier + ruff format)
+    runs-on: ubuntu-latest
+    needs: setup
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Prettier (all tracked text files, incl. Markdown code blocks)
+        run: npx prettier --check .
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+          python-version: '3.12'
+
+      - name: Cache local uv dirs
+        uses: actions/cache@v6
+        with:
+          path: |
+            .uv-cache
+            .uv-python
+            .venv
+          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - name: Sync shared venv (all packages + groups)
+        # format 检查只需要 ruff,但共享 venv 的 dev group 必须一次装齐,
+        # 避免 uv 在 workspace 成员之间反复剪裁依赖。
+        run: uv sync --all-packages --all-groups
+
+      - name: Ruff format
+        # 配置唯一真源:根 pyproject.toml 的 [tool.ruff];
+        # 同时校验 Markdown 里的 Python 代码块（ruff 0.17+ 支持）。
+        run: uv run ruff format --check .
+
+  # ------------------------------------------------------------------
+  # Job 12/12：commit-lint——Conventional Commits（PR 标题 + 提交序列）
+  # 本地等价：npm run hooks:install 后的 commit-msg hook。
+  # ------------------------------------------------------------------
+  commit-lint:
+    name: commit-lint (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Fetch base branch
+        # pull_request 事件默认只检出 PR 分支,显式拉取 base 供提交序列校验。
+        run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+
+      - name: PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-commit-message.mjs --subject "$PR_TITLE"
+
+      - name: PR commits
+        # 合并提交、Revert 与 release 提交由校验器放行。
+        run: node scripts/check-commit-message.mjs --range "origin/${{ github.base_ref }}..HEAD"

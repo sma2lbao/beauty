@@ -79,7 +79,9 @@ export function useChatActions(activeRunId: string | null) {
       runsApi.updatePlan(input.runId, input.planMarkdown),
     onSuccess: async (_plan, input) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.plan(input.runId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.plan(input.runId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.run(input.runId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
       ]);

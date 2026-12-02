@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 from common.errors import AppError
-
 from connector.core.crypto import decrypt_credentials, encrypt_credentials
 
 SECRET = "unit-test-secret"

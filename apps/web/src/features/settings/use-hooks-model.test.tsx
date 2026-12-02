@@ -14,9 +14,7 @@ import {
 
 vi.mock('@/lib/hooks-api', async () => {
   const actual =
-    await vi.importActual<typeof import('@/lib/hooks-api')>(
-      '@/lib/hooks-api',
-    );
+    await vi.importActual<typeof import('@/lib/hooks-api')>('@/lib/hooks-api');
   return {
     ...actual,
     hooksApi: {
@@ -59,7 +57,10 @@ beforeEach(() => {
   vi.mocked(hooksApi.create).mockResolvedValue(withSecret);
   vi.mocked(hooksApi.update).mockResolvedValue(hook);
   vi.mocked(hooksApi.remove).mockResolvedValue(undefined);
-  vi.mocked(hooksApi.rotate).mockResolvedValue({ ...withSecret, secret: 'rotated' });
+  vi.mocked(hooksApi.rotate).mockResolvedValue({
+    ...withSecret,
+    secret: 'rotated',
+  });
 });
 
 describe('useHooksModel', () => {
@@ -139,9 +140,7 @@ describe('useHooksModel', () => {
       result.current.rotateHook('hook-1');
     });
 
-    await waitFor(() =>
-      expect(hooksApi.rotate).toHaveBeenCalledWith('hook-1'),
-    );
+    await waitFor(() => expect(hooksApi.rotate).toHaveBeenCalledWith('hook-1'));
     await waitFor(() => expect(result.current.secret?.secret).toBe('rotated'));
   });
 
@@ -186,9 +185,7 @@ describe('hooks 表单校验与目标摘要', () => {
   });
 
   it('摘要只保留域名与路径', () => {
-    expect(summarizeTarget('https://example.com/a/b')).toBe(
-      'example.com/a/b',
-    );
+    expect(summarizeTarget('https://example.com/a/b')).toBe('example.com/a/b');
     expect(summarizeTarget('https://example.com')).toBe('example.com');
     expect(summarizeTarget('not-a-url')).toBe('not-a-url');
   });

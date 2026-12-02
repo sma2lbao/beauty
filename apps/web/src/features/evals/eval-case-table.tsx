@@ -45,9 +45,7 @@ export function EvalCaseTable({
             点一行查看评分器、工具轨迹与逐轮输入输出
           </p>
         </div>
-        <span className="font-mono text-[11px] text-ha-faint">
-          {count} 条
-        </span>
+        <span className="font-mono text-[11px] text-ha-faint">{count} 条</span>
       </div>
 
       {cases.length === 0 ? (

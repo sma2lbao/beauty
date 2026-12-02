@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 
 import httpx
+from agent_orchestrator.services.mcp_client import MCPAuthRequired
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.services.mcp_client import MCPAuthRequired
 from tests.conftest import ACCOUNT
 
 

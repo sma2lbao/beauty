@@ -9,10 +9,10 @@ from common.cos_artifacts import CosArtifactConfig, CosArtifactStore
 from common.errors import StorageError
 from fastapi.testclient import TestClient
 from qcloud_cos import CosServiceError
-
-from tests.conftest import ACCOUNT, _create_artifact, _settings, verifier
 from workspace.core.storage import build_store
 from workspace.main import create_app
+
+from tests.conftest import ACCOUNT, _create_artifact, _settings, verifier
 
 CONTENT = "# 周报\n\n- 本周要点\n"
 BUCKET = "demo-1250000000"

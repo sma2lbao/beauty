@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from common.config import BaseAppSettings
 from common.metrics import (
     METRICS_PATH,
@@ -20,6 +17,8 @@ from common.metrics import (
     observe_upstream,
 )
 from common.middleware import RequestContextMiddleware
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 class MetricsSettings(BaseAppSettings):

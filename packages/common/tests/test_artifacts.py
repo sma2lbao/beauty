@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-
 from common.artifacts import (
     FilesystemArtifactStore,
     build_artifact_key,

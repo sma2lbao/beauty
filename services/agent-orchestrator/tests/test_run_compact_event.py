@@ -5,14 +5,13 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-
 from agent_orchestrator.models.runs import RunEvent
 from agent_orchestrator.schemas.runs import RunCreate
 from agent_orchestrator.services import run_lifecycle
 from agent_orchestrator.services.compaction import CompactionResult
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy import select
 
 COVERED_UNTIL = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)
 

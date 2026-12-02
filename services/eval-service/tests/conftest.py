@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
-
 from eval_service.core.config import Settings
 from eval_service.main import create_app
 

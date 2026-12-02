@@ -7,7 +7,6 @@ from typing import Any
 import httpx
 import pytest
 from common.errors import UpstreamError
-
 from tool_service.services.executors.http import (
     HttpToolExecutor,
     KnowledgeClient,

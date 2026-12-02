@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from evalkit.baseline import (
     BASELINE_VERSION,
     Drift,

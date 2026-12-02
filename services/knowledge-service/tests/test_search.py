@@ -9,10 +9,6 @@ import pytest
 from common.service_testkit.settings import sqlite_url
 from database.base import Base
 from fastapi.testclient import TestClient
-from sqlalchemy.dialects import postgresql
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.schema import CreateTable
-
 from knowledge.core.vectors import EMBEDDING_DIM
 from knowledge.models.knowledge import DocumentChunk, KnowledgeDocument
 from knowledge.repositories import (
@@ -24,6 +20,10 @@ from knowledge.repositories import (
 from knowledge.services import search as search_service
 from knowledge.services.embeddings import LocalHashingEmbeddingProvider
 from knowledge.services.lexical import lexical_score, lexical_terms
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.schema import CreateTable
+
 from tests.conftest import ACCOUNT, _ingest
 
 CONTRACT = "本周与客户 A 的合同评审安排在周四下午,需要准备报价单。"

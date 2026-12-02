@@ -2,13 +2,13 @@
 
 import asyncio
 
-from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.repositories import ConversationApprovalGrantRepository
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.run_execution_approvals import _apply_grants
+from database.session import create_session_factory, session_scope
+from sqlalchemy import select
+
 from tests.conftest import (
     ACCOUNT,
     FakeDangerTool,

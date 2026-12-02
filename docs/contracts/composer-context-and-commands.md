@@ -890,8 +890,7 @@ if selected:
     descriptors = tuple(
         item
         for item in descriptors
-        if item.connector is None
-        or item.connector.get("provider") in selected
+        if item.connector is None or item.connector.get("provider") in selected
     )
 ```
 

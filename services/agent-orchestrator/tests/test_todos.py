@@ -11,11 +11,6 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.graph.nodes import (
     _execute_messages,
     _todos_state,
@@ -37,6 +32,11 @@ from agent_orchestrator.services.todos import (
 )
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRisk
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import _settings
 
 ACCOUNT = "t-1"

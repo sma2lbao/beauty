@@ -8,14 +8,14 @@ from pathlib import Path
 import httpx
 import pytest
 from common.errors import UpstreamError
-
-from tests.conftest import FakeKnowledgeClient, FakeSandboxProvider
-from tests.execution_support import execution_context, make_runner
 from tool_service.services.execution import (
     ToolRunner,
     audit_columns,
 )
 from tool_service.services.executors.http import HttpToolExecutor, UpstreamStatusError
+
+from tests.conftest import FakeKnowledgeClient, FakeSandboxProvider
+from tests.execution_support import execution_context, make_runner
 
 # ---- search_knowledge:HTTP 执行器代理到知识库(零网络) -------------------
 

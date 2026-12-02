@@ -8,7 +8,11 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { DesktopSettings, LocalMode, ModelSettings } from '@shared/contract';
+import type {
+  DesktopSettings,
+  LocalMode,
+  ModelSettings,
+} from '@shared/contract';
 
 /** 设置文件名(位于 userData 目录下)。 */
 export const SETTINGS_FILE_NAME = 'settings.json';
@@ -55,22 +59,30 @@ export function mergeSettings(
 
   if (isLocalMode(patch.mode)) merged.mode = patch.mode;
 
-  if (typeof patch.cloudConsoleUrl === 'string' && patch.cloudConsoleUrl.trim()) {
+  if (
+    typeof patch.cloudConsoleUrl === 'string' &&
+    patch.cloudConsoleUrl.trim()
+  ) {
     merged.cloudConsoleUrl = patch.cloudConsoleUrl.trim();
   }
 
   // workspaceRoot:undefined 表示「不改」,null 表示「清除」,字符串表示「切到该目录」。
   if (patch.workspaceRoot === null) {
     merged.workspaceRoot = null;
-  } else if (typeof patch.workspaceRoot === 'string' && patch.workspaceRoot.trim()) {
+  } else if (
+    typeof patch.workspaceRoot === 'string' &&
+    patch.workspaceRoot.trim()
+  ) {
     merged.workspaceRoot = patch.workspaceRoot.trim();
   }
 
   const patchModel = patch.model;
   if (patchModel && typeof patchModel === 'object') {
     const model = patchModel as Partial<Record<keyof ModelSettings, unknown>>;
-    if (typeof model.baseUrl === 'string') merged.model.baseUrl = model.baseUrl.trim();
-    if (typeof model.model === 'string') merged.model.model = model.model.trim();
+    if (typeof model.baseUrl === 'string')
+      merged.model.baseUrl = model.baseUrl.trim();
+    if (typeof model.model === 'string')
+      merged.model.model = model.model.trim();
     if (typeof model.apiKey === 'string') merged.model.apiKey = model.apiKey;
   }
 
@@ -117,7 +129,10 @@ export class SettingsStore {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return defaults;
       }
-      const merged = mergeSettings(defaults, parsed as Partial<DesktopSettings>);
+      const merged = mergeSettings(
+        defaults,
+        parsed as Partial<DesktopSettings>,
+      );
       this.cache = merged;
       return { ...merged, model: { ...merged.model } };
     } catch {
@@ -143,7 +158,11 @@ export class SettingsStore {
       .toString(16)
       .slice(2)}.tmp`;
     try {
-      await writeFile(tmpPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+      await writeFile(
+        tmpPath,
+        `${JSON.stringify(settings, null, 2)}\n`,
+        'utf8',
+      );
       await rename(tmpPath, this.filePath);
     } catch (error) {
       await rm(tmpPath, { force: true }).catch(() => undefined);

@@ -2,8 +2,10 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 
-export interface FieldProps
-  extends Omit<ComponentPropsWithoutRef<'div'>, 'children'> {
+export interface FieldProps extends Omit<
+  ComponentPropsWithoutRef<'div'>,
+  'children'
+> {
   /** 字段名;建议同时传 htmlFor 指向控件 id */
   label?: ReactNode;
   /** 关联控件的 id(原生 label 语义) */

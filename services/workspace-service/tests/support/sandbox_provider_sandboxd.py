@@ -12,7 +12,6 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import httpx
-
 from workspace.services.sandbox_provider import SandboxSpec
 
 DEFAULT_EXEC = {

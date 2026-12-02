@@ -62,7 +62,9 @@ const stream = vi.hoisted(
       ended: boolean;
     },
 );
-vi.mock('@/features/runs/use-run-events', () => ({ useRunEvents: () => stream }));
+vi.mock('@/features/runs/use-run-events', () => ({
+  useRunEvents: () => stream,
+}));
 
 const baseRun: Run = {
   id: 'run-1',

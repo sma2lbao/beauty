@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import asyncio
 
+from agent_orchestrator.main import create_app
+from agent_orchestrator.models.runs import Job
+from agent_orchestrator.services import runs as runs_service
 from database.session import create_session_factory, session_scope
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from agent_orchestrator.main import create_app
-from agent_orchestrator.models.runs import Job
-from agent_orchestrator.services import runs as runs_service
 from tests.conftest import (
     _IDP,
     ACCOUNT,

@@ -6,13 +6,13 @@ from typing import Any
 
 import httpx
 import pytest
-
 from connector.core.config import Settings
 from connector.providers.base import Credentials, ToolRisk
 from connector.providers.errors import ProviderError
 from connector.providers.github import GithubProvider
 from connector.providers.github_api import CONTENT_LIMIT, truncate
 from connector.providers.github_tools import TOOLS
+
 from tests.github_mock import GithubMock, rate_limit_response
 
 CREDS = Credentials(access_token="ghu_access_1")

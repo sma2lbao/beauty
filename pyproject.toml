@@ -1,6 +1,7 @@
 [project]
 name = "beauty-moon"
 version = "0.1.0"
+requires-python = ">=3.12,<4"
 # uv workspace 容器：所有 Python 项目共享仓库根 .venv（统一 Python 3.12）
 dependencies = [
     "common",
@@ -90,3 +91,32 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-html>=4.2.0",
 ]
+
+# ── 全仓 Python 静态检查与格式化配置(单一真源) ──────────────────────
+# 各项目 pyproject.toml 不再重复声明 [tool.ruff];ruff 从文件所在目录向上
+# 查找配置,命中本文件。新增 Python 项目只需登记 workspace member。
+[tool.ruff]
+line-length = 88
+indent-width = 4
+target-version = "py312"
+extend-exclude = [
+    ".venv",
+    ".uv-cache",
+    ".uv-python",
+    ".pytest_cache",
+    ".ruff_cache",
+    "node_modules",
+    "dist",
+    "build",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B", "SIM", "I"]
+ignore = []
+fixable = ["ALL"]
+unfixable = []
+
+[tool.ruff.lint.per-file-ignores]
+# 文档生成器在源码里内嵌着要写出的 Python 代码模板与 Markdown 表格行,
+# 拆行会改变生成物内容;其余规则照常检查。
+"scripts/gen-docs.py" = ["E501"]

@@ -132,7 +132,13 @@ const costSummary: AdminCostSummary = {
     },
   ],
   by_model: [
-    { model: 'gpt-x', events: 80, tokens: 30000, cost_usd: 0.9, unpriced_events: 0 },
+    {
+      model: 'gpt-x',
+      events: 80,
+      tokens: 30000,
+      cost_usd: 0.9,
+      unpriced_events: 0,
+    },
   ],
   top_accounts: [
     {
@@ -284,9 +290,7 @@ describe('AdminPage 账号治理', () => {
       ),
     ).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: '确认设为管理员' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: '确认设为管理员' }));
     await waitFor(() =>
       expect(adminApi.updateRole).toHaveBeenCalledWith(OTHER_ID, {
         role: 'admin',
@@ -318,9 +322,7 @@ describe('AdminPage 账号治理', () => {
     renderPage();
     await screen.findByText('ops@example.com');
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: '编辑配额' })[1],
-    );
+    fireEvent.click(screen.getAllByRole('button', { name: '编辑配额' })[1]);
     fireEvent.change(screen.getByLabelText('每月 tokens(留空表示不限)'), {
       target: { value: '' },
     });
@@ -390,9 +392,7 @@ describe('AdminPage 审计', () => {
       }),
     );
 
-    expect(
-      await screen.findByText('account.role.update'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('account.role.update')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '详情' }));
     expect(screen.getByText(/"before": "user"/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '收起' })).toHaveAttribute(

@@ -8,7 +8,6 @@ from __future__ import annotations
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
 from fastapi.testclient import TestClient
-
 from knowledge.core.config import Settings
 from knowledge.main import create_app
 

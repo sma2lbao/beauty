@@ -7,12 +7,11 @@ from collections.abc import Iterator
 import httpx
 import pytest
 import structlog
-from common.service_testkit import build_settings
-from fastapi.testclient import TestClient
-
 from api_gateway.api import proxy as proxy_module
 from api_gateway.core.config import Settings
 from api_gateway.main import create_app
+from common.service_testkit import build_settings
+from fastapi.testclient import TestClient
 
 ACCESS = "access-1"
 REFRESH = "refresh-1"

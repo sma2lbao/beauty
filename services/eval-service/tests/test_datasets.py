@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 from common.errors import AppError
-
 from eval_service.services.datasets import (
     catalog_datasets,
     load_catalog_dataset,
     resolve_datasets_root,
 )
+
 from tests.conftest import _settings
 
 

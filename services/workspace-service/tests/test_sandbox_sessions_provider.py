@@ -9,12 +9,6 @@ from pathlib import Path
 
 import pytest
 from common.errors import UpstreamError
-
-from tests.support.sandbox_provider import (
-    FakeExecEvent,
-    FakeSdkError,
-    _use_fake_sdk,
-)
 from workspace.services import sandbox_provider as provider_module
 from workspace.services.sandbox_provider import (
     LOCAL_WORKSPACE_SUBDIR,
@@ -22,6 +16,12 @@ from workspace.services.sandbox_provider import (
     MicrosandboxProvider,
     SandboxSpec,
     UnavailableSandboxProvider,
+)
+
+from tests.support.sandbox_provider import (
+    FakeExecEvent,
+    FakeSdkError,
+    _use_fake_sdk,
 )
 
 posix_only = pytest.mark.skipif(

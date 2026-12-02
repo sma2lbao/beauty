@@ -125,7 +125,12 @@ sweep 里的顺序是:先按空闲 TTL 关会话 → 再续租 → 最后回收�
 
 ```python
 async def attach_shell(
-    self, name: str, pid: int, *, cols: int = DEFAULT_SHELL_COLS, rows: int = DEFAULT_SHELL_ROWS
+    self,
+    name: str,
+    pid: int,
+    *,
+    cols: int = DEFAULT_SHELL_COLS,
+    rows: int = DEFAULT_SHELL_ROWS,
 ) -> ShellSession: ...
 ```
 

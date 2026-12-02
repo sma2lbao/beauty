@@ -6,7 +6,6 @@ import asyncio
 from typing import Any
 
 import pytest
-
 from eval_service import maintenance
 from eval_service.core.config import Settings
 from eval_service.services.lifecycle import apply_lifecycle, build_lifecycle_policy

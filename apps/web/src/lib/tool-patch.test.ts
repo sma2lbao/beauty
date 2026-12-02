@@ -4,7 +4,9 @@ import { parseUnifiedDiff } from './presentation/diff';
 import type { ToolCall } from './presentation/tools';
 import { filePatchFromCalls, PATCH_TRUNCATED_NOTICE } from './tool-patch';
 
-function call(overrides: Partial<ToolCall> & Pick<ToolCall, 'seq' | 'name'>): ToolCall {
+function call(
+  overrides: Partial<ToolCall> & Pick<ToolCall, 'seq' | 'name'>,
+): ToolCall {
   return { arguments: '{}', ok: true, detail: '', ...overrides };
 }
 
@@ -114,9 +116,11 @@ describe('filePatchFromCalls', () => {
     );
 
     expect(added.status).toBe('ok');
-    if (added.status === 'ok') expect(added.patches[0]?.note).toContain('新增内容');
+    if (added.status === 'ok')
+      expect(added.patches[0]?.note).toContain('新增内容');
     expect(removed.status).toBe('ok');
-    if (removed.status === 'ok') expect(removed.patches[0]?.note).toContain('删除内容');
+    if (removed.status === 'ok')
+      expect(removed.patches[0]?.note).toContain('删除内容');
   });
 
   it('按 seq 升序保留同一文件的多次改写', () => {
@@ -195,7 +199,9 @@ describe('filePatchFromCalls', () => {
   });
 
   it('没有任何相关调用时返回 none', () => {
-    expect(filePatchFromCalls([], '/workspace/a.ts')).toEqual({ status: 'none' });
+    expect(filePatchFromCalls([], '/workspace/a.ts')).toEqual({
+      status: 'none',
+    });
     expect(
       filePatchFromCalls(
         [call({ seq: 1, name: 'grep', arguments: '{"pattern":"x"}' })],

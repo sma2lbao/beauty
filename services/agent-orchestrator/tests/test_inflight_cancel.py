@@ -12,13 +12,13 @@ import asyncio
 import time
 from dataclasses import replace
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.graph.cancellation import RunCancelled, guarded
 from agent_orchestrator.graph.ports import CancellationPort, GraphPorts
 from agent_orchestrator.graph.runtime import GraphRuntime
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import run_cancel as run_cancel_service
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, ACCOUNT, _settings
 
 

@@ -10,9 +10,9 @@ import json
 
 import httpx
 import pytest
+from api_gateway.main import create_app
 from fastapi.testclient import TestClient
 
-from api_gateway.main import create_app
 from tests.conftest import settings
 
 PROTOCOL_HEADER = "MCP-Protocol-Version"

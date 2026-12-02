@@ -20,7 +20,9 @@ export function AdminPagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ha-border px-4 py-3 text-[11px] text-ha-dim">
       <span>
-        {total === 0 ? '共 0 条' : '第 ' + start + '–' + end + ' 条 / 共 ' + total + ' 条'}
+        {total === 0
+          ? '共 0 条'
+          : '第 ' + start + '–' + end + ' 条 / 共 ' + total + ' 条'}
       </span>
       <div className="flex items-center gap-2">
         <Button

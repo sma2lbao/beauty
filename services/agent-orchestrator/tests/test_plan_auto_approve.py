@@ -10,11 +10,11 @@
 
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.graph.nodes import make_approval_gate_node
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services.tools import ToolRegistry
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     ACCOUNT,
     FakeDangerTool,
