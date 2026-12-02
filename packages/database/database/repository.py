@@ -24,7 +24,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from common.errors import NotFoundError
 from sqlalchemy import Select, delete, func, select
@@ -34,10 +34,8 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from database.base import AccountMixin, Base
 
-EntityT = TypeVar("EntityT", bound=Base)
 
-
-class Repository(Generic[EntityT]):
+class Repository[EntityT: Base]:
     """无账号语义的仓储(账号表、全局配置等)。"""
 
     model: type[EntityT]
@@ -114,7 +112,7 @@ class Repository(Generic[EntityT]):
         )
 
 
-class AccountRepository(Repository[EntityT]):
+class AccountRepository[EntityT: Base](Repository[EntityT]):
     """账号隔离仓储:所有读取自动带 `account_id` 过滤。
 
     绑定 `model` 的类必须混入 `AccountMixin`(类定义时即校验,防止漏隔离)。

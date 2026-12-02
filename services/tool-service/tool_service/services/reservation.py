@@ -17,7 +17,7 @@ import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any, TypeVar
+from typing import Any
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,8 +27,6 @@ from tool_service.models.tool_call import (
     TERMINAL_STATUSES,
     ToolCall,
 )
-
-T = TypeVar("T")
 
 #: 在飞调用被取消时回给调用方的错误码/文案(模型可见的工具错误,HTTP 200)。
 CANCELLED_CODE = "tool.cancelled"
@@ -147,7 +145,7 @@ async def settle(
     await session.commit()
 
 
-async def await_with_cancel(
+async def await_with_cancel[T](
     start: Callable[[], Awaitable[T]],
     *,
     probe: Callable[[], Awaitable[bool]],
