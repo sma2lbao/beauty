@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import {
   connectorProviderFromToolName,
   connectorProviderLabel,
-  ConnectorRecoveryCard,
-} from './connector-recovery-card';
+} from './connector-recovery';
+
+import { ConnectorRecoveryCard } from './connector-recovery-card';
 
 function renderCard(
   errorCode: string | undefined,

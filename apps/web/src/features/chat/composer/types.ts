@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { RefObject } from 'react';
 
 import type { ContextRefKind } from '@/lib/conversations-api';
 
@@ -59,4 +60,17 @@ export type ComposerSubmenu = {
   options: ComposerOption[];
   /** 多选二级菜单:选中不关闭,Enter/Space 切换,直到 Esc/点击外部。 */
   sticky?: boolean;
+};
+
+/** useComposerMenu 的输入:正文受控值 + 可用项与回调。 */
+export type ComposerMenuInput = {
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  value: string;
+  onChange: (value: string) => void;
+  items: ComposerItem[];
+  commands: ComposerCommand[];
+  submenus: Partial<Record<ComposerCommandId, ComposerSubmenu>>;
+  onPickItem: (item: ComposerItem) => void;
+  onRunCommand: (command: ComposerCommand) => void;
+  onPickSubmenuOption: (commandId: ComposerCommandId, value: string) => void;
 };

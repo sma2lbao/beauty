@@ -7,7 +7,6 @@ import {
   useState,
   type ChangeEvent,
   type KeyboardEvent,
-  type RefObject,
 } from 'react';
 
 import { measureCaretRect, type CaretAnchor } from './caret-rect';
@@ -22,25 +21,12 @@ import {
   type TokenRange,
 } from './mention-ranges';
 import type {
-  ComposerCommand,
   ComposerCommandId,
   ComposerGroup,
   ComposerItem,
+  ComposerMenuInput,
   ComposerOption,
-  ComposerSubmenu,
 } from './types';
-
-type ComposerMenuInput = {
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
-  value: string;
-  onChange: (value: string) => void;
-  items: ComposerItem[];
-  commands: ComposerCommand[];
-  submenus: Partial<Record<ComposerCommandId, ComposerSubmenu>>;
-  onPickItem: (item: ComposerItem) => void;
-  onRunCommand: (command: ComposerCommand) => void;
-  onPickSubmenuOption: (commandId: ComposerCommandId, value: string) => void;
-};
 
 /** @ 与 / 共用的 suggestion 状态机:正文仍是受控纯文本,token 只用于插入可读文本与维护区间;真正提交的是页面级能力绑定与 context refs,不从正文解析。 */
 export function useComposerMenu({
