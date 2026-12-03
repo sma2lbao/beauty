@@ -345,7 +345,7 @@ SKILL_NODE_IMAGE`,TTL `SKILL_SANDBOX_TTL_SECONDS`,网络取快照
   `agent_orchestrator/evals/`,`bash scripts/eval/eval.sh`(等价
   `uv run python -m agent_orchestrator.evals`)在**进程内**用脚本化模型 +
   合成工具跑用例,断言 run 事件/工具调用/交付物/token 用量,并与提交在仓库里的
-  `evals/baseline.json` 比对;零网络、每用例独立临时 sqlite。三套内置套件:
+  `services/agent-orchestrator/evals/baseline.json` 比对;零网络、每用例独立临时 sqlite。三套内置套件:
   `chat-direct`(流式直答不建 run)、`task-approval`(计划审批 → 危险工具确认 →
   交付 → completed)、`tool-policy`(策略命中 auto 的工具不经确认直接执行)。
   常用参数:`--suite <name>`(可重复)、`--suite-json <path>`(外部用例集)、

@@ -43,7 +43,7 @@ CI 会再次校验 PR 标题。
 - 严格模式、ESM、`nodenext` 解析;格式由 Prettier 负责,ESLint 只管质量。
 - 分层:`pages/` 只组装,`features/<domain>/` 承载业务,`lib/` 是最底层;
   `features` 不得反向 import `pages`,`lib` 不得 import `pages`/`components`。
-- 单文件体量上限:源码 400 行、测试 500 行(ESLint `max-lines`)。
+- 单文件体量上限:apps/web 源码 400 行、测试 700 行(ESLint `max-lines` 强制);其余 React 项目暂按 1400 行 warn 档，逐批收紧。
 - 公共组件/工具优先放 `packages/design` 或 `lib/`,不在页面里复制。
 
 ### Python

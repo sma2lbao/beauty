@@ -20,7 +20,7 @@
                          / llm-gateway:8003 / connector-service:8004
                          / workspace-service:8005 / knowledge-service:8006
                          / tool-service:8008(内置工具服务)
-postgres:5432(8 个库，见 §4) · redis:6379(预留) · migrate(一次性作业)
+postgres:5432(8 个库，见 §4) · redis:6379(限流) · migrate(一次性作业)
 ```
 
 - Python 侧用**同一个镜像**跑 10 个服务：构建参数 `SERVICE` 决定入口模块与端口（构建方式见 [deploy/docker/python-service.Dockerfile](../docker/python-service.Dockerfile)）。理由：单 uv workspace、单 `uv.lock`、根 `pyproject.toml` 依赖全部服务，一次 `uv sync --frozen --no-dev` 即可装齐运行依赖。
@@ -218,16 +218,16 @@ cat backup.sql | docker compose -f deploy/docker-compose.yml exec -T postgres ps
 | `/api` 502                    | API 网关未健康；先 `logs api-gateway`，再看它依赖的七服务                                                                                                                               |
 | `/readyz` 503                 | 多半是 `API_GATEWAY_SESSION_SECRET` 用了默认值或 `INTERNAL_SECRET` 为空，改 `deploy/.env` 后 `up -d api-gateway`                                                                        |
 | BYOK 保存了但一直用平台 key   | 看网关日志有无 `byok_resolved`；确认 `LLM_GATEWAY__ACCOUNT_BASE_URL=http://account-service:8001`、内部密钥与 account 一致；指标 `llm_byok_lookups_total{status="error"}` 抬头即解析失败 |
-| 迁移报 `alembic_version` 冲突 | 说明复用了同一个库；确认 `*__DATABASE_URL` 六个各自指向 `beauty_<服务>`                                                                                                                 |
+| 迁移报 `alembic_version` 冲突 | 说明复用了同一个库；确认 `*__DATABASE_URL` 八个各自指向 `beauty_<服务>`                                                                                                                 |
 | 构建很慢/上下文巨大           | 检查仓库根 `.dockerignore` 是否被覆盖（默认已收敛 node_modules/.venv/.git/缓存）                                                                                                        |
 
 ## 10. 仓库根 `.dockerignore`
 
 仓库根已有 `.dockerignore`（W4 R-36 收口），默认排除 `node_modules`、`.venv`、`.git`、`.github`、缓存、`dist`/`coverage`/`test-output`、本地 `.db` 与服务 `.env`。本地与 CI 的构建上下文一致，无需再手工维护建议清单。
 
-## 11. 未包含（W4 范围外）
+## 11. 部署边界（现状）
 
-- redis 容器已保留但**当前代码没有 redis 依赖**（限流在进程内），仅作后续扩展预留。
-- 未部署 `apps/site`（Next.js 官网，仍按原方案走 Vercel 静态导出）与 `apps/desktop`（Electron 本地模式）。
-- 没有对象存储（workspace-service 用文件系统卷 `workspace-artifacts`）。
-- 沙箱（microsandbox）在容器内未启用（`WORKSPACE__SANDBOX_REAPER_ENABLED=false`）。
+- redis 已用于限流（`REDIS_URL` 配置后走跨副本固定窗口；未配置回退进程内）。
+- 未部署 `apps/site`（Next.js 官网，走 Vercel 静态导出）与 `apps/desktop`（Electron 本地模式）。
+- 生产交付物存储已切腾讯云 COS（`ARTIFACT_STORE=cos`）；本地/测试用 filesystem 或 DB 列。
+- 沙箱（sandboxd / microsandbox）不在本 compose 内启用，见 workspace-service 的 provider 配置。
