@@ -8,7 +8,7 @@
 - **接入形态（CLI / SDK / headless）**：目前只有 Web 控制台与桌面本地模式；无 CLI、无 SDK/Webhook、无 headless 入口。恢复条件=有外部集成需求。
 - **桌面端体验补齐**：md/diff/审批渲染与 `shell.run` UI 未接（`apps/desktop`）；恢复条件=桌面端进入日常使用。
 - **知识库设计真源缺位**：`docs/contracts/knowledge-and-memory-upgrade.md` 承诺迁出 `design/knowledge.md` 但至今不存在；K3 结构化分块/解析与 K5–K9 未做。
-- **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md)(operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
+- **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
 - **沙箱出网与租户配额**（2026-12-02 从 2026-10 缺口册承接，核实仍成立）：
   - 沙箱网络只有 `deny | public` 二值（`services/workspace-service/workspace_service/services/sandbox_provider/sandboxd.py` 的 `network` 入参），**没有出网 allowlist**：要么全禁、要么放任意公网。
   - **无 per-account 沙箱配额**（`workspace_service/core/config.py` 无 quota 键），单账号可耗尽沙箱资源。
@@ -21,7 +21,7 @@
 
 - **~~内置工具服务拆分~~ ✅ 已完成（2026-10-25，P0/P1/P2）**：把 tool registry 从 orchestrator 拆成独立 `tool-service`（:8008，catalog/执行/审计，沙箱经 workspace-service），装配开关 `TOOL_SERVICE_ENABLED`。P0 只读工具（`read/glob/grep/list_dir`）、P1 受控写（`write/edit` + 读前置 + per-run 配额 + 审计富字段）、P2 `ask_question` 全栈（`awaiting_input` + `ask_gate` + answer API + 前端提问卡片）与 `search_knowledge` 代理已落地，旧 `code_*` 工具与 alias 已下线；设计与验收见 [工具服务契约](contracts/tool-service.md)(contracts/tool-service.md)。
 - **~~M0-02 服务容器化~~ ✅ 已完成（2026-12-02 更新为 10 服务）**：`deploy/docker/python-service.Dockerfile`（10 个 Python 服务复用，`SERVICE` 选入口）+ `deploy/docker/web.Dockerfile` + `deploy/docker-compose.yml` 全量编排（postgres/redis/migrate/10 服务/web，:8080）；CI 增 `docker-build` job（= 重构 R-36 关闭）。生产编排见 `deploy/tencent/`（2026-11-11）。
-- **~~M0-03 云 PG/云 Redis 接入~~ ✅ 已完成（2026-11-11，生产）**：生产已切自建 PostgreSQL 15 + Redis（与 sandboxd 同放腾讯云基础设施机，见 [部署契约](operations/hybrid-deployment.md)(operations/hybrid-deployment.md) §1；当前应用机暂经公网 IP 访问且 PG/Redis 未启 TLS，属已知待加固项）；开发默认本机 compose Postgres（每服务独立库，2026-11-12 起）/本地 Redis；CI 用 `pgvector/pgvector:pg16` service container 跑 8 个服务的 `alembic upgrade + check`（不是连云实例）；限流已于 2026-11-10 切到 Redis（P0-5：配 `REDIS_URL` 走固定窗口，未配回退进程内，见 [design/rate-limiting.md](operations/rate-limiting.md)）。
+- **~~M0-03 云 PG/云 Redis 接入~~ ✅ 已完成（2026-11-11，生产）**：生产已切自建 PostgreSQL 15 + Redis（与 sandboxd 同放腾讯云基础设施机，见 [部署契约](operations/hybrid-deployment.md) §1；当前应用机暂经公网 IP 访问且 PG/Redis 未启 TLS，属已知待加固项）；开发默认本机 compose Postgres（每服务独立库，2026-11-12 起）/本地 Redis；CI 用 `pgvector/pgvector:pg16` service container 跑 8 个服务的 `alembic upgrade + check`（不是连云实例）；限流已于 2026-11-10 切到 Redis（P0-5：配 `REDIS_URL` 走固定窗口，未配回退进程内，见 [design/rate-limiting.md](operations/rate-limiting.md)）。
 - **~~CI 上线后~~ ✅ 已完成**：覆盖率阈值（R-31）、零网络硬门禁（R-32）、文档链接检查（`scripts/check-docs.sh`，CI `docs-check` job）。
 - **~~文档漂移门禁~~ ✅ 已完成（2026-11-22）**：`scripts/check-doc-drift.cjs` 成为 `check-docs.sh` 第 5 项（CI `docs-check` 自动执行），机械核对服务端口、Python 覆盖率阈值、CI job/矩阵规模、前端业务域数量、版本字段数量、已删除路径引用、工程文档里的仓库路径存在性；时点快照（archive、旧 gap、refactoring RFC/复盘/基线）不参与现状校验。
 - **~~P0-1 成本归因~~ ✅ 已完成（2026-11-09）**：网关按 litellm 本地价目表（含缓存价）算 `cost_usd` → 编排器透传 → `usage_events` 落库（新迁移）→ `/usage/summary` 出金额 → 用量页展示，并区分 platform/BYOK、单独统计未计价调用；契约见 [design/cost-attribution.md](contracts/cost-attribution.md)。残余 step/phase 拆分与 BYOK 审计随后续批次。
@@ -48,4 +48,4 @@
 ## 暂缓（写明恢复条件）
 
 - **M0-13 内网/离线部署**：恢复条件=有内网交付需求；方案见 [architecture.md §10.3](./architecture.md)。
-- Temporal/Inngest、Stripe、Resend、多区域：见 [architecture.md §0](./architecture.md#0-最终选型2026-10-拍板)（Langfuse 已于 2026-11-09 接入，见 [design/langfuse-observability.md](operations/langfuse-observability.md)）。对象存储已不在暂缓之列：生产交付物于 2026-11-22 切腾讯云 COS（`ARTIFACT_STORE=cos`，见 [部署契约](operations/hybrid-deployment.md)(operations/hybrid-deployment.md)）。
+- Temporal/Inngest、Stripe、Resend、多区域：见 [architecture.md §0](./architecture.md#0-最终选型2026-10-拍板)（Langfuse 已于 2026-11-09 接入，见 [design/langfuse-observability.md](operations/langfuse-observability.md)）。对象存储已不在暂缓之列：生产交付物于 2026-11-22 切腾讯云 COS（`ARTIFACT_STORE=cos`，见 [部署契约](operations/hybrid-deployment.md)）。
