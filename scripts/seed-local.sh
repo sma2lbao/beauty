@@ -7,9 +7,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-ACCOUNT_URL="${ACCOUNT_URL:-http://127.0.0.1:8001}"
-ORCHESTRATOR_URL="${ORCHESTRATOR_URL:-http://127.0.0.1:8002}"
-WORKSPACE_URL="${WORKSPACE_URL:-http://127.0.0.1:8005}"
+ACCOUNT_PORT="$(node "$ROOT/scripts/lib/services.mjs" port account-service)"
+ORCHESTRATOR_PORT="$(node "$ROOT/scripts/lib/services.mjs" port agent-orchestrator)"
+WORKSPACE_PORT="$(node "$ROOT/scripts/lib/services.mjs" port workspace-service)"
+ACCOUNT_URL="${ACCOUNT_URL:-http://127.0.0.1:$ACCOUNT_PORT}"
+ORCHESTRATOR_URL="${ORCHESTRATOR_URL:-http://127.0.0.1:$ORCHESTRATOR_PORT}"
+WORKSPACE_URL="${WORKSPACE_URL:-http://127.0.0.1:$WORKSPACE_PORT}"
 EMAIL="${SEED_EMAIL:-demo@example.com}"
 PASSWORD="${SEED_PASSWORD:-DemoPass123!}"
 

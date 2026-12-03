@@ -6,7 +6,7 @@
  * 本脚本只校验可判定的单一真源，不评审文风：
  *
  *   1. 服务端口：AGENTS.md 项目表、architecture.md 服务表、local-dev.md 端口表、
- *      AGENTS.md 的 serve 注释，全部对齐 scripts/dev.sh（端口真源）；
+ *      AGENTS.md 的 serve 注释，全部对齐 scripts/services.json（端口真源）；
  *   2. Python 覆盖率阈值：AGENTS.md 的清单对齐各 pyproject.toml 的 --cov-fail-under；
  *   3. CI 规模：AGENTS.md 的 job 总数与各 matrix 数量对齐 .github/workflows/ci.yml；
  *   4. 前端业务域数量：AGENTS.md 与 apps/web/README.md 对齐 apps/web/src/features 目录数；
@@ -51,18 +51,52 @@ function listDirs(dir) {
     .sort();
 }
 
-// ── 1. 服务端口：scripts/dev.sh 是真源 ─────────────────────────────────────
-const devSh = read('scripts/dev.sh');
-const servicePorts = new Map();
-for (const m of devSh.matchAll(/"([a-z][a-z0-9-]*)\|(\d{4})\|([^"]+)"/g)) {
-  servicePorts.set(m[1], { port: m[2], health: m[3] });
-}
+// ── 1. 服务清单：scripts/services.json 是真源 ─────────────────────────────
+const manifest = JSON.parse(read('scripts/services.json'));
+const servicePorts = new Map(
+  manifest.services.map((service) => [
+    service.name,
+    { port: String(service.port), health: service.health },
+  ]),
+);
 if (servicePorts.size !== 10) {
   fail(
-    'scripts/dev.sh 解析出 ' +
+    'scripts/services.json 解析出 ' +
       servicePorts.size +
-      ' 个服务，期望 10 个（解析规则可能失效）',
+      ' 个服务，期望 10 个（清单可能不完整）',
   );
+}
+
+// 清单必须与各服务 project.json 的 serve target 一致（端口 + 入口模块），
+// 否则 dev.sh 的健康检查与真实启动会对不上。
+for (const service of manifest.services) {
+  const projectJson = JSON.parse(
+    read('services/' + service.name + '/project.json'),
+  );
+  const command = projectJson?.targets?.serve?.options?.command ?? '';
+  const portMatch = /--port (\d{4})/.exec(command);
+  if (!portMatch) {
+    fail('services/' + service.name + '/project.json 的 serve 缺 --port');
+  } else if (portMatch[1] !== String(service.port)) {
+    fail(
+      'services.json 中 ' +
+        service.name +
+        ' 端口 ' +
+        service.port +
+        ' 与 project.json 的 ' +
+        portMatch[1] +
+        ' 不一致',
+    );
+  }
+  if (!command.includes(service.module + '.main:app')) {
+    fail(
+      'services.json 中 ' +
+        service.name +
+        ' 模块 ' +
+        service.module +
+        ' 与 project.json 的 serve 入口不一致',
+    );
+  }
 }
 
 const agentsMd = read('AGENTS.md');
@@ -70,12 +104,18 @@ for (const [svc, info] of servicePorts) {
   const rowRe = new RegExp('^\\| \x60services/' + svc + '\x60[^\\n]*$', 'm');
   const row = rowRe.exec(agentsMd);
   if (!row) {
-    fail('AGENTS.md 项目表缺服务 ' + svc + '（dev.sh 端口 ' + info.port + '）');
+    fail(
+      'AGENTS.md 项目表缺服务 ' +
+        svc +
+        '（services.json 端口 ' +
+        info.port +
+        '）',
+    );
   } else if (!row[0].includes(':' + info.port)) {
     fail(
       'AGENTS.md 项目表 ' +
         svc +
-        ' 端口与 dev.sh 不一致（期望 :' +
+        ' 端口与 services.json 不一致（期望 :' +
         info.port +
         '）',
     );
@@ -91,7 +131,7 @@ for (const [svc, info] of servicePorts) {
         svc +
         ' 端口 ' +
         serve[1] +
-        '，dev.sh 是 ' +
+        '，services.json 是 ' +
         info.port,
     );
   }
@@ -112,7 +152,7 @@ for (const [svc, info] of servicePorts) {
         svc +
         ' 端口 ' +
         row[1] +
-        '，dev.sh 是 ' +
+        '，services.json 是 ' +
         info.port,
     );
   }
@@ -130,7 +170,7 @@ for (const [svc, info] of servicePorts) {
         svc +
         ' 端口 ' +
         row[1] +
-        '，dev.sh 是 ' +
+        '，services.json 是 ' +
         info.port,
     );
   }
