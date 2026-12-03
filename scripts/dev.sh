@@ -19,18 +19,16 @@ cd "$ROOT"
 LOG_DIR="$ROOT/.cache/dev"
 mkdir -p "$LOG_DIR"
 
-SERVICES=(
-  "account-service|8001|/healthz"
-  "agent-orchestrator|8002|/healthz"
-  "llm-gateway|8003|/healthz"
-  "connector-service|8004|/healthz"
-  "workspace-service|8005|/healthz"
-  "knowledge-service|8006|/healthz"
-  "tool-service|8008|/healthz"
-  "eval-service|8009|/healthz"
-  "blog-service|8010|/healthz"
-  "api-gateway|8007|/api/health"
-)
+# 服务清单唯一真源:scripts/services.json(端口/健康路径/库名同时供
+# reset/seed/migrate/gen-docs 与 doc-drift 使用)。
+SERVICES=()
+while IFS= read -r _spec; do
+  [ -n "$_spec" ] && SERVICES+=("$_spec")
+done < <(node "$ROOT/scripts/lib/services.mjs" dev)
+if [ "${#SERVICES[@]}" -eq 0 ]; then
+  echo "无法从 scripts/services.json 读取服务清单" >&2
+  exit 1
+fi
 
 MODE="start"
 WITH_WEB=1

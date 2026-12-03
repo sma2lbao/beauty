@@ -9,17 +9,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# 与服务默认配置一致(见 deploy/postgres/initdb/01-create-databases.sql)。
-PG_DATABASES=(
-  beauty_account
-  beauty_agent
-  beauty_connector
-  beauty_knowledge
-  beauty_workspace
-  beauty_tool
-  beauty_eval
-  beauty_blog
-)
+# 库名来自 scripts/services.json(唯一真源);无 DB 的网关服务不会出现。
+PG_DATABASES=()
+while IFS= read -r _db; do
+  [ -n "$_db" ] && PG_DATABASES+=("$_db")
+done < <(node "$ROOT/scripts/lib/services.mjs" dbs)
 
 YES=0
 FORCE=0
@@ -37,7 +31,7 @@ done
 
 # 服务运行时删库可能导致状态错乱;lsof 不可用时用 TCP 探测回退。
 running=0
-for port in 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010; do
+for port in $(node "$ROOT/scripts/lib/services.mjs" ports); do
   if command -v lsof >/dev/null 2>&1; then
     lsof -nP -iTCP:"$port" -sTCP:LISTEN -t >/dev/null 2>&1 && running=1
   else

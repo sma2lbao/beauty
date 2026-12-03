@@ -1,0 +1,94 @@
+{
+  "services": [
+    {
+      "name": "account-service",
+      "module": "account_service",
+      "port": 8001,
+      "health": "/healthz",
+      "envPrefix": "ACCOUNT",
+      "database": "beauty_account",
+      "alembic": true
+    },
+    {
+      "name": "agent-orchestrator",
+      "module": "agent_orchestrator",
+      "port": 8002,
+      "health": "/healthz",
+      "envPrefix": "AGENT_ORCHESTRATOR",
+      "database": "beauty_agent",
+      "alembic": true
+    },
+    {
+      "name": "llm-gateway",
+      "module": "llm_gateway",
+      "port": 8003,
+      "health": "/healthz",
+      "envPrefix": "LLM_GATEWAY",
+      "database": null,
+      "alembic": false
+    },
+    {
+      "name": "connector-service",
+      "module": "connector_service",
+      "port": 8004,
+      "health": "/healthz",
+      "envPrefix": "CONNECTOR",
+      "database": "beauty_connector",
+      "alembic": true
+    },
+    {
+      "name": "workspace-service",
+      "module": "workspace_service",
+      "port": 8005,
+      "health": "/healthz",
+      "envPrefix": "WORKSPACE",
+      "database": "beauty_workspace",
+      "alembic": true
+    },
+    {
+      "name": "knowledge-service",
+      "module": "knowledge_service",
+      "port": 8006,
+      "health": "/healthz",
+      "envPrefix": "KNOWLEDGE",
+      "database": "beauty_knowledge",
+      "alembic": true
+    },
+    {
+      "name": "api-gateway",
+      "module": "api_gateway",
+      "port": 8007,
+      "health": "/api/health",
+      "envPrefix": "API_GATEWAY",
+      "database": null,
+      "alembic": false
+    },
+    {
+      "name": "tool-service",
+      "module": "tool_service",
+      "port": 8008,
+      "health": "/healthz",
+      "envPrefix": "TOOL",
+      "database": "beauty_tool",
+      "alembic": true
+    },
+    {
+      "name": "eval-service",
+      "module": "eval_service",
+      "port": 8009,
+      "health": "/healthz",
+      "envPrefix": "EVAL",
+      "database": "beauty_eval",
+      "alembic": true
+    },
+    {
+      "name": "blog-service",
+      "module": "blog_service",
+      "port": 8010,
+      "health": "/healthz",
+      "envPrefix": "BLOG",
+      "database": "beauty_blog",
+      "alembic": true
+    }
+  ]
+}

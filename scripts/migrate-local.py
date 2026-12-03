@@ -27,6 +27,7 @@ Postgres URL;SQLite 相对路径按服务目录解析(与服务运行时 cwd 一
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import socket
 import sqlite3
@@ -48,15 +49,13 @@ POSTGRES_PASSWORD = "beauty"  # 仅本地 compose 固定凭据
 POSTGRES_DEFAULT_DATABASE = "beauty"  # initdb 建出来的初始库(用于连通性检查)
 
 # (服务目录, Settings 环境变量前缀, 默认 PG 库名)
-SERVICES: tuple[tuple[str, str, str], ...] = (
-    ("account-service", "ACCOUNT", "beauty_account"),
-    ("agent-orchestrator", "AGENT_ORCHESTRATOR", "beauty_agent"),
-    ("connector-service", "CONNECTOR", "beauty_connector"),
-    ("knowledge-service", "KNOWLEDGE", "beauty_knowledge"),
-    ("workspace-service", "WORKSPACE", "beauty_workspace"),
-    ("tool-service", "TOOL", "beauty_tool"),
-    ("eval-service", "EVAL", "beauty_eval"),
-    ("blog-service", "BLOG", "beauty_blog"),
+# 唯一真源是 scripts/services.json;只取声明了 alembic 的服务。
+SERVICES: tuple[tuple[str, str, str], ...] = tuple(
+    (service["name"], service["envPrefix"], service["database"])
+    for service in json.loads(
+        (ROOT / "scripts" / "services.json").read_text(encoding="utf-8")
+    )["services"]
+    if service["alembic"]
 )
 
 
