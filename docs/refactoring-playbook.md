@@ -354,7 +354,7 @@ R-07 未落地期间，替代做法：按第 6.1 节命令矩阵逐条执行，�
 - **本地 lint ≠ CI lint**：ruff isort 的 first-party 分组取决于 venv 里的包集合，本地共享 venv 与 CI 的单项目 venv 可能不同（W2 实测 api-gateway/AO 各 2 处 I001）。推送后必须看 CI 结论。
 - **观测类调用必须 fail-open**：用量上报、指标、遥测这类旁路调用一律 `except Exception`（带 `# noqa: BLE001` 与注释），不能只捕 `httpx.HTTPError`——W3 实测 `UsageReporter.report` 只捕 HTTPError，禁网后异常从 `run_quota` 的 finally 逃出，把 run 直接判 failed。
 - **安全门禁分两档**：生产依赖漏洞（npm audit --omit=dev、pip-audit）阻断合并；全量依赖漏洞只出报告不阻断——否则历史间接依赖会让 CI 永久红，反而没人看。
-- **安全豁免必须带 owner + expires**：每条 allowlist 记录（security/audit-allowlist.json）写清编号/原因/负责人/到期日，由 scripts/check-audit-allowlist.cjs 校验到期并阻断过期豁免；没有到期日的豁免等于永久后门。
+- **安全豁免必须带 owner + expires**：每条 allowlist 记录（security/audit-allowlist.json）写清编号/原因/负责人/到期日，由 scripts/checks/audit-allowlist.mjs --check 校验到期并阻断过期豁免；没有到期日的豁免等于永久后门。
 - **发布/版本/门禁类改动一律脚本断言**：18 处版本号、CHANGELOG 形态、compose 配置、镜像可构建，全部用脚本或 CI job 判定，不靠人眼扫 diff。
 - **禁网门禁会改变异常形态**：`--disable-socket` 下传输层异常通常被 anyio 任务组包装成 `ExceptionGroup`（`unhandled errors in a TaskGroup`），按异常类型分支的捕获点会失效；排障时先看异常链最内层。
 

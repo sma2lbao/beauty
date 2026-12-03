@@ -82,7 +82,7 @@ bash scripts/check-workspace.sh             # 未跟踪产物/归档注记/索�
 bash scripts/check-labs.sh                  # labs 案例围栏独立校验（忽略/无跟踪/Nx/锁文件/workspaces）
 bash scripts/check-versions.sh              # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
-node scripts/check-audit-allowlist.cjs      # 安全豁免到期校验(allowlist 必须带 owner+expires)
+node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
 npm run docs:check                          # = bash scripts/check-docs.sh
 npm run format:check                        # 全仓格式门禁(Prettier + ruff format,含 docs 代码块)
 npm run check                               # format:check + 全仓 lint + typecheck
