@@ -79,7 +79,7 @@ bash scripts/refactor-gate.sh --affected    # 只跑受影响项目(不收集覆
 node scripts/checks/docs.mjs                  # docs prettier + 相对链接/锚点 + 文档漂移(端口/覆盖率/CI/业务域/版本/已删除路径)
 node scripts/checks/docs-drift.cjs            # 单独跑文档漂移门禁（被 docs.mjs 调用）
 node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 围栏(忽略/跟踪/Nx/锁文件/workspaces)
-node scripts/checks/versions.mjs            # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
+node scripts/checks/versions.mjs            # 23 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
 npm run docs:check                          # = node scripts/checks/docs.mjs

@@ -3,7 +3,7 @@
  * versions.mjs —— 版本与解释器下限一致性门禁（原 check-versions.sh）。
  *
  * 断言:
- *   1) 22 处版本字段全部 = 根 package.json 的 version（JS 7 + 根 pyproject + Python 14 成员）;
+ *   1) 23 处版本字段全部 = 根 package.json 的 version（JS 7 + 根 pyproject + Python 14 成员）;
  *   2) CHANGELOG.md 含 `## <version>` 段;
  *   3) nx.json 的 release 配置完整（conventionalCommits / tagPrefix=v / workspaceChangelog）;
  *   4) Python 解释器下限一致（>=3.12,<4 且 .python-version 以 3.12 开头）。
@@ -37,6 +37,7 @@ const jsFiles = [
   'apps/blog/package.json',
   'apps/desktop/package.json',
   'packages/design/package.json',
+  'packages/app-utils/package.json',
   'tools/eslint-config/package.json',
 ];
 for (const file of jsFiles) {
@@ -118,6 +119,6 @@ if (!releaseOk) {
 console.log(
   '== versions 汇总: ' +
     failures +
-    ' 失败(22 版本字段 + requires-python + CHANGELOG + release 配置) ==',
+    ' 失败(23 版本字段 + requires-python + CHANGELOG + release 配置) ==',
 );
 process.exit(failures === 0 ? 0 : 1);

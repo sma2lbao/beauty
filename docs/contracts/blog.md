@@ -315,7 +315,7 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 - `services/blog-service`：`cd services/blog-service && uv run pytest tests/ -q`，aiosqlite + MockTransport，零网络；覆盖率门槛 85。重点覆盖：公共查询过滤、状态迁移、版本冲突 409、修订/回滚、feed、revalidate 消费者、导入幂等；预览（签名/过期/绑定 slug/禁用 fail closed/软删 404）与图片（1x1 PNG 往返、ETag/304、魔数、大小 413、无 store 503、返回 Markdown/alt 转义）。当前 71 passed，覆盖率 91.85%。
 - `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、管理员角色 fail closed。
 - `apps/blog`：`npx nx test @beauty/blog -- --run`（posts 聚合测试改为对 API 客户端打桩）、`npx nx typecheck @beauty/blog`、`npx nx build @beauty/blog`。
-- 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/22 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
+- 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/23 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
 - 迁移检查：改表必须配 alembic 迁移；服务目录内 `uv run alembic check`。
 
 ## 8. `labs/` 案例隔离

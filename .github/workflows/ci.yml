@@ -181,6 +181,8 @@ jobs:
         run: npx nx test @beauty/web -- --run --coverage
       - name: Test + coverage @beauty/design
         run: npx nx test @beauty/design -- --run --coverage
+      - name: Test + coverage @beauty/app-utils
+        run: npx nx test @beauty/app-utils -- --run --coverage
       - name: Test + coverage @beauty/site
         run: npx nx test @beauty/site -- --run --coverage
 

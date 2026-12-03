@@ -168,7 +168,7 @@ run_step "workspace" node scripts/checks/workspace.mjs
 # 同属全局检查,失败计入 FAILURES 判 FAIL;详见 docs/refactoring/rfc/006-w5.md §4。
 run_step "py-size" bash scripts/check-python-size.sh
 
-# W7 B0:版本一致性(22 处版本字段 + requires-python + CHANGELOG + release 配置)。
+# W7 B0:版本一致性(23 处版本字段 + requires-python + CHANGELOG + release 配置)。
 # 此前文档称其为发布门禁,但 CI/gate 均未执行,属假门禁;现纳入全局段。
 run_step "versions" node scripts/checks/versions.mjs
 
