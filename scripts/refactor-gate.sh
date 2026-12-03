@@ -27,8 +27,7 @@ FAILURES=0
 STEPS_TOTAL=0
 
 # 固化 uv 缓存到仓库本地（外部已设则尊重;与 project.json target 内 R-01 同语义）
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$ROOT/.uv-cache}"
-export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$ROOT/.uv-python}"
+source "$ROOT/scripts/lib/uv-env.sh" "$ROOT"
 
 # run_step <标签> <命令...>: 打印 PASS/FAIL 与耗时;失败不中断,最后汇总退出码。
 run_step() {

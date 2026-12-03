@@ -56,12 +56,7 @@ for arg in "$@"; do
 done
 
 # 受限环境(如 agent sandbox)下把 uv 缓存放仓库内;普通环境不覆盖已有配置
-if [ -d "$ROOT/.uv-cache" ] && [ -z "${UV_CACHE_DIR:-}" ]; then
-  export UV_CACHE_DIR="$ROOT/.uv-cache"
-fi
-if [ -d "$ROOT/.uv-python" ] && [ -z "${UV_PYTHON_INSTALL_DIR:-}" ]; then
-  export UV_PYTHON_INSTALL_DIR="$ROOT/.uv-python"
-fi
+source "$ROOT/scripts/lib/uv-env.sh" "$ROOT"
 
 # 让回环地址绕过系统代理:服务间调用全走 127.0.0.1,而 Python httpx 的 trust_env
 # 会继承系统代理。macOS 上 urllib.getproxies() 只返回系统代理、不返回「绕过代理」
