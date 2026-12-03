@@ -34,11 +34,11 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["blog"]
+packages = ["blog_service"]
 
 [tool.coverage.run]
 branch = true
-source = ["blog"]
+source = ["blog_service"]
 
 [tool.coverage.report]
 exclude_lines = ["if TYPE_CHECKING:"]

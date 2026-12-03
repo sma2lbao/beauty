@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from connector.providers.base import Credentials
-from connector.providers.errors import ProviderError
+from connector_service.providers.base import Credentials
+from connector_service.providers.errors import ProviderError
 
 # 需要重新授权(token 失效/被撤销)——连接置 expired,前端展示「重新连接」。
 _AUTH_ERROR_CODES = frozenset({20005, 20037, 20064})

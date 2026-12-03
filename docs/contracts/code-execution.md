@@ -21,14 +21,14 @@
 
 ## 2. 现状(证据)
 
-| 能力        | 落地前                                                                                                                             | 位置                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 命令执行    | 已有 `exec`(P1-L):一次性 `/bin/sh -lc`,cwd 夹在 `/workspace` 内、默认关                                                            | `services/tool-service/tool_service/services/execution/exec_path.py`  |
-| 多行 Python | 只能 `python3 -c "..."` 或 heredoc,转义在 20 行以上不可维护                                                                        | 由模型在对话/计划里自行拼接,无工具级入口                              |
-| 执行协议    | `exec` 已确立「不进 helper、直调 `SandboxProvider.exec`」                                                                          | `services/tool-service/tool_service/services/sandbox.py`              |
-| 沙箱隔离    | 内核级隔离默认(microsandbox microVM;可选 E2B 云/阿里云极速版、远端 sandboxd gVisor + Docker),`sandbox_network=deny`,沙箱 TTL 1800s | `services/workspace-service/workspace/services/sandbox_provider/`     |
-| 目录        | 10 个工具(含 `exec`),没有代码执行入口                                                                                              | `services/tool-service/tool_service/services/catalog/remote_tools.py` |
-| 结果上限    | 整包 25,000 字符;`exec` 已自带 16K/8K 截断与回缩                                                                                   | `services/tool-service/tool_service/constants.py`                     |
+| 能力        | 落地前                                                                                                                             | 位置                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 命令执行    | 已有 `exec`(P1-L):一次性 `/bin/sh -lc`,cwd 夹在 `/workspace` 内、默认关                                                            | `services/tool-service/tool_service/services/execution/exec_path.py`      |
+| 多行 Python | 只能 `python3 -c "..."` 或 heredoc,转义在 20 行以上不可维护                                                                        | 由模型在对话/计划里自行拼接,无工具级入口                                  |
+| 执行协议    | `exec` 已确立「不进 helper、直调 `SandboxProvider.exec`」                                                                          | `services/tool-service/tool_service/services/sandbox.py`                  |
+| 沙箱隔离    | 内核级隔离默认(microsandbox microVM;可选 E2B 云/阿里云极速版、远端 sandboxd gVisor + Docker),`sandbox_network=deny`,沙箱 TTL 1800s | `services/workspace-service/workspace_service/services/sandbox_provider/` |
+| 目录        | 10 个工具(含 `exec`),没有代码执行入口                                                                                              | `services/tool-service/tool_service/services/catalog/remote_tools.py`     |
+| 结果上限    | 整包 25,000 字符;`exec` 已自带 16K/8K 截断与回缩                                                                                   | `services/tool-service/tool_service/constants.py`                         |
 
 ## 3. 目标与非目标
 

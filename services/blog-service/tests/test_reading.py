@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from blog.core.reading import estimate_reading_minutes
+from blog_service.core.reading import estimate_reading_minutes
 
 
 def test_minimum_one_minute():

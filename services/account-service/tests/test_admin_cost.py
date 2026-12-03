@@ -15,8 +15,8 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from account.core.config import Settings
-from account.main import create_app
+from account_service.core.config import Settings
+from account_service.main import create_app
 from common.auth import JwtVerifier
 from fastapi.testclient import TestClient
 

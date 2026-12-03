@@ -12,8 +12,8 @@ import pytest
 from common.errors import NotFoundError, UpstreamError
 from database.session import session_scope
 from fastapi.testclient import TestClient
-from workspace.models.sandbox import SandboxInstance
-from workspace.schemas.sandbox import MAX_TREE_ENTRIES
+from workspace_service.models.sandbox import SandboxInstance
+from workspace_service.schemas.sandbox import MAX_TREE_ENTRIES
 
 from tests.conftest import ACCOUNT, OTHER, FakeSandboxProvider
 

@@ -6,7 +6,7 @@ import shlex
 
 import pytest
 from common.errors import NotFoundError, UpstreamError
-from workspace.services.sandbox_provider import E2bSandboxProvider
+from workspace_service.services.sandbox_provider import E2bSandboxProvider
 
 from tests.support.sandbox_provider_e2b import (
     AuthenticationException,

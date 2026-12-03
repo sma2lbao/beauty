@@ -11,8 +11,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import httpx
-from account.core.config import Settings
-from account.main import create_app
+from account_service.core.config import Settings
+from account_service.main import create_app
 from common.auth import JwtVerifier
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP

@@ -7,8 +7,8 @@ import json
 
 import pytest
 from common.errors import NotFoundError, UpstreamError
-from workspace.services import shell_sessions as shell_sessions_module
-from workspace.services.shell_sessions import (
+from workspace_service.services import shell_sessions as shell_sessions_module
+from workspace_service.services.shell_sessions import (
     ShellEvent,
     ShellSessionManager,
 )

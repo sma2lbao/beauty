@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 from common.errors import UpstreamError
-from workspace.core.config import Settings
-from workspace.services.sandbox_provider import (
+from workspace_service.core.config import Settings
+from workspace_service.services.sandbox_provider import (
     LOCAL_HOME_SUBDIR,
     LOCAL_TMP_SUBDIR,
     LOCAL_WORKSPACE_SUBDIR,

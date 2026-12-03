@@ -9,8 +9,8 @@ from __future__ import annotations
 import events.outbox  # noqa: F401  注册 outbox_events/processed_events
 from alembic import context
 from common.alembic_kit import apply_service_config, run_migrations
-from connector.core.config import Settings
-from connector.models import connections as connections_models  # noqa: F401  注册 ORM
+from connector_service.core.config import Settings
+from connector_service.models import connections as connections_models  # noqa: F401  注册 ORM
 from database.base import Base
 
 config = context.config

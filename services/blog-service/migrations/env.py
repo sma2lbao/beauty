@@ -7,8 +7,8 @@
 from __future__ import annotations
 
 from alembic import context
-from blog.core.config import Settings
-from blog.models import blog as blog_models  # noqa: F401  注册 ORM
+from blog_service.core.config import Settings
+from blog_service.models import blog as blog_models  # noqa: F401  注册 ORM
 from common.alembic_kit import apply_service_config, run_migrations
 from database.base import Base
 from events import outbox as outbox_models  # noqa: F401  注册 outbox 表

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 from common.errors import NotFoundError, UpstreamError
-from workspace.core.config import Settings
-from workspace.services.sandbox_provider import (
+from workspace_service.core.config import Settings
+from workspace_service.services.sandbox_provider import (
     MicrosandboxProvider,
     build_sandbox_provider,
 )

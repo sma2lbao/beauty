@@ -212,9 +212,9 @@ GET /v1/admin/cost/summary?days=30（网关 /api/account/v1/admin/cost/summary�
 
 - 聚合走 SQL（GROUP BY）：按天用 func.date(UsageEvent.created_at)（sqlite 返回字符串、
   PG 返回 date，统一 str()[:10]）；跨账号查询（管理面例外于账号隔离），仓储方法放
-  account/repositories.py（如 AdminUsageRepository.cost_by_day/cost_by_model/cost_by_source/
+  account_service/repositories.py（如 AdminUsageRepository.cost_by_day/cost_by_model/cost_by_source/
   cost_by_account）。
-- 服务层组装 + 补零天 + 取 topN；schema 放 account/schemas/admin.py。
+- 服务层组装 + 补零天 + 取 topN；schema 放 account_service/schemas/admin.py。
 - 测试：sqlite 直插 usage_events（含 BYOK/未计价/null 成本/跨天跨账号），断言补零、排序、
   topN 截断、days 边界（1/90/0→422/91→422）、非管理员 403 admin.required。
 - 不新增迁移（usage_events 已有 cost_usd/billing_source）。

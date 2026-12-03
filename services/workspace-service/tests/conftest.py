@@ -13,9 +13,13 @@ from common.errors import NotFoundError, UpstreamError
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
 from fastapi.testclient import TestClient
-from workspace.core.config import Settings
-from workspace.main import create_app
-from workspace.services.sandbox_provider import ExecResult, FileEntry, SandboxSpec
+from workspace_service.core.config import Settings
+from workspace_service.main import create_app
+from workspace_service.services.sandbox_provider import (
+    ExecResult,
+    FileEntry,
+    SandboxSpec,
+)
 
 _IDP = TestIdP()
 ACCOUNT = _IDP.bearer("t-1")

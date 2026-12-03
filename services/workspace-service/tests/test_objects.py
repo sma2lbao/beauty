@@ -6,7 +6,7 @@ import base64
 import hashlib
 
 from fastapi.testclient import TestClient
-from workspace.main import create_app
+from workspace_service.main import create_app
 
 from tests.conftest import ACCOUNT, OTHER, _settings, verifier
 

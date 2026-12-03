@@ -4,7 +4,7 @@ import base64
 import hashlib
 import re
 
-from blog.main import create_app
+from blog_service.main import create_app
 from common.service_testkit import app_client
 
 from tests.conftest import INTERNAL, _settings, create_post

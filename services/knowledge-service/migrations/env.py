@@ -10,8 +10,8 @@ from __future__ import annotations
 from alembic import context
 from common.alembic_kit import apply_service_config, run_migrations
 from database.base import Base
-from knowledge.core.config import Settings
-from knowledge.models import knowledge as knowledge_models  # noqa: F401  注册 ORM
+from knowledge_service.core.config import Settings
+from knowledge_service.models import knowledge as knowledge_models  # noqa: F401  注册 ORM
 
 config = context.config
 apply_service_config(config, Settings())

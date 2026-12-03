@@ -874,7 +874,7 @@ tool-service workspace-service
 
 关键点：
 
-1. **helper 脚本是常量源码，不含任何模型数据**：模型参数只经 `stdin` 传入，避免 argv 注入与命令长度限制；沙箱 provider 的 `exec` 本就 **argv 不经 shell**（`workspace/services/sandbox_provider.py` 协议注释）。
+1. **helper 脚本是常量源码，不含任何模型数据**：模型参数只经 `stdin` 传入，避免 argv 注入与命令长度限制；沙箱 provider 的 `exec` 本就 **argv 不经 shell**（`workspace_service/services/sandbox_provider.py` 协议注释）。
 2. **同一套 helper 也用于 host 模式测试**：`FsBackend` 抽象（`SandboxFs` / `HostJail`），参数化测试保证两条路径错误码与截断语义一致。
 3. 错误映射：`exit_code != 0` 时解析 stdout 的 `{"ok":false,"error":{...}}`；解析失败 → `tool.io_error`（附 `exit_code`，不回传 stderr 原文，防泄漏宿主路径）。沙箱 provider 的 `sandbox.exec_timeout` → `tool.timeout`；`sandbox.unreachable`/`sandbox.upstream_error` → `tool.upstream_unavailable`（503）。
 4. **scope_key 规则**：优先 `conversation:<conversation_id>`（对话级复用，符合 architecture §8.2 的「按对话级复用」）；无 conversation 时 `run:<run_id>`；都没有 → 拒绝 `tool.invalid_args`（不允许匿名共享沙箱）。
@@ -1387,7 +1387,7 @@ ServiceSettings 已带 database_url（必填）、auto_create_tables=False、aut
 
 #### 第 7 步：tool_service/main.py（service-kit 入口）
 
-照 services/connector-service/connector/main.py-41 写：
+照 services/connector-service/connector_service/main.py-41 写：
 
 ```python
 from common.service_kit import (
@@ -1460,7 +1460,7 @@ ALIASES: dict[str, str] = {
 
 #### 第 10 步：数据模型与 alembic 迁移
 
-- models/tool_call.py 按 §11.1 的 DDL 落 SQLAlchemy 模型，继承 UUIDMixin、AccountMixin、TimestampMixin、Base（同 services/workspace-service/workspace/models/sandbox.py 风格）；file_read.py 按 §11.1 的 file_reads（P1 再提交迁移）；
+- models/tool_call.py 按 §11.1 的 DDL 落 SQLAlchemy 模型，继承 UUIDMixin、AccountMixin、TimestampMixin、Base（同 services/workspace-service/workspace_service/models/sandbox.py 风格）；file_read.py 按 §11.1 的 file_reads（P1 再提交迁移）；
 - alembic.ini、migrations/env.py、migrations/script.py.mako 直接抄 services/workspace-service/，只改 script_location = migrations 与 env 里读的配置前缀（TOOL\_\_DATABASE_URL）；
 - 首个版本 migrations/versions/<rev>\_tool_calls.py：建表 + 唯一约束 uq_tool_calls_account_call (account_id, tool_call_id) + 两个索引（(account_id, created_at)、(account_id, run_id)）；
 - tests/test_migrations.py 抄 services/workspace-service/tests/test_migrations.py：空库 upgrade head → downgrade base → 再 upgrade head，断言表与约束存在。
@@ -1489,8 +1489,8 @@ api/v1/tool_calls.py：GET /v1/tool-calls?run_id=&tool_name=&limit=、GET /v1/to
 按 §11.2：
 
 - models/sandbox.py 加 scope_key: Mapped[str | None] = mapped_column(String(96), index=True)；迁移 migrations/versions/<rev>\_sandbox_scope_key.py 建列并且加账号内唯一索引 uq_sandboxes_account_scope (account_id, scope_key) WHERE scope_key IS NOT NULL（PG 与 SQLite 都支持 partial unique index）；
-- workspace/services/sandbox.py 加 ensure_sandbox(session, account_id, \*, scope_key, spec)：查 (account_id, scope_key) → 命中且 running 返回；命中但 stopped/expired → 重建并更新行；未命中 → 走现有 create_sandbox 逻辑；IntegrityError 时回滚重查（并发创建兜底）；
-- workspace/api/v1/sandboxes.py 加 POST /v1/sandboxes:ensure（请求体 scope_key 与 spec，返回 200 SandboxRead）；
+- workspace_service/services/sandbox.py 加 ensure_sandbox(session, account_id, \*, scope_key, spec)：查 (account_id, scope_key) → 命中且 running 返回；命中但 stopped/expired → 重建并更新行；未命中 → 走现有 create_sandbox 逻辑；IntegrityError 时回滚重查（并发创建兜底）；
+- workspace_service/api/v1/sandboxes.py 加 POST /v1/sandboxes:ensure（请求体 scope_key 与 spec，返回 200 SandboxRead）；
 - 测试：并发两次 ensure 只产生一行；touch 续期沿用现有逻辑；跨账号同 scope_key 互不可见。
 
 #### 第 13 步：沙箱执行器（文件类工具的唯一后端）
@@ -1558,7 +1558,7 @@ bash scripts/golden-run/golden-run.sh     # 必须仍为零网络 9 阶段
 | P0-02 | 服务骨架（pyproject/project.json/settings/main/health） | services/tool-service/\*（13.2 第 1–7 步）                                                  | /healthz、/readyz 通；npx nx run tool-service:sync 成功                             |
 | P0-03 | catalog v1（read/glob/grep/list_dir + 5 alias）         | tool_service/services/catalog.py、schemas/tools.py                                          | GET /v1/tools 返回 4 个主工具；目录约束单测过                                       |
 | P0-04 | tool_calls 表 + 迁移 + 仓储 + 幂等                      | models/tool_call.py、migrations/、repositories.py                                           | upgrade/downgrade/upgrade 循环过；alembic check 无 diff；重复 tool_call_id 不落两行 |
-| P0-05 | workspace scope_key 与 :ensure（独立 PR）               | workspace/models/sandbox.py、services/sandbox.py、api/v1/sandboxes.py                       | 并发 ensure 只一行；跨账号隔离                                                      |
+| P0-05 | workspace scope_key 与 :ensure（独立 PR）               | workspace_service/models/sandbox.py、services/sandbox.py、api/v1/sandboxes.py               | 并发 ensure 只一行；跨账号隔离                                                      |
 | P0-06 | 沙箱执行器 + 4 个 helper                                | services/executors/sandbox.py、helpers/                                                     | 恶意路径用例全过；argv 无模型数据（断言 argv 长度固定）                             |
 | P0-07 | tools API（list/get/execute）+ 错误信封                 | api/v1/tools.py                                                                             | 未知工具 404；坏参数回 tool.invalid_args；HTTP 一律 200                             |
 | P0-08 | orchestrator ToolClient + RemoteToolkit                 | services/tool_client.py（新）、services/tools.py                                            | ToolkitPort 协议测试（schemas/risk/execute/restricted）过                           |
@@ -1932,7 +1932,7 @@ run.tool.called.v1 的 type 与语义不变（仍由 orchestrator 在 \_apply_gr
 | 部署         | deploy/docker/python-service.Dockerfile、deploy/docker-compose.yml、deploy/postgres/initdb/01-create-databases.sql                                                                                                                                                                                                                                                                                            | 13.2 第 15 步                       |
 | CI           | .github/workflows/ci.yml                                                                                                                                                                                                                                                                                                                                                                                      | 3 个 matrix + 4 处计数              |
 | common       | packages/common/common/service_testkit/settings.py                                                                                                                                                                                                                                                                                                                                                            | NETWORK_SWITCHES 登记               |
-| workspace    | workspace/models/sandbox.py、workspace/services/sandbox.py、workspace/api/v1/sandboxes.py                                                                                                                                                                                                                                                                                                                     | scope_key 与 :ensure                |
+| workspace    | workspace_service/models/sandbox.py、workspace_service/services/sandbox.py、workspace_service/api/v1/sandboxes.py                                                                                                                                                                                                                                                                                             | scope_key 与 :ensure                |
 | orchestrator | core/config.py、core/container.py、core/container_assemblies.py、api/deps.py、services/tools.py、services/chat.py、services/conversations.py、services/conversations_persist.py、services/run_execution_approvals.py、services/run_lifecycle.py、services/interrupts.py、services/jobs_worker.py、graph/state.py、graph/nodes.py、graph/builder.py、schemas/runs.py、api/v1/run_actions.py、tests/conftest.py | 12 条集成改造点（§12.3）            |
 | 前端         | apps/web/src/features/chat/tool-call-card.tsx、features/chat/question-card.tsx（P2）、message-list.tsx、lib/runs-api.ts、lib/presentation/question.ts（P2）、presentation/run.ts、lib/query-keys.ts                                                                                                                                                                                                           | 卡片与状态文案                      |
 | 删除         | services/agent-orchestrator/agent*orchestrator/services/code_tools.py、tests/test_code_tools.py；tool-service catalog 的 `code*\*` alias                                                                                                                                                                                                                                                                      | P2 收口（§15.7）                    |

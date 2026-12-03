@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from connector.providers.base import Credentials, Identity
-from connector.providers.errors import ProviderError
-from connector.services import connections as connections_service
-from connector.services import events as events_service
+from connector_service.providers.base import Credentials, Identity
+from connector_service.providers.errors import ProviderError
+from connector_service.services import connections as connections_service
+from connector_service.services import events as events_service
 from events.bus import InMemoryEventBus
 from events.outbox import DISPATCHED, OutboxDispatcher
 from fastapi.testclient import TestClient

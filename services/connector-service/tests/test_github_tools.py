@@ -6,12 +6,12 @@ from typing import Any
 
 import httpx
 import pytest
-from connector.core.config import Settings
-from connector.providers.base import Credentials, ToolRisk
-from connector.providers.errors import ProviderError
-from connector.providers.github import GithubProvider
-from connector.providers.github_api import CONTENT_LIMIT, truncate
-from connector.providers.github_tools import TOOLS
+from connector_service.core.config import Settings
+from connector_service.providers.base import Credentials, ToolRisk
+from connector_service.providers.errors import ProviderError
+from connector_service.providers.github import GithubProvider
+from connector_service.providers.github_api import CONTENT_LIMIT, truncate
+from connector_service.providers.github_tools import TOOLS
 
 from tests.github_mock import GithubMock, rate_limit_response
 
