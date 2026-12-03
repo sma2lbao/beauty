@@ -122,7 +122,7 @@ jobs:
 
       - name: Audit allowlist validity (blocking)
         # 允许清单条目到期即失败,强制季度复核(docs/operations/security.md)。
-        run: node scripts/check-audit-allowlist.cjs
+        run: node scripts/checks/audit-allowlist.mjs --check
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -135,10 +135,10 @@ jobs:
         # --no-deps:uv export 输出已是完整解析结果,不需要 pip-audit 再解析
         # (--disable-pip 需配合 hashed requirements,这里不加,避免再次踩该参数约束)。
         # 豁免项来自 security/audit-allowlist.json 的 ecosystem=pip 条目(带 owner + expires),
-        # 由 scripts/pip-audit-ignore.cjs 转成 --ignore-vuln;过期条目由 allowlist 校验步骤拦住。
+        # 由 scripts/checks/audit-allowlist.mjs --pip-flags 转成 --ignore-vuln;过期条目由 allowlist 校验步骤拦住。
         run: |
           uv export --format requirements-txt --no-hashes > /tmp/requirements.txt
-          uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/pip-audit-ignore.cjs)
+          uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/checks/audit-allowlist.mjs --pip-flags)
 
   # ------------------------------------------------------------------
   # Job 4/12：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage

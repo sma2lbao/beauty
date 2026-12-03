@@ -1,6 +1,6 @@
 # 安全策略与漏洞处置（beauty moon）
 
-> 单一真源：本文档。执行物：CI `security-audit` job + `security/audit-allowlist.json` + `scripts/check-audit-allowlist.cjs`。
+> 单一真源：本文档。执行物：CI `security-audit` job + `security/audit-allowlist.json` + `scripts/checks/audit-allowlist.mjs --check`。
 
 ## 1. 扫描范围与口径
 
@@ -9,7 +9,7 @@
 | JS 生产依赖              | `npm audit --omit=dev --registry=https://registry.npmjs.org --audit-level=high` | **阻断**         | 必须保持 0 high；默认 registry 是镜像（audit 端点 404），必须显式指向 npmjs |
 | JS 全量（含 dev 工具链） | `npm audit --registry=...`（完整输出）                                          | 非阻断，报告留档 | dev 工具（nx/vitest/rspress）的传递依赖漏洞不影响生产运行面                 |
 | Python 全部依赖          | `uv export --format requirements-txt --no-hashes` → `uvx pip-audit -r`          | **阻断**         | 本地 pypi 不可达，只在 CI 跑                                                |
-| 允许清单                 | `node scripts/check-audit-allowlist.cjs`                                        | **阻断**         | 过期条目即失败，强制周期性复核                                              |
+| 允许清单                 | `node scripts/checks/audit-allowlist.mjs --check`                               | **阻断**         | 过期条目即失败，强制周期性复核                                              |
 
 ## 2. 漏洞处置流程
 
@@ -25,9 +25,9 @@
 ```
 
 - **修复优先于豁免**：`npm audit fix`（无破坏）随时可跑；`--force`（跨 major）须评估兼容性后单独 PR。
-- **禁止无期限豁免**：每条 expires 最长季度末；`check-audit-allowlist.cjs` 到期即红。
+- **禁止无期限豁免**：每条 expires 最长季度末；`audit-allowlist.mjs --check` 到期即红。
 - **允许清单不是永久白名单**：条目携带 `reason`（为什么安全/为什么修不了）与 `owner`（谁负责跟进）。
-- **Python 侧豁免**：security/audit-allowlist.json 可登记 `ecosystem: pip` 条目；`scripts/pip-audit-ignore.cjs` 把未过期条目转成 `--ignore-vuln <id>` 传给 CI 的 pip-audit。**当前 0 条**：2026-11-16 把 `litellm` 升到 1.109.1（约束放宽为 `filelock<5,>=3.16.1`），`filelock` 随之从 3.32.7 升到 4.2.10，13 条 filelock CVE 全部消解——此前它们卡在 litellm 对 `filelock<4.0` 的硬约束上。
+- **Python 侧豁免**：security/audit-allowlist.json 可登记 `ecosystem: pip` 条目；`scripts/checks/audit-allowlist.mjs --pip-flags` 把未过期条目转成 `--ignore-vuln <id>` 传给 CI 的 pip-audit。**当前 0 条**：2026-11-16 把 `litellm` 升到 1.109.1（约束放宽为 `filelock<5,>=3.16.1`），`filelock` 随之从 3.32.7 升到 4.2.10，13 条 filelock CVE 全部消解——此前它们卡在 litellm 对 `filelock<4.0` 的硬约束上。
   若 pip-audit 报出无修复版本的 Python 传递依赖，必须先登记同等字段（ecosystem: pip、range、owner、expires），
   并在 CI 里用 pip-audit --ignore-vuln <id> 逐条放行——禁止用 --ignore-vuln 之外的宽泛跳过参数；
   有修复版本一律升级，不做豁免。
