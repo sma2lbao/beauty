@@ -10,7 +10,7 @@ import asyncio
 
 import pytest
 from common.errors import ConflictError
-from workspace.services.shell_sessions import (
+from workspace_service.services.shell_sessions import (
     ShellEvent,
     ShellSessionManager,
     iter_sse_frames,

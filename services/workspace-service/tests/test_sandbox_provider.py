@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from common.errors import UpstreamError
-from workspace.services.sandbox_provider import MicrosandboxProvider
+from workspace_service.services.sandbox_provider import MicrosandboxProvider
 
 from tests.support.sandbox_provider import (
     ExecTimeoutError,

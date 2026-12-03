@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from common.errors import AppError, NotFoundError, UpstreamError
-from workspace.services.sandbox_provider import (
+from workspace_service.services.sandbox_provider import (
     LocalSandboxProvider,
 )
 

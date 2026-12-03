@@ -1,7 +1,7 @@
 """E2bSandboxProvider 测试夹具:用假 SDK 验证调用形状与异常映射。
 
 不 import 真实 e2b、不发任何网络请求:monkeypatch
-`workspace.services.sandbox_provider.e2b_sandbox._import_e2b` 返回内存假模块。
+`workspace_service.services.sandbox_provider.e2b_sandbox._import_e2b` 返回内存假模块。
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from workspace.services.sandbox_provider import SandboxSpec
-from workspace.services.sandbox_provider import e2b_sandbox as provider_impl
+from workspace_service.services.sandbox_provider import SandboxSpec
+from workspace_service.services.sandbox_provider import e2b_sandbox as provider_impl
 
 
 class FakeE2bError(Exception):

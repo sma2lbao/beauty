@@ -27,7 +27,7 @@ LIMIT=500
 #   基线段按 50 行向上取整（就近取整给仍在改的文件留一个抽屉），超出一个整桶即违规。
 ALLOWLIST=(
   "services/tool-service/helpers/fs_helper.py|-|D1: python3 -c 注入沙箱的单文件 stdlib 脚本,拆分需改执行契约"
-  "services/workspace-service/workspace/services/sandbox_provider/sandboxd.py|950|B: 2026-11 沙箱 provider 波次;待按 sandboxd 协议/客户端/编排三段拆"
+  "services/workspace-service/workspace_service/services/sandbox_provider/sandboxd.py|950|B: 2026-11 沙箱 provider 波次;待按 sandboxd 协议/客户端/编排三段拆"
   "services/tool-service/tool_service/api/v1/tools.py|700|B: 内置工具路由;待按 catalog 与 execute 拆"
   "services/agent-orchestrator/tests/test_context_refs.py|650|B: 测试文件;待按上下文引用场景拆成多个文件"
   "services/agent-orchestrator/agent_orchestrator/services/run_recovery.py|600|B: 待按恢复阶段拆分"
@@ -36,7 +36,7 @@ ALLOWLIST=(
   "services/workspace-service/tests/test_sandbox_provider_sandboxd.py|600|B: 测试文件;待按生命周期/隔离拆"
   "services/agent-orchestrator/tests/test_evals.py|550|B: 测试文件;待按 runner/评分拆"
   "services/agent-orchestrator/agent_orchestrator/evals/runner.py|550|B: 待按阶段执行与评分拆"
-  "services/workspace-service/workspace/services/sandbox_provider/microsandbox.py|550|B: 待与 sandboxd.py 共用协议层"
+  "services/workspace-service/workspace_service/services/sandbox_provider/microsandbox.py|550|B: 待与 sandboxd.py 共用协议层"
   "services/agent-orchestrator/tests/test_tool_client_http.py|550|B: 测试文件;待按协议/错误分支拆"
   "packages/common/common/tools.py|550|B: 公共工具库;待按工具类别拆分"
 )

@@ -10,8 +10,8 @@
 - **知识库设计真源缺位**：`docs/contracts/knowledge-and-memory-upgrade.md` 承诺迁出 `design/knowledge.md` 但至今不存在；K3 结构化分块/解析与 K5–K9 未做。
 - **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [design/hybrid-deployment.md](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
 - **沙箱出网与租户配额**（2026-12-02 从 2026-10 缺口册承接，核实仍成立）：
-  - 沙箱网络只有 `deny | public` 二值（`services/workspace-service/workspace/services/sandbox_provider/sandboxd.py` 的 `network` 入参），**没有出网 allowlist**：要么全禁、要么放任意公网。
-  - **无 per-account 沙箱配额**（`workspace/core/config.py` 无 quota 键），单账号可耗尽沙箱资源。
+  - 沙箱网络只有 `deny | public` 二值（`services/workspace-service/workspace_service/services/sandbox_provider/sandboxd.py` 的 `network` 入参），**没有出网 allowlist**：要么全禁、要么放任意公网。
+  - **无 per-account 沙箱配额**（`workspace_service/core/config.py` 无 quota 键），单账号可耗尽沙箱资源。
   - **无沙箱审计事件**（`services/workspace-service` 全目录 `audit` 零命中）：沙箱创建/执行/销毁不进审计面。
   - **无 `sandboxMs` 计量**：`exec` 有单次 `duration_ms`，但无账号/工作区维度的累计用量。
   - 恢复条件=对外多租户开放前；契约落点建议 `design/tool-service.md` 与 workspace README。

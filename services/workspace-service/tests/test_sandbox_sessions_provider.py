@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 from common.errors import UpstreamError
-from workspace.services import sandbox_provider as provider_module
-from workspace.services.sandbox_provider import (
+from workspace_service.services import sandbox_provider as provider_module
+from workspace_service.services.sandbox_provider import (
     LOCAL_WORKSPACE_SUBDIR,
     LocalSandboxProvider,
     MicrosandboxProvider,

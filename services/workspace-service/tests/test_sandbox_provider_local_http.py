@@ -10,8 +10,8 @@ import base64
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from workspace.main import create_app
-from workspace.services.sandbox_provider import (
+from workspace_service.main import create_app
+from workspace_service.services.sandbox_provider import (
     LOCAL_WORKSPACE_SUBDIR,
     LocalSandboxProvider,
 )
