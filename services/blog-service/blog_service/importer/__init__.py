@@ -1,6 +1,6 @@
 """MDX 导入/导出:把 apps/blog/content/*.mdx 与数据库互转。"""
 
-from blog.importer.mdx import (
+from blog_service.importer.mdx import (
     ParsedPost,
     ParseError,
     dump_mdx,

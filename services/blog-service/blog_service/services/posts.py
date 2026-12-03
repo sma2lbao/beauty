@@ -12,8 +12,8 @@ from common.errors import NotFoundError
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blog.models.blog import PUBLISHED, Post, Series, Tag
-from blog.repositories import PostRepository
+from blog_service.models.blog import PUBLISHED, Post, Series, Tag
+from blog_service.repositories import PostRepository
 
 
 def _published_criteria() -> list:

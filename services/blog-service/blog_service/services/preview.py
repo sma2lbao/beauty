@@ -17,7 +17,7 @@ import time
 
 from common.errors import AppError, PermissionDeniedError
 
-from blog.core.config import Settings
+from blog_service.core.config import Settings
 
 _SIGNATURE_PREFIX = "blog-preview"
 

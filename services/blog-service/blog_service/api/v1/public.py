@@ -9,8 +9,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Response
 
-from blog.api.deps import DBSession, SettingsDep, StoreDep
-from blog.api.v1.schemas import (
+from blog_service.api.deps import DBSession, SettingsDep, StoreDep
+from blog_service.api.v1.schemas import (
     AdjacentOut,
     ArchiveYearOut,
     PostMetaOut,
@@ -24,7 +24,7 @@ from blog.api.v1.schemas import (
     series_summary_out,
     tag_count_out,
 )
-from blog.services import feed, media, posts, preview
+from blog_service.services import feed, media, posts, preview
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 

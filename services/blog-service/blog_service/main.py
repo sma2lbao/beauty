@@ -17,11 +17,11 @@ from events.outbox import OutboxDispatcher
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from blog.api.health import health_router
-from blog.api.v1.router import api_router
-from blog.core.config import Settings
-from blog.core.storage import build_store
-from blog.services.revalidate import RevalidateConsumer
+from blog_service.api.health import health_router
+from blog_service.api.v1.router import api_router
+from blog_service.core.config import Settings
+from blog_service.core.storage import build_store
+from blog_service.services.revalidate import RevalidateConsumer
 
 
 def _build_startup(settings: Settings, event_bus: InMemoryEventBus | None):

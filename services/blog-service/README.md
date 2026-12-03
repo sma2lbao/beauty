@@ -106,9 +106,9 @@ uv run alembic check
 
 ```sh
 cd services/blog-service
-uv run python -m blog.cli import --content-dir ../../apps/blog/content --account-id <id>
-uv run python -m blog.cli import --content-dir ../../apps/blog/content --dry-run
-uv run python -m blog.cli export --output-dir /tmp/blog-export
+uv run python -m blog_service.cli import --content-dir ../../apps/blog/content --account-id <id>
+uv run python -m blog_service.cli import --content-dir ../../apps/blog/content --dry-run
+uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 ```
 
 导入是幂等 upsert:按 slug 匹配,已存在则跳过(`--update` 覆盖为库中最新内容并升版)。

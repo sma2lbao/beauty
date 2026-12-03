@@ -9,7 +9,7 @@ from __future__ import annotations
 from database.repository import Repository
 from sqlalchemy import select
 
-from blog.models.blog import Post, PostRevision, Series, Tag
+from blog_service.models.blog import Post, PostRevision, Series, Tag
 
 
 class PostRepository(Repository[Post]):

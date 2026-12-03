@@ -11,7 +11,7 @@ from database.session import session_scope
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blog.core.config import Settings
+from blog_service.core.config import Settings
 
 require_internal_secret = make_internal_secret_dependency(
     error_code="blog.admin_forbidden",

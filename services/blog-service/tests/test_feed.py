@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from blog.services.feed import render_feed
+from blog_service.services.feed import render_feed
 
 
 def _post(**overrides):

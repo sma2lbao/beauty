@@ -10,7 +10,7 @@ from datetime import UTC, datetime, time
 from email.utils import format_datetime
 from xml.sax.saxutils import escape
 
-from blog.models.blog import Post
+from blog_service.models.blog import Post
 
 
 def _text(value: str) -> str:
