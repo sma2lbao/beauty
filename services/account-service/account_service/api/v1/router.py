@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from account.api.v1 import account, admin, api_keys, insights, oauth21
+from account_service.api.v1 import account, admin, api_keys, insights, oauth21
 
 api_router = APIRouter()
 api_router.include_router(account.router)

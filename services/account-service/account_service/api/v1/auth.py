@@ -12,10 +12,10 @@ from common.security import make_internal_secret_dependency
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.api.deps import get_session, get_settings
-from account.core.config import Settings
-from account.core.idp import IdPSigner
-from account.schemas.auth import (
+from account_service.api.deps import get_session, get_settings
+from account_service.core.config import Settings
+from account_service.core.idp import IdPSigner
+from account_service.schemas.auth import (
     IssueRequest,
     IssueResponse,
     LoginRequest,
@@ -24,7 +24,7 @@ from account.schemas.auth import (
     RegisterRequest,
     TokenResponse,
 )
-from account.services import auth_service
+from account_service.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

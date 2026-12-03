@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from account.schemas.insights import UsageSummary
+from account_service.schemas.insights import UsageSummary
 
 
 class AdminUsage(BaseModel):

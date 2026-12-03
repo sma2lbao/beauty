@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from account.api.v1.auth import SignerDep
+from account_service.api.v1.auth import SignerDep
 
 router = APIRouter(tags=["oidc"])
 

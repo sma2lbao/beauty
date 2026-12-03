@@ -9,16 +9,16 @@ from common.errors import UnauthorizedError
 from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.api.deps import get_account_id, get_session, get_settings
-from account.core.config import Settings
-from account.schemas.api_keys import (
+from account_service.api.deps import get_account_id, get_session, get_settings
+from account_service.core.config import Settings
+from account_service.schemas.api_keys import (
     ApiKeyCreate,
     ApiKeyCreated,
     ApiKeyRead,
     ApiKeyVerifyRead,
     ApiKeyVerifyRequest,
 )
-from account.services import api_keys as api_keys_service
+from account_service.services import api_keys as api_keys_service
 
 router = APIRouter(tags=["api-keys"])
 

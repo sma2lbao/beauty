@@ -6,9 +6,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from account.api.deps import get_settings
-from account.core.config import Settings
-from account.schemas.oauth21 import DEFAULT_OAUTH21_SCOPES
+from account_service.api.deps import get_settings
+from account_service.core.config import Settings
+from account_service.schemas.oauth21 import DEFAULT_OAUTH21_SCOPES
 
 router = APIRouter()
 SettingsDep = Annotated[Settings, Depends(get_settings)]

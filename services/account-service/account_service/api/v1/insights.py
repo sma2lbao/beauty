@@ -7,14 +7,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.api.deps import (
+from account_service.api.deps import (
     get_account_id,
     get_byok_kms,
     get_internal_account_id,
     get_session,
 )
-from account.core.byok_kms import BYOKKms
-from account.schemas.insights import (
+from account_service.core.byok_kms import BYOKKms
+from account_service.schemas.insights import (
     BYOKCatalogRead,
     BYOKRead,
     BYOKRotateResult,
@@ -24,7 +24,7 @@ from account.schemas.insights import (
     UsageQuota,
     UsageSummary,
 )
-from account.services import insights as insights_service
+from account_service.services import insights as insights_service
 
 router = APIRouter(tags=["insights"])
 

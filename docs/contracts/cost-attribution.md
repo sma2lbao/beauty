@@ -30,7 +30,7 @@
 
 ## 4. 落库与聚合（account-service）
 
-- 表：`account/models/account.py` 的 `UsageEvent` 增 `cost_usd Numeric(12,6) NULL`、`billing_source String(16) NOT NULL DEFAULT 'platform'`；迁移 `migrations/versions/e5b2d9c4a7f1_usage_cost.py`。
+- 表：`account_service/models/account.py` 的 `UsageEvent` 增 `cost_usd Numeric(12,6) NULL`、`billing_source String(16) NOT NULL DEFAULT 'platform'`；迁移 `migrations/versions/e5b2d9c4a7f1_usage_cost.py`。
 - 写入：`POST /v1/usage/events` 的 `UsageEventCreate` 接受 `cost_usd >= 0`（拒绝负成本）与 `billing_source` 枚举；超过 6 位小数的金额在契约层按同一口径四舍五入（不判 422，避免 outbox 重投到 `failed` 永久丢账）；`services/insights.py` 的 `record_usage()` 原样落库。
 - 聚合：`GET /v1/usage/summary` 返回 `today_cost_usd` / `month_cost_usd` / `unpriced_events`，以及 `by_model[].cost_usd` / `by_model[].unpriced_events`；金额用 `Decimal` 求和后转 float，按模型仍以 tokens 降序。
 - 口径：今日/本月按 UTC 自然日与自然月切分，与本文件其他用量指标一致。

@@ -15,16 +15,20 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from common.errors import AppError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.core.config import Settings
-from account.core.roles import effective_role
-from account.models.account import OAuthAuthorizationCode, OAuthClient, OAuthToken
-from account.repositories import (
+from account_service.core.config import Settings
+from account_service.core.roles import effective_role
+from account_service.models.account import (
+    OAuthAuthorizationCode,
+    OAuthClient,
+    OAuthToken,
+)
+from account_service.repositories import (
     OAuthClientRepository,
     OAuthCodeRepository,
     OAuthTokenRepository,
     UserRepository,
 )
-from account.schemas.oauth21 import (
+from account_service.schemas.oauth21 import (
     DEFAULT_OAUTH21_SCOPES,
     OAUTH21_SCOPES,
     AuthorizeApprove,

@@ -51,7 +51,7 @@ UsageCollector（模型调用边界）
 
 ## 5. account 侧幂等
 
-- 表：`account/models/account.py` 的 `UsageEvent` 加 `event_id String(64) NULL` + `UniqueConstraint(account_id, event_id)`（命名约定 `uq_usage_events_account_id`）；迁移 `migrations/versions/a9d4f2c8b6e1_usage_event_id.py`（SQLite 下加列与加约束分两个 batch）。
+- 表：`account_service/models/account.py` 的 `UsageEvent` 加 `event_id String(64) NULL` + `UniqueConstraint(account_id, event_id)`（命名约定 `uq_usage_events_account_id`）；迁移 `migrations/versions/a9d4f2c8b6e1_usage_event_id.py`（SQLite 下加列与加约束分两个 batch）。
 - 写入：`UsageEventCreate.event_id`（≤64，可空）；`services/insights.py` 的 `record_usage()` 先 `find_by_event_id()` 命中即返回已有行；未命中在 `session.begin_nested()` 里插入，`IntegrityError` 再查一次（并发重投安全）。
 - `event_id` 为空时沿用旧语义（每条都落库）；唯一约束含 `account_id`，账号间互不影响。
 - 端点契约不变：`POST /v1/usage/events` 201 `{"id": ...}`，重复投递返回同一 id。

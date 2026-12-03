@@ -14,12 +14,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import account.core.oauth as oauth
-from account.api.deps import get_session, get_settings
-from account.core.config import Settings
-from account.core.idp import IdPSigner
-from account.schemas.auth import TokenResponse
-from account.services import auth_service
+import account_service.core.oauth as oauth
+from account_service.api.deps import get_session, get_settings
+from account_service.core.config import Settings
+from account_service.core.idp import IdPSigner
+from account_service.schemas.auth import TokenResponse
+from account_service.services import auth_service
 
 router = APIRouter(prefix="/auth/oauth", tags=["oauth"])
 

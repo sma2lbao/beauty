@@ -13,11 +13,11 @@ from datetime import UTC, datetime
 from common.errors import AppError, UnauthorizedError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from account.core.config import Settings
-from account.core.roles import effective_role
-from account.models.account import ApiKey
-from account.repositories import ApiKeyRepository, UserRepository
-from account.schemas.api_keys import (
+from account_service.core.config import Settings
+from account_service.core.roles import effective_role
+from account_service.models.account import ApiKey
+from account_service.repositories import ApiKeyRepository, UserRepository
+from account_service.schemas.api_keys import (
     ALLOWED_SCOPES,
     ApiKeyCreate,
     ApiKeyCreated,
