@@ -43,6 +43,8 @@ import '@beauty/design/styles.css';
 
 这个入口在令牌与组件 CSS 之外,多一层 `@theme` 映射:把 `--bd-*` 暴露成 Tailwind 主题变量,于是你可以直接用 `bg-primary`、`text-muted-foreground`、`rounded-md` 等工具类写业务样式,并自动跟随令牌换肤。
 
+控制台类宿主(web / site / desktop)可再引 `@beauty/design/console-theme.css`,拿到统一的近黑灰阶 + 靛蓝主色(`--ha-*` 与对应的 `--bd-*` 覆盖);它必须排在 `tailwind.css` 之后。
+
 ### 覆写组件样式
 
 组件样式是未分层、单类(0,1,0)选择器,宿主在库之后引入、或提高特异性即可覆盖:
