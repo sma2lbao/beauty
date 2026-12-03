@@ -8,7 +8,7 @@
  *   1. 服务端口：AGENTS.md 项目表、architecture.md 服务表、local-dev.md 端口表、
  *      AGENTS.md 的 serve 注释，全部对齐 scripts/services.json（端口真源）；
  *   2. Python 覆盖率阈值：AGENTS.md 的清单对齐各 pyproject.toml 的 --cov-fail-under；
- *   3. CI 规模：AGENTS.md 的 job 总数与各 matrix 数量对齐 .github/workflows/ci.yml；
+ *   3. CI 规模：AGENTS.md 的 job 总数与各 matrix 数量对齐（含动态 Python 矩阵） .github/workflows/ci.yml；
  *   4. 前端业务域数量：AGENTS.md 与 apps/web/README.md 对齐 apps/web/src/features 目录数；
  *   5. 版本字段数量：AGENTS.md 对齐 scripts/check-versions.sh 的断言清单；
  *   6. 已删除路径：现行文档不得再引用（如 packages/console-ui）；
@@ -258,15 +258,38 @@ function matrixCount(startMarker, endMarker, what) {
   return { seg: ciYml.slice(start, end), end };
 }
 
+// Python 项目数 = 服务清单 + packages 下有 pyproject 的共享库。
+// python-lint/test 已改为 fromJSON(setup.python_projects) 动态矩阵，
+// 硬编码列表不存在时用这个口径与文档里的 ×N 对齐。
+function pythonProjectCount() {
+  const services = JSON.parse(read('scripts/services.json')).services.length;
+  const packages = listDirs('packages').filter((name) =>
+    exists('packages/' + name + '/pyproject.toml'),
+  ).length;
+  return services + packages;
+}
+
+function matrixSize(seg) {
+  const literal = /project:\s*\n\s*\[([\s\S]*?)\]/.exec(seg);
+  if (literal) {
+    return literal[1]
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean).length;
+  }
+  if (
+    /project:\s*\$\{\{\s*fromJSON\(needs\.setup\.outputs\.python_projects\)/.test(
+      seg,
+    )
+  ) {
+    return pythonProjectCount();
+  }
+  return -1;
+}
+
 const lint = matrixCount('python-lint:', 'python-test:', 'python-lint matrix');
 if (lint) {
-  const m = /project:\s*\n\s*\[([\s\S]*?)\]/.exec(lint.seg);
-  const n = m
-    ? m[1]
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean).length
-    : -1;
+  const n = matrixSize(lint.seg);
   const doc = /python-lint×(\d+)/.exec(agentsMd);
   if (n < 0) fail('ci.yml 的 python-lint matrix 解析失败');
   else if (doc && Number(doc[1]) !== n)
@@ -276,13 +299,7 @@ if (lint) {
 
 const test = matrixCount('python-test:', 'lock-check:', 'python-test matrix');
 if (test) {
-  const m = /project:\s*\n\s*\[([\s\S]*?)\]/.exec(test.seg);
-  const n = m
-    ? m[1]
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean).length
-    : -1;
+  const n = matrixSize(test.seg);
   const doc = /python-test×(\d+)/.exec(agentsMd);
   if (n < 0) fail('ci.yml 的 python-test matrix 解析失败');
   else if (doc && Number(doc[1]) !== n)
