@@ -36,6 +36,10 @@ jobs:
   setup:
     name: setup (deps + caches)
     runs-on: ubuntu-latest
+    outputs:
+      # Python 项目 = 带 sync target 的项目（4 个共享库 + 10 个服务），
+      # 避免 workflow 里再维护一份 14 项硬编码清单。
+      python_projects: ${{ steps.python_projects.outputs.list }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,6 +48,10 @@ jobs:
       - uses: ./.github/actions/setup-repo
         with:
           sync: 'true'
+
+      - name: Resolve Python projects (dynamic matrix)
+        id: python_projects
+        run: echo "list=$(npx nx show projects --with-target sync --json)" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------
   # Job 2/12：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
@@ -187,7 +195,7 @@ jobs:
         run: npx vitest run --config vitest.node.config.mts --coverage
 
   # ------------------------------------------------------------------
-  # Job 5/12：python-lint——14 个 Python 项目逐个 npx nx lint
+  # Job 5/12：python-lint——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx lint
   # ------------------------------------------------------------------
   python-lint:
     name: python-lint (${{ matrix.project }})
@@ -196,23 +204,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project:
-          [
-            common,
-            database,
-            events,
-            evalkit,
-            agent-orchestrator,
-            llm-gateway,
-            connector-service,
-            knowledge-service,
-            account-service,
-            workspace-service,
-            tool-service,
-            eval-service,
-            blog-service,
-            api-gateway,
-          ]
+        project: ${{ fromJSON(needs.setup.outputs.python_projects) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -225,7 +217,7 @@ jobs:
         run: npx nx lint ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 6/12：python-test——14 个 Python 项目逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
+  # Job 6/12：python-test——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
   # ------------------------------------------------------------------
   python-test:
     name: python-test (${{ matrix.project }})
@@ -234,23 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project:
-          [
-            common,
-            database,
-            events,
-            evalkit,
-            agent-orchestrator,
-            llm-gateway,
-            connector-service,
-            knowledge-service,
-            account-service,
-            workspace-service,
-            tool-service,
-            eval-service,
-            blog-service,
-            api-gateway,
-          ]
+        project: ${{ fromJSON(needs.setup.outputs.python_projects) }}
     steps:
       - uses: actions/checkout@v7
         with:
