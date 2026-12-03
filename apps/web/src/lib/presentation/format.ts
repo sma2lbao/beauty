@@ -9,8 +9,9 @@
  * ./run.ts、./events.ts、./tools.ts、./diff.ts。
  */
 
-export type Tone =
-  'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger';
+import type { Tone } from '@beauty/design';
+
+export type { Tone };
 
 type ToneClasses = {
   /** 小面积底(标签/状态点背景) */
@@ -154,6 +155,11 @@ export function formatTokens(value: number | null | undefined): string {
   if (value < 1000) return String(Math.round(value));
   if (value < 1_000_000) return `${(value / 1000).toFixed(1)}K`;
   return `${(value / 1_000_000).toFixed(1)}M`;
+}
+
+/** 千分位整数(zh-CN):评测、用量与 admin 面板共用。 */
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat('zh-CN').format(value);
 }
 
 /**
