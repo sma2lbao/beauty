@@ -15,7 +15,7 @@
     "format": "prettier --write . && UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} uv run ruff format .",
     "format:check": "prettier --check . && UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} uv run ruff format --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck",
-    "check:repo": "node scripts/checks/versions.mjs && bash scripts/check-workspace.sh && bash scripts/check-python-size.sh",
+    "check:repo": "node scripts/checks/versions.mjs && node scripts/checks/workspace.mjs && bash scripts/check-python-size.sh",
     "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*",
     "prepare": "git config core.hooksPath .githooks >/dev/null 2>&1 || true",
     "docs:check": "bash scripts/check-docs.sh",

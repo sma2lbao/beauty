@@ -79,7 +79,7 @@ jobs:
 
       - name: Workspace hygiene (no archive copies + docs index + tracked artifacts)
         # W4 R-38：与 refactor-gate.sh 的 workspace 段共用同一脚本，避免本地/CI 判据漂移。
-        run: bash scripts/check-workspace.sh
+        run: node scripts/checks/workspace.mjs
 
       - name: Python size ratchet (≤500 lines, allowlist)
         # W5 R-45：与 refactor-gate.sh 的 py-size 段共用同一脚本（RFC-006 §4）；纯 bash，无依赖。

@@ -162,7 +162,7 @@ run_step "docs" bash scripts/check-docs.sh
 
 # W4 R-38:工作区卫生(归档注记 + docs/README 索引覆盖 + tracked 生成物外泄)。
 # 同 docs 一样属全局检查,失败计入 FAILURES 判 FAIL。
-run_step "workspace" bash scripts/check-workspace.sh
+run_step "workspace" node scripts/checks/workspace.mjs
 
 # W5 R-45:Python 体量 ratchet(services/packages 源与测试文件 ≤500 行,例外走白名单)。
 # 同属全局检查,失败计入 FAILURES 判 FAIL;详见 docs/refactoring/rfc/006-w5.md §4。

@@ -572,7 +572,7 @@ npx nx lint eval-service
 npx nx test eval-service
 node scripts/eval/upload.mjs --optional  # 服务可用则上报，不可用则跳过
 node scripts/checks/versions.mjs
-bash scripts/check-workspace.sh
+node scripts/checks/workspace.mjs
 bash scripts/check-docs.sh
 ```
 

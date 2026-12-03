@@ -51,7 +51,7 @@ git push origin main --follow-tags
 ```text
 [ ] 1. 工作树干净，HEAD 已 push，CI 全绿（附 run 链接与 12 job 表）
 [ ] 2. bash scripts/refactor-gate.sh（或 --affected）EXIT 0
-[ ] 3. node scripts/checks/versions.mjs EXIT 0；bash scripts/check-workspace.sh EXIT 0
+[ ] 3. node scripts/checks/versions.mjs EXIT 0；node scripts/checks/workspace.mjs EXIT 0
 [ ] 4. npx nx release --dry-run EXIT 0，且预览只含版本/CHANGELOG/锁文件
 [ ] 5. CHANGELOG 段落抽查：不含与实测漂移的硬数字（测试数/文件数一律指向 verification 报告）
 [ ] 6. npx nx release <version> → uv lock → npm install --package-lock-only
