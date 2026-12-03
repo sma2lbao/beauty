@@ -393,6 +393,18 @@
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
+| `artifact_store` | str | `filesystem` |
+| `artifact_root` | str | `./.artifacts` |
+| `artifact_cos_bucket` | str | — |
+| `artifact_cos_region` | str | — |
+| `artifact_cos_secret_id`* | pydantic.types.SecretStr | None | — |
+| `artifact_cos_secret_key`* | pydantic.types.SecretStr | None | — |
+| `artifact_cos_token`* | pydantic.types.SecretStr | None | — |
+| `artifact_cos_scheme` | str | `https` |
+| `artifact_cos_endpoint` | str | — |
+| `artifact_cos_timeout_seconds` | float | `30.0` |
+| `artifact_cos_retry_times` | int | `3` |
+| `artifact_cos_pool_max_size` | int | `10` |
 | `service_name` | str | `workspace-service` |
 | `env` | str | `dev` |
 | `log_level` | str | `INFO` |
@@ -416,18 +428,6 @@
 | `database_url` | str | `postgresql+asyncpg://beauty:beauty@localhost:5432/beauty_...` |
 | `auto_create_tables` | bool | `False` |
 | `alembic_version_table` | str | None | — |
-| `artifact_store` | str | `filesystem` |
-| `artifact_root` | str | `./.artifacts` |
-| `artifact_cos_bucket` | str | — |
-| `artifact_cos_region` | str | — |
-| `artifact_cos_secret_id`* | pydantic.types.SecretStr | None | — |
-| `artifact_cos_secret_key`* | pydantic.types.SecretStr | None | — |
-| `artifact_cos_token`* | pydantic.types.SecretStr | None | — |
-| `artifact_cos_scheme` | str | `https` |
-| `artifact_cos_endpoint` | str | — |
-| `artifact_cos_timeout_seconds` | float | `30.0` |
-| `artifact_cos_retry_times` | int | `3` |
-| `artifact_cos_pool_max_size` | int | `10` |
 | `object_max_bytes` | int | `20971520` |
 | `default_workspace_name` | str | `默认工作区` |
 | `auth_enabled` | bool | `True` |
@@ -648,6 +648,18 @@
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
+| `artifact_store` | str | `database` |
+| `artifact_root` | str | `./.artifacts` |
+| `artifact_cos_bucket` | str | — |
+| `artifact_cos_region` | str | — |
+| `artifact_cos_secret_id`* | pydantic.types.SecretStr | None | — |
+| `artifact_cos_secret_key`* | pydantic.types.SecretStr | None | — |
+| `artifact_cos_token`* | pydantic.types.SecretStr | None | — |
+| `artifact_cos_scheme` | str | `https` |
+| `artifact_cos_endpoint` | str | — |
+| `artifact_cos_timeout_seconds` | float | `30.0` |
+| `artifact_cos_retry_times` | int | `3` |
+| `artifact_cos_pool_max_size` | int | `10` |
 | `service_name` | str | `eval-service` |
 | `env` | str | `dev` |
 | `log_level` | str | `INFO` |
@@ -678,13 +690,20 @@
 | `auth_account_claim` | str | `account_id` |
 | `internal_secret`* | str | — |
 | `datasets_root` | str | — |
-| `artifact_store` | str | `database` |
-| `artifact_root` | str | `./.artifacts` |
 | `report_inline_max_bytes` | int | `65536` |
 | `retention_days` | int | `90` |
 | `retention_interval_seconds` | int | `86400` |
 | `artifact_lifecycle_days` | int | `180` |
 | `artifact_lifecycle_prefix` | str | `eval-runs/` |
+
+## blog-service
+
+环境变量前缀：`BLOG__`，共 56 项。
+
+| 字段 | 类型 | 默认 |
+| --- | --- | --- |
+| `artifact_store` | str | `cos` |
+| `artifact_root` | str | `./.artifacts` |
 | `artifact_cos_bucket` | str | — |
 | `artifact_cos_region` | str | — |
 | `artifact_cos_secret_id`* | pydantic.types.SecretStr | None | — |
@@ -695,13 +714,6 @@
 | `artifact_cos_timeout_seconds` | float | `30.0` |
 | `artifact_cos_retry_times` | int | `3` |
 | `artifact_cos_pool_max_size` | int | `10` |
-
-## blog-service
-
-环境变量前缀：`BLOG__`，共 56 项。
-
-| 字段 | 类型 | 默认 |
-| --- | --- | --- |
 | `service_name` | str | `blog-service` |
 | `env` | str | `dev` |
 | `log_level` | str | `INFO` |
@@ -733,18 +745,6 @@
 | `internal_secret`* | str | — |
 | `preview_secret`* | str | — |
 | `preview_ttl_seconds` | int | `86400` |
-| `artifact_store` | str | `cos` |
-| `artifact_root` | str | `./.artifacts` |
-| `artifact_cos_bucket` | str | — |
-| `artifact_cos_region` | str | — |
-| `artifact_cos_secret_id`* | pydantic.types.SecretStr | None | — |
-| `artifact_cos_secret_key`* | pydantic.types.SecretStr | None | — |
-| `artifact_cos_token`* | pydantic.types.SecretStr | None | — |
-| `artifact_cos_scheme` | str | `https` |
-| `artifact_cos_endpoint` | str | — |
-| `artifact_cos_timeout_seconds` | float | `30.0` |
-| `artifact_cos_retry_times` | int | `3` |
-| `artifact_cos_pool_max_size` | int | `10` |
 | `media_max_bytes` | int | `5242880` |
 | `public_media_base_url` | str | `http://127.0.0.1:8007/api/blog/media` |
 | `site_url` | str | `https://blog.beautymoon.cn` |
