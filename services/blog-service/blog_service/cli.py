@@ -22,10 +22,10 @@ from typing import Any
 
 from database.session import create_session_factory, session_scope
 
-from blog_service.api.v1.schemas import PostCreate, PostUpdate
 from blog_service.core.config import Settings
 from blog_service.importer.mdx import ParsedPost, dump_mdx, load_posts
 from blog_service.repositories import PostRepository
+from blog_service.schemas import PostCreate, PostUpdate
 from blog_service.services import editorial
 from blog_service.services import posts as post_queries
 

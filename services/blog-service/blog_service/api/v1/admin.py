@@ -23,7 +23,7 @@ from blog_service.api.deps import (
     SettingsDep,
     StoreDep,
 )
-from blog_service.api.v1.schemas import (
+from blog_service.schemas import (
     AdminPostMetaOut,
     AdminPostOut,
     MediaOut,

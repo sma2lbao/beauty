@@ -5,12 +5,13 @@ blog-service 是**内部服务**:浏览器流量统一经 api-gateway 进入
 管理写路由改用 X-Internal-Secret + X-Account-Id 的服务间约定。
 """
 
+from common.artifact_settings import ArtifactStoreSettings
 from common.service_kit import ServiceSettings
-from pydantic import Field, SecretStr
+from pydantic import Field
 from pydantic_settings import SettingsConfigDict
 
 
-class Settings(ServiceSettings):
+class Settings(ServiceSettings, ArtifactStoreSettings):
     model_config = SettingsConfigDict(
         env_prefix="BLOG__",
         env_file=".env",
@@ -32,22 +33,10 @@ class Settings(ServiceSettings):
     preview_secret: str = ""
     preview_ttl_seconds: int = Field(default=86400, ge=60, le=30 * 86400)
 
-    # 图片上传:默认落腾讯云 COS(与 workspace-service 同一套配置字段),
+    # 图片上传:默认落腾讯云 COS(字段与装配见 common.artifact_settings),
     # 公开读取经 api-gateway 的 /api/blog/media/* 转发。
     # 本地无 COS 凭据时在 .env 显式改 filesystem(见 .env.example)。
     artifact_store: str = "cos"
-    artifact_root: str = "./.artifacts"
-    # COS 后端(artifact_store=cos):字段与 workspace-service 保持一致
-    artifact_cos_bucket: str = ""
-    artifact_cos_region: str = ""
-    artifact_cos_secret_id: SecretStr | None = None
-    artifact_cos_secret_key: SecretStr | None = None
-    artifact_cos_token: SecretStr | None = None
-    artifact_cos_scheme: str = "https"
-    artifact_cos_endpoint: str = ""
-    artifact_cos_timeout_seconds: float = 30.0
-    artifact_cos_retry_times: int = 3
-    artifact_cos_pool_max_size: int = 10
     # 单张图片上限(Base64 解码后);网关 MCP 请求体上限需大于它的编码长度
     media_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
     # 管理接口返回的图片绝对地址前缀(= 网关公开代理路径)

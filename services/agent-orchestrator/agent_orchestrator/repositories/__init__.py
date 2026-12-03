@@ -16,6 +16,24 @@ from agent_orchestrator.repositories.approval import (
 from agent_orchestrator.repositories.approval import (
     ConversationApprovalGrantRepository as ConversationApprovalGrantRepository,
 )
+from agent_orchestrator.repositories.artifacts import (
+    _TEXT_CONTENT_TYPE_EXTRA as _TEXT_CONTENT_TYPE_EXTRA,
+)
+from agent_orchestrator.repositories.artifacts import (
+    REPORT_ARTIFACT_SOURCE as REPORT_ARTIFACT_SOURCE,
+)
+from agent_orchestrator.repositories.artifacts import (
+    ArtifactRepository as ArtifactRepository,
+)
+from agent_orchestrator.repositories.artifacts import (
+    SkillPackageRepository as SkillPackageRepository,
+)
+from agent_orchestrator.repositories.artifacts import (
+    SkillVersionRepository as SkillVersionRepository,
+)
+from agent_orchestrator.repositories.artifacts import (
+    _is_text_artifact_row as _is_text_artifact_row,
+)
 from agent_orchestrator.repositories.attachment import (
     AttachmentRepository as AttachmentRepository,
 )
@@ -80,24 +98,6 @@ from agent_orchestrator.repositories.summary import (
 )
 from agent_orchestrator.repositories.tool_confirmation import (
     ChatToolConfirmationRepository as ChatToolConfirmationRepository,
-)
-from agent_orchestrator.repositories_artifacts import (
-    _TEXT_CONTENT_TYPE_EXTRA as _TEXT_CONTENT_TYPE_EXTRA,
-)
-from agent_orchestrator.repositories_artifacts import (
-    REPORT_ARTIFACT_SOURCE as REPORT_ARTIFACT_SOURCE,
-)
-from agent_orchestrator.repositories_artifacts import (
-    ArtifactRepository as ArtifactRepository,
-)
-from agent_orchestrator.repositories_artifacts import (
-    SkillPackageRepository as SkillPackageRepository,
-)
-from agent_orchestrator.repositories_artifacts import (
-    SkillVersionRepository as SkillVersionRepository,
-)
-from agent_orchestrator.repositories_artifacts import (
-    _is_text_artifact_row as _is_text_artifact_row,
 )
 # 报告件的来源标记:与 services.artifacts.ARTIFACT_REPORT_SOURCE 同值,
 # 仓储不反向 import service 层(artifact service 已依赖本模块,反向会循环)。

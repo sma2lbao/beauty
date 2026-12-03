@@ -82,6 +82,23 @@ class Repository[EntityT: Base]:
             statement = statement.options(*options)
         return list(await self.session.scalars(statement))
 
+    async def list_page(
+        self,
+        *criteria: ColumnElement[bool],
+        limit: int,
+        offset: int = 0,
+        order_by: Sequence[Any] | None = None,
+    ) -> list[EntityT]:
+        """带过滤条件的稳定分页(limit 必填,避免无界查询)。
+
+        各服务此前各自实现「criteria + order_by + limit/offset」;
+        有域级过滤参数的仓储可保留薄包装,底层统一走这里。
+        """
+        statement = select(self.model).where(*criteria).offset(offset).limit(limit)
+        if order_by is not None:
+            statement = statement.order_by(*order_by)
+        return list(await self.session.scalars(statement))
+
     async def count(self, *criteria: ColumnElement[bool]) -> int:
         statement = select(func.count()).select_from(self.model).where(*criteria)
         return int(await self.session.scalar(statement) or 0)
