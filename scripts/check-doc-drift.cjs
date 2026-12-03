@@ -10,7 +10,7 @@
  *   2. Python 覆盖率阈值：AGENTS.md 的清单对齐各 pyproject.toml 的 --cov-fail-under；
  *   3. CI 规模：AGENTS.md 的 job 总数与各 matrix 数量对齐（含动态 Python 矩阵） .github/workflows/ci.yml；
  *   4. 前端业务域数量：AGENTS.md 与 apps/web/README.md 对齐 apps/web/src/features 目录数；
- *   5. 版本字段数量：AGENTS.md 对齐 scripts/check-versions.sh 的断言清单；
+ *   5. 版本字段数量：AGENTS.md 对齐 scripts/checks/versions.mjs 的断言清单；
  *   6. 已删除路径：现行文档不得再引用（如 packages/console-ui）；
  *   7. 工程文档里的仓库路径必须存在（apps/ packages/ tools/ deploy/ 与
  *      services/<已知服务>/ 开头的完整路径；允许 .ts/.tsx 等扩展名互换）。
@@ -345,18 +345,16 @@ else if (Number(webDomain[1]) !== featureDirs.length) {
 }
 
 // ── 5. 版本字段数量 ───────────────────────────────────────────────────────
-const versionsSh = read('scripts/check-versions.sh');
+const versionsJs = read('scripts/checks/versions.mjs');
 function arrayLen(name) {
-  const start = versionsSh.indexOf(name + '=(');
-  const end = versionsSh.indexOf('\n)', start);
-  if (start < 0 || end < 0) return -1;
-  return versionsSh
-    .slice(start, end)
-    .split('\n')
-    .filter((line) => /^\s+[^\s#]/.test(line)).length;
+  const block = new RegExp('const ' + name + ' = \\[([\\s\\S]*?)\\];').exec(
+    versionsJs,
+  );
+  if (!block) return -1;
+  return (block[1].match(/^\s*'[^']+'/gm) || []).length;
 }
-const jsCount = arrayLen('JS_FILES');
-const pyCount = arrayLen('PY_FILES');
+const jsCount = arrayLen('jsFiles');
+const pyCount = arrayLen('pyFiles');
 const totalVersions = jsCount + pyCount;
 const docVersions = /(\d+) 处版本字段/.exec(agentsMd);
 if (!docVersions) fail('AGENTS.md 找不到「N 处版本字段」描述');
@@ -364,7 +362,7 @@ else if (Number(docVersions[1]) !== totalVersions) {
   fail(
     'AGENTS.md 说 ' +
       docVersions[1] +
-      ' 处版本字段，check-versions.sh 实际 ' +
+      ' 处版本字段，versions.mjs 实际 ' +
       totalVersions +
       ' 处（JS ' +
       jsCount +
@@ -373,11 +371,11 @@ else if (Number(docVersions[1]) !== totalVersions) {
       '）',
   );
 }
-const shVersions = /断言: 1\) (\d+) 处版本字段/.exec(versionsSh);
-if (shVersions && Number(shVersions[1]) !== totalVersions) {
+const jsVersions = /断言: 1\) (\d+) 处版本字段/.exec(versionsJs);
+if (jsVersions && Number(jsVersions[1]) !== totalVersions) {
   fail(
-    'check-versions.sh 头部说 ' +
-      shVersions[1] +
+    'versions.mjs 头部说 ' +
+      jsVersions[1] +
       ' 处版本字段，数组实际 ' +
       totalVersions +
       ' 处',

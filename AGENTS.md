@@ -80,7 +80,7 @@ bash scripts/check-docs.sh                  # docs prettier + 相对链接/锚�
 node scripts/check-doc-drift.cjs            # 单独跑文档漂移门禁(被 check-docs.sh 调用)
 bash scripts/check-workspace.sh             # 未跟踪产物/归档注记/索引覆盖/labs 围栏四查
 bash scripts/check-labs.sh                  # labs 案例围栏独立校验（忽略/无跟踪/Nx/锁文件/workspaces）
-bash scripts/check-versions.sh              # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
+node scripts/checks/versions.mjs              # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
 npm run docs:check                          # = bash scripts/check-docs.sh
