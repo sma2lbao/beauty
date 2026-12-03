@@ -41,33 +41,9 @@ jobs:
         with:
           fetch-depth: 0 # nx affected 需要完整历史
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-repo
         with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false # 缓存目录由下方 action 按仓库本地路径恢复
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
-
-      - name: Sync shared venv (uv workspace)
-        # 与本地等价：npx nx run common:sync（不能写 npx nx sync common，会被 Nx 内置命令抢占）
-        run: npx nx run common:sync
+          sync: 'true'
 
   # ------------------------------------------------------------------
   # Job 2/12：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
@@ -242,28 +218,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+      - uses: ./.github/actions/setup-repo
 
       - name: Lint ${{ matrix.project }}
         # 与本地等价：npx nx lint <项目>（底层 uv run ruff check；缓存已固化）
@@ -301,28 +256,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+      - uses: ./.github/actions/setup-repo
 
       - name: Test ${{ matrix.project }}
         # 与本地等价：npx nx test <项目>（底层 uv run pytest tests/，零网络；缓存已固化）
@@ -424,28 +358,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+      - uses: ./.github/actions/setup-repo
 
       - name: Alembic check (${{ matrix.service }})
         # alembic check 会连接数据库比对版本，空库直接跑必红
