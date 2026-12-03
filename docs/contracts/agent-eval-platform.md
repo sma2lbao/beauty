@@ -573,7 +573,7 @@ npx nx test eval-service
 node scripts/eval/upload.mjs --optional  # 服务可用则上报，不可用则跳过
 node scripts/checks/versions.mjs
 node scripts/checks/workspace.mjs
-bash scripts/check-docs.sh
+node scripts/checks/docs.mjs
 ```
 
 ## 11. 后续路线

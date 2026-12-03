@@ -70,7 +70,7 @@ npm run check                    # format + 全仓 lint + typecheck
 npx nx test @beauty/web -- --run # TS 单项目(必须 -- --run)
 npx nx test <python-project>     # Python 单项目
 bash scripts/refactor-gate.sh <项目>  # 单项目完整门禁
-bash scripts/check-docs.sh       # 文档链接/漂移/新鲜度
+node scripts/checks/docs.mjs       # 文档链接/漂移/新鲜度
 bash scripts/check-python-size.sh     # Python 单文件 <=500 行 ratchet
 ```
 

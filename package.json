@@ -18,7 +18,7 @@
     "check:repo": "node scripts/checks/versions.mjs && node scripts/checks/workspace.mjs && bash scripts/check-python-size.sh",
     "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*",
     "prepare": "git config core.hooksPath .githooks >/dev/null 2>&1 || true",
-    "docs:check": "bash scripts/check-docs.sh",
+    "docs:check": "node scripts/checks/docs.mjs",
     "docs:gen": "uv run python scripts/gen-docs.py",
     "gate": "bash scripts/refactor-gate.sh",
     "golden": "bash scripts/golden-run/golden-run.sh",

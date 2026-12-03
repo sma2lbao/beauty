@@ -158,7 +158,7 @@ fi
 # W1 R-16:文档门禁(prettier 格式 + 相对链接 + 锚点 + 归档误引)。
 # 无论单项目还是 affected 模式都在最后执行:检查对象是 docs 全局,与项目无关;
 # 失败计入 FAILURES 判 FAIL。
-run_step "docs" bash scripts/check-docs.sh
+run_step "docs" node scripts/checks/docs.mjs
 
 # W4 R-38:工作区卫生(归档注记 + docs/README 索引覆盖 + tracked 生成物外泄)。
 # 同 docs 一样属全局检查,失败计入 FAILURES 判 FAIL。

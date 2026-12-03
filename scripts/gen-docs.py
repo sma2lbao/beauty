@@ -111,7 +111,7 @@ print("__GEN_DOCS_JSON__" + json.dumps({"version": CATALOG_VERSION, "tools": out
         "# 工具目录（tool-service）",
         "",
         "> 本页由 `scripts/gen-docs.py` 从 `services/tool-service/tool_service/services/catalog/` 生成，**不要手改**。",
-        "> 改工具定义后跑 `python scripts/gen-docs.py`；CI 的 `check-docs.sh` 会校验新鲜度。",
+        "> 改工具定义后跑 `python scripts/gen-docs.py`；CI 的 docs 门禁会校验新鲜度。",
         "",
         f"`CATALOG_VERSION` = `{data['version']}`，共 **{len(tools)}** 个工具。风险档：`read` 只读；`write` 受控写；`destructive` 危险，走逐次审批。",
         "",

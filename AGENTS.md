@@ -76,13 +76,13 @@ npx nx run @beauty/design:docs:dev     # rspress 文档站
 ```sh
 bash scripts/refactor-gate.sh @beauty/web   # 单项目全门禁:lint/typecheck/test/build(+覆盖率)/docs
 bash scripts/refactor-gate.sh --affected    # 只跑受影响项目(不收集覆盖率)
-bash scripts/check-docs.sh                  # docs prettier + 相对链接/锚点 + 文档漂移(端口/覆盖率/CI/业务域/版本/已删除路径)
-node scripts/check-doc-drift.cjs            # 单独跑文档漂移门禁(被 check-docs.sh 调用)
+node scripts/checks/docs.mjs                  # docs prettier + 相对链接/锚点 + 文档漂移(端口/覆盖率/CI/业务域/版本/已删除路径)
+node scripts/checks/docs-drift.cjs            # 单独跑文档漂移门禁（被 docs.mjs 调用）
 node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 围栏(忽略/跟踪/Nx/锁文件/workspaces)
 node scripts/checks/versions.mjs            # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
-npm run docs:check                          # = bash scripts/check-docs.sh
+npm run docs:check                          # = node scripts/checks/docs.mjs
 npm run format:check                        # 全仓格式门禁(Prettier + ruff format,含 docs 代码块)
 npm run check                               # format:check + 全仓 lint + typecheck
 npm run hooks:install                       # 启用 .githooks(commit-msg + pre-commit)
@@ -195,7 +195,7 @@ npx nx run common:sync                              # 变更后同步 .venv
 
 **硬规则：**
 
-1. **手写文档不写行号**。只写符号名（如「`catalog/registry.py` 的 `TOOLS`」），不写 `:123`。重构拆包会让行号整体失效——2026-12 清理时 `catalog.py` 拆成 `catalog/` 就让 54 处行号一次全废。`check-doc-drift.cjs` 第 8 项强制此规则。
+1. **手写文档不写行号**。只写符号名（如「`catalog/registry.py` 的 `TOOLS`」），不写 `:123`。重构拆包会让行号整体失效——2026-12 清理时 `catalog.py` 拆成 `catalog/` 就让 54 处行号一次全废。`scripts/checks/docs-drift.cjs` 第 8 项强制此规则。
 2. **生成物不手改**。改代码 → `python scripts/gen-docs.py` → 提交生成物。CI 会校验新鲜度（`gen-docs.py --check`）。
 3. **一份文档一个真源**。同一机制只在一处详述，其他处链接过去；发现双写就删一处。
 4. **过期文档直接删除**，git 历史即归档；删除前把仍成立的待办迁进 `docs/roadmap.md`（见 `refactoring-playbook.md` §12.3）。
@@ -204,7 +204,7 @@ npx nx run common:sync                              # 变更后同步 .venv
 ```sh
 python scripts/gen-docs.py            # 刷新 docs/reference/
 python scripts/gen-docs.py --check    # 只校验新鲜度（CI 同款）
-bash scripts/check-docs.sh            # 全量文档门禁
+node scripts/checks/docs.mjs            # 全量文档门禁
 ```
 
 ## 禁止事项
