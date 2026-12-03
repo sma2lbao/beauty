@@ -13,6 +13,14 @@ import type { Tone } from '@beauty/design';
 
 export type { Tone };
 
+// 时间/耗时/体积与 desktop 共用同一实现，语义见 @beauty/app-utils。
+export {
+  clockTime,
+  formatBytes,
+  formatDuration,
+  relativeTime,
+} from '@beauty/app-utils';
+
 type ToneClasses = {
   /** 小面积底(标签/状态点背景) */
   solid: string;
@@ -96,52 +104,6 @@ export function formatDateTime(
     : parsed.toLocaleString('zh-CN');
 }
 
-/** 相对时间:设计稿里元信息统一用「运行中 · 12 分钟前」这种写法。 */
-export function relativeTime(value?: string | null): string {
-  if (!value) return '';
-  const timestamp = Date.parse(value);
-  if (Number.isNaN(timestamp)) return '';
-  const diff = Date.now() - timestamp;
-  const abs = Math.abs(diff);
-  const formatter = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' });
-  if (abs < 60_000) return '刚刚';
-  if (abs < 3_600_000)
-    return formatter.format(-Math.round(diff / 60_000), 'minute');
-  if (abs < 86_400_000) {
-    return formatter.format(-Math.round(diff / 3_600_000), 'hour');
-  }
-  if (abs < 7 * 86_400_000) {
-    return formatter.format(-Math.round(diff / 86_400_000), 'day');
-  }
-  return new Date(timestamp).toLocaleDateString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-  });
-}
-
-export function clockTime(value?: string | null): string {
-  if (!value) return '';
-  const timestamp = Date.parse(value);
-  if (Number.isNaN(timestamp)) return '';
-  return new Date(timestamp).toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-}
-
-/**
- * 毫秒 → 人类可读耗时(120ms / 1.2s / 1m05s)。
- *
- * 步骤时间线与工具调用共用;空值/非法值返回空串,调用方直接拼进元信息。
- */
-export function formatDuration(ms: number | null | undefined): string {
-  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${Math.floor(ms / 60_000)}m${Math.round((ms % 60_000) / 1000)}s`;
-}
-
 /**
  * token 数 → 紧凑人类可读文案(999 / 1.2K / 1.2M)。
  *
@@ -175,13 +137,6 @@ export function formatUsd(value: number | null | undefined): string {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(value);
-}
-
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /**

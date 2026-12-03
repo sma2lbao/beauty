@@ -1,0 +1,15 @@
+{
+  "name": "@beauty/app-utils",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "targets": {
+    "test:ci": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/test-output/vitest"],
+      "options": {
+        "command": "npx vitest run --coverage",
+        "cwd": "{projectRoot}"
+      },
+      "cache": true
+    }
+  }
+}

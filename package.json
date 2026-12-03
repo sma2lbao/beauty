@@ -11,7 +11,7 @@
     "dev:status": "bash scripts/dev.sh --status",
     "dev:reset": "bash scripts/reset-local.sh",
     "dev:seed": "bash scripts/seed-local.sh",
-    "test": "nx run-many -t test --projects=@beauty/web,@beauty/desktop,@beauty/design,@beauty/blog,@beauty/site -- --run",
+    "test": "nx run-many -t test --projects=@beauty/web,@beauty/desktop,@beauty/design,@beauty/blog,@beauty/site,@beauty/app-utils -- --run",
     "format": "prettier --write . && UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} uv run ruff format .",
     "format:check": "prettier --check . && UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} uv run ruff format --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck",
