@@ -78,9 +78,8 @@ bash scripts/refactor-gate.sh @beauty/web   # 单项目全门禁:lint/typecheck/
 bash scripts/refactor-gate.sh --affected    # 只跑受影响项目(不收集覆盖率)
 bash scripts/check-docs.sh                  # docs prettier + 相对链接/锚点 + 文档漂移(端口/覆盖率/CI/业务域/版本/已删除路径)
 node scripts/check-doc-drift.cjs            # 单独跑文档漂移门禁(被 check-docs.sh 调用)
-bash scripts/check-workspace.sh             # 未跟踪产物/归档注记/索引覆盖/labs 围栏四查
-bash scripts/check-labs.sh                  # labs 案例围栏独立校验（忽略/无跟踪/Nx/锁文件/workspaces）
-node scripts/checks/versions.mjs              # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
+node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 围栏(忽略/跟踪/Nx/锁文件/workspaces)
+node scripts/checks/versions.mjs            # 22 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
 npm run docs:check                          # = bash scripts/check-docs.sh
@@ -122,7 +121,7 @@ npx nx run evalkit:eval-baseline     # 人工更新 evals/baselines/*.json
 
 **注意**:`npx nx sync <项目>` 会被 Nx 内置的 sync-generators 命令抢占而不执行 uv sync,必须用 `npx nx run <项目>:sync` 显式形式。
 
-**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/operations/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/check-workspace.sh` 收敛为四查（含 labs 围栏）。
+**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/operations/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/checks/workspace.mjs` 收敛为四查（含 labs 围栏）。
 
 ### 依赖管理
 
