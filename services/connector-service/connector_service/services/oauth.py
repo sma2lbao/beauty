@@ -19,14 +19,14 @@ import httpx
 from common.errors import ConflictError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.core.clock import as_utc, utcnow
-from connector.core.config import Settings
-from connector.core.http import open_client
-from connector.providers import build_provider
-from connector.providers.errors import ProviderError
-from connector.repositories import OAuthSessionRepository
-from connector.services import connections as connections_service
-from connector.services.apps import provider_for_account
+from connector_service.core.clock import as_utc, utcnow
+from connector_service.core.config import Settings
+from connector_service.core.http import open_client
+from connector_service.providers import build_provider
+from connector_service.providers.errors import ProviderError
+from connector_service.repositories import OAuthSessionRepository
+from connector_service.services import connections as connections_service
+from connector_service.services.apps import provider_for_account
 
 _STATUS_PENDING = "pending"
 _STATUS_COMPLETED = "completed"

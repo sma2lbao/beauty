@@ -19,11 +19,11 @@ from common.logging import get_logger
 from database.session import session_scope
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from connector.core.clock import utcnow
-from connector.core.config import Settings
-from connector.providers.errors import ProviderError
-from connector.repositories import ConnectionRepository
-from connector.services.connections import refresh_connection
+from connector_service.core.clock import utcnow
+from connector_service.core.config import Settings
+from connector_service.providers.errors import ProviderError
+from connector_service.repositories import ConnectionRepository
+from connector_service.services.connections import refresh_connection
 
 _log = get_logger("connector.patrol")
 

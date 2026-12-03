@@ -131,7 +131,7 @@
 
 ## 3. 对接入本仓库最值得借鉴的 5 条
 
-> 现状：`services/connector-service` 已有连接表 + 信封加密 + 租户隔离 + 撤销（`services/connector-service/connector/models/connections.py`、`connector/core/crypto.py`、`connector/services/connections.py`），**但没有创建连接端点、没有 OAuth 流程、没有刷新逻辑**（`services/connector-service/README.md` 明说）。
+> 现状：`services/connector-service` 已有连接表 + 信封加密 + 租户隔离 + 撤销（`services/connector-service/connector_service/models/connections.py`、`connector_service/core/crypto.py`、`connector_service/services/connections.py`），**但没有创建连接端点、没有 OAuth 流程、没有刷新逻辑**（`services/connector-service/README.md` 明说）。
 
 1. **定义层与连接层分离，定义用代码里的静态 manifest，不用 YAML。**
    `connector/manifests/feishu.py` 之类的一个 dataclass 声明 provider 元数据（auth 类型、endpoint、scopes、token 刷新策略、可执行能力列表），连接行只存 `tenant/provider/account/status/credentials/expires_at`。参考 Composio 的 AuthConfig vs ConnectedAccount、Nango 的 Integration vs Connection。**理由**：Nango 自己已废弃 `nango.yaml` 转纯 TS（迁移文档明确拒绝 YAML 部署），说明声明式配置在长尾里反而变成负担；本仓库 Python 直接写代码成本最低。代价：小（新增 manifest 协议 + 注册函数）。
@@ -161,10 +161,10 @@
 
 | 已有能力 | 位置 | 与本调研的关系 |
 | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------- | --------------------- |
-| 连接表：`UniqueConstraint("account_id","provider","account")`、`status` active/revoked/expired、`credentials` JSON | `services/connector-service/connector/models/connections.py` | 对应 2.9 的「连接层」，缺 `expires_at` 与归属 principal |
-| 信封加密：`{"v":"1","ciphertext":"fernet:<token>"}`，`SecretBox`，历史明文回退，错误码 `connector.credentials_unreadable` | `services/connector-service/connector/core/crypto.py` | 对应 2.3 的「应用层信封加密」，缺 KMS 与 key rotation |
-| 密钥配置 `CONNECTOR__CREDENTIAL_SECRET`（默认值 `dev-connector-secret-change-me`） | `services/connector-service/connector/core/config.py` | 生产必须换 KMS/随机长密钥（README 已注明） |
-| 读端点无凭证字段、跨租户 404、撤销软状态 + 409 `connector.invalid_state` | `services/connector-service/connector/api/v1/connections.py`、`connector/services/connections.py` | 对应 2.7 的撤销与「凭证只进不出」 |
+| 连接表：`UniqueConstraint("account_id","provider","account")`、`status` active/revoked/expired、`credentials` JSON | `services/connector-service/connector_service/models/connections.py` | 对应 2.9 的「连接层」，缺 `expires_at` 与归属 principal |
+| 信封加密：`{"v":"1","ciphertext":"fernet:<token>"}`，`SecretBox`，历史明文回退，错误码 `connector.credentials_unreadable` | `services/connector-service/connector_service/core/crypto.py` | 对应 2.3 的「应用层信封加密」，缺 KMS 与 key rotation |
+| 密钥配置 `CONNECTOR__CREDENTIAL_SECRET`（默认值 `dev-connector-secret-change-me`） | `services/connector-service/connector_service/core/config.py` | 生产必须换 KMS/随机长密钥（README 已注明） |
+| 读端点无凭证字段、跨租户 404、撤销软状态 + 409 `connector.invalid_state` | `services/connector-service/connector_service/api/v1/connections.py`、`connector_service/services/connections.py` | 对应 2.7 的撤销与「凭证只进不出」 |
 | 工具契约：`ToolRisk` read/write/destructive、`ToolKind` function/interaction、`ExecutorKind` sandbox/http/none、`{"ok":...}` 信封 | `packages/common/common/tools.py` | 第 5 条借鉴的落点 |
 | per-tenant/per-connector/per-tool 的 `auto                                                                                        | confirm                                                                                           | deny` 审批、`mcp**<server>**<tool>`命名、调用写`run_events` | `docs/architecture.md` §11.2 | 第 5 条借鉴的落地机制 |
 

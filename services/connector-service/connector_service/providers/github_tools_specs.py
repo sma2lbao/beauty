@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from connector.providers.base import ToolRisk, ToolSpec
+from connector_service.providers.base import ToolRisk, ToolSpec
 
 _REPO_PROP = {
     "type": "string",

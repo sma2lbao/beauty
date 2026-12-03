@@ -21,10 +21,10 @@ import httpx
 import pytest
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
-from connector.core.config import Settings
-from connector.core.crypto import encrypt_credentials
-from connector.main import create_app
-from connector.providers import _REGISTRY
+from connector_service.core.config import Settings
+from connector_service.core.crypto import encrypt_credentials
+from connector_service.main import create_app
+from connector_service.providers import _REGISTRY
 
 from tests.demo_provider import DemoProvider
 

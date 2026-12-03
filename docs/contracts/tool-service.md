@@ -1387,7 +1387,7 @@ ServiceSettings 已带 database_url（必填）、auto_create_tables=False、aut
 
 #### 第 7 步：tool_service/main.py（service-kit 入口）
 
-照 services/connector-service/connector/main.py-41 写：
+照 services/connector-service/connector_service/main.py-41 写：
 
 ```python
 from common.service_kit import (

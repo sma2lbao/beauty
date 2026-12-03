@@ -12,12 +12,12 @@ from pathlib import Path
 
 import httpx
 import pytest
-from connector.models.connections import Connection
-from connector.providers.base import Credentials, Identity
-from connector.repositories import ConnectionRepository
-from connector.services import connections as connections_service
-from connector.services import execute as execute_service
-from connector.services.connections import (
+from connector_service.models.connections import Connection
+from connector_service.providers.base import Credentials, Identity
+from connector_service.repositories import ConnectionRepository
+from connector_service.services import connections as connections_service
+from connector_service.services import execute as execute_service
+from connector_service.services.connections import (
     refresh_if_expiring,
     upsert_authorized_connection,
 )

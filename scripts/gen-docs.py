@@ -31,7 +31,7 @@ SERVICES = {
     "account-service": ("account_service", 8001),
     "agent-orchestrator": ("agent_orchestrator", 8002),
     "llm-gateway": ("llm_gateway", 8003),
-    "connector-service": ("connector", 8004),
+    "connector-service": ("connector_service", 8004),
     "workspace-service": ("workspace", 8005),
     "knowledge-service": ("knowledge", 8006),
     "api-gateway": ("api_gateway", 8007),

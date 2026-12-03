@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
-from connector.main import create_app
+from connector_service.main import create_app
 from fastapi.testclient import TestClient
 
 from tests.conftest import (

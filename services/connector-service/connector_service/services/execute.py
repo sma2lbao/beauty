@@ -17,16 +17,19 @@ import httpx
 from common.errors import AppError, NotFoundError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.core.clock import utcnow
-from connector.core.config import Settings
-from connector.core.crypto import decrypt_credentials
-from connector.core.http import open_client
-from connector.providers.errors import REAUTH_ERROR_CODES, ProviderError
-from connector.repositories import ConnectionRepository
-from connector.schemas.connections import ConnectionStatus
-from connector.services import connections as connections_service
-from connector.services.apps import provider_for_account
-from connector.services.events import CONNECTION_EXPIRED, publish_connection_event
+from connector_service.core.clock import utcnow
+from connector_service.core.config import Settings
+from connector_service.core.crypto import decrypt_credentials
+from connector_service.core.http import open_client
+from connector_service.providers.errors import REAUTH_ERROR_CODES, ProviderError
+from connector_service.repositories import ConnectionRepository
+from connector_service.schemas.connections import ConnectionStatus
+from connector_service.services import connections as connections_service
+from connector_service.services.apps import provider_for_account
+from connector_service.services.events import (
+    CONNECTION_EXPIRED,
+    publish_connection_event,
+)
 
 
 async def execute_tool(

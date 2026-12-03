@@ -33,14 +33,14 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["connector"]
+packages = ["connector_service"]
 
 [tool.coverage.run]
 branch = true
 # SQLAlchemy async 经 greenlet 桥接同步 DB 调用;不声明 greenlet 时,
 # await 之后的帧会丢追踪,导致服务层行被误报为未覆盖。
 concurrency = ["greenlet", "thread"]
-source = ["connector"]
+source = ["connector_service"]
 
 [tool.coverage.report]
 exclude_lines = ["if TYPE_CHECKING:"]

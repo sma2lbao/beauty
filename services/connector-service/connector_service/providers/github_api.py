@@ -14,8 +14,8 @@ from urllib.parse import quote
 
 import httpx
 
-from connector.providers.base import Credentials
-from connector.providers.errors import ProviderError
+from connector_service.providers.base import Credentials
+from connector_service.providers.errors import ProviderError
 
 API_BASE = "https://api.github.com"
 AUTH_BASE = "https://github.com"

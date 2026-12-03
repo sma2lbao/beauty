@@ -18,20 +18,20 @@ from urllib.parse import urlencode
 
 import httpx
 
-from connector.core.clock import utcnow
-from connector.providers.base import (
+from connector_service.core.clock import utcnow
+from connector_service.providers.base import (
     BaseProvider,
     Credentials,
     Identity,
     ToolSpec,
 )
-from connector.providers.errors import ProviderError
-from connector.providers.github_api import (
+from connector_service.providers.errors import ProviderError
+from connector_service.providers.github_api import (
     API_BASE,
     AUTH_BASE,
     _HttpMixin,
 )
-from connector.providers.github_tools import TOOLS, _ToolsMixin
+from connector_service.providers.github_tools import TOOLS, _ToolsMixin
 
 #: GitHub 官方文档:refresh_token_expires_in 恒为 6 个月(秒)。
 REFRESH_TOKEN_TTL_SECONDS = 15_897_600

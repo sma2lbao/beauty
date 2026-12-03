@@ -11,11 +11,11 @@ from typing import Any
 from common.tools import ExecutorKind, ToolDescriptor, ToolKind
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.core.config import Settings
-from connector.models.connections import Connection
-from connector.providers import enabled_provider_names, require_provider
-from connector.repositories import ConnectionRepository
-from connector.schemas.connectors import (
+from connector_service.core.config import Settings
+from connector_service.models.connections import Connection
+from connector_service.providers import enabled_provider_names, require_provider
+from connector_service.repositories import ConnectionRepository
+from connector_service.schemas.connectors import (
     ConnectionBrief,
     ConnectorsRead,
     ProviderInfo,

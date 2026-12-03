@@ -8,13 +8,13 @@ from common.errors import AppError
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from connector.api.deps import get_account_id, get_owner_subject, get_session
-from connector.core.config import Settings
-from connector.core.http import get_http_transport
-from connector.providers.errors import ProviderError
-from connector.schemas.connections import ConnectionRead
-from connector.schemas.connectors import ConnectionTokenCreate, ConnectionUpdate
-from connector.services import connections as connections_service
+from connector_service.api.deps import get_account_id, get_owner_subject, get_session
+from connector_service.core.config import Settings
+from connector_service.core.http import get_http_transport
+from connector_service.providers.errors import ProviderError
+from connector_service.schemas.connections import ConnectionRead
+from connector_service.schemas.connectors import ConnectionTokenCreate, ConnectionUpdate
+from connector_service.services import connections as connections_service
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 

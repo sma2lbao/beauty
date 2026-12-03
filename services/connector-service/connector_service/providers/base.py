@@ -14,8 +14,8 @@ from typing import Any, ClassVar
 import httpx
 from common.tools import ToolRisk
 
-from connector.core.clock import as_utc
-from connector.core.config import Settings
+from connector_service.core.clock import as_utc
+from connector_service.core.config import Settings
 
 
 @dataclass(frozen=True, slots=True)
