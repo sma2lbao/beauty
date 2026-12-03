@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-doc-drift.cjs —— 文档漂移门禁（check-docs.sh 的第 5 项）。
+ * docs-drift.cjs —— 文档与代码事实漂移门禁（docs.mjs 第 3 项）。
  *
  * 文档里的"事实"必须能从代码/配置机械核对，否则会在重构后静默过期。
  * 本脚本只校验可判定的单一真源，不评审文风：
@@ -24,7 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '..', '..');
 process.chdir(ROOT);
 
 const problems = [];

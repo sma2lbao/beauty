@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-docs-links.cjs —— W1 R-16 文档链接检查（check-docs.sh 的第 2-4 项）。
+ * docs-links.cjs —— 文档相对链接与锚点检查（docs.mjs 第 2 项）。
  *
  * 扫描 docs 下全部 Markdown：
  *   A. 相对链接目标存在（文件或目录；http/mailto 跳过）；
@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '..', '..');
 const DOCS = path.join(ROOT, 'docs');
 const problems = [];
 

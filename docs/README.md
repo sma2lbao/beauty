@@ -21,7 +21,7 @@
 
 ## 生成物（`reference/`，禁止手改）
 
-> 由 `python scripts/gen-docs.py` 从源码生成；`check-docs.sh` 校验新鲜度，手改会被 CI 打回。
+> 由 `python scripts/gen-docs.py` 从源码生成；`scripts/checks/docs.mjs` 校验新鲜度，手改会被 CI 打回。
 
 | 页面                                                         | 内容                                          | 数据源                                      |
 | ------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------- |
@@ -106,5 +106,5 @@
 ```sh
 python scripts/gen-docs.py            # 刷新 docs/reference/
 python scripts/gen-docs.py --check    # 只校验新鲜度（CI 同款）
-bash scripts/check-docs.sh            # prettier + 链接/锚点 + 事实漂移 + 生成物新鲜度 + 无行号锚点
+node scripts/checks/docs.mjs            # prettier + 链接/锚点 + 事实漂移 + 生成物新鲜度 + 无行号锚点
 ```
