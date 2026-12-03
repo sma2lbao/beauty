@@ -170,7 +170,7 @@ run_step "py-size" bash scripts/check-python-size.sh
 
 # W7 B0:版本一致性(22 处版本字段 + requires-python + CHANGELOG + release 配置)。
 # 此前文档称其为发布门禁,但 CI/gate 均未执行,属假门禁;现纳入全局段。
-run_step "versions" bash scripts/check-versions.sh
+run_step "versions" node scripts/checks/versions.mjs
 
 echo "== 汇总: ${STEPS_TOTAL} 步执行, ${FAILURES} 失败 =="
 if [ "$FAILURES" -gt 0 ]; then
