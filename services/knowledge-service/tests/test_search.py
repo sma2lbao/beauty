@@ -9,17 +9,17 @@ import pytest
 from common.service_testkit.settings import sqlite_url
 from database.base import Base
 from fastapi.testclient import TestClient
-from knowledge.core.vectors import EMBEDDING_DIM
-from knowledge.models.knowledge import DocumentChunk, KnowledgeDocument
-from knowledge.repositories import (
+from knowledge_service.core.vectors import EMBEDDING_DIM
+from knowledge_service.models.knowledge import DocumentChunk, KnowledgeDocument
+from knowledge_service.repositories import (
     DocumentChunkRepository,
     KnowledgeDocumentRepository,
     keyword_statement,
     vector_statement,
 )
-from knowledge.services import search as search_service
-from knowledge.services.embeddings import LocalHashingEmbeddingProvider
-from knowledge.services.lexical import lexical_score, lexical_terms
+from knowledge_service.services import search as search_service
+from knowledge_service.services.embeddings import LocalHashingEmbeddingProvider
+from knowledge_service.services.lexical import lexical_score, lexical_terms
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateTable

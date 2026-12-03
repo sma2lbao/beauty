@@ -32,11 +32,11 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["knowledge"]
+packages = ["knowledge_service"]
 
 [tool.coverage.run]
 branch = true
-source = ["knowledge"]
+source = ["knowledge_service"]
 
 [tool.coverage.report]
 exclude_lines = ["if TYPE_CHECKING:"]

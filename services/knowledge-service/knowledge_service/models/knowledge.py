@@ -1,6 +1,6 @@
 """知识库 ORM:文档与分块(账号隔离,向量存 pgvector 列)。
 
-向量列是 `vector(1024)`(见 `knowledge.core.vectors`):Postgres 上可建 HNSW 索引,
+向量列是 `vector(1024)`(见 `knowledge_service.core.vectors`):Postgres 上可建 HNSW 索引,
 近似近邻检索不再把整表搬回进程内算余弦。SQLite(测试/离线)把同一类型按 text 存取,
 bind/result 处理器仍然读写 `list[float]`,不需要第二套模型。
 
@@ -14,7 +14,7 @@ from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from sqlalchemy import ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from knowledge.core.vectors import embedding_vector_type
+from knowledge_service.core.vectors import embedding_vector_type
 
 
 class KnowledgeDocument(UUIDMixin, AccountMixin, TimestampMixin, Base):

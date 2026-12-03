@@ -3,7 +3,7 @@
 检索是"分块 join 文档"的复杂查询,作为**显式命名方法**留在分块仓储里——
 比散在业务层的裸 SQL 更容易审计,也避免把 join 细节漏给上层。
 
-两条检索路径(SQL 只粗筛,打分与融合在 `knowledge.services.search`):
+两条检索路径(SQL 只粗筛,打分与融合在 `knowledge_service.services.search`):
 
 - `vector_candidates`:Postgres 上用 `<=>` + ORDER BY + LIMIT 走 HNSW 索引;
 - `keyword_candidates`:用 `ILIKE` 走 `pg_trgm` 索引做字面粗筛。
@@ -16,7 +16,7 @@ from __future__ import annotations
 from database.repository import AccountRepository
 from sqlalchemy import Select, bindparam, or_, select
 
-from knowledge.models.knowledge import DocumentChunk, KnowledgeDocument
+from knowledge_service.models.knowledge import DocumentChunk, KnowledgeDocument
 
 #: ILIKE 的转义符:用户查询里的 % 和 _ 必须当字面字符,否则会变成通配符。
 _LIKE_ESCAPE = "\\"

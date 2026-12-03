@@ -33,7 +33,7 @@ SERVICES = {
     "llm-gateway": ("llm_gateway", 8003),
     "connector-service": ("connector_service", 8004),
     "workspace-service": ("workspace", 8005),
-    "knowledge-service": ("knowledge", 8006),
+    "knowledge-service": ("knowledge_service", 8006),
     "api-gateway": ("api_gateway", 8007),
     "tool-service": ("tool_service", 8008),
     "eval-service": ("eval_service", 8009),

@@ -1,7 +1,7 @@
 """知识库业务逻辑:ingest(分块 + 向量化)、列表/详情/删除、检索入口。
 
-数据访问经 `knowledge.repositories`(账号过滤与 404 语义在仓储声明);
-检索的具体编排(向量 / 关键词 / RRF 融合)在 `knowledge.services.search`,
+数据访问经 `knowledge_service.repositories`(账号过滤与 404 语义在仓储声明);
+检索的具体编排(向量 / 关键词 / RRF 融合)在 `knowledge_service.services.search`,
 本模块只负责 ingest 与文档级操作。
 """
 
@@ -11,16 +11,16 @@ from common.errors import UpstreamError
 from common.logging import get_logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from knowledge.models.knowledge import DocumentChunk, KnowledgeDocument
-from knowledge.repositories import (
+from knowledge_service.models.knowledge import DocumentChunk, KnowledgeDocument
+from knowledge_service.repositories import (
     DocumentChunkRepository,
     KnowledgeDocumentRepository,
 )
-from knowledge.schemas.knowledge import DocumentCreate
-from knowledge.services import search as search_service
-from knowledge.services.chunking import chunk_text
-from knowledge.services.embeddings import EmbeddingProvider
-from knowledge.services.rerank import Reranker, RerankStatus
+from knowledge_service.schemas.knowledge import DocumentCreate
+from knowledge_service.services import search as search_service
+from knowledge_service.services.chunking import chunk_text
+from knowledge_service.services.embeddings import EmbeddingProvider
+from knowledge_service.services.rerank import Reranker, RerankStatus
 
 log = get_logger("knowledge.search")
 

@@ -7,9 +7,12 @@ from pathlib import Path
 import pytest
 from common.service_testkit.settings import sqlite_url
 from database.base import Base
-from knowledge.models.knowledge import DocumentChunk, KnowledgeDocument
-from knowledge.repositories import DocumentChunkRepository, KnowledgeDocumentRepository
-from knowledge.services import knowledge as knowledge_service
+from knowledge_service.models.knowledge import DocumentChunk, KnowledgeDocument
+from knowledge_service.repositories import (
+    DocumentChunkRepository,
+    KnowledgeDocumentRepository,
+)
+from knowledge_service.services import knowledge as knowledge_service
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 

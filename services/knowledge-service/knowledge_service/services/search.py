@@ -16,10 +16,10 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from knowledge.models.knowledge import DocumentChunk
-from knowledge.repositories import DocumentChunkRepository
-from knowledge.services.embeddings import EmbeddingProvider, cosine_similarity
-from knowledge.services.lexical import lexical_score, lexical_terms
+from knowledge_service.models.knowledge import DocumentChunk
+from knowledge_service.repositories import DocumentChunkRepository
+from knowledge_service.services.embeddings import EmbeddingProvider, cosine_similarity
+from knowledge_service.services.lexical import lexical_score, lexical_terms
 
 VECTOR_MODE = "vector"
 KEYWORD_MODE = "keyword"

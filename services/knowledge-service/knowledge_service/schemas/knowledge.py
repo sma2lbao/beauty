@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from knowledge.services.rerank import RerankStatus
+from knowledge_service.services.rerank import RerankStatus
 
 SearchMode = Literal["vector", "keyword", "hybrid"]
 

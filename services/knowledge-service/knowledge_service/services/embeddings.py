@@ -19,7 +19,7 @@ from common.logging import current_context
 from common.middleware import inject_request_headers
 from common.security import ACCOUNT_HEADER, SECRET_HEADER
 
-from knowledge.core.vectors import EMBEDDING_DIM
+from knowledge_service.core.vectors import EMBEDDING_DIM
 
 LOCAL_PROVIDER = "local"
 GATEWAY_PROVIDER = "gateway"

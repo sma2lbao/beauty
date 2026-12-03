@@ -63,7 +63,7 @@
 | `services/agent-orchestrator/agent_orchestrator/services/conversations_messages/rewrite.py` | 重写/重生成复用原消息的 `mcp_server_ids`，不继承 skill/model                                                                     |
 | `services/agent-orchestrator/agent_orchestrator/services/mcp_servers.py`                    | 已有先例：被显式引用的 MCP server 生成 `reference_note` 注入系统提示                                                             |
 | `services/agent-orchestrator/agent_orchestrator/services/knowledge.py`                      | 只有 `search`/`ingest_document`/`list_documents`，**没有按 id 取正文**                                                           |
-| `services/knowledge-service/knowledge/api/v1/knowledge.py`                                  | 只有文档元数据端点，正文不落全文，需要按分块还原                                                                                 |
+| `services/knowledge-service/knowledge_service/api/v1/knowledge.py`                          | 只有文档元数据端点，正文不落全文，需要按分块还原                                                                                 |
 | `services/agent-orchestrator/agent_orchestrator/services/workspace.py`                      | `Workspace` 协议没有 `get_artifact`；workspace-service 已有 `GET /artifacts/{id}`（含正文）                                      |
 | `services/agent-orchestrator/agent_orchestrator/context/sandbox_files.py`                   | `SandboxWorkspaceFiles.read_text(account_id, scope_key, path)` 可复用来读沙箱文件，失败降级为 `None`                             |
 | `services/agent-orchestrator/agent_orchestrator/services/tool_context.py`                   | `ToolContext` 只有 account/run/conversation/workspace/mcp_server_ids；需增加 `connector_providers`，供工具箱按消息收窄连接器工具 |
@@ -1316,10 +1316,10 @@ services/agent-orchestrator/agent_orchestrator/services/workspace.py
 services/agent-orchestrator/agent_orchestrator/core/config.py
 services/agent-orchestrator/agent_orchestrator/core/container.py
 services/agent-orchestrator/agent_orchestrator/api/deps.py
-services/knowledge-service/knowledge/api/v1/knowledge.py
-services/knowledge-service/knowledge/services/knowledge.py
-services/knowledge-service/knowledge/repositories.py
-services/knowledge-service/knowledge/schemas/knowledge.py
+services/knowledge-service/knowledge_service/api/v1/knowledge.py
+services/knowledge-service/knowledge_service/services/knowledge.py
+services/knowledge-service/knowledge_service/repositories.py
+services/knowledge-service/knowledge_service/schemas/knowledge.py
 ```
 
 > 路径以仓库实际文件为准；本清单用于评审范围，不表示这些改动都在同一 PR。

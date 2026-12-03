@@ -12,9 +12,9 @@ from database.session import session_scope
 from fastapi import Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from knowledge.core.config import Settings
-from knowledge.services.embeddings import EmbeddingProvider
-from knowledge.services.rerank import Reranker
+from knowledge_service.core.config import Settings
+from knowledge_service.services.embeddings import EmbeddingProvider
+from knowledge_service.services.rerank import Reranker
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
