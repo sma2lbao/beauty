@@ -17,12 +17,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # 受限环境(如 agent 沙箱)下 uv 默认缓存不可写:优先用仓库本地缓存
-if [ -z "${UV_CACHE_DIR:-}" ] && [ -d "$ROOT/.uv-cache" ]; then
-  export UV_CACHE_DIR="$ROOT/.uv-cache"
-fi
-if [ -z "${UV_PYTHON_INSTALL_DIR:-}" ] && [ -d "$ROOT/.uv-python" ]; then
-  export UV_PYTHON_INSTALL_DIR="$ROOT/.uv-python"
-fi
+source "$ROOT/scripts/lib/uv-env.sh" "$ROOT"
 
 cd "$ROOT"
 exec uv run python -m evalkit "$@"
