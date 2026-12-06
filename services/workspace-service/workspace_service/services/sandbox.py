@@ -261,8 +261,11 @@ async def destroy_sandbox(
     account_id: str,
     sandbox_id: str,
     provider: SandboxProvider,
-) -> None:
-    """删除沙箱:先销毁运行时再删记录;provider 失败保留记录并 502。"""
+) -> SandboxInstance:
+    """删除沙箱:先销毁运行时再删记录;provider 失败保留记录并 502。
+
+    返回被删除的行(仍可读属性),供 API 层写销毁审计。
+    """
     record = await require_sandbox(session, account_id, sandbox_id)
     try:
         await provider.destroy(record.external_name)
@@ -279,6 +282,7 @@ async def destroy_sandbox(
             details={"sandbox_id": record.id},
         ) from exc
     await SandboxRepository(session).delete(record)
+    return record
 
 
 async def exec_sandbox(

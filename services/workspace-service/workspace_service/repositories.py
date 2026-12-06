@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from database.repository import AccountRepository
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from workspace_service.models.audit import SandboxAuditEvent
 from workspace_service.models.sandbox import SandboxInstance
 from workspace_service.models.workspace import Workspace, WorkspaceArtifact
 
@@ -83,6 +84,56 @@ class SandboxRepository(AccountRepository[SandboxInstance]):
             )
         )
         return int(total or 0)
+
+
+class SandboxAuditRepository(AccountRepository[SandboxAuditEvent]):
+    """沙箱审计:append-only(只 add/list),查询按账号隔离。"""
+
+    model = SandboxAuditEvent
+
+    async def list_page(
+        self,
+        account_id: str,
+        *,
+        sandbox_id: str | None = None,
+        action: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[SandboxAuditEvent]:
+        """按创建时间倒序分页;过滤条件都可选。"""
+        statement = select(SandboxAuditEvent).where(
+            SandboxAuditEvent.account_id == account_id
+        )
+        if sandbox_id is not None:
+            statement = statement.where(SandboxAuditEvent.sandbox_id == sandbox_id)
+        if action is not None:
+            statement = statement.where(SandboxAuditEvent.action == action)
+        statement = (
+            statement.order_by(
+                desc(SandboxAuditEvent.created_at), desc(SandboxAuditEvent.id)
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def count(
+        self,
+        account_id: str,
+        *,
+        sandbox_id: str | None = None,
+        action: str | None = None,
+    ) -> int:
+        statement = (
+            select(func.count())
+            .select_from(SandboxAuditEvent)
+            .where(SandboxAuditEvent.account_id == account_id)
+        )
+        if sandbox_id is not None:
+            statement = statement.where(SandboxAuditEvent.sandbox_id == sandbox_id)
+        if action is not None:
+            statement = statement.where(SandboxAuditEvent.action == action)
+        return int(await self.session.scalar(statement) or 0)
 
 
 class CrossAccountSandboxRepository:

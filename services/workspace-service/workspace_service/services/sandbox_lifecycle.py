@@ -165,6 +165,8 @@ async def _start_runtime(
     try:
         await provider.create(spec)
     except AppError as exc:
+        # 让 API 层/审计能关联到失败的沙箱行(provider 原始异常可能没有 details)
+        exc.details.setdefault("sandbox_id", record.id)
         await _mark_failed(session, record, exc)
         raise
     except Exception as exc:
