@@ -15,7 +15,7 @@ from eval_service.api.deps import (
     get_artifact_store,
     get_session,
     get_settings,
-    get_viewer_account,
+    get_viewer_account_id,
 )
 from eval_service.core.config import Settings
 from eval_service.schemas.evals import (
@@ -43,7 +43,7 @@ router = APIRouter(prefix="/runs", tags=["runs"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 AccountDep = Annotated[str, Depends(get_account_id)]
-ViewerDep = Annotated[str | None, Depends(get_viewer_account)]
+ViewerDep = Annotated[str | None, Depends(get_viewer_account_id)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 StoreDep = Annotated[ArtifactStore | None, Depends(get_artifact_store)]
 

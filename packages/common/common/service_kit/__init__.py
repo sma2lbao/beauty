@@ -16,6 +16,7 @@ from common.service_kit.lifespan import (
     build_lifespan,
     install_database,
 )
+from common.service_kit.session import get_session
 from common.service_kit.settings import ServiceSettings
 
 __all__ = [
@@ -30,5 +31,6 @@ __all__ = [
     "build_lifespan",
     "create_health_router",
     "create_service_app",
+    "get_session",
     "install_database",
 ]

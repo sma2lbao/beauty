@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from eval_service.api.deps import (
     get_artifact_store,
     get_session,
-    get_viewer_account,
+    get_viewer_account_id,
 )
 from eval_service.schemas.evals import EvalCompareRead
 from eval_service.services import compare_runs
@@ -19,7 +19,7 @@ from eval_service.services import compare_runs
 router = APIRouter(prefix="/compare", tags=["compare"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
-ViewerDep = Annotated[str | None, Depends(get_viewer_account)]
+ViewerDep = Annotated[str | None, Depends(get_viewer_account_id)]
 StoreDep = Annotated[ArtifactStore | None, Depends(get_artifact_store)]
 
 

@@ -13,15 +13,11 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Annotated
 
 from common.artifacts import ArtifactStore
-from common.auth import JwtVerifier
-from common.errors import UnauthorizedError
-from common.logging import bind_request_context
-from common.security import ACCOUNT_HEADER
+from common.security import get_account_id as get_account_id
 from database.session import session_scope
-from fastapi import Header, Request
+from fastapi import Request
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -162,25 +158,3 @@ def get_mcp_stdio_pool(request: Request) -> StdioSandboxPool | None:
     stdio server——不静默变成"工具消失"。
     """
     return get_container(request).mcp_stdio_pool
-
-
-async def get_account_id(
-    request: Request,
-    x_account_id: Annotated[str | None, Header(alias=ACCOUNT_HEADER)] = None,
-    authorization: Annotated[str | None, Header()] = None,
-) -> str:
-    """账号解析:IdP token 优先,鉴权关闭时才认临时头。"""
-    verifier: JwtVerifier | None = get_container(request).token_verifier
-    if verifier is None:
-        if not x_account_id:
-            raise UnauthorizedError(
-                "auth.account_missing",
-                "缺少 X-Account-Id(鉴权未开启时的临时头)",
-            )
-        bind_request_context(account_id=x_account_id)
-        return x_account_id
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise UnauthorizedError("auth.token_missing", "缺少 Bearer token")
-    principal = await verifier.verify(authorization.split(" ", 1)[1].strip())
-    bind_request_context(account_id=principal.account_id, user_id=principal.subject)
-    return principal.account_id

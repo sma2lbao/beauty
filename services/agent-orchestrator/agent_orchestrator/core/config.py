@@ -1,6 +1,6 @@
-"""服务配置(env 前缀 AGENT_ORCHESTRATOR__,约定见 common.config)。"""
+"""服务配置(env 前缀 AGENT_ORCHESTRATOR__,公共字段见 common.service_kit)。"""
 
-from common.config import BaseAppSettings
+from common.service_kit import ServiceSettings
 from pydantic_settings import SettingsConfigDict
 
 #: stdio MCP 允许拉起的命令(包管理/解释器入口);账号可配置但默认收口在这里
@@ -14,7 +14,7 @@ DEFAULT_MCP_STDIO_COMMAND_ALLOWLIST: list[str] = [
 ]
 
 
-class Settings(BaseAppSettings):
+class Settings(ServiceSettings):
     model_config = SettingsConfigDict(
         env_prefix="AGENT_ORCHESTRATOR__",
         env_file=".env",
@@ -27,9 +27,6 @@ class Settings(BaseAppSettings):
     # 测试走临时 SQLite、离线场景用 SQLite 覆盖;
     # 生产用 AGENT_ORCHESTRATOR__DATABASE_URL 覆盖
     database_url: str = "postgresql+asyncpg://beauty:beauty@localhost:5432/beauty_agent"
-    auto_create_tables: bool = False  # dev/test 直建表;生产走 alembic
-    # 单库多迁移链(多服务共用一个库)时的独立版本表;留空即默认 alembic_version
-    alembic_version_table: str | None = None
     # SSE 活跃轮询间隔:前端已改为事件驱动,这里只决定「事件到浏览器」的延迟;
     # 0.5s 会让每个打开的会话每秒打两次库,1s 足够(S1 起步骤也在流里)。
     sse_poll_interval_seconds: float = 1.0  # 测试可调小
@@ -369,13 +366,9 @@ class Settings(BaseAppSettings):
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ]
-    # 鉴权(架构 §10):默认开启——账号来自签名 claim(自建 IdP 即 account-service);
-    # X-Account-Id 临时头仅保留为显式关闭鉴权(AUTH_ENABLED=false)的部署语义
-    auth_enabled: bool = True
-    auth_issuer: str = "http://127.0.0.1:8001"  # 自建 IdP:account-service
-    auth_audience: str | None = "beauty-api"  # 与 account 的 TOKEN_AUDIENCE 一致
-    auth_jwks_url: str | None = None  # 不填走 OIDC 发现文档
-    auth_account_claim: str = "account_id"
+    # 鉴权(架构 §10):auth_* 字段与启动校验继承自 ServiceSettings——
+    # 账号来自签名 claim(自建 IdP 即 account-service);X-Account-Id 临时头
+    # 仅保留为显式关闭鉴权(AUTH_ENABLED=false)的部署语义。
     # 服务间调用(§5):一律经 account 的内部 issue 端点换账号 token——
     # 账号来自签名 claim,不再有 X-Account-Id 裸调路径;
     # 必须与 account 的 ACCOUNT__INTERNAL_SECRET 一致,未配置时调用下游即报错

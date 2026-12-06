@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
 from typing import Annotated
 
-from common.auth import JwtVerifier
 from common.errors import PermissionDeniedError, UnauthorizedError
 from common.logging import bind_request_context, current_context
-from common.security import ACCOUNT_HEADER, require_internal_secret
-from database.session import session_scope
+from common.security import (
+    ACCOUNT_HEADER,
+    require_internal_secret,
+    resolve_principal,
+)
+from common.service_kit import get_session
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,12 +21,6 @@ from account_service.core.roles import ROLE_ADMIN, is_admin_email
 from account_service.models.account import User
 from account_service.repositories import UserRepository
 from account_service.services import audit
-
-
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    factory = request.app.state.session_factory
-    async with session_scope(factory) as session:
-        yield session
 
 
 def get_settings(request: Request) -> Settings:
@@ -69,21 +65,15 @@ async def get_account_id(
     x_account_id: Annotated[str | None, Header(alias=ACCOUNT_HEADER)] = None,
     authorization: Annotated[str | None, Header()] = None,
 ) -> str:
-    """账号解析:IdP token 优先(默认);显式关闭鉴权才认临时头(与兄弟服务同约定)。"""
+    """账号解析:IdP token 优先(默认);显式关闭鉴权才认临时头。
+
+    解析委托 common.security;先快照 request_id 再验签——校验器首次读
+    JWKS 的嵌套请求会清掉 contextvars(见 remember_request_id)。
+    """
     remember_request_id(request)
-    verifier: JwtVerifier | None = request.app.state.token_verifier
-    if verifier is None:
-        if not x_account_id:
-            raise UnauthorizedError(
-                "auth.account_missing",
-                "缺少 X-Account-Id(鉴权未开启时的临时账号头)",
-            )
-        bind_request_context(account_id=x_account_id)
-        return x_account_id
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise UnauthorizedError("auth.token_missing", "缺少 Bearer token")
-    principal = await verifier.verify(authorization.split(" ", 1)[1].strip())
-    bind_request_context(account_id=principal.account_id, user_id=principal.subject)
+    principal = await resolve_principal(
+        request, x_account_id=x_account_id, authorization=authorization
+    )
     return principal.account_id
 
 
