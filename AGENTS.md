@@ -92,7 +92,7 @@ npx nx release --dry-run                    # 发布流程预演(不落改动;�
 
 覆盖率阈值:Python 14 个项目在各自 `pyproject.toml` 的 addopts 里带 `--cov-fail-under`(common 84 / database 88 / events 96 / evalkit 85 / agent-orchestrator 82 / llm-gateway 95 / connector 91 / knowledge 90 / account 77 / workspace 81 / tool-service 82 / api-gateway 81 / eval-service 80 / blog-service 85);TS 5 个包的 v8 thresholds 单源在根 `vitest.config.mts` 的 `export const thresholds`。改门禁数字时两处一起改。
 
-CI(`.github/workflows/ci.yml`)共 12 job:setup / docs-check / security-audit / affected-js / python-lint×14 / python-test×14 / lock-check / alembic-check×8(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)/ format-check(Prettier + ruff format)/ commit-lint(Conventional Commits)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
+CI(`.github/workflows/ci.yml`)共 13 job:setup / docs-check / security-audit / affected-js / python-lint×14 / python-test×14 / lock-check / alembic-check×8(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)/ format-check(Prettier + ruff format)/ commit-lint(Conventional Commits)/ ci-gate(聚合全部 job,main 分支规则集唯一的必需检查)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
 
 ### Python(common / database / events / evalkit / agent-orchestrator / llm-gateway / connector-service / knowledge-service / account-service / workspace-service / tool-service / eval-service / blog-service / api-gateway)
 

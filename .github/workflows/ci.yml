@@ -31,7 +31,7 @@ env:
 
 jobs:
   # ------------------------------------------------------------------
-  # Job 1/12：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
+  # Job 1/13：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
   # ------------------------------------------------------------------
   setup:
     name: setup (deps + caches)
@@ -54,7 +54,7 @@ jobs:
         run: echo "list=$(npx nx show projects --with-target sync --json)" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------
-  # Job 2/12：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
+  # Job 2/13：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
   # 与本地等价：node scripts/checks/docs.mjs（纯 bash+node，无 Python 依赖，可与 setup 并行）
   # ------------------------------------------------------------------
   docs-check:
@@ -91,7 +91,7 @@ jobs:
         run: node scripts/checks/versions.mjs
 
   # ------------------------------------------------------------------
-  # Job 3/12：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
+  # Job 3/13：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
   # 生产依赖必须 0 high；dev 工具链漏洞非阻断留报告；允许清单到期即失败。
   # ------------------------------------------------------------------
   security-audit:
@@ -141,7 +141,7 @@ jobs:
           uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/checks/audit-allowlist.mjs --pip-flags)
 
   # ------------------------------------------------------------------
-  # Job 4/12：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
+  # Job 4/13：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
   # ------------------------------------------------------------------
   affected-js:
     name: affected-js (lint+typecheck+build+test)
@@ -197,7 +197,7 @@ jobs:
         run: npx vitest run --config vitest.node.config.mts --coverage
 
   # ------------------------------------------------------------------
-  # Job 5/12：python-lint——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx lint
+  # Job 5/13：python-lint——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx lint
   # ------------------------------------------------------------------
   python-lint:
     name: python-lint (${{ matrix.project }})
@@ -219,7 +219,7 @@ jobs:
         run: npx nx lint ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 6/12：python-test——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
+  # Job 6/13：python-test——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
   # ------------------------------------------------------------------
   python-test:
     name: python-test (${{ matrix.project }})
@@ -244,7 +244,7 @@ jobs:
         run: npx nx test ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 7/12：lock-check——uv.lock 与 package-lock.json 与清单一致
+  # Job 7/13：lock-check——uv.lock 与 package-lock.json 与清单一致
   # ------------------------------------------------------------------
   lock-check:
     name: lock-check (uv + npm)
@@ -286,7 +286,7 @@ jobs:
 
   # ------------------------------------------------------------------
   # ------------------------------------------------------------------
-  # Job 8/12：alembic-check——8 个有迁移的服务模型与迁移一致
+  # Job 8/13：alembic-check——8 个有迁移的服务模型与迁移一致
   # ------------------------------------------------------------------
   alembic-check:
     name: alembic-check (${{ matrix.service }})
@@ -352,7 +352,7 @@ jobs:
           uv run alembic check
 
   # ------------------------------------------------------------------
-  # Job 9/12：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
+  # Job 9/13：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
   # 等价本地：docker compose -f deploy/docker-compose.yml config -q
   # ------------------------------------------------------------------
   docker-build:
@@ -436,7 +436,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
 
   # ------------------------------------------------------------------
-  # Job 10/12：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
+  # Job 10/13：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
   # 本地等价：bash scripts/golden-run/golden-run.sh / bash scripts/eval/eval.sh /
   # bash scripts/eval/platform.sh / node scripts/eval/upload.mjs。第一步断言 REST/SSE 契约、run 状态机、交付物字节与
   # sqlite 落库；第二步跑 AO 内置 3 个评测套件并与 evals/baseline.json 比对；第三步跑 evalkit
@@ -506,7 +506,7 @@ jobs:
           node scripts/eval/upload.mjs
 
   # ------------------------------------------------------------------
-  # Job 11/12：format-check——全仓格式门禁（Prettier + ruff format）
+  # Job 11/13：format-check——全仓格式门禁（Prettier + ruff format）
   # 本地等价：npm run format:check。格式不参与 code review 讨论，CI 直接判红。
   # ------------------------------------------------------------------
   format-check:
@@ -555,7 +555,7 @@ jobs:
         run: uv run ruff format --check .
 
   # ------------------------------------------------------------------
-  # Job 12/12：commit-lint——Conventional Commits（PR 标题 + 提交序列）
+  # Job 12/13：commit-lint——Conventional Commits（PR 标题 + 提交序列）
   # 本地等价：npm run hooks:install 后的 commit-msg hook。
   # ------------------------------------------------------------------
   commit-lint:
@@ -583,3 +583,44 @@ jobs:
       - name: PR commits
         # 合并提交、Revert 与 release 提交由校验器放行。
         run: node scripts/check-commit-message.mjs --range "origin/${{ github.base_ref }}..HEAD"
+
+  # ------------------------------------------------------------------
+  # Job 13/13：ci-gate——聚合门（GitHub 分支规则集唯一的必需检查）
+  # 为什么需要聚合：python-lint/python-test/alembic-check 是动态矩阵（由 nx 项目
+  # 清单推导），逐个名字列进 ruleset 会在增删或改名项目后永久卡住 PR——消失的
+  # 检查永不再上报，GitHub 就一直等它。这里用 needs 汇总全部 job：矩阵 job 的
+  # result 是全部分片聚合后的整体值，ruleset 只挂 ci-gate 一个名字即可自动覆盖。
+  # 「Require workflows」这类 ruleset 规则只对组织拥有的仓库开放，个人仓库没有，
+  # 所以只能在 workflow 侧做这层聚合。
+  # 判定：任何 job 为 failure/cancelled 即失败；skipped 放行（commit-lint 只在
+  # pull_request 事件运行，push 到 main 时是 skipped）。
+  # ------------------------------------------------------------------
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs:
+      - setup
+      - docs-check
+      - security-audit
+      - affected-js
+      - python-lint
+      - python-test
+      - lock-check
+      - alembic-check
+      - docker-build
+      - e2e
+      - format-check
+      - commit-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify every job succeeded
+        # 用 toJSON(needs) 而不是 needs.<job>.result：job id 含连字符，
+        # 点号属性访问会被表达式解析器当成减法。
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '[.[] | .result] | all(. == "success" or . == "skipped")' > /dev/null || {
+            echo "::error::ci-gate：有必需 job 未通过（失败清单见上一步输出）"
+            exit 1
+          }
