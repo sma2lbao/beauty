@@ -24,7 +24,8 @@ SERVER_INSTRUCTIONS = (
     "流程:先 list_taxonomy/list_posts 摸清内容,再 get_post 读正文;"
     "create_post 响应里的 version 就是后续 update/publish 要带的 expected_version,"
     "版本冲突(409)时重新取版本再重试;publish/unpublish/archive 对同一状态是 no-op,"
-    "delete/restore 需匹配当前状态。"
+    "delete/restore 需匹配当前状态。专题用 create_topic/update_topic 管理,"
+    "章节通过 create_post 的 topic/topic_order 归属专题。"
     "完整操作指引见工具 mcp__blog__guide。"
 )
 

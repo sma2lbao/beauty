@@ -17,12 +17,33 @@ interface Tool {
 
 const TOOLS: Tool[] = [
   {
+    name: 'guide',
+    access: '读',
+    desc: '完整操作指引:权限、读写流程、版本与错误处理',
+  },
+  {
     name: 'list_posts',
     access: '读',
-    desc: '按标签 / 系列 / 年份 / 关键词分页浏览已发布文章',
+    desc: '按标签 / 系列 / 专题 / 年份 / 关键词分页浏览已发布文章',
   },
   { name: 'get_post', access: '读', desc: '按 slug 取正文与元数据' },
   { name: 'list_taxonomy', access: '读', desc: '标签、系列、归档的聚合视图' },
+  { name: 'list_topics', access: '读', desc: '连载中 / 已完成的专题与章节数' },
+  {
+    name: 'get_topic',
+    access: '读',
+    desc: '专题详情:导读、来源许可与按部分组的章节目录',
+  },
+  {
+    name: 'create_topic',
+    access: '写',
+    desc: '新建专题(章节的容器),slug 建后不可改',
+  },
+  {
+    name: 'update_topic',
+    access: '写',
+    desc: '局部更新专题,status=archived 即隐藏',
+  },
   { name: 'create_post', access: '写', desc: '新建草稿,或直接发布' },
   {
     name: 'update_post',
@@ -85,9 +106,9 @@ const ERRORS = [
   },
   {
     code: '409',
-    meaning: '版本冲突、slug 重复或还没达到发布门槛',
+    meaning: '版本冲突、slug 重复、专题字段不完整或还没达到发布门槛',
     action:
-      '用 list_revisions 取最新 version 再试;slug 换一个;补齐标题/摘要/标签',
+      '用 list_revisions 取最新 version 再试;slug 换一个;topic 与 topicOrder 成对;补齐标题/摘要/标签',
   },
   {
     code: '413',
@@ -189,7 +210,7 @@ export default function McpGuidePage() {
           {[
             ['endpoint', 'POST /api/mcp/blog'],
             ['transport', 'Streamable HTTP'],
-            ['tools', '14 个 · 读 / 写 / 管理'],
+            ['tools', '19 个 · 读 / 写 / 管理'],
           ].map(([label, value]) => (
             <div key={label} className="bg-ha-bg px-4 py-3">
               <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-ha-faint">
@@ -348,6 +369,16 @@ export default function McpGuidePage() {
               <li>软删:delete_post;恢复用 restore_post</li>
             </ol>
           </div>
+          <div>
+            <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-ha-dim">
+              专题与章节
+            </h3>
+            <ol className="mt-3 space-y-2 text-[13px] leading-6 text-ha-muted">
+              <li>1. create_topic:先建容器,记下 version</li>
+              <li>2. create_post:带 topic 与 topicOrder(可选 topicPart)</li>
+              <li>3. 批量转载用 import-topic CLI,不要逐篇搬运</li>
+            </ol>
+          </div>
         </div>
 
         <CodeBlock title="版本如何在步骤之间传递" text={VERSION_FLOW} />
@@ -451,6 +482,12 @@ export default function McpGuidePage() {
           className="text-ha-dim transition-colors hover:text-ha-text-2"
         >
           归档
+        </Link>
+        <Link
+          href="/topics"
+          className="text-ha-dim transition-colors hover:text-ha-text-2"
+        >
+          专题
         </Link>
         <Link
           href="/series"

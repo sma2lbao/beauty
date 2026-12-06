@@ -5,7 +5,7 @@
 ## 架构
 
 - `apps/blog`:Next.js 服务端渲染层(原静态导出已移除),页面数据全部来自 api-gateway 的 `/api/blog/*`;
-- `services/blog-service`:文章/标签/系列/归档的存储与聚合(:8010,库 `beauty_blog`);
+- `services/blog-service`:文章/标签/系列/专题/归档的存储与聚合(:8010,库 `beauty_blog`);
 - 浏览器不直连 blog-service:所有请求同源经过 api-gateway(`https://api.beautymoon.cn/api/blog/*`);
 - 写操作走 blog-service 管理 API / MCP(`POST /api/mcp/blog`),不再改仓库里的 MDX 文件。
 
@@ -37,15 +37,17 @@ npx nx run @beauty/blog:typecheck
 ## 缓存与失效
 
 - 页面使用 `dynamic = 'force-dynamic'`,构建期不依赖 blog-service(CI 无服务也能 build);
-- 数据缓存由 fetch 层负责:列表/详情 60s,标签/系列/归档 300s,feed/sitemap 3600s;
-- 缓存标签:`blog-posts`、`blog-post:<slug>`、`blog-taxonomy`、`blog-series`、`blog-archive`、`blog-feed`、`blog-sitemap`;
+- 数据缓存由 fetch 层负责:列表/详情/专题详情 60s,标签/系列/归档 300s,feed/sitemap 3600s;
+- 缓存标签:`blog-posts`、`blog-post:<slug>`、`blog-taxonomy`、`blog-series`、`blog-topics`、`blog-topic:<slug>`、`blog-archive`、`blog-feed`、`blog-sitemap`;
 - blog-service 发布/下线后,outbox dispatcher 回调 `/api/revalidate` 精确失效对应标签。
 
 ## 路由
 
-- `/`:最新笔记、系列、标签;
+- `/`:最新笔记(排除专题章节)、专题、系列、标签;
 - `/posts/[slug]`:正文(MDX 在服务端编译,语法高亮不进浏览器)、目录、上下篇;
   - 带 `?preview=<token>` 时进入草稿预览:`no-store` 直取预览接口,顶部显示「预览模式」,隐藏上下篇并置 `noindex`;token 由 blog-service 签发、默认 24h 过期;
+  - 属于专题时左侧显示全书目录(按部/篇),底部改为专题内上一章/下一章;
+- `/topics`、`/topics/[slug]`:专题索引与落地页(封面、导读、来源与许可、章节目录);
 - `/tags`、`/tags/[tag]`、`/series`、`/series/[series]`、`/archive`;
 - `/mcp`:静态 MCP 操作指引页(端点、客户端配置、工具面与写作流程),导航、页脚、首页与 sitemap 都已挂入口;
 - `/feed.xml`:转发 blog-service 生成的 RSS;`/sitemap.xml`、`/robots.txt`;
@@ -119,6 +121,19 @@ curl -X POST http://127.0.0.1:8010/v1/blog/admin/media \
 支持 png/jpeg/gif/webp,默认上限 5MB;公开地址是 `https://api.beautymoon.cn/api/blog/media/<key>`(本地 `http://127.0.0.1:8007/api/blog/media/<key>`),带 immutable 缓存。MCP 工具 `upload_image` 等价,同样返回 `markdown`。
 
 正文图片由 `components/mdx-components.tsx` 的原生 `img` 渲染:限宽 `max-width:100%`、等比缩放;Markdown 的 `"图注"` 会成为 `figcaption`,不弹浏览器原生 tooltip。无需给 `next.config.ts` 配 `remotePatterns`(不走 `next/image`)。
+
+### 导入一个专题(转载/翻译/书籍伴读)
+
+专题目录由 `topic.yml` + 章节 markdown 组成,一条命令建专题并入库(默认草稿):
+
+```sh
+cd services/blog-service
+uv run python -m blog_service.cli import-topic --dir /path/to/fastapi --dry-run
+uv run python -m blog_service.cli import-topic --dir /path/to/fastapi --publish
+```
+
+导入后 `/topics`、`/topics/<slug>` 与章节页侧栏会自动出现;单篇章节仍可用 MCP
+`create_post`(带 `topic`/`topicOrder`)微调。目录格式见 `services/blog-service/README.md`。
 
 ### 从 MDX 导入(一次性)
 

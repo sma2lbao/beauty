@@ -23,6 +23,7 @@ from blog_service.api.deps import (
     SettingsDep,
     StoreDep,
 )
+from blog_service.repositories import TopicRepository
 from blog_service.schemas import (
     AdminPostMetaOut,
     AdminPostOut,
@@ -39,7 +40,22 @@ from blog_service.schemas import (
     media_out,
     revision_out,
 )
-from blog_service.services import editorial, media, posts, preview
+from blog_service.schemas_topics import (
+    AdminTopicOut,
+    AdminTopicSummaryOut,
+    TopicCreate,
+    TopicUpdate,
+    admin_topic_out,
+    admin_topic_summary_out,
+)
+from blog_service.services import (
+    editorial,
+    media,
+    posts,
+    preview,
+    topic_editorial,
+    topics,
+)
 
 router = APIRouter(prefix="/blog/admin", tags=["blog-admin"])
 
@@ -259,3 +275,86 @@ async def list_revisions(
 ) -> list[RevisionOut]:
     rows = await editorial.list_revisions(session, slug)
     return [revision_out(revision) for revision in rows]
+
+
+@router.get("/topics", response_model=list[AdminTopicSummaryOut])
+async def list_topics(
+    session: DBSession,
+    _: InternalAuth,
+    settings: SettingsDep,
+    status_filter: Annotated[
+        str | None,
+        Query(alias="status", pattern="^(ongoing|completed|archived)$"),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[AdminTopicSummaryOut]:
+    rows = await topics.list_admin_topics(
+        session, status=status_filter, limit=limit, offset=offset
+    )
+    stats = await topics.published_chapter_stats(session)
+    result: list[AdminTopicSummaryOut] = []
+    for topic in rows:
+        count, latest = stats.get(topic.id, (0, None))
+        result.append(
+            admin_topic_summary_out(
+                topic,
+                cover_url=topics.cover_url(settings, topic),
+                post_count=count,
+                latest_date=latest,
+            )
+        )
+    return result
+
+
+@router.get("/topics/{slug}", response_model=AdminTopicOut)
+async def get_topic(
+    slug: str, session: DBSession, settings: SettingsDep, _: InternalAuth
+) -> AdminTopicOut:
+    topic = await TopicRepository(session).require_by_slug(slug)
+    chapters = await topics.topic_chapters(session, topic.id)
+    return admin_topic_out(
+        topic,
+        cover_url=topics.cover_url(settings, topic),
+        parts=topics.group_parts(chapters),
+    )
+
+
+@router.post(
+    "/topics", response_model=AdminTopicOut, status_code=status.HTTP_201_CREATED
+)
+async def create_topic(
+    data: TopicCreate,
+    session: DBSession,
+    settings: SettingsDep,
+    _: InternalAuth,
+    account_id: AccountId,
+) -> AdminTopicOut:
+    topic = await topic_editorial.create_topic(
+        session, account_id=account_id, data=data
+    )
+    return admin_topic_out(
+        topic,
+        cover_url=topics.cover_url(settings, topic),
+        parts=[],
+    )
+
+
+@router.patch("/topics/{slug}", response_model=AdminTopicOut)
+async def update_topic(
+    slug: str,
+    data: TopicUpdate,
+    session: DBSession,
+    settings: SettingsDep,
+    _: InternalAuth,
+    account_id: AccountId,
+) -> AdminTopicOut:
+    topic = await topic_editorial.update_topic(
+        session, slug, data, account_id=account_id
+    )
+    chapters = await topics.topic_chapters(session, topic.id)
+    return admin_topic_out(
+        topic,
+        cover_url=topics.cover_url(settings, topic),
+        parts=topics.group_parts(chapters),
+    )

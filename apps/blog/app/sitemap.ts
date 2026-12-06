@@ -1,16 +1,22 @@
 import type { MetadataRoute } from 'next';
 
 import { blogConfig } from '@/blog.config';
-import { getAllPosts, getAllSeries, getAllTags } from '@/lib/blog/posts';
+import {
+  getAllPosts,
+  getAllSeries,
+  getAllTags,
+  getAllTopics,
+} from '@/lib/blog/posts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = blogConfig.siteUrl;
-  const [posts, tags, series] = await Promise.all([
+  const [posts, tags, series, topics] = await Promise.all([
     getAllPosts(),
     getAllTags(),
     getAllSeries(),
+    getAllTopics(),
   ]);
 
   return [
@@ -22,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     { url: `${base}/tags`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/series`, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${base}/topics`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/archive`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/mcp`, changeFrequency: 'monthly', priority: 0.5 },
     ...posts.map((post) => ({
@@ -39,6 +46,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${base}/series/${encodeURIComponent(name)}`,
       changeFrequency: 'weekly' as const,
       priority: 0.5,
+    })),
+    ...topics.map(({ slug }) => ({
+      url: `${base}/topics/${slug}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
     })),
   ];
 }

@@ -24,7 +24,13 @@ from blog_service.schemas import (
     series_summary_out,
     tag_count_out,
 )
-from blog_service.services import feed, media, posts, preview
+from blog_service.schemas_topics import (
+    TopicOut,
+    TopicSummaryOut,
+    topic_out,
+    topic_summary_out,
+)
+from blog_service.services import feed, media, posts, preview, topics
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 
@@ -70,6 +76,7 @@ async def list_posts(
     session: DBSession,
     tag: str | None = None,
     series: str | None = None,
+    topic: str | None = None,
     year: int | None = None,
     lang: str | None = None,
     q: str | None = None,
@@ -80,6 +87,7 @@ async def list_posts(
         session,
         tag=tag,
         series=series,
+        topic=topic,
         year=year,
         lang=lang,
         query=q,
@@ -133,6 +141,40 @@ async def list_archive(session: DBSession) -> list[ArchiveYearOut]:
     return [
         archive_year_out(year, rows) for year, rows in await posts.list_archive(session)
     ]
+
+
+@router.get("/topics", response_model=list[TopicSummaryOut])
+async def list_topics(
+    session: DBSession, settings: SettingsDep
+) -> list[TopicSummaryOut]:
+    rows = await topics.list_public_topics(session)
+    return [
+        topic_summary_out(
+            topic,
+            cover_url=topics.cover_url(settings, topic),
+            post_count=count,
+            latest_date=latest,
+        )
+        for topic, count, latest in rows
+    ]
+
+
+@router.get("/topics/{slug}", response_model=TopicOut)
+async def get_topic(slug: str, session: DBSession, settings: SettingsDep) -> TopicOut:
+    topic = await topics.get_public_topic(session, slug)
+    chapters = await topics.topic_chapters(session, topic.id)
+    return topic_out(
+        topic,
+        cover_url=topics.cover_url(settings, topic),
+        parts=topics.group_parts(chapters),
+    )
+
+
+@router.get("/topics/{slug}/posts", response_model=list[PostMetaOut])
+async def list_posts_by_topic(slug: str, session: DBSession) -> list[PostMetaOut]:
+    topic = await topics.get_public_topic(session, slug)
+    chapters = await topics.topic_chapters(session, topic.id)
+    return [post_meta_out(post) for post in chapters]
 
 
 @router.get("/feed.xml", response_class=Response)

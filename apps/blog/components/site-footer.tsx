@@ -8,6 +8,9 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-8 text-[11.5px] text-ha-dim sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <p>{blogConfig.author} · 学习笔记,不定期更新。</p>
         <nav aria-label="页脚" className="flex flex-wrap items-center gap-5">
+          <Link href="/topics" className="transition-colors hover:text-ha-text">
+            专题
+          </Link>
           <Link
             href="/archive"
             className="transition-colors hover:text-ha-text"

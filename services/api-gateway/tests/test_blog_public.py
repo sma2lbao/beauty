@@ -144,6 +144,11 @@ def test_resolve_blog_upstream_whitelist_and_encoding() -> None:
         resolve_blog_upstream(s, "preview/posts/hello").url
         == "http://blog/v1/blog/preview/posts/hello"
     )
+    assert resolve_blog_upstream(s, "topics").url == "http://blog/v1/blog/topics"
+    assert (
+        resolve_blog_upstream(s, "topics/fastapi").url
+        == "http://blog/v1/blog/topics/fastapi"
+    )
     assert resolve_blog_upstream(s, "posts/../admin") is None
     assert resolve_blog_upstream(s, "posts//hello") is None
     assert resolve_blog_upstream(s, "unknown") is None

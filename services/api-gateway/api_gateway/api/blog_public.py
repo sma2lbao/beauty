@@ -3,7 +3,7 @@
 博客前端(apps/blog)在 Vercel 上以 SSR/ISR 访问这里,因此这条路由
 **不要求会话与 CSRF**,也不接受任何写方法:
 
-- 只放行 posts/tags/series/archive/media/preview 与 feed.xml;
+- 只放行 posts/tags/series/topics/archive/media/preview 与 feed.xml;
 - admin 及其它路径一律 404(不泄漏博客服务的管理面);
 - 只转发 GET/HEAD,其余方法 405(带 Allow 头);
 - ETag/Last-Modified/Cache-Control 原样回传,保留 304 语义;
@@ -39,7 +39,9 @@ router = APIRouter()
 
 #: 允许匿名读取的一级路径;feed.xml 是单个文件而不是集合。
 #: preview 的鉴权在签名 token 上(blog-service 校验),media 只暴露已上传的不可变对象。
-_PUBLIC_ROOTS = frozenset({"posts", "tags", "series", "archive", "media", "preview"})
+_PUBLIC_ROOTS = frozenset(
+    {"posts", "tags", "series", "topics", "archive", "media", "preview"}
+)
 _PUBLIC_EXACT = frozenset({"feed.xml"})
 _FORWARD_HEADERS = ("accept", "if-none-match", "if-modified-since")
 _PASSTHROUGH_HEADERS = ("etag", "cache-control", "last-modified")

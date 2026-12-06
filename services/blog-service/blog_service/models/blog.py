@@ -52,6 +52,18 @@ PUBLISHED = "published"
 ARCHIVED = "archived"
 POST_STATUSES = (DRAFT, PUBLISHED, ARCHIVED)
 
+# 专题(书)的生命周期:连载中 / 已完成 / 已归档(公开面不可见)
+TOPIC_ONGOING = "ongoing"
+TOPIC_COMPLETED = "completed"
+TOPIC_ARCHIVED = "archived"
+TOPIC_STATUSES = (TOPIC_ONGOING, TOPIC_COMPLETED, TOPIC_ARCHIVED)
+
+# 专题内容性质:原创 / 翻译 / 转载整理
+TOPIC_ORIGINAL = "original"
+TOPIC_TRANSLATION = "translation"
+TOPIC_REPRINT = "reprint"
+TOPIC_KINDS = (TOPIC_ORIGINAL, TOPIC_TRANSLATION, TOPIC_REPRINT)
+
 
 class Tag(UUIDMixin, TimestampMixin, Base):
     """标签:name 全局唯一(不区分大小写由写入侧归一化)。"""
@@ -69,6 +81,35 @@ class Series(UUIDMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String(40), unique=True, index=True)
     posts: Mapped[list[Post]] = relationship(back_populates="series")
+
+
+class Topic(UUIDMixin, AccountMixin, TimestampMixin, Base):
+    """专题(一本"书"):导向页 + 分篇分章,承载深度技术记录与转载/翻译。
+
+    - slug 对外唯一且建后不可改;status=archived 时公开面不可见;
+    - source 记录转载/翻译的来源与许可(专题级),章节级另有 source_url;
+    - version 与文章一样走 version_id_col,并发写撞版本抛 StaleDataError。
+    """
+
+    __tablename__ = "blog_topics"
+
+    slug: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(80))
+    subtitle: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    description: Mapped[str] = mapped_column(String(200))
+    intro_mdx: Mapped[str] = mapped_column(Text, default="")
+    # 封面复用 blog_media 的 key(media/<uuid32>.<ext>),为空则不展示封面
+    cover_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default=TOPIC_ONGOING, index=True)
+    kind: Mapped[str] = mapped_column(String(16), default=TOPIC_ORIGINAL)
+    lang: Mapped[str] = mapped_column(String(16), default="mixed")
+    source: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+    posts: Mapped[list[Post]] = relationship(back_populates="topic")
+
+    __mapper_args__ = {"version_id_col": version}
 
 
 class Post(UUIDMixin, AccountMixin, TimestampMixin, Base):
@@ -101,6 +142,14 @@ class Post(UUIDMixin, AccountMixin, TimestampMixin, Base):
         ForeignKey("blog_series.id", ondelete="SET NULL"), index=True, nullable=True
     )
     series_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 专题章节:topic_order 必填(由 schema/服务层保证),topic_part 是"部/篇"
+    topic_id: Mapped[str | None] = mapped_column(
+        ForeignKey("blog_topics.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    topic_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    topic_part: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # 转载/翻译章节的原文链接(专题级来源在 blog_topics.source)
+    source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     tags: Mapped[list[Tag]] = relationship(
         secondary=post_tags,
@@ -109,6 +158,7 @@ class Post(UUIDMixin, AccountMixin, TimestampMixin, Base):
         order_by="Tag.name",
     )
     series: Mapped[Series | None] = relationship(back_populates="posts", lazy="joined")
+    topic: Mapped[Topic | None] = relationship(back_populates="posts", lazy="joined")
 
     # 乐观锁:UPDATE ... WHERE version = 旧值,并发冲突抛 StaleDataError
     __mapper_args__ = {"version_id_col": version}

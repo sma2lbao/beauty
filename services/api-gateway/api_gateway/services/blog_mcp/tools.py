@@ -74,8 +74,33 @@ _FRONTMATTER_KEYS = (
     "tags",
     "series",
     "series_order",
+    "topic",
+    "topic_order",
+    "topic_part",
+    "source_url",
     "lang",
     "demo",
+)
+
+#: 前端/文档里常见的 camelCase 入参,统一翻成管理 API 的 snake_case
+_FRONTMATTER_ALIASES = (
+    ("seriesOrder", "series_order"),
+    ("topicOrder", "topic_order"),
+    ("topicPart", "topic_part"),
+    ("sourceUrl", "source_url"),
+)
+
+_TOPIC_KEYS = (
+    "title",
+    "subtitle",
+    "description",
+    "intro",
+    "cover_key",
+    "status",
+    "kind",
+    "lang",
+    "source",
+    "sort_order",
 )
 
 
@@ -84,9 +109,18 @@ def _frontmatter(args: dict[str, Any]) -> dict[str, Any]:
     for name in _FRONTMATTER_KEYS:
         if name in args and args[name] is not None:
             payload[name] = args[name]
-    if "seriesOrder" in args and args["seriesOrder"] is not None:
-        payload["series_order"] = args["seriesOrder"]
+    for camel, snake in _FRONTMATTER_ALIASES:
+        if camel in args and args[camel] is not None:
+            payload[snake] = args[camel]
     return payload
+
+
+def _topic_payload(args: dict[str, Any]) -> dict[str, Any]:
+    return {
+        name: args[name]
+        for name in _TOPIC_KEYS
+        if name in args and args[name] is not None
+    }
 
 
 async def _list_posts(
@@ -96,7 +130,7 @@ async def _list_posts(
         "limit": _int_arg(args, "limit", minimum=1, maximum=100, default=20),
         "offset": _int_arg(args, "offset", minimum=0, default=0),
     }
-    for name in ("tag", "series", "q"):
+    for name in ("tag", "series", "topic", "q"):
         value = _str_arg(args, name)
         if value:
             params[name] = value
@@ -121,6 +155,44 @@ async def _list_taxonomy(
         blog.public_get("archive"),
     )
     return {"tags": tags, "series": series, "archive": archive}
+
+
+async def _list_topics(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> Any:
+    return await blog.public_get("topics")
+
+
+async def _get_topic(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> Any:
+    return await blog.public_get("topics/" + _slug_arg(args))
+
+
+async def _create_topic(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> Any:
+    payload = _topic_payload(args)
+    payload["slug"] = _slug_arg(args)
+    for required in ("title", "description"):
+        if not payload.get(required):
+            raise ToolFailure(f"缺少参数:{required}")
+    return await blog.admin_request("POST", "topics", principal=principal, json=payload)
+
+
+async def _update_topic(
+    blog: BlogClient, principal: MCPPrincipal, args: dict[str, Any]
+) -> Any:
+    slug = _slug_arg(args)
+    payload = _topic_payload(args)
+    payload["expected_version"] = _int_arg(
+        args, "expected_version", required=True, minimum=1
+    )
+    if len(payload) == 1:
+        raise ToolFailure("没有可更新的字段")
+    return await blog.admin_request(
+        "PATCH", f"topics/{slug}", principal=principal, json=payload
+    )
 
 
 async def _create_post(
@@ -245,6 +317,10 @@ HANDLERS: dict[str, ToolHandler] = {
     "list_posts": _list_posts,
     "get_post": _get_post,
     "list_taxonomy": _list_taxonomy,
+    "list_topics": _list_topics,
+    "get_topic": _get_topic,
+    "create_topic": _create_topic,
+    "update_topic": _update_topic,
     "create_post": _create_post,
     "update_post": _update_post,
     "publish_post": _transition("publish"),
@@ -261,6 +337,8 @@ HANDLERS: dict[str, ToolHandler] = {
 #: 写工具:除 scope 外还要求账号有效角色为 admin
 WRITE_TOOLS = frozenset(
     {
+        "create_topic",
+        "update_topic",
         "create_post",
         "update_post",
         "publish_post",

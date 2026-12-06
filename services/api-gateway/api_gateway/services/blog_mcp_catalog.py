@@ -36,8 +36,59 @@ _FRONTMATTER_PROPERTIES: dict[str, Any] = {
     },
     "series": {"type": "string", "maxLength": 40},
     "series_order": {"type": "integer", "minimum": 1},
+    "topic": {
+        "type": "string",
+        "pattern": SLUG_PATTERN,
+        "description": "所属专题 slug(必须已存在)",
+    },
+    "topic_order": {"type": "integer", "minimum": 1, "description": "专题内章节顺序"},
+    "topic_part": {
+        "type": "string",
+        "maxLength": 80,
+        "description": "可选的分部/篇名,用于目录分组",
+    },
+    "source_url": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "章节原文链接(转载/翻译)",
+    },
     "lang": {"type": "string", "enum": ["ts", "python", "mixed"]},
     "demo": {"type": "object"},
+}
+
+_TOPIC_SLUG_SCHEMA = {
+    "type": "string",
+    "pattern": SLUG_PATTERN,
+    "description": "专题 slug(小写字母、数字、连字符)",
+}
+_TOPIC_SOURCE_SCHEMA = {
+    "type": "object",
+    "description": "转载/翻译来源与许可",
+    "properties": {
+        "title": {"type": "string", "maxLength": 200},
+        "url": {"type": "string", "maxLength": 500},
+        "author": {"type": "string", "maxLength": 200},
+        "license": {"type": "string", "maxLength": 80},
+        "license_url": {"type": "string", "maxLength": 500},
+        "repo": {"type": "string", "maxLength": 500},
+    },
+    "additionalProperties": False,
+}
+_TOPIC_PROPERTIES: dict[str, Any] = {
+    "title": {"type": "string", "maxLength": 80},
+    "subtitle": {"type": "string", "maxLength": 160},
+    "description": {"type": "string", "maxLength": 200},
+    "intro": {"type": "string", "description": "专题导读(MDX)"},
+    "cover_key": {
+        "type": "string",
+        "maxLength": 200,
+        "description": "封面图片 key(upload_image 返回的 key)",
+    },
+    "status": {"type": "string", "enum": ["ongoing", "completed", "archived"]},
+    "kind": {"type": "string", "enum": ["original", "translation", "reprint"]},
+    "lang": {"type": "string", "enum": ["ts", "python", "mixed"]},
+    "source": _TOPIC_SOURCE_SCHEMA,
+    "sort_order": {"type": "integer"},
 }
 
 
@@ -72,7 +123,7 @@ def _tool(
 
 
 def tool_catalog() -> list[dict[str, Any]]:
-    """15 个工具的 MCP 目录(全部列出,写权限在调用时判定)。"""
+    """19 个工具的 MCP 目录(全部列出,写权限在调用时判定)。"""
     return [
         _tool(
             "guide",
@@ -88,6 +139,11 @@ def tool_catalog() -> list[dict[str, Any]]:
             {
                 "tag": {"type": "string"},
                 "series": {"type": "string"},
+                "topic": {
+                    "type": "string",
+                    "pattern": SLUG_PATTERN,
+                    "description": "按专题 slug 过滤",
+                },
                 "year": {"type": "integer", "minimum": 1},
                 "q": {"type": "string", "description": "标题/描述/正文关键词"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 100},
@@ -111,6 +167,37 @@ def tool_catalog() -> list[dict[str, Any]]:
             {},
             read_only=True,
             idempotent=True,
+        ),
+        _tool(
+            "list_topics",
+            "列出连载中/已完成的专题(含章节数与最新章节);只读",
+            {},
+            read_only=True,
+            idempotent=True,
+        ),
+        _tool(
+            "get_topic",
+            "读取专题详情:导读、来源许可与按部分组的章节目录;只读",
+            {"slug": _TOPIC_SLUG_SCHEMA},
+            ("slug",),
+            read_only=True,
+            idempotent=True,
+        ),
+        _tool(
+            "create_topic",
+            "新建专题(章节的容器);slug 建后不可改,响应 version 供后续写操作",
+            {"slug": _TOPIC_SLUG_SCHEMA, **_TOPIC_PROPERTIES},
+            ("slug", "title", "description"),
+        ),
+        _tool(
+            "update_topic",
+            "局部更新专题;必须带 expected_version(冲突 409),status=archived 即隐藏",
+            {
+                "slug": _TOPIC_SLUG_SCHEMA,
+                "expected_version": _VERSION_SCHEMA,
+                **_TOPIC_PROPERTIES,
+            },
+            ("slug", "expected_version"),
         ),
         _tool(
             "create_post",

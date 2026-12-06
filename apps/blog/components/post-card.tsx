@@ -24,10 +24,25 @@ export function PostCard({ post }: { post: PostMeta }) {
 
       <div className="min-w-0">
         <p className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-ha-accent-soft">
-          {frontmatter.series ?? LANG_LABEL[frontmatter.lang]}
-          {frontmatter.series && frontmatter.seriesOrder ? (
+          {frontmatter.topic ? (
+            <Link
+              href={`/topics/${encodeURIComponent(frontmatter.topic)}`}
+              className="transition-colors hover:text-ha-text"
+            >
+              专题 · {frontmatter.topicTitle ?? frontmatter.topic}
+            </Link>
+          ) : (
+            (frontmatter.series ?? LANG_LABEL[frontmatter.lang])
+          )}
+          {(
+            frontmatter.topic ? frontmatter.topicOrder : frontmatter.seriesOrder
+          ) ? (
             <span className="ml-2 text-ha-faint">
-              {String(frontmatter.seriesOrder).padStart(2, '0')}
+              {String(
+                frontmatter.topic
+                  ? frontmatter.topicOrder
+                  : frontmatter.seriesOrder,
+              ).padStart(2, '0')}
             </span>
           ) : null}
         </p>

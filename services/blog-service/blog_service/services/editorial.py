@@ -13,11 +13,8 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Any
 
 from common.errors import ConflictError
-from events.envelope import EventEnvelope
-from events.outbox import OutboxRepository
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,9 +29,21 @@ from blog_service.models.blog import (
     PostRevision,
     Series,
     Tag,
+    Topic,
 )
 from blog_service.repositories import PostRepository, RevisionRepository
 from blog_service.schemas import PostCreate, PostUpdate, clean_demo
+from blog_service.services.revisions import (
+    record_post_event,
+    record_revision,
+    snapshot,
+)
+from blog_service.services.topics import (
+    apply_topic_fields,
+    find_topic,
+    resolve_topic,
+    validate_topic_fields,
+)
 
 
 def _now() -> datetime:
@@ -84,61 +93,6 @@ async def _ensure_tags(session: AsyncSession, names: list[str]) -> list[Tag]:
     return tags
 
 
-def _snapshot(post: Post) -> dict[str, Any]:
-    return {
-        "slug": post.slug,
-        "title": post.title,
-        "description": post.description,
-        "date": post.published_on.isoformat(),
-        "updated": post.updated_on.isoformat() if post.updated_on else None,
-        "tags": [tag.name for tag in post.tags],
-        "series": post.series.name if post.series else None,
-        "series_order": post.series_order,
-        "lang": post.lang,
-        "demo": post.demo,
-        "content": post.body_mdx,
-        "status": post.status,
-        "deleted": post.deleted_at is not None,
-    }
-
-
-async def _record_revision(
-    session: AsyncSession,
-    post: Post,
-    *,
-    account_id: str | None,
-    api_key_id: str | None,
-    note: str | None = None,
-) -> PostRevision:
-    revision = PostRevision(
-        post_id=post.id,
-        version=post.version,
-        snapshot=_snapshot(post),
-        actor_account_id=account_id,
-        api_key_id=api_key_id,
-        note=note,
-    )
-    session.add(revision)
-    await session.flush()
-    return revision
-
-
-async def _record_event(
-    session: AsyncSession, post: Post, action: str, *, account_id: str
-) -> None:
-    envelope = EventEnvelope.create(
-        f"blog.post.{action}.v1",
-        {
-            "slug": post.slug,
-            "status": post.status,
-            "tags": [tag.name for tag in post.tags],
-            "series": post.series.name if post.series else None,
-        },
-        account_id=account_id,
-    )
-    await OutboxRepository(session).record(account_id, envelope)
-
-
 def _publish_issues(post: Post) -> list[str]:
     issues: list[str] = []
     if not post.title.strip():
@@ -151,6 +105,8 @@ def _publish_issues(post: Post) -> list[str]:
         issues.append("至少需要一个标签")
     if post.series is not None and post.series_order is None:
         issues.append("属于系列时必须提供 seriesOrder")
+    if post.topic is not None and post.topic_order is None:
+        issues.append("属于专题时必须提供 topicOrder")
     return issues
 
 
@@ -165,7 +121,12 @@ def _ensure_publishable(post: Post) -> None:
 
 
 def _apply_create_fields(
-    post: Post, data: PostCreate, *, session_tags: list[Tag], series: Series | None
+    post: Post,
+    data: PostCreate,
+    *,
+    session_tags: list[Tag],
+    series: Series | None,
+    topic: Topic | None,
 ) -> None:
     post.title = data.title
     post.description = data.description
@@ -180,6 +141,7 @@ def _apply_create_fields(
     post.tags = session_tags
     post.series = series
     post.series_order = data.series_order
+    apply_topic_fields(post, topic, data.topic_order, data.topic_part, data.source_url)
 
 
 async def create_post(
@@ -200,6 +162,7 @@ async def create_post(
         )
     tags = await _ensure_tags(session, data.tags)
     series = await _resolve_series(session, data.series)
+    topic = await resolve_topic(session, data.topic)
     post = Post(
         slug=data.slug,
         account_id=account_id,
@@ -208,7 +171,7 @@ async def create_post(
         reading_minutes=1,
         body_mdx="",
     )
-    _apply_create_fields(post, data, session_tags=tags, series=series)
+    _apply_create_fields(post, data, session_tags=tags, series=series, topic=topic)
     session.add(post)
     try:
         await session.flush()
@@ -225,11 +188,11 @@ async def create_post(
         post.published_at = _now()
         await _flush_or_conflict(session, post)
 
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="create"
     )
     if data.status == PUBLISHED and record_events:
-        await _record_event(session, post, "published", account_id=account_id)
+        await record_post_event(session, post, "published", account_id=account_id)
     return post
 
 
@@ -258,6 +221,8 @@ async def _apply_update(session: AsyncSession, post: Post, data: PostUpdate) -> 
     new_series = (
         await _resolve_series(session, fields["series"]) if has_series else None
     )
+    has_topic = "topic" in fields
+    new_topic = await resolve_topic(session, fields["topic"]) if has_topic else None
     if "title" in fields:
         post.title = fields["title"]
     if "description" in fields:
@@ -283,6 +248,21 @@ async def _apply_update(session: AsyncSession, post: Post, data: PostUpdate) -> 
             post.series_order = None
     if "series_order" in fields:
         post.series_order = fields["series_order"]
+    if has_topic:
+        post.topic = new_topic
+        if new_topic is None:
+            if "topic_order" not in fields:
+                post.topic_order = None
+            if "topic_part" not in fields:
+                post.topic_part = None
+    if "topic_order" in fields:
+        post.topic_order = fields["topic_order"]
+    if "topic_part" in fields:
+        post.topic_part = fields["topic_part"]
+    if "source_url" in fields:
+        post.source_url = fields["source_url"]
+    if any(name in fields for name in ("topic", "topic_order", "topic_part")):
+        validate_topic_fields(post)
     if post.status == PUBLISHED:
         _ensure_publishable(post)
     return True
@@ -299,18 +279,18 @@ async def update_post(
 ) -> Post:
     post = await PostRepository(session).require_by_slug(slug)
     _ensure_version(post, data.expected_version)
-    before = _snapshot(post)
+    before = snapshot(post)
     if not await _apply_update(session, post, data):
         return post
-    if _snapshot(post) == before:
+    if snapshot(post) == before:
         # 内容与元数据都没变化:不升版、不落修订(CLI 重复导入依赖这个幂等性)。
         return post
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="update"
     )
     if post.status == PUBLISHED and record_events:
-        await _record_event(session, post, "updated", account_id=account_id)
+        await record_post_event(session, post, "updated", account_id=account_id)
     return post
 
 
@@ -332,11 +312,11 @@ async def publish_post(
     post.published_at = post.published_at or _now()
     post.archived_at = None
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="publish"
     )
     if record_events:
-        await _record_event(session, post, "published", account_id=account_id)
+        await record_post_event(session, post, "published", account_id=account_id)
     return post
 
 
@@ -357,11 +337,11 @@ async def unpublish_post(
     post.published_at = None
     post.archived_at = None
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="unpublish"
     )
     if record_events:
-        await _record_event(session, post, "unpublished", account_id=account_id)
+        await record_post_event(session, post, "unpublished", account_id=account_id)
     return post
 
 
@@ -381,11 +361,11 @@ async def archive_post(
     post.status = ARCHIVED
     post.archived_at = _now()
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="archive"
     )
     if record_events:
-        await _record_event(session, post, "archived", account_id=account_id)
+        await record_post_event(session, post, "archived", account_id=account_id)
     return post
 
 
@@ -402,11 +382,11 @@ async def delete_post(
     _ensure_version(post, expected_version)
     post.deleted_at = _now()
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="delete"
     )
     if record_events:
-        await _record_event(session, post, "deleted", account_id=account_id)
+        await record_post_event(session, post, "deleted", account_id=account_id)
     return post
 
 
@@ -429,11 +409,11 @@ async def restore_post(
     if post.status == PUBLISHED:
         _ensure_publishable(post)
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session, post, account_id=account_id, api_key_id=api_key_id, note="restore"
     )
     if record_events:
-        await _record_event(session, post, "restored", account_id=account_id)
+        await record_post_event(session, post, "restored", account_id=account_id)
     return post
 
 
@@ -462,27 +442,35 @@ async def rollback_post(
             "该修订不属于这篇文章",
             details={"revision_id": revision_id, "slug": slug},
         )
-    snapshot = revision.snapshot
+    payload = revision.snapshot
     # 同样先解析关联表,避免中途 flush 触发两次 UPDATE。
-    tags = await _ensure_tags(session, snapshot.get("tags", []))
-    series = await _resolve_series(session, snapshot.get("series"))
-    post.title = snapshot["title"]
-    post.description = snapshot["description"]
-    post.published_on = date.fromisoformat(snapshot["date"])
+    tags = await _ensure_tags(session, payload.get("tags", []))
+    series = await _resolve_series(session, payload.get("series"))
+    topic = await find_topic(session, payload.get("topic"))
+    post.title = payload["title"]
+    post.description = payload["description"]
+    post.published_on = date.fromisoformat(payload["date"])
     post.updated_on = (
-        date.fromisoformat(snapshot["updated"]) if snapshot.get("updated") else None
+        date.fromisoformat(payload["updated"]) if payload.get("updated") else None
     )
-    post.lang = snapshot.get("lang", "mixed")
-    post.demo = snapshot.get("demo")
-    post.body_mdx = snapshot["content"]
+    post.lang = payload.get("lang", "mixed")
+    post.demo = payload.get("demo")
+    post.body_mdx = payload["content"]
     post.reading_minutes = estimate_reading_minutes(post.body_mdx)
     post.tags = tags
     post.series = series
-    post.series_order = snapshot.get("series_order")
+    post.series_order = payload.get("series_order")
+    apply_topic_fields(
+        post,
+        topic,
+        payload.get("topic_order"),
+        payload.get("topic_part"),
+        payload.get("source_url"),
+    )
     if post.status == PUBLISHED:
         _ensure_publishable(post)
     await _flush_or_conflict(session, post)
-    await _record_revision(
+    await record_revision(
         session,
         post,
         account_id=account_id,
@@ -490,5 +478,5 @@ async def rollback_post(
         note=f"rollback to v{revision.version}",
     )
     if post.status == PUBLISHED and record_events:
-        await _record_event(session, post, "updated", account_id=account_id)
+        await record_post_event(session, post, "updated", account_id=account_id)
     return post

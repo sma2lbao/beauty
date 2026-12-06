@@ -3,12 +3,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { PostToc } from '@/components/post-toc';
+import { TopicOutline } from '@/components/topic-outline';
 import { renderMdx } from '@/lib/blog/mdx';
 import { formatDateLong } from '@/lib/blog/format';
 import {
+  flattenTopicChapters,
   getAdjacentPosts,
   getPostBySlug,
   getPostForPreview,
+  getTopic,
 } from '@/lib/blog/posts';
 import { extractToc } from '@/lib/blog/toc';
 import { blogConfig } from '@/blog.config';
@@ -115,6 +118,19 @@ export default async function PostPage({
     : await getAdjacentPosts(slug);
   const content = await renderMdx(post.content);
   const { frontmatter } = post;
+  // 专题上下文:专题归档/删除时 getTopic 返回 null,页面静默退化为普通文章。
+  const topic =
+    !preview && frontmatter.topic ? await getTopic(frontmatter.topic) : null;
+  const topicChapters = topic ? flattenTopicChapters(topic) : [];
+  const currentIndex = topicChapters.findIndex(
+    (chapter) => chapter.slug === slug,
+  );
+  const previousChapter =
+    currentIndex > 0 ? topicChapters[currentIndex - 1] : null;
+  const nextChapter =
+    currentIndex >= 0 && currentIndex + 1 < topicChapters.length
+      ? topicChapters[currentIndex + 1]
+      : null;
   const canonical = `${blogConfig.siteUrl}/posts/${slug}`;
 
   return (
@@ -129,7 +145,14 @@ export default async function PostPage({
 
       <header className="border-b border-ha-border py-12 sm:py-16">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.18em] text-ha-accent-soft">
-          {frontmatter.series ? (
+          {topic ? (
+            <Link
+              href={`/topics/${encodeURIComponent(topic.slug)}`}
+              className="transition-colors hover:text-ha-text"
+            >
+              {topic.title}
+            </Link>
+          ) : frontmatter.series ? (
             <Link
               href={`/series/${encodeURIComponent(frontmatter.series)}`}
               className="transition-colors hover:text-ha-text"
@@ -139,9 +162,15 @@ export default async function PostPage({
           ) : (
             <span>{frontmatter.lang}</span>
           )}
-          {frontmatter.series && frontmatter.seriesOrder ? (
+          {topic && frontmatter.topicPart ? (
+            <span className="text-ha-faint">/ {frontmatter.topicPart}</span>
+          ) : null}
+          {(topic ? frontmatter.topicOrder : frontmatter.seriesOrder) ? (
             <span className="text-ha-faint">
-              / {String(frontmatter.seriesOrder).padStart(2, '0')}
+              /{' '}
+              {String(
+                topic ? frontmatter.topicOrder : frontmatter.seriesOrder,
+              ).padStart(2, '0')}
             </span>
           ) : null}
         </div>
@@ -165,6 +194,19 @@ export default async function PostPage({
               <span>更新于 {formatDateLong(frontmatter.updated)}</span>
             </>
           ) : null}
+          {frontmatter.sourceUrl ? (
+            <>
+              <span aria-hidden>·</span>
+              <a
+                href={frontmatter.sourceUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="underline underline-offset-4 transition-colors hover:text-ha-text-2"
+              >
+                原文 ↗
+              </a>
+            </>
+          ) : null}
           <a
             href={canonical}
             className="ml-auto hidden text-ha-faint transition-colors hover:text-ha-text-2 sm:inline"
@@ -186,7 +228,21 @@ export default async function PostPage({
         </div>
       </header>
 
-      <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-14">
+      <div
+        className={
+          topic
+            ? 'grid gap-10 py-10 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12'
+            : 'grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-14'
+        }
+      >
+        {topic ? (
+          <aside className="order-first lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto">
+            <TopicOutline parts={topic.parts} currentSlug={slug} />
+            <div className="mt-8">
+              <PostToc items={toc} />
+            </div>
+          </aside>
+        ) : null}
         <div className="min-w-0">
           {frontmatter.demo ? (
             <aside className="mb-8 rounded-lg border border-ha-border bg-ha-panel/50 p-4">
@@ -226,42 +282,77 @@ export default async function PostPage({
             <p className="text-[12px] leading-6 text-ha-dim">
               笔记会随实践继续修订;发现错误,欢迎在仓库里开 issue。
             </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {adjacent.newer ? (
-                <Link
-                  href={`/posts/${adjacent.newer.slug}`}
-                  className="group rounded-lg border border-ha-border p-4 transition-colors hover:border-ha-accent/50"
-                >
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ha-faint">
-                    ← 更新
-                  </span>
-                  <span className="mt-2 block font-serif text-[16px] text-ha-text-2 group-hover:text-ha-text">
-                    {adjacent.newer.frontmatter.title}
-                  </span>
-                </Link>
-              ) : (
-                <span />
-              )}
-              {adjacent.older ? (
-                <Link
-                  href={`/posts/${adjacent.older.slug}`}
-                  className="group rounded-lg border border-ha-border p-4 text-right transition-colors hover:border-ha-accent/50"
-                >
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ha-faint">
-                    更早 →
-                  </span>
-                  <span className="mt-2 block font-serif text-[16px] text-ha-text-2 group-hover:text-ha-text">
-                    {adjacent.older.frontmatter.title}
-                  </span>
-                </Link>
-              ) : null}
-            </div>
+            {topic ? (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {previousChapter ? (
+                  <Link
+                    href={`/posts/${previousChapter.slug}`}
+                    className="group rounded-lg border border-ha-border p-4 transition-colors hover:border-ha-accent/50"
+                  >
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ha-faint">
+                      ← 上一章
+                    </span>
+                    <span className="mt-2 block font-serif text-[16px] text-ha-text-2 group-hover:text-ha-text">
+                      {previousChapter.frontmatter.title}
+                    </span>
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {nextChapter ? (
+                  <Link
+                    href={`/posts/${nextChapter.slug}`}
+                    className="group rounded-lg border border-ha-border p-4 text-right transition-colors hover:border-ha-accent/50"
+                  >
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ha-faint">
+                      下一章 →
+                    </span>
+                    <span className="mt-2 block font-serif text-[16px] text-ha-text-2 group-hover:text-ha-text">
+                      {nextChapter.frontmatter.title}
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
+            ) : (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {adjacent.newer ? (
+                  <Link
+                    href={`/posts/${adjacent.newer.slug}`}
+                    className="group rounded-lg border border-ha-border p-4 transition-colors hover:border-ha-accent/50"
+                  >
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ha-faint">
+                      ← 更新
+                    </span>
+                    <span className="mt-2 block font-serif text-[16px] text-ha-text-2 group-hover:text-ha-text">
+                      {adjacent.newer.frontmatter.title}
+                    </span>
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {adjacent.older ? (
+                  <Link
+                    href={`/posts/${adjacent.older.slug}`}
+                    className="group rounded-lg border border-ha-border p-4 text-right transition-colors hover:border-ha-accent/50"
+                  >
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ha-faint">
+                      更早 →
+                    </span>
+                    <span className="mt-2 block font-serif text-[16px] text-ha-text-2 group-hover:text-ha-text">
+                      {adjacent.older.frontmatter.title}
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
+            )}
           </footer>
         </div>
 
-        <aside className="order-first lg:order-last">
-          <PostToc items={toc} />
-        </aside>
+        {!topic ? (
+          <aside className="order-first lg:order-last">
+            <PostToc items={toc} />
+          </aside>
+        ) : null}
       </div>
     </article>
   );
