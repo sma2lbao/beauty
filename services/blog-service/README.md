@@ -6,9 +6,9 @@
 
 ## 职责边界
 
-- 存:文章(frontmatter + MDX 正文)、标签、系列、修订快照、图片对象元数据;
-- 读:列表/详情/相邻文章/标签/系列/归档/RSS、签名预览、图片字节;
-- 写:创建、更新、发布、下线、归档、软删、恢复、回滚、签发预览链接、上传图片;
+- 存:文章(frontmatter + MDX 正文)、标签、系列、专题、修订快照、图片对象元数据;
+- 读:列表/详情/相邻文章/标签/系列/专题/归档/RSS、签名预览、图片字节;
+- 写:创建、更新、发布、下线、归档、软删、恢复、回滚、签发预览链接、上传图片;专题创建/更新;
 - 不做:页面渲染、评论、后台 UI。
 
 浏览器不直连本服务:公开读经 api-gateway 的 `/api/blog/*` 匿名转发;写接口只允许
@@ -43,6 +43,32 @@
   `blog.preview_disabled`(fail closed)。
 - Next 的 `/posts/[slug]?preview=` 以 `no-store` 直取预览接口,渲染「预览模式」横幅并
   `robots: noindex`,不加载上一篇/下一篇;feed、sitemap 与公开列表不受影响。
+
+## 专题
+
+专题是「一本书」:独立实体 `blog_topics`(slug/title/subtitle/description/intro/cover/status/kind/source),
+章节通过文章字段 `topic` + `topicOrder`(可选 `topicPart`、`sourceUrl`)归属专题。
+章节仍是普通文章,公开列表/标签/归档/RSS 都包含;首页前端单独呈现。
+
+- 公共读:`GET /v1/blog/topics`、`/topics/{slug}`、`/topics/{slug}/posts`;
+- 管理写:`GET/POST /v1/blog/admin/topics`、`GET/PATCH /v1/blog/admin/topics/{slug}`
+  (PATCH 必带 `expected_version`;`status=archived` 即公开面隐藏);
+- 来源与许可:专题级 `source{title,url,author,license,licenseUrl,repo}`,章节级 `sourceUrl`;
+- 排序:章节按 `topicOrder`;`topicPart` 相同的章节成组,组间按组内最小章节序。
+
+批量导入外部文档(官方文档转载/翻译、书籍伴读):
+
+```sh
+cd services/blog-service
+uv run python -m blog_service.cli import-topic --dir /path/to/fastapi --dry-run
+uv run python -m blog_service.cli import-topic --dir /path/to/fastapi            # 全部草稿
+uv run python -m blog_service.cli import-topic --dir /path/to/fastapi --publish  # 发布
+uv run python -m blog_service.cli import-topic --dir /path/to/fastapi --update   # 覆盖已存在章节
+```
+
+目录约定:`topic.yml`(元信息,`intro`/`date`/`tags` 是导入器默认值)+ 可选 `intro.mdx` +
+章节 `*.md`/`*.mdx`(frontmatter 至少 `title`;可选 `description`/`part`/`order`/`sourceUrl`/`tags`/`date`/`slug`/`draft`)。
+子目录名会作为 `topicPart`。导入是幂等 upsert,不写 outbox。
 
 ## 图片上传
 

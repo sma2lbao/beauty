@@ -10,6 +10,10 @@ import {
   type ApiPostMeta,
   type ApiSeriesSummary,
   type ApiTagCount,
+  type ApiTopic,
+  type ApiTopicPart,
+  type ApiTopicSource,
+  type ApiTopicSummary,
 } from './api';
 import { postFrontmatterSchema, type PostFrontmatter } from './schema';
 
@@ -39,6 +43,39 @@ export interface ArchiveYear {
   posts: PostMeta[];
 }
 
+export interface TopicSource {
+  title: string | null;
+  url: string | null;
+  author: string | null;
+  license: string | null;
+  licenseUrl: string | null;
+  repo: string | null;
+}
+
+export interface TopicSummary {
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  description: string;
+  status: ApiTopicSummary['status'];
+  kind: ApiTopicSummary['kind'];
+  lang: ApiTopicSummary['lang'];
+  coverUrl: string | null;
+  postCount: number;
+  latestDate: string | null;
+  source: TopicSource | null;
+}
+
+export interface TopicPart {
+  name: string | null;
+  posts: PostMeta[];
+}
+
+export interface Topic extends TopicSummary {
+  intro: string;
+  parts: TopicPart[];
+}
+
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const PAGE_SIZE = 100;
 
@@ -47,7 +84,18 @@ const CONTENT_POLICY = { revalidate: 60, tags: ['blog-posts'] } as const;
 /** 标签/系列/归档首页:聚合结果,5 分钟。 */
 const TAXONOMY_POLICY = {
   revalidate: 300,
-  tags: ['blog-posts', 'blog-taxonomy', 'blog-series', 'blog-archive'],
+  tags: [
+    'blog-posts',
+    'blog-taxonomy',
+    'blog-series',
+    'blog-topics',
+    'blog-archive',
+  ],
+} as const;
+/** 专题落地页与文章页侧栏:60s + 单专题 tag。 */
+const TOPIC_POLICY = {
+  revalidate: 60,
+  tags: ['blog-topics', 'blog-posts'],
 } as const;
 
 /**
@@ -75,6 +123,11 @@ function toFrontmatter(raw: ApiFrontmatter): PostFrontmatter {
     tags: raw.tags,
     series: raw.series ?? undefined,
     seriesOrder: raw.seriesOrder ?? undefined,
+    topic: raw.topic ?? undefined,
+    topicTitle: raw.topicTitle ?? undefined,
+    topicOrder: raw.topicOrder ?? undefined,
+    topicPart: raw.topicPart ?? undefined,
+    sourceUrl: raw.sourceUrl ?? undefined,
     draft: raw.draft,
     lang: raw.lang,
     demo: toDemoMeta(raw.demo),
@@ -96,6 +149,51 @@ function toPostMeta(raw: ApiPostMeta): PostMeta {
     frontmatter: toFrontmatter(raw.frontmatter),
     readingMinutes: raw.readingMinutes,
   };
+}
+
+function toTopicSource(
+  raw: ApiTopicSource | null | undefined,
+): TopicSource | null {
+  if (!raw) {
+    return null;
+  }
+  return {
+    title: raw.title ?? null,
+    url: raw.url ?? null,
+    author: raw.author ?? null,
+    license: raw.license ?? null,
+    licenseUrl: raw.licenseUrl ?? null,
+    repo: raw.repo ?? null,
+  };
+}
+
+function toTopicSummary(raw: ApiTopicSummary): TopicSummary {
+  return {
+    slug: raw.slug,
+    title: raw.title,
+    subtitle: raw.subtitle ?? null,
+    description: raw.description,
+    status: raw.status,
+    kind: raw.kind,
+    lang: raw.lang,
+    coverUrl: raw.coverUrl ?? null,
+    postCount: raw.postCount,
+    latestDate: raw.latestDate ?? null,
+    source: toTopicSource(raw.source),
+  };
+}
+
+function toTopic(raw: ApiTopic): Topic {
+  const parts: TopicPart[] = raw.parts.map((part: ApiTopicPart) => ({
+    name: part.name ?? null,
+    posts: part.posts.map(toPostMeta),
+  }));
+  return { ...toTopicSummary(raw), intro: raw.intro, parts };
+}
+
+/** 把按部/篇分组的章节拍平,供上一章/下一章与侧栏序号使用。 */
+export function flattenTopicChapters(topic: Topic): PostMeta[] {
+  return topic.parts.flatMap((part) => part.posts);
 }
 
 export async function getAllPosts(): Promise<PostMeta[]> {
@@ -203,6 +301,26 @@ export async function getAllSeries(): Promise<SeriesSummary[]> {
     posts: posts.map(toPostMeta),
     latestDate,
   }));
+}
+
+export async function getAllTopics(): Promise<TopicSummary[]> {
+  const raw = await blogGet<ApiTopicSummary[]>('/topics', TAXONOMY_POLICY);
+  return raw.map(toTopicSummary);
+}
+
+/** 专题不存在或已归档时返回 null(页面静默退化,不 404 章节)。 */
+export async function getTopic(slug: string): Promise<Topic | null> {
+  if (!SLUG_PATTERN.test(slug)) {
+    return null;
+  }
+  const raw = await blogGetOptional<ApiTopic>(
+    `/topics/${encodeURIComponent(slug)}`,
+    {
+      revalidate: TOPIC_POLICY.revalidate,
+      tags: [...TOPIC_POLICY.tags, `blog-topic:${slug}`],
+    },
+  );
+  return raw ? toTopic(raw) : null;
 }
 
 export async function getArchive(): Promise<ArchiveYear[]> {

@@ -14,6 +14,20 @@ def test_tags_include_post_slug():
     assert "blog-feed" in tags
 
 
+def test_post_tags_include_topic():
+    tags = revalidate_tags({"slug": "chapter-1", "topic": "fastapi"})
+    assert "blog-post:chapter-1" in tags
+    assert "blog-topic:fastapi" in tags
+    assert "blog-topics" in tags
+
+
+def test_topic_tags_do_not_masquerade_as_post():
+    tags = revalidate_tags({"slug": "fastapi"}, "blog.topic.updated.v1")
+    assert "blog-topic:fastapi" in tags
+    assert "blog-topics" in tags
+    assert "blog-post:fastapi" not in tags
+
+
 def test_consumer_posts_tags():
     seen: dict = {}
 
@@ -37,6 +51,27 @@ def test_consumer_posts_tags():
     assert seen["url"] == "https://blog.example.com/api/revalidate"
     assert seen["secret"] == "s3cret"
     assert "blog-post:hello" in seen["body"]["tags"]
+
+
+def test_consumer_handles_topic_events():
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200)
+
+    async def run() -> None:
+        consumer = RevalidateConsumer(
+            "https://blog.example.com/api/revalidate",
+            "s3cret",
+            transport=httpx.MockTransport(handler),
+        )
+        envelope = EventEnvelope.create("blog.topic.updated.v1", {"slug": "fastapi"})
+        await consumer(envelope)
+        await consumer.aclose()
+
+    asyncio.run(run())
+    assert "blog-topic:fastapi" in seen["body"]["tags"]
 
 
 def test_consumer_ignores_other_events_and_raises_on_error():

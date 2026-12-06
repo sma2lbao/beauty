@@ -177,12 +177,14 @@ def test_initialize_and_discover_follow_protocol_stack(client: TestClient) -> No
     assert discover["serverInfo"]["name"] == "blog"
 
 
-def test_tools_list_requires_scope_and_lists_fifteen_tools(
+def test_tools_list_requires_scope_and_lists_nineteen_tools(
     client: TestClient,
 ) -> None:
     names = [tool["name"] for tool in result(rpc(client, "tools/list"))["tools"]]
-    assert len(names) == 15
+    assert len(names) == 19
     assert "mcp__blog__guide" in names
+    assert "mcp__blog__list_topics" in names
+    assert "mcp__blog__create_topic" in names
     assert "mcp__blog__create_post" in names
     assert "mcp__blog__rollback_post" in names
     assert "mcp__blog__create_preview_link" in names

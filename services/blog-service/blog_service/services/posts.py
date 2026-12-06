@@ -12,7 +12,7 @@ from common.errors import NotFoundError
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blog_service.models.blog import PUBLISHED, Post, Series, Tag
+from blog_service.models.blog import PUBLISHED, Post, Series, Tag, Topic
 from blog_service.repositories import PostRepository
 
 
@@ -25,18 +25,21 @@ async def list_published(
     *,
     tag: str | None = None,
     series: str | None = None,
+    topic: str | None = None,
     year: int | None = None,
     lang: str | None = None,
     query: str | None = None,
     limit: int = 100,
     offset: int = 0,
 ) -> list[Post]:
-    """公开文章列表(支持标签/系列/年份/语言/关键词过滤)。"""
+    """公开文章列表(支持标签/系列/专题/年份/语言/关键词过滤)。"""
     criteria = _published_criteria()
     if tag:
         criteria.append(Post.tags.any(Tag.name == tag))
     if series:
         criteria.append(Post.series.has(Series.name == series))
+    if topic:
+        criteria.append(Post.topic.has(Topic.slug == topic))
     if year is not None:
         criteria.append(Post.published_on >= date(year, 1, 1))
         criteria.append(Post.published_on <= date(year, 12, 31))

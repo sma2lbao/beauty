@@ -30,6 +30,11 @@ export interface ApiFrontmatter {
   tags: string[];
   series?: string | null;
   seriesOrder?: number | null;
+  topic?: string | null;
+  topicTitle?: string | null;
+  topicOrder?: number | null;
+  topicPart?: string | null;
+  sourceUrl?: string | null;
   draft: boolean;
   lang: 'ts' | 'python' | 'mixed';
   demo?: ApiDemoMeta | null;
@@ -54,6 +59,39 @@ export interface ApiSeriesSummary {
   name: string;
   posts: ApiPostMeta[];
   latestDate: string;
+}
+
+export interface ApiTopicSource {
+  title?: string | null;
+  url?: string | null;
+  author?: string | null;
+  license?: string | null;
+  licenseUrl?: string | null;
+  repo?: string | null;
+}
+
+export interface ApiTopicSummary {
+  slug: string;
+  title: string;
+  subtitle?: string | null;
+  description: string;
+  status: 'ongoing' | 'completed' | 'archived';
+  kind: 'original' | 'translation' | 'reprint';
+  lang: 'ts' | 'python' | 'mixed';
+  coverUrl?: string | null;
+  postCount: number;
+  latestDate?: string | null;
+  source?: ApiTopicSource | null;
+}
+
+export interface ApiTopicPart {
+  name: string | null;
+  posts: ApiPostMeta[];
+}
+
+export interface ApiTopic extends ApiTopicSummary {
+  intro: string;
+  parts: ApiTopicPart[];
 }
 
 export interface ApiArchiveYear {

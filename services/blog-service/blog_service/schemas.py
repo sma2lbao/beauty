@@ -13,7 +13,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from blog_service.models.blog import Media, Post, PostRevision
+from blog_service.models.blog import (
+    TOPIC_ARCHIVED,
+    Media,
+    Post,
+    PostRevision,
+)
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -60,6 +65,26 @@ def _check_tags(tags: list[str]) -> list[str]:
     return tags
 
 
+def _check_topic_slug(value: str | None) -> str | None:
+    if value is not None and not SLUG_PATTERN.match(value):
+        raise ValueError("专题 slug 只能包含小写字母、数字和连字符")
+    return value
+
+
+def _check_topic_part(value: str | None) -> str | None:
+    if value is not None and ("/" in value or "\\" in value):
+        raise ValueError("专题分部名不能包含斜杠")
+    return value
+
+
+def _check_http_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if not value.startswith(("http://", "https://")):
+        raise ValueError("URL 必须以 http:// 或 https:// 开头")
+    return value
+
+
 class FrontmatterIn(APIModel):
     """frontmatter 的写入契约(创建/更新共用)。"""
 
@@ -70,11 +95,23 @@ class FrontmatterIn(APIModel):
     tags: list[str] = Field(min_length=1, max_length=6)
     series: str | None = Field(default=None, min_length=1, max_length=40)
     series_order: int | None = Field(default=None, ge=1, alias="seriesOrder")
+    # 专题章节:topic 是专题 slug,topicPart 是可选的"部/篇"分组
+    topic: str | None = Field(default=None, min_length=1, max_length=120)
+    topic_order: int | None = Field(default=None, ge=1, alias="topicOrder")
+    topic_part: str | None = Field(
+        default=None, min_length=1, max_length=80, alias="topicPart"
+    )
+    source_url: str | None = Field(
+        default=None, min_length=1, max_length=500, alias="sourceUrl"
+    )
     lang: Literal["ts", "python", "mixed"] = "mixed"
     demo: DemoMeta | None = None
 
     _validate_date = field_validator("date", "updated")(_check_date)
     _validate_tags = field_validator("tags")(_check_tags)
+    _validate_topic = field_validator("topic")(_check_topic_slug)
+    _validate_topic_part = field_validator("topic_part")(_check_topic_part)
+    _validate_source_url = field_validator("source_url")(_check_http_url)
 
     @field_validator("series")
     @classmethod
@@ -89,6 +126,12 @@ class FrontmatterIn(APIModel):
             raise ValueError("文章属于系列时必须提供 seriesOrder")
         if self.series_order is not None and not self.series:
             raise ValueError("提供 seriesOrder 时必须同时提供 series")
+        if self.topic and self.topic_order is None:
+            raise ValueError("文章属于专题时必须提供 topicOrder")
+        if self.topic_order is not None and not self.topic:
+            raise ValueError("提供 topicOrder 时必须同时提供 topic")
+        if self.topic_part is not None and not self.topic:
+            raise ValueError("提供 topicPart 时必须同时提供 topic")
         return self
 
 
@@ -116,9 +159,21 @@ class PostUpdate(APIModel):
     tags: list[str] | None = Field(default=None, min_length=1, max_length=6)
     series: str | None = Field(default=None, min_length=1, max_length=40)
     series_order: int | None = Field(default=None, ge=1)
+    topic: str | None = Field(default=None, min_length=1, max_length=120)
+    topic_order: int | None = Field(default=None, ge=1, alias="topicOrder")
+    topic_part: str | None = Field(
+        default=None, min_length=1, max_length=80, alias="topicPart"
+    )
+    source_url: str | None = Field(
+        default=None, min_length=1, max_length=500, alias="sourceUrl"
+    )
     lang: Literal["ts", "python", "mixed"] | None = None
     demo: DemoMeta | None = None
     content: str | None = Field(default=None, min_length=1)
+
+    _validate_topic = field_validator("topic")(_check_topic_slug)
+    _validate_topic_part = field_validator("topic_part")(_check_topic_part)
+    _validate_source_url = field_validator("source_url")(_check_http_url)
 
     @field_validator("date", "updated")
     @classmethod
@@ -147,6 +202,11 @@ class FrontmatterOut(APIModel):
     tags: list[str]
     series: str | None = None
     series_order: int | None = Field(default=None, alias="seriesOrder")
+    topic: str | None = None
+    topic_title: str | None = Field(default=None, alias="topicTitle")
+    topic_order: int | None = Field(default=None, alias="topicOrder")
+    topic_part: str | None = Field(default=None, alias="topicPart")
+    source_url: str | None = Field(default=None, alias="sourceUrl")
     draft: bool
     lang: str
     demo: dict[str, Any] | None = None
@@ -242,7 +302,12 @@ def clean_demo(demo: dict[str, Any] | None) -> dict[str, Any] | None:
     return cleaned or None
 
 
-def _frontmatter(post: Post) -> FrontmatterOut:
+def _frontmatter(post: Post, *, public: bool = True) -> FrontmatterOut:
+    """public=True 时,已归档专题不再出现在 frontmatter,章节按普通文章展示。"""
+    topic = post.topic
+    hide_topic = topic is not None and public and topic.status == TOPIC_ARCHIVED
+    if hide_topic:
+        topic = None
     return FrontmatterOut(
         title=post.title,
         description=post.description,
@@ -251,24 +316,29 @@ def _frontmatter(post: Post) -> FrontmatterOut:
         tags=[tag.name for tag in post.tags],
         series=post.series.name if post.series else None,
         series_order=post.series_order,
+        topic=topic.slug if topic else None,
+        topic_title=topic.title if topic else None,
+        topic_order=None if hide_topic else post.topic_order,
+        topic_part=None if hide_topic else post.topic_part,
+        source_url=post.source_url,
         draft=post.status != "published",
         lang=post.lang,
         demo=clean_demo(post.demo),
     )
 
 
-def post_meta_out(post: Post) -> PostMetaOut:
+def post_meta_out(post: Post, *, public: bool = True) -> PostMetaOut:
     return PostMetaOut(
         slug=post.slug,
-        frontmatter=_frontmatter(post),
+        frontmatter=_frontmatter(post, public=public),
         reading_minutes=post.reading_minutes,
     )
 
 
-def post_out(post: Post) -> PostOut:
+def post_out(post: Post, *, public: bool = True) -> PostOut:
     return PostOut(
         slug=post.slug,
-        frontmatter=_frontmatter(post),
+        frontmatter=_frontmatter(post, public=public),
         reading_minutes=post.reading_minutes,
         content=post.body_mdx,
     )
@@ -277,7 +347,7 @@ def post_out(post: Post) -> PostOut:
 def admin_post_meta_out(post: Post) -> AdminPostMetaOut:
     return AdminPostMetaOut(
         slug=post.slug,
-        frontmatter=_frontmatter(post),
+        frontmatter=_frontmatter(post, public=False),
         reading_minutes=post.reading_minutes,
         version=post.version,
         status=post.status,
@@ -288,7 +358,7 @@ def admin_post_meta_out(post: Post) -> AdminPostMetaOut:
 def admin_post_out(post: Post) -> AdminPostOut:
     return AdminPostOut(
         slug=post.slug,
-        frontmatter=_frontmatter(post),
+        frontmatter=_frontmatter(post, public=False),
         reading_minutes=post.reading_minutes,
         content=post.body_mdx,
         version=post.version,

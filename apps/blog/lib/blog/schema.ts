@@ -38,6 +38,16 @@ export const postFrontmatterSchema = z.object({
     .regex(/^[^/\\]+$/, '系列名不能包含斜杠')
     .optional(),
   seriesOrder: z.number().int().positive().optional(),
+  topic: z
+    .string()
+    .min(1)
+    .max(120)
+    .regex(/^[a-z0-9][a-z0-9-]*$/, '专题 slug 只能包含小写字母、数字和连字符')
+    .optional(),
+  topicTitle: z.string().min(1).max(80).optional(),
+  topicOrder: z.number().int().positive().optional(),
+  topicPart: z.string().min(1).max(80).optional(),
+  sourceUrl: z.string().url().max(500).optional(),
   draft: z.boolean().default(false),
   lang: z.enum(['ts', 'python', 'mixed']).default('mixed'),
   demo: demoMetaSchema.optional(),

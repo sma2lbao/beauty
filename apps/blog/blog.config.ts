@@ -15,6 +15,7 @@ export const blogConfig = {
   locale: 'zh-CN',
   nav: [
     { href: '/', label: '笔记' },
+    { href: '/topics', label: '专题' },
     { href: '/tags', label: '标签' },
     { href: '/series', label: '系列' },
     { href: '/archive', label: '归档' },

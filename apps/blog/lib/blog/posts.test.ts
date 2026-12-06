@@ -2,14 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   estimateReadingMinutes,
+  flattenTopicChapters,
   getAdjacentPosts,
   getAllPosts,
   getAllSeries,
   getAllTags,
+  getAllTopics,
   getArchive,
   getPostBySlug,
   getPostForPreview,
   getPostsByTag,
+  getTopic,
 } from './posts';
 import { extractToc } from './toc';
 
@@ -21,6 +24,11 @@ interface RawFrontmatter {
   tags: string[];
   series?: string | null;
   seriesOrder?: number | null;
+  topic?: string | null;
+  topicTitle?: string | null;
+  topicOrder?: number | null;
+  topicPart?: string | null;
+  sourceUrl?: string | null;
   draft: boolean;
   lang: 'ts' | 'python' | 'mixed';
   demo?: Record<string, unknown> | null;
@@ -280,7 +288,13 @@ describe('聚合', () => {
     expect(calls[0]?.url.pathname).toBe('/api/blog/tags');
     expect(calls[0]?.init?.next).toEqual({
       revalidate: 300,
-      tags: ['blog-posts', 'blog-taxonomy', 'blog-series', 'blog-archive'],
+      tags: [
+        'blog-posts',
+        'blog-taxonomy',
+        'blog-series',
+        'blog-topics',
+        'blog-archive',
+      ],
     });
   });
 
@@ -320,6 +334,127 @@ describe('聚合', () => {
     expect(series[0]?.latestDate).toBe('2026-03-01');
     expect(archive[0]?.year).toBe('2026');
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe('专题', () => {
+  const topicSummary = {
+    slug: 'fastapi',
+    title: 'FastAPI 精读',
+    subtitle: null,
+    description: '逐章精读 FastAPI 官方文档。',
+    status: 'ongoing',
+    kind: 'translation',
+    lang: 'python',
+    coverUrl: null,
+    postCount: 2,
+    latestDate: '2026-12-02',
+    source: {
+      title: 'FastAPI Documentation',
+      url: 'https://fastapi.tiangolo.com/',
+      author: 'Sebastián Ramírez',
+      license: 'MIT',
+      licenseUrl: 'https://github.com/fastapi/fastapi/blob/master/LICENSE',
+      repo: 'https://github.com/fastapi/fastapi',
+    },
+  };
+
+  it('getAllTopics 走 /topics 并归一化来源', async () => {
+    const calls = stubFetch(() => json([topicSummary]));
+
+    const topics = await getAllTopics();
+
+    expect(topics[0]?.slug).toBe('fastapi');
+    expect(topics[0]?.subtitle).toBeNull();
+    expect(topics[0]?.source?.licenseUrl).toContain('LICENSE');
+    expect(calls[0]?.url.pathname).toBe('/api/blog/topics');
+    expect(calls[0]?.init?.next).toEqual({
+      revalidate: 300,
+      tags: [
+        'blog-posts',
+        'blog-taxonomy',
+        'blog-series',
+        'blog-topics',
+        'blog-archive',
+      ],
+    });
+  });
+
+  it('getTopic 映射分部章节并可拍平', async () => {
+    const calls = stubFetch(() =>
+      json({
+        ...topicSummary,
+        intro: '## 导读',
+        parts: [
+          {
+            name: '教程',
+            posts: [
+              rawPost('chapter-1', {
+                topic: 'fastapi',
+                topicTitle: 'FastAPI 精读',
+                topicOrder: 1,
+                topicPart: '教程',
+              }),
+            ],
+          },
+          {
+            name: null,
+            posts: [rawPost('chapter-2', { topic: 'fastapi', topicOrder: 2 })],
+          },
+        ],
+      }),
+    );
+
+    const topic = await getTopic('fastapi');
+
+    expect(topic?.intro).toBe('## 导读');
+    expect(topic?.parts.map((part) => part.name)).toEqual(['教程', null]);
+    const chapters = topic ? flattenTopicChapters(topic) : [];
+    expect(chapters.map((post) => post.slug)).toEqual([
+      'chapter-1',
+      'chapter-2',
+    ]);
+    expect(topic?.parts[0]?.posts[0]?.frontmatter.topicOrder).toBe(1);
+    expect(calls[0]?.url.pathname).toBe('/api/blog/topics/fastapi');
+    expect(calls[0]?.init?.next).toEqual({
+      revalidate: 60,
+      tags: ['blog-topics', 'blog-posts', 'blog-topic:fastapi'],
+    });
+  });
+
+  it('getTopic 对 404 与非法 slug 返回 null', async () => {
+    const calls = stubFetch(() => json({ code: 'blog.topic_not_found' }, 404));
+    await expect(getTopic('missing')).resolves.toBeNull();
+
+    const blocked = stubFetch(() => json(topicSummary));
+    await expect(getTopic('../admin')).resolves.toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(blocked).toHaveLength(0);
+  });
+
+  it('文章 frontmatter 透传专题字段', async () => {
+    stubFetch(() =>
+      json({
+        ...rawPost('chapter-1', {
+          topic: 'fastapi',
+          topicTitle: 'FastAPI 精读',
+          topicOrder: 3,
+          topicPart: '教程',
+          sourceUrl: 'https://fastapi.tiangolo.com/tutorial/',
+        }),
+        content: '正文',
+      }),
+    );
+
+    const post = await getPostBySlug('chapter-1');
+
+    expect(post?.frontmatter.topic).toBe('fastapi');
+    expect(post?.frontmatter.topicTitle).toBe('FastAPI 精读');
+    expect(post?.frontmatter.topicOrder).toBe(3);
+    expect(post?.frontmatter.topicPart).toBe('教程');
+    expect(post?.frontmatter.sourceUrl).toBe(
+      'https://fastapi.tiangolo.com/tutorial/',
+    );
   });
 });
 

@@ -45,14 +45,30 @@ BLOG_MCP_GUIDE = """\
 - delete_post 是软删(确认要删时再用),restore_post 恢复;
 - 已处于目标状态时,重复 publish/unpublish/archive 是 no-op(版本不变)。
 
+### 2.5 专题与章节
+
+- 专题是「一本书」:create_topic 先建容器(slug/title/description 必填),
+  update_topic 改元信息或 status=archived 下线;list_topics/get_topic 只读公开专题。
+- 章节仍是普通文章:create_post 时额外传 topic(专题 slug)+ topic_order(≥1),
+  可选 topic_part(分部/篇)与 source_url(原文链接);topic 必须已存在,不会自动创建。
+- 批量导入外部文档用 blog-service 的 import-topic CLI(topic.yml + 章节 markdown),
+  默认建草稿、--publish 才发布;不要用 MCP 逐篇搬运几十章文档。
+- 转载/翻译类专题在 source 里记 title/url/author/license/license_url/repo,
+  章节用 source_url 记原文;这是版权声明的唯一事实来源。
+- 专题章节会出现在公开列表/标签/归档/RSS,但博客首页「最新笔记」流会排除它们。
+
 ## 3. 参数与校验
 
 - slug:^[a-z0-9][a-z0-9-]*$,全局唯一(含已软删),重复创建报 slug 冲突;
 - title ≤ 80,description ≤ 200,date/updated 为 YYYY-MM-DD;
 - tags 1-6 个,每个 1-24 字符且不能含斜杠;
 - series ≤ 40 且必须与 seriesOrder(≥1)同时出现;
+- topic 是专题 slug 且必须已存在,topic 与 topicOrder(≥1)成对;
+  topicPart ≤ 80 且不能含斜杠,sourceUrl 必须 http(s);
+- 专题:title ≤ 80、description ≤ 200、subtitle ≤ 160;status ∈
+  ongoing/completed/archived,kind ∈ original/translation/reprint;
 - lang ∈ ts/python/mixed;content 为 MDX;
-- 发布门槛:title/description/content/tags 均非空,属系列必须有 seriesOrder,
+- 发布门槛:title/description/content/tags 均非空,属系列/专题必须有对应 order,
   否则返回“文章还不能发布”。
 
 ## 4. 版本与并发
@@ -68,8 +84,9 @@ BLOG_MCP_GUIDE = """\
 
 - 业务失败是工具级结果:isError=true + 中文说明,修正参数后可重试;
 - 权限/scope 失败是 JSON-RPC error(-32000),改权限而不是改参数;
-- 常见错误:文章不存在(404)、slug 冲突、版本冲突(409)、发布门槛、
-  “文章未被删除,无需恢复”(409)、预览未配置(503)、图片超限(413);
+- 常见错误:文章/专题不存在(404)、slug 冲突、版本冲突(409)、发布门槛、
+  “文章未被删除,无需恢复”(409)、专题字段不完整、预览未配置(503)、
+  图片超限(413);
 - 写工具超时/5xx 时可能“已生效但没拿到响应”:重试前先读一次确认;
   create_post 不幂等(重复创建会冲突);
 - 返回里的对象存储 URL 保持原样,不要改写。

@@ -12,22 +12,30 @@ from typing import Any
 import httpx
 from events.envelope import EventEnvelope
 
-#: 任一文章变更都可能影响这五个列表页/聚合产物;单篇页单独一个 tag
+#: 任一文章/专题变更都可能影响这些列表页与聚合产物;单篇/单专题页单独一个 tag
 BLOG_TAGS = (
     "blog-posts",
     "blog-taxonomy",
     "blog-series",
+    "blog-topics",
     "blog-archive",
     "blog-feed",
     "blog-sitemap",
 )
 
 
-def revalidate_tags(payload: dict[str, Any]) -> list[str]:
+def revalidate_tags(payload: dict[str, Any], event_type: str = "") -> list[str]:
     slug = str(payload.get("slug") or "")
     tags = list(BLOG_TAGS)
-    if slug:
-        tags.append(f"blog-post:{slug}")
+    if not slug:
+        return tags
+    if event_type.startswith("blog.topic."):
+        tags.append(f"blog-topic:{slug}")
+        return tags
+    tags.append(f"blog-post:{slug}")
+    topic = payload.get("topic")
+    if topic:
+        tags.append(f"blog-topic:{topic}")
     return tags
 
 
@@ -47,11 +55,14 @@ class RevalidateConsumer:
         self._client = httpx.AsyncClient(timeout=timeout_seconds, transport=transport)
 
     async def __call__(self, envelope: EventEnvelope) -> None:
-        if not envelope.type.startswith("blog.post."):
+        if not (
+            envelope.type.startswith("blog.post.")
+            or envelope.type.startswith("blog.topic.")
+        ):
             return
         response = await self._client.post(
             self._url,
-            json={"tags": revalidate_tags(envelope.payload)},
+            json={"tags": revalidate_tags(envelope.payload, envelope.type)},
             headers={"x-revalidate-secret": self._secret},
         )
         if response.status_code >= 400:

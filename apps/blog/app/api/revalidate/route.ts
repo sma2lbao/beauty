@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const SECRET_HEADER = 'x-revalidate-secret';
 const TAG_PATTERN =
-  /^blog-(?:posts|taxonomy|series|archive|feed|sitemap|post:[a-z0-9][a-z0-9-]*)$/;
+  /^blog-(?:posts|taxonomy|series|topics|archive|feed|sitemap|post:[a-z0-9][a-z0-9-]*|topic:[a-z0-9][a-z0-9-]*)$/;
 const MAX_TAGS = 50;
 
 export async function POST(request: Request) {

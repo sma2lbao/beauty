@@ -1,6 +1,6 @@
 # 学习博客与案例实验室设计
 
-> 状态：已定稿并落地（2026-11-30 增补草稿预览与图片上传，2026-12-01 增补 MCP 操作指引）· 范围：`apps/blog` SSR/ISR、`services/blog-service`、api-gateway 的博客只读代理与博客 MCP；评论后置
+> 状态：已定稿并落地（2026-11-30 增补草稿预览与图片上传，2026-12-01 增补 MCP 操作指引，2026-12-06 增补专题）· 范围：`apps/blog` SSR/ISR、`services/blog-service`、api-gateway 的博客只读代理与博客 MCP；评论后置
 > 关联：[architecture.md](../architecture.md)、[hybrid-deployment.md](../operations/hybrid-deployment.md)、[local-dev.md](../local-dev.md)、[mcp-dual-stack.md](mcp-dual-stack.md)、[tool-service.md](tool-service.md)
 > 定位：本文是「博客 + 案例实验室」的单一设计稿。历史版本（2026-11-18）曾把博客定为纯静态导出、无后端；2026-11-29 改为 SSR + blog-service + 网关代理，并新增博客 MCP。
 
@@ -17,8 +17,9 @@
 | D7  | 内容真源迁到 **`services/blog-service`（库 `beauty_blog`）** | `apps/blog` 不再读 `content/*.mdx`，改为构建/渲染期调 API；MDX 正文存库、渲染仍归 Next |
 | D8  | **不建独立 blog-mcp 服务**，MCP 放进 **api-gateway**         | 新增 `POST /api/mcp/blog`；工具名 `mcp__blog__*`；认证仍由 account-service 完成        |
 | D9  | `apps/blog` 改 **SSR/ISR**（去掉 `output: 'export'`）        | 文章发布不需要重新部署；发布时按 tag 精确失效 ISR 缓存                                 |
+| D10 | **专题是独立实体**，不改 `series` 语义                       | `blog_topics` + 文章 `topic_id/topic_order/topic_part/source_url`；章节仍是普通文章    |
 
-由 D1–D9 衍生的约束：
+由 D1–D10 衍生的约束：
 
 - 博客域名 `blog.beautymoon.cn`（子域），官网 `site.beautymoon.cn` 导航保留「博客」入口。
 - **浏览器与 Next 服务端都不直连 blog-service**：统一经 api-gateway 的 `/api/blog/*`（匿名只读），管理写与 MCP 经网关认证后转发。
@@ -77,11 +78,14 @@ services/blog-service/
     main.py                 # create_service_app + outbox dispatcher + revalidate consumer
     core/config.py          # Settings(env_prefix="BLOG__")
     core/storage.py         # ArtifactStore 装配（filesystem / COS）
-    models/blog.py          # Post / Tag / Series / PostRevision / Media
-    repositories.py         # PostRepository / TagRepository / SeriesRepository
+    models/blog.py          # Post / Tag / Series / Topic / PostRevision / Media
+    repositories.py         # PostRepository / TagRepository / SeriesRepository / TopicRepository
     services/
       posts.py              # 公开查询：list_published / adjacent / tags / series / archive
-      editorial.py          # 写编排：create/update/publish/unpublish/archive/delete/restore/rollback
+      topics.py             # 专题公开查询、章节分组、文章写侧 topic 解析
+      editorial.py          # 文章写编排：create/update/publish/unpublish/archive/delete/restore/rollback
+      topic_editorial.py    # 专题创建/更新（版本乐观锁）
+      revisions.py          # 修订快照与 outbox 事件（editorial 拆分）
       feed.py               # RSS 2.0 渲染
       preview.py            # HMAC 预览 token 签发/校验
       media.py              # 图片校验、对象存储、媒体元数据
@@ -89,9 +93,11 @@ services/blog-service/
     api/v1/public.py        # /v1/blog/*
     api/v1/admin.py         # /v1/blog/admin/*
     importer/mdx.py         # MDX ↔ frontmatter 解析/序列化
-    cli.py                  # python -m blog_service.cli import|export
+    importer/topic.py       # 专题目录（topic.yml + 章节 markdown）解析
+    cli.py                  # python -m blog_service.cli import|import-topic|export
   migrations/versions/5802a4badbc9_blog_content_tables.py
   migrations/versions/c3f1a9d7b2e4_blog_media.py
+  migrations/versions/9d4e2f7a1b3c_blog_topics.py
   tests/
 ```
 
@@ -116,11 +122,28 @@ blog_posts(UUIDMixin, AccountMixin, TimestampMixin)
   demo            json null      # {repo,path,commit,language,runtime,run,port,status,live}
   series_id       uuid null → blog_series.id
   series_order    int null
+  topic_id        uuid null → blog_topics.id（ON DELETE SET NULL）
+  topic_order     int null       # 属于专题时必填
+  topic_part      varchar(80) null  # "部/篇"分组
+  source_url      varchar(500) null # 章节原文链接（转载/翻译）
   published_at / archived_at / deleted_at   timestamptz null
   account_id      varchar(32)    # 作者/导入来源（导入默认 "import"）
 
 blog_tags(name varchar(24) unique)
 blog_series(name varchar(40) unique)
+blog_topics(UUIDMixin, AccountMixin, TimestampMixin)
+  slug            varchar(120) unique, 不可改
+  title           varchar(80)
+  subtitle        varchar(160) null
+  description     varchar(200)
+  intro_mdx       text           # 落地页导读
+  cover_key       varchar(200) null  # 复用 blog_media 的 key
+  status          varchar(16)    # ongoing | completed | archived
+  kind            varchar(16)    # original | translation | reprint
+  lang            varchar(16)    # ts | python | mixed
+  source          json null      # {title,url,author,license,license_url,repo}
+  sort_order      int
+  version         int            # 乐观锁（专题没有修订历史）
 blog_post_tags(post_id, tag_id) 主键联合
 blog_post_revisions(id, post_id, version, snapshot json, actor_account_id, api_key_id, note)
   unique(post_id, version)
@@ -140,21 +163,24 @@ outbox_events / processed_events  # events 库，事务性 outbox
 
 ### 4.3 公共只读 API（`/v1/blog/*`，匿名）
 
-| 方法/路径                          | 说明                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------- |
-| `GET /posts`                       | 已发布列表；`tag`/`series`/`year`/`lang`/`q`，`limit` 默认 20（≤100）、`offset` |
-| `GET /posts/{slug}`                | 文章详情（含 `content`）；草稿/归档/删除 → 404                                  |
-| `GET /posts/{slug}/adjacent`       | `{newer, older}`，按 `published_on` 倒序                                        |
-| `GET /tags`                        | `[{tag,count}]`（仅已发布文章的标签）                                           |
-| `GET /tags/{tag}/posts`            | 标签下文章                                                                      |
-| `GET /series`                      | `[{name,posts,latestDate}]`，系列内按 `series_order`                            |
-| `GET /series/{name}/posts`         | 系列文章                                                                        |
-| `GET /archive`                     | `[{year,posts}]`                                                                |
-| `GET /feed.xml`                    | RSS 2.0（标题/链接/摘要/日期）                                                  |
-| `GET /preview/posts/{slug}?token=` | 签名预览：可读 draft/archived，软删 404；secret 未配 503                        |
-| `GET /media/{key}`                 | 图片字节；ETag=`"sha256"`、immutable 缓存、支持 `If-None-Match`→304             |
+| 方法/路径                          | 说明                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /posts`                       | 已发布列表；`tag`/`series`/`topic`/`year`/`lang`/`q`，`limit` 默认 20（≤100）、`offset` |
+| `GET /posts/{slug}`                | 文章详情（含 `content`）；草稿/归档/删除 → 404                                          |
+| `GET /posts/{slug}/adjacent`       | `{newer, older}`，按 `published_on` 倒序                                                |
+| `GET /tags`                        | `[{tag,count}]`（仅已发布文章的标签）                                                   |
+| `GET /tags/{tag}/posts`            | 标签下文章                                                                              |
+| `GET /series`                      | `[{name,posts,latestDate}]`，系列内按 `series_order`                                    |
+| `GET /series/{name}/posts`         | 系列文章                                                                                |
+| `GET /topics`                      | 连载中/已完成的专题 + 章节数/最新章节；`archived` 不返回                                |
+| `GET /topics/{slug}`               | 专题详情：导读、来源许可、`parts:[{name,posts}]`；归档/不存在 404                       |
+| `GET /topics/{slug}/posts`         | 专题章节（已发布，按 `topic_order` 拍平）                                               |
+| `GET /archive`                     | `[{year,posts}]`                                                                        |
+| `GET /feed.xml`                    | RSS 2.0（标题/链接/摘要/日期）                                                          |
+| `GET /preview/posts/{slug}?token=` | 签名预览：可读 draft/archived，软删 404；secret 未配 503                                |
+| `GET /media/{key}`                 | 图片字节；ETag=`"sha256"`、immutable 缓存、支持 `If-None-Match`→304                     |
 
-响应字段与旧前端保持一致：`PostMeta{slug, frontmatter{title,description,date,updated,tags,series,seriesOrder,draft,lang,demo}, readingMinutes}`，详情再加 `content`。
+响应字段与旧前端保持一致：`PostMeta{slug, frontmatter{title,description,date,updated,tags,series,seriesOrder,topic,topicTitle,topicOrder,topicPart,sourceUrl,draft,lang,demo}, readingMinutes}`，详情再加 `content`。专题输出 `TopicSummary{slug,title,subtitle,description,status,kind,lang,coverUrl,postCount,latestDate,source}`，详情再加 `intro` 与 `parts`。
 
 ### 4.4 管理写 API（`/v1/blog/admin/*`）
 
@@ -172,6 +198,10 @@ outbox_events / processed_events  # events 库，事务性 outbox
 | `GET /posts/{slug}/revisions`     | 修订列表                                           |
 | `POST /posts/{slug}/preview-link` | 签发预览链接：`{slug,token,url,expires_at}`        |
 | `POST /media`                     | Base64 上传图片，201 `{key,url,filename,...}`      |
+| `GET /topics`                     | 管理列表；`status`、分页（含 archived）            |
+| `GET /topics/{slug}`              | 专题详情（含导读与章节分组）                       |
+| `POST /topics`                    | 新建专题，201；slug 唯一                           |
+| `PATCH /topics/{slug}`            | 局部更新/改 status，需 `expected_version`          |
 
 - 并发冲突统一 409 `blog.version_conflict`，details 带当前 `version`。
 - 发布前校验：title/description/date/1–6 个 tag；`series` 与 `series_order` 必须成对。
@@ -180,15 +210,17 @@ outbox_events / processed_events  # events 库，事务性 outbox
 ### 4.5 ISR 失效链路
 
 1. 写操作提交时 outbox 记 `blog.post`（payload 带 `slug`、动作、受影响 tag）。
-2. `OutboxDispatcher` 轮询 → `RevalidateConsumer` POST `BLOG__REVALIDATE_URL`，头 `x-revalidate-secret`，body `{tags:[...]}`。
-3. `apps/blog/app/api/revalidate/route.ts` 校验 secret，只接受 `blog-*` 白名单（`blog-posts|blog-taxonomy|blog-series|blog-archive|blog-feed|blog-sitemap|blog-post:<slug>`，≤50 个），逐个 `revalidateTag(tag,'max')`。
+2. `OutboxDispatcher` 轮询 → `RevalidateConsumer` POST `BLOG__REVALIDATE_URL`，头 `x-revalidate-secret`，body `{tags:[...]}`；同时处理 `blog.topic.*` 事件（专题元信息变更）。
+3. `apps/blog/app/api/revalidate/route.ts` 校验 secret，只接受 `blog-*` 白名单（`blog-posts|blog-taxonomy|blog-series|blog-topics|blog-archive|blog-feed|blog-sitemap|blog-post:<slug>|blog-topic:<slug>`，≤50 个），逐个 `revalidateTag(tag,'max')`。
 4. 失败按 outbox 退避重试，超 `OUTBOX_MAX_ATTEMPTS` 落 `failed`；未配置 `REVALIDATE_URL` 时只落库不投递（本地/测试默认）。
+5. 文章事件 payload 带 `topic`，因此章节发布/下线会同时失效 `blog-topic:<slug>`；专题本身变更发 `blog.topic.updated.v1`，失效 `blog-topics` 与单个专题 tag。
 
 ### 4.6 内容迁移与 CLI
 
 ```sh
 cd services/blog-service
 uv run python -m blog_service.cli import --content-dir ../../apps/blog/content [--dry-run] [--update] [--account-id import]
+uv run python -m blog_service.cli import-topic --dir <专题目录> [--dry-run] [--update] [--publish] [--account-id import]
 uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 ```
 
@@ -216,6 +248,39 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 - 公开读取只接受 `^media/[a-f0-9]{32}\.(png|jpg|gif|webp)$`，查库未软删后返回字节，带 `ETag`、`Cache-Control: public, max-age=31536000, immutable`、`X-Content-Type-Options: nosniff`。
 - 网关 MCP 请求体上限相应从 1MB 提到 **8MB**（Base64 膨胀 ≈33%），blog-service 自身仍按 5MB 限制。
 
+### 4.8 专题（2026-12-06）
+
+**定位**：专题是「一本书」，用于成体系记录一门技术（技术栈精读、官方文档转载/翻译、书籍伴读）。与 `series` 的区别：`series` 只是「名字 + series_order」的扁平分组；专题是一等实体，带导读、分篇、封面、来源与许可、生命周期状态。
+
+**数据与关系**：
+
+- `blog_topics` 独立表，slug 建后不可改；`version` 做乐观锁（专题没有修订历史，章节正文的修订仍走 `blog_post_revisions`）。
+- 一篇文章最多属于一个专题：`blog_posts.topic_id` + `topic_order`（必填，≥1）+ 可选 `topic_part`、`source_url`。
+- `topic` 与 `topicOrder` 必须成对；`topicPart` 依附 `topic`；引用不存在的专题返回 409 `blog.topic_not_found`（不自动建专题）。单独改 `topic_order` 而没有 `topic` 返回 409 `blog.topic_fields_invalid`。
+- 章节仍是普通文章：公开列表、标签、归档、RSS、sitemap 都包含；**首页「最新笔记」流排除**带 `topic` 的文章，改由首页「专题」区呈现。
+
+**目录排序与分组**：章节按 `topic_order`、`published_on`、`slug` 升序；`topic_part` 相同的章节归为一组，组之间按组内最小 `topic_order` 排序；未标注 part 的归入无标题分组。不做 `(topic_id, topic_order)` 唯一约束（便于重排）。
+
+**可见性**：`status=archived` 的专题公开列表不返回、详情 404；其章节仍可单独访问，公开 frontmatter 不再输出 `topic/topicTitle/topicOrder/topicPart`（按普通文章展示，`sourceUrl` 保留），管理面仍能看到完整归属。专题不提供硬删，归档即可。
+
+**来源与许可**：专题级 `source{title,url,author,license,license_url,repo}`，章节级 `sourceUrl`；落地页渲染「Source / License」，章节页渲染原文链接。专题封面复用 `blog_media` 的 key，出参拼成 `coverUrl`。
+
+**导入（`import-topic`）**：目录约定如下；默认全部建草稿，`--publish` 才发布（frontmatter `draft: true` 的章节即使加 `--publish` 也保持草稿）。导入不写 outbox，缓存自然过期。
+
+```text
+<dir>/
+  topic.yml          # slug/title/subtitle/description/kind/lang/status/source/
+                     # intro/sort_order/cover_key/date/tags
+  intro.mdx          # 可选；优先于 topic.yml 的 intro
+  01-path-params.mdx # 章节：title 必填，description/part/order/sourceUrl/tags/date/slug/draft 可选
+  advanced/01-xxx.mdx # 可选一层子目录，子目录名作为 topic_part
+```
+
+- 章节 slug：frontmatter `slug` > 顶层文件名 stem > 嵌套「子目录-stem」；`order`：frontmatter `order` > 文件名数字前缀 > 文件顺序。
+- `description` 缺省从正文首个非标题段落截断 200 字；`tags` 缺省用 `topic.yml.tags`（再缺省 `[专题slug]`）；`date` 缺省用 `topic.yml.date`，再缺省当天。
+- 幂等：专题按 slug 创建/复用，章节按 slug 跳过；`--update` 覆盖升版并落修订。
+- 批量转载外部文档走这个 CLI；MCP 只适合逐章微调，不适合搬几十章。
+
 ## 5. `apps/blog`（SSR/ISR）
 
 ### 5.1 数据层
@@ -229,26 +294,29 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 
 缓存策略：
 
-| 数据           | revalidate | tags                                                         |
-| -------------- | ---------- | ------------------------------------------------------------ |
-| 列表/详情      | 60s        | `blog-posts`、`blog-post:<slug>`                             |
-| 标签/系列/归档 | 300s       | `blog-posts`、`blog-taxonomy`、`blog-series`、`blog-archive` |
-| feed/sitemap   | 3600s      | `blog-feed`、`blog-sitemap`                                  |
+| 数据           | revalidate | tags                                                                        |
+| -------------- | ---------- | --------------------------------------------------------------------------- |
+| 列表/详情      | 60s        | `blog-posts`、`blog-post:<slug>`                                            |
+| 专题详情       | 60s        | `blog-topics`、`blog-topic:<slug>`、`blog-posts`                            |
+| 标签/系列/归档 | 300s       | `blog-posts`、`blog-taxonomy`、`blog-series`、`blog-topics`、`blog-archive` |
+| feed/sitemap   | 3600s      | `blog-feed`、`blog-sitemap`                                                 |
 
 内容页均为 `force-dynamic`（配合 fetch 级缓存与 tag 失效），`/mcp` 与 `not-found` 例外；不再有 `generateStaticParams`/`dynamicParams`。
 
 ### 5.2 路由
 
-| 路由                          | 说明                                                       |
-| ----------------------------- | ---------------------------------------------------------- |
-| `/`                           | 文章列表                                                   |
-| `/posts/[slug]`               | 详情（MDX 服务端编译）；带 `?preview=<token>` 时走草稿预览 |
-| `/tags/[tag]`                 | 标签聚合                                                   |
-| `/series/[name]`              | 系列目录                                                   |
-| `/archive`                    | 年月归档                                                   |
-| `/feed.xml`                   | Route Handler 转发 blog-service 的 RSS                     |
-| `/api/revalidate`             | 发布回调（secret + tag 白名单）                            |
-| `/sitemap.xml`、`/robots.txt` | 仍由 `app/sitemap.ts`/`app/robots.ts` 生成                 |
+| 路由                          | 说明                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `/`                           | 文章列表 + 专题区（专题章节不进「最新笔记」流）                                                           |
+| `/posts/[slug]`               | 详情（MDX 服务端编译）；带 `?preview=<token>` 时走草稿预览；属于专题时左侧显示全书目录与章内上一章/下一章 |
+| `/tags/[tag]`                 | 标签聚合                                                                                                  |
+| `/series/[name]`              | 系列目录                                                                                                  |
+| `/topics`                     | 专题索引                                                                                                  |
+| `/topics/[slug]`              | 专题落地页：封面、导读、来源许可、按部分组的章节目录                                                      |
+| `/archive`                    | 年月归档                                                                                                  |
+| `/feed.xml`                   | Route Handler 转发 blog-service 的 RSS                                                                    |
+| `/api/revalidate`             | 发布回调（secret + tag 白名单）                                                                           |
+| `/sitemap.xml`、`/robots.txt` | 仍由 `app/sitemap.ts`/`app/robots.ts` 生成                                                                |
 
 - 预览：`app/posts/[slug]/page.tsx` 读 `searchParams.preview`，有 token 时调 `getPostForPreview`、跳过上一篇/下一篇、顶部渲染「预览模式」横幅，metadata 置 `robots: noindex` 且不声明 canonical；token 无效/过期渲染提示页而非 404 页。
 - slug 一经发布不可改（服务端唯一约束）；改名需在网关或 Vercel 配 301。
@@ -269,7 +337,7 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 ### 6.1 公开只读代理
 
 - 路由 `GET/HEAD /api/blog/{path}` → `blog-service /v1/blog/{path}`；`feed.xml` 特判。
-- 首段白名单 `posts|tags|series|archive|media|preview|feed.xml`；`admin`、`..`、编码穿越一律 404；`POST/PUT/PATCH/DELETE` → 405。预览 token 与 `If-None-Match` 经查询串/请求头原样透传。
+- 首段白名单 `posts|tags|series|topics|archive|media|preview|feed.xml`；`admin`、`..`、编码穿越一律 404；`POST/PUT/PATCH/DELETE` → 405。预览 token 与 `If-None-Match` 经查询串/请求头原样透传。
 - 不要求 session/CSRF，不放行任何写；独立限流桶 `API_GATEWAY__BLOG_RATE_LIMIT_PER_MINUTE`（默认 600/min/IP）。
 - 必须注册在通用 `/api/{path}` 代理**之前**；路由顺序：health → auth → mcp_oauth → connector_oauth → **blog_public** → **mcp_blog** → proxy。
 - 配置：`API_GATEWAY__BLOG_BASE_URL`（默认 `http://127.0.0.1:8010`）。
@@ -277,28 +345,32 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 ### 6.2 博客 MCP（`POST /api/mcp/blog`）
 
 - 协议与现有公开 MCP 一致（见 [mcp-dual-stack.md](mcp-dual-stack.md)）：`2026-07-28` 无状态栈 + `2025-03-26` legacy；方法 `initialize/ping/server/discover/tools/list/tools/call/resources/list/resources/read`，其余 `-32601`；`GET` 405、`DELETE` 204；请求体上限 **8MB**（容纳图片 Base64）；支持单帧 SSE。
-- `initialize` 与 `server/discover` 都返回 `instructions`（指引摘要，指向 `guide` 工具）；`guide` 工具返回完整操作指引（权限、读写流程、版本与错误处理、图片与预览），首次接入建议先调用。
+- `initialize` 与 `server/discover` 都返回 `instructions`（指引摘要，指向 `guide` 工具）；`guide` 工具返回完整操作指引（权限、读写流程、版本与错误处理、图片与预览、专题与章节），首次接入建议先调用。
 - 认证：`Authorization: Bearer`，API Key（`bm_live_` 前缀）走 account-service `POST /v1/api-keys/verify`，或 OAuth 2.1 introspect；scope 继续用 `mcp:tools:read`/`mcp:tools:call`。
 - 写/管理授权：account-service 在 verify/introspect 响应返回有效角色 `role`（`users.role=admin` 或邮箱命中 `ADMIN_EMAILS`；停用/缺行按 `user`）；仅 `admin` 可调用写工具与 `list_revisions`，普通账号只读。网关不维护账号名单，角色缺失一律按 `user`（fail closed）。
 - 服务端识别名 `Blog`，工具在平台内命名为 `mcp__blog__<tool>`：
 
-| 工具                  | 类型 | 说明                                                    |
-| --------------------- | ---- | ------------------------------------------------------- |
-| `guide`               | 读   | 返回完整操作指引（建议首次使用先读）                    |
-| `list_posts`          | 读   | 分页/标签/系列/年份/语言/关键词                         |
-| `get_post`            | 读   | 按 slug 取详情（含正文）                                |
-| `list_taxonomy`       | 读   | 标签/系列/归档三合一                                    |
-| `create_post`         | 写   | 新建草稿或直接发布                                      |
-| `update_post`         | 写   | 局部更新，必须带 `expected_version`                     |
-| `publish_post`        | 写   | 发布                                                    |
-| `unpublish_post`      | 写   | 下线回草稿                                              |
-| `archive_post`        | 写   | 归档                                                    |
-| `delete_post`         | 破坏 | 软删；必须传 `confirm_slug` 且与 slug 完全一致          |
-| `restore_post`        | 写   | 恢复软删                                                |
-| `list_revisions`      | 管理 | 修订列表（含草稿快照，仅 admin）                        |
-| `rollback_post`       | 写   | 按历史版本回滚（生成新版本）                            |
-| `create_preview_link` | 写   | 签发草稿预览链接（返回 url/token/expires_at）           |
-| `upload_image`        | 写   | Base64 上传 png/jpeg/gif/webp，返回 url 与正文 Markdown |
+| 工具                  | 类型 | 说明                                                               |
+| --------------------- | ---- | ------------------------------------------------------------------ |
+| `guide`               | 读   | 返回完整操作指引（建议首次使用先读）                               |
+| `list_posts`          | 读   | 分页/标签/系列/专题/年份/语言/关键词                               |
+| `get_post`            | 读   | 按 slug 取详情（含正文）                                           |
+| `list_taxonomy`       | 读   | 标签/系列/归档三合一                                               |
+| `list_topics`         | 读   | 连载中/已完成专题 + 章节数/最新章节                                |
+| `get_topic`           | 读   | 专题详情：导读、来源许可、按部分组的章节目录                       |
+| `create_topic`        | 写   | 新建专题（slug 建后不可改）                                        |
+| `update_topic`        | 写   | 局部更新/改 status，必须带 `expected_version`                      |
+| `create_post`         | 写   | 新建草稿或直接发布（可带 topic/topic_order/topic_part/source_url） |
+| `update_post`         | 写   | 局部更新，必须带 `expected_version`                                |
+| `publish_post`        | 写   | 发布                                                               |
+| `unpublish_post`      | 写   | 下线回草稿                                                         |
+| `archive_post`        | 写   | 归档                                                               |
+| `delete_post`         | 破坏 | 软删；必须传 `confirm_slug` 且与 slug 完全一致                     |
+| `restore_post`        | 写   | 恢复软删                                                           |
+| `list_revisions`      | 管理 | 修订列表（含草稿快照，仅 admin）                                   |
+| `rollback_post`       | 写   | 按历史版本回滚（生成新版本）                                       |
+| `create_preview_link` | 写   | 签发草稿预览链接（返回 url/token/expires_at）                      |
+| `upload_image`        | 写   | Base64 上传 png/jpeg/gif/webp，返回 url 与正文 Markdown            |
 
 - 工具 annotations 按读写分级；`delete_post` 标 destructive，平台侧仍会走人工确认。
 - 网关内部用 `API_GATEWAY__BLOG_INTERNAL_SECRET` 调 blog-service 管理面；该密钥与 `BLOG__INTERNAL_SECRET` 必须同值，各环境独立。
@@ -312,8 +384,8 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 
 ## 7. 测试与门禁
 
-- `services/blog-service`：`cd services/blog-service && uv run pytest tests/ -q`，aiosqlite + MockTransport，零网络；覆盖率门槛 85。重点覆盖：公共查询过滤、状态迁移、版本冲突 409、修订/回滚、feed、revalidate 消费者、导入幂等；预览（签名/过期/绑定 slug/禁用 fail closed/软删 404）与图片（1x1 PNG 往返、ETag/304、魔数、大小 413、无 store 503、返回 Markdown/alt 转义）。当前 71 passed，覆盖率 91.85%。
-- `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、管理员角色 fail closed。
+- `services/blog-service`：`cd services/blog-service && uv run pytest tests/ -q`，aiosqlite + MockTransport，零网络；覆盖率门槛 85。重点覆盖：公共查询过滤、状态迁移、版本冲突 409、修订/回滚、feed、revalidate 消费者、导入幂等；预览（签名/过期/绑定 slug/禁用 fail closed/软删 404）与图片（1x1 PNG 往返、ETag/304、魔数、大小 413、无 store 503、返回 Markdown/alt 转义）；专题（CRUD/版本冲突/公开排序与分组/归档可见性/封面 URL/来源许可往返）与 `import-topic`（目录解析、默认草稿、`--publish`、幂等、`--update`）。当前 88 passed，覆盖率约 89.6%。
+- `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、管理员角色 fail closed、专题工具的 admin 门与文章 topic 字段透传。
 - `apps/blog`：`npx nx test @beauty/blog -- --run`（posts 聚合测试改为对 API 客户端打桩）、`npx nx typecheck @beauty/blog`、`npx nx build @beauty/blog`。
 - 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/23 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
 - 迁移检查：改表必须配 alembic 迁移；服务目录内 `uv run alembic check`。
@@ -393,19 +465,20 @@ labs/
 
 ## 11. 分期与验收
 
-| 期  | 内容                                                                       | 状态 |
-| --- | -------------------------------------------------------------------------- | ---- |
-| P1  | blog-service：骨架/模型/迁移/公共读 API/管理写 API/outbox/feed/导入 CLI    | ✅   |
-| P2  | api-gateway 公开只读代理 + 独立限流                                        | ✅   |
-| P3  | apps/blog 改 SSR/ISR：API 客户端、页面 async、feed/revalidate 路由         | ✅   |
-| P4  | api-gateway 博客 MCP：12 工具、双栈协议、管理员角色鉴权                    | ✅   |
-| P5  | 仓库登记（compose/CI/脚本/文档）、41 篇导入、端到端验收                    | ✅   |
-| P6  | 草稿预览（HMAC 链接）与图片上传（对象存储 + `blog_media` + 2 个 MCP 工具） | ✅   |
+| 期  | 内容                                                                                 | 状态 |
+| --- | ------------------------------------------------------------------------------------ | ---- |
+| P1  | blog-service：骨架/模型/迁移/公共读 API/管理写 API/outbox/feed/导入 CLI              | ✅   |
+| P2  | api-gateway 公开只读代理 + 独立限流                                                  | ✅   |
+| P3  | apps/blog 改 SSR/ISR：API 客户端、页面 async、feed/revalidate 路由                   | ✅   |
+| P4  | api-gateway 博客 MCP：15 工具、双栈协议、管理员角色鉴权                              | ✅   |
+| P5  | 仓库登记（compose/CI/脚本/文档）、41 篇导入、端到端验收                              | ✅   |
+| P6  | 草稿预览（HMAC 链接）与图片上传（对象存储 + `blog_media` + 2 个 MCP 工具）           | ✅   |
+| P7  | 专题：`blog_topics`/文章 topic 字段、落地页与章节侧栏、`import-topic`、4 个 MCP 工具 | ✅   |
 
 验收标准：
 
 - `curl https://api.beautymoon.cn/api/blog/posts` 返回已发布文章；`/api/blog/admin/*` 404；`POST /api/blog/posts` 405。
-- MCP `tools/list` 返回 15 个 `mcp__blog__*`（含操作指引 `guide`）；读工具匿名 key 可用，写/管理工具在非 admin 账号下 403。
+- MCP `tools/list` 返回 19 个 `mcp__blog__*`（含操作指引 `guide` 与 4 个专题工具）；读工具匿名 key 可用，写/管理工具在非 admin 账号下 403。
 - 发布一篇新文章后 60 秒内详情/列表可见，且无需部署。
 - `nx build @beauty/blog` 通过；博客站首屏来自 SSR（HTML 含文章正文）。
 - 导入后文章数、标签数、系列数与 `content/*.mdx` 一致。

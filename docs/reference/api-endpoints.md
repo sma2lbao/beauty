@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 10 个服务，共 **286** 个端点。
+覆盖 10 个服务，共 **293** 个端点。
 
 ## account-service（:8001）
 
@@ -332,7 +332,7 @@
 
 ## blog-service（:8010）
 
-共 26 个端点。
+共 33 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -351,6 +351,10 @@
 | GET | `/v1/blog/admin/posts/{slug}/revisions` |
 | POST | `/v1/blog/admin/posts/{slug}/rollback` |
 | POST | `/v1/blog/admin/posts/{slug}/unpublish` |
+| GET | `/v1/blog/admin/topics` |
+| POST | `/v1/blog/admin/topics` |
+| GET | `/v1/blog/admin/topics/{slug}` |
+| PATCH | `/v1/blog/admin/topics/{slug}` |
 | GET | `/v1/blog/archive` |
 | GET | `/v1/blog/feed.xml` |
 | GET | `/v1/blog/media/{key}` |
@@ -362,3 +366,6 @@
 | GET | `/v1/blog/series/{name}/posts` |
 | GET | `/v1/blog/tags` |
 | GET | `/v1/blog/tags/{tag}/posts` |
+| GET | `/v1/blog/topics` |
+| GET | `/v1/blog/topics/{slug}` |
+| GET | `/v1/blog/topics/{slug}/posts` |

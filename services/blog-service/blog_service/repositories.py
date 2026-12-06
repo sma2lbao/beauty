@@ -9,7 +9,7 @@ from __future__ import annotations
 from database.repository import Repository
 from sqlalchemy import select
 
-from blog_service.models.blog import Post, PostRevision, Series, Tag
+from blog_service.models.blog import Post, PostRevision, Series, Tag, Topic
 
 
 class PostRepository(Repository[Post]):
@@ -53,6 +53,22 @@ class SeriesRepository(Repository[Series]):
 
     async def get_by_name(self, name: str) -> Series | None:
         return await self.session.scalar(select(Series).where(Series.name == name))
+
+
+class TopicRepository(Repository[Topic]):
+    model = Topic
+    not_found_code = "blog.topic_not_found"
+    not_found_message = "专题不存在"
+    id_detail_key = "slug"
+
+    async def get_by_slug(self, slug: str) -> Topic | None:
+        return await self.session.scalar(select(Topic).where(Topic.slug == slug))
+
+    async def require_by_slug(self, slug: str) -> Topic:
+        topic = await self.get_by_slug(slug)
+        if topic is None:
+            raise self._not_found(slug)
+        return topic
 
 
 class RevisionRepository(Repository[PostRevision]):
