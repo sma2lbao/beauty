@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from database.repository import AccountRepository
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.models.sandbox import SandboxInstance
@@ -13,6 +13,10 @@ from workspace_service.models.workspace import Workspace, WorkspaceArtifact
 
 #: 回收器认的"占用中"状态:creating 也可能是过期无人接管的孤儿行。
 REAPABLE_STATUSES = ("running", "creating")
+
+#: 账号配额计入的"占用中"状态:过期但未被回收的行仍占一个名额,
+#: 避免"不断新建等过期"绕开配额。
+OCCUPIED_STATUSES = ("running", "creating")
 
 
 def _expired_statement(now: datetime, *, limit: int) -> Select[tuple[SandboxInstance]]:
@@ -67,6 +71,18 @@ class SandboxRepository(AccountRepository[SandboxInstance]):
     not_found_code = "sandbox.not_found"
     not_found_message = "沙箱不存在"
     id_detail_key = "sandbox_id"
+
+    async def count_occupied(self, account_id: str) -> int:
+        """账号下当前占用名额的沙箱数(creating/running)。"""
+        total = await self.session.scalar(
+            select(func.count())
+            .select_from(SandboxInstance)
+            .where(
+                SandboxInstance.account_id == account_id,
+                SandboxInstance.status.in_(OCCUPIED_STATUSES),
+            )
+        )
+        return int(total or 0)
 
 
 class CrossAccountSandboxRepository:

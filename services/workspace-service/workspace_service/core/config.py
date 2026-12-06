@@ -2,6 +2,7 @@
 
 from common.artifact_settings import ArtifactStoreSettings
 from common.service_kit import ServiceSettings
+from pydantic import Field
 from pydantic_settings import SettingsConfigDict
 
 
@@ -26,6 +27,7 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     default_workspace_name: str = "默认工作区"
     # 鉴权(架构 §10):auth_* 字段与启动校验继承自 ServiceSettings,
     # 与其他服务同一套 token→账号约定(自建 IdP)。
+
     # 沙箱(§7 阶段 B / P1):provider=microsandbox 用真 microVM;
     # provider=local 直接在宿主目录/宿主进程上跑(无隔离,仅本地单账号可信环境);
     # provider=unavailable 供没有 runtime 的 dev 使用(调用即得到明确 502,不静默)
@@ -38,6 +40,10 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     sandbox_network: str = "deny"  # deny|public,请求可覆盖
     sandbox_exec_timeout_seconds: int = 60
     sandbox_max_output_bytes: int = 262_144  # 单条 stdout/stderr 截断上限
+    # 账号级沙箱配额:同时处于 creating/running 的沙箱数上限;0 = 不限制。
+    # 超限时创建/ensure 新沙箱返回 429 sandbox.quota_exceeded。已过期但回收器
+    # 还没处理的行仍计入,防"不断新建等过期"绕开配额。
+    sandbox_max_per_account: int = Field(default=10, ge=0)
     sandbox_reaper_enabled: bool = True
     sandbox_reaper_interval_seconds: int = 60
     # 回收器多副本互斥(P0-4c):领取后把 expires_at 推后这么久,期间其它副本

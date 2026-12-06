@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 10 个服务与 4 个共享库，共 **681** 个配置项。
+覆盖 10 个服务与 4 个共享库，共 **682** 个配置项。
 
 ## account-service
 
@@ -389,7 +389,7 @@
 
 ## workspace-service
 
-环境变量前缀：`WORKSPACE__`，共 74 项。
+环境变量前缀：`WORKSPACE__`，共 75 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -444,6 +444,7 @@
 | `sandbox_network` | str | `deny` |
 | `sandbox_exec_timeout_seconds` | int | `60` |
 | `sandbox_max_output_bytes` | int | `262144` |
+| `sandbox_max_per_account` | int | `10` |
 | `sandbox_reaper_enabled` | bool | `True` |
 | `sandbox_reaper_interval_seconds` | int | `60` |
 | `sandbox_reap_lease_seconds` | int | `300` |
