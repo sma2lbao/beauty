@@ -2,10 +2,17 @@
 
 from fastapi import APIRouter
 
-from workspace_service.api.v1 import artifacts, objects, sandboxes, workspaces
+from workspace_service.api.v1 import (
+    artifacts,
+    objects,
+    sandbox_audit,
+    sandboxes,
+    workspaces,
+)
 
 api_router = APIRouter()
 api_router.include_router(workspaces.router)
 api_router.include_router(artifacts.router)
 api_router.include_router(objects.router)
 api_router.include_router(sandboxes.router)
+api_router.include_router(sandbox_audit.router)

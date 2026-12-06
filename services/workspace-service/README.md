@@ -133,6 +133,11 @@ dev 显式失败)。
 - `POST /v1/sandboxes/{id}/touch`:显式续期;
 - `DELETE /v1/sandboxes/{id}`(204):先销毁运行时,再删记录;同时关闭该沙箱的
   **全部持久 shell 会话**;
+- `GET /v1/sandbox-audit?sandbox_id=&action=&limit=&offset=`:本账号沙箱审计
+  (创建/执行/销毁,新建在前,返回 `{items, total}`)。成功动作与业务同事务,
+  失败动作独立短事务写入(`status=failure`);`detail` 只含 argv 截断、env
+  键名与错误码,**不落 env 值/密钥**;执行事件的 `duration_ms` 同时是后续
+  `sandboxMs` 计量的数据源;
 - `POST /v1/sandboxes/{id}/sessions`(201):开一个**持久 shell 会话**(见下文
   「持久 shell 会话」),body `{cwd?, cols?=120, rows?=32}`,返回
   `{session_id, sandbox_id, cwd, created_at}`;

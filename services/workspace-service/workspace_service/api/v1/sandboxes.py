@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import base64
 from pathlib import PurePosixPath
-from typing import Annotated
+from time import perf_counter
+from typing import Annotated, Any
 
 from common.errors import AppError, NotFoundError
 from database.session import session_scope
@@ -48,6 +49,7 @@ from workspace_service.schemas.sandbox import (
     SandboxTreeRead,
 )
 from workspace_service.services import sandbox as sandbox_service
+from workspace_service.services import sandbox_audit
 from workspace_service.services.sandbox_provider import SandboxProvider
 from workspace_service.services.shell_sessions import (
     ShellSessionManager,
@@ -64,6 +66,42 @@ ShellSessionsDep = Annotated[ShellSessionManager, Depends(get_shell_sessions)]
 
 #: 沙箱已不可用(过期/停止/失败)时,其内存里的 shell 会话一并关闭再抛错。
 _UNUSABLE_CODES = frozenset({"sandbox.expired", "sandbox.stopped", "sandbox.failed"})
+
+
+def _error_code(exc: BaseException) -> str:
+    """审计里的稳定错误码;非 AppError 也落一个可检索的兜底值。"""
+    code = getattr(exc, "code", None)
+    return str(code) if code else "sandbox.unknown"
+
+
+def _exc_sandbox_id(exc: BaseException) -> str | None:
+    """从异常 details 里取沙箱 id(创建失败时服务层会补上)。"""
+    details = getattr(exc, "details", None)
+    if not isinstance(details, dict):
+        return None
+    value = details.get("sandbox_id")
+    return str(value) if value else None
+
+
+async def _audit_failure(
+    request: Request,
+    *,
+    account_id: str,
+    action: str,
+    detail: dict[str, Any],
+    sandbox_id: str | None = None,
+    duration_ms: int | None = None,
+) -> None:
+    """失败动作独立短事务写审计(业务事务即将回滚)。"""
+    await sandbox_audit.record_isolated(
+        request.app.state.session_factory,
+        account_id=account_id,
+        action=action,
+        sandbox_id=sandbox_id,
+        duration_ms=duration_ms,
+        detail=detail,
+    )
+
 
 _TREE_KINDS: dict[str, SandboxFileKind] = {
     "file": "file",
@@ -140,14 +178,39 @@ _SSE_HEADERS = {
 @router.post("", response_model=SandboxRead, status_code=status.HTTP_201_CREATED)
 async def create_sandbox(
     body: SandboxCreate,
+    request: Request,
     session: DBSession,
     account_id: AccountId,
     settings: SettingsDep,
     provider: ProviderDep,
 ) -> SandboxRead:
     """创建沙箱:先落库(creating),再拉起运行时;失败保留 failed 记录。"""
-    record = await sandbox_service.create_sandbox(
-        session, account_id, body, provider, settings
+    try:
+        record = await sandbox_service.create_sandbox(
+            session, account_id, body, provider, settings
+        )
+    except Exception as exc:
+        await _audit_failure(
+            request,
+            account_id=account_id,
+            action="sandbox.create",
+            sandbox_id=_exc_sandbox_id(exc),
+            detail={
+                "kind": body.kind,
+                "image": body.image,
+                "network": body.network,
+                "error_code": _error_code(exc),
+            },
+        )
+        raise
+    await sandbox_audit.record(
+        session,
+        account_id=account_id,
+        action="sandbox.create",
+        sandbox_id=record.id,
+        workspace_id=record.workspace_id,
+        run_id=record.run_id,
+        detail=sandbox_audit.create_detail(record),
     )
     return SandboxRead.model_validate(record)
 
@@ -155,6 +218,7 @@ async def create_sandbox(
 @router.post(":ensure", response_model=SandboxEnsureRead)
 async def ensure_sandbox(
     body: SandboxEnsure,
+    request: Request,
     session: DBSession,
     account_id: AccountId,
     settings: SettingsDep,
@@ -165,14 +229,38 @@ async def ensure_sandbox(
 
     新建运行时返回 201,复用现有沙箱返回 200(响应体结构一致)。
     """
-    record, created = await sandbox_service.ensure_sandbox(
-        session,
-        account_id,
-        scope_key=body.scope_key,
-        spec=body,
-        provider=provider,
-        settings=settings,
-    )
+    try:
+        record, created = await sandbox_service.ensure_sandbox(
+            session,
+            account_id,
+            scope_key=body.scope_key,
+            spec=body,
+            provider=provider,
+            settings=settings,
+        )
+    except Exception as exc:
+        await _audit_failure(
+            request,
+            account_id=account_id,
+            action="sandbox.create",
+            sandbox_id=_exc_sandbox_id(exc),
+            detail={
+                "kind": body.kind,
+                "scope_key": body.scope_key,
+                "error_code": _error_code(exc),
+            },
+        )
+        raise
+    if created:
+        await sandbox_audit.record(
+            session,
+            account_id=account_id,
+            action="sandbox.create",
+            sandbox_id=record.id,
+            workspace_id=record.workspace_id,
+            run_id=record.run_id,
+            detail=sandbox_audit.create_detail(record, scope_key=body.scope_key),
+        )
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
     return SandboxEnsureRead(
         sandbox=SandboxRead.model_validate(record), created=created
@@ -207,14 +295,49 @@ async def get_sandbox(
 async def exec_sandbox(
     sandbox_id: str,
     body: SandboxExecRequest,
+    request: Request,
     session: DBSession,
     account_id: AccountId,
     settings: SettingsDep,
     provider: ProviderDep,
 ) -> SandboxExecRead:
     """在沙箱内执行命令;成功后滑动续期。"""
-    result = await sandbox_service.exec_sandbox(
-        session, account_id, sandbox_id, body, provider, settings
+    started = perf_counter()
+    try:
+        result = await sandbox_service.exec_sandbox(
+            session, account_id, sandbox_id, body, provider, settings
+        )
+    except NotFoundError:
+        # 目标不存在:没有可追溯的沙箱动作,不写审计(避免扫描噪声)
+        raise
+    except Exception as exc:
+        await _audit_failure(
+            request,
+            account_id=account_id,
+            action="sandbox.exec",
+            sandbox_id=sandbox_id,
+            duration_ms=int((perf_counter() - started) * 1000),
+            detail=sandbox_audit.exec_detail(
+                list(body.argv),
+                cwd=body.cwd,
+                env=dict(body.env),
+                error_code=_error_code(exc),
+            ),
+        )
+        raise
+    await sandbox_audit.record(
+        session,
+        account_id=account_id,
+        action="sandbox.exec",
+        sandbox_id=sandbox_id,
+        duration_ms=result.duration_ms,
+        detail=sandbox_audit.exec_detail(
+            list(body.argv),
+            cwd=body.cwd,
+            env=dict(body.env),
+            exit_code=result.exit_code,
+            truncated=result.truncated,
+        ),
     )
     return SandboxExecRead(
         exit_code=result.exit_code,
@@ -300,6 +423,7 @@ async def touch_sandbox(
 @router.delete("/{sandbox_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_sandbox(
     sandbox_id: str,
+    request: Request,
     session: DBSession,
     account_id: AccountId,
     provider: ProviderDep,
@@ -307,10 +431,30 @@ async def delete_sandbox(
 ) -> Response:
     """删除沙箱:先销毁运行时,再删记录,并关闭其全部 shell 会话。"""
     try:
-        await sandbox_service.destroy_sandbox(session, account_id, sandbox_id, provider)
+        record = await sandbox_service.destroy_sandbox(
+            session, account_id, sandbox_id, provider
+        )
     except NotFoundError:
         await shell_sessions.close_sandbox(account_id, sandbox_id)
         raise
+    except Exception as exc:
+        await _audit_failure(
+            request,
+            account_id=account_id,
+            action="sandbox.destroy",
+            sandbox_id=sandbox_id,
+            detail={"error_code": _error_code(exc)},
+        )
+        raise
+    await sandbox_audit.record(
+        session,
+        account_id=account_id,
+        action="sandbox.destroy",
+        sandbox_id=record.id,
+        workspace_id=record.workspace_id,
+        run_id=record.run_id,
+        detail={"external_name": record.external_name, "status": record.status},
+    )
     await shell_sessions.close_sandbox(account_id, sandbox_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

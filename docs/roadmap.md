@@ -9,10 +9,9 @@
 - **桌面端体验补齐**：md/diff/审批渲染与 `shell.run` UI 未接（`apps/desktop`）；恢复条件=桌面端进入日常使用。
 - **知识库设计真源缺位**：`docs/contracts/knowledge-and-memory-upgrade.md` 承诺迁出 `design/knowledge.md` 但至今不存在；K3 结构化分块/解析与 K5–K9 未做。
 - **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
-- **沙箱出网、审计与计量**（2026-12-02 从 2026-10 缺口册承接；per-account 配额已于 2026-12-06 落地）：
+- **沙箱出网与计量**（2026-12-02 从 2026-10 缺口册承接；per-account 配额、创建/执行/销毁审计已于 2026-12-06 落地）：
   - 沙箱网络只有 `deny | public` 二值（`services/workspace-service/workspace_service/services/sandbox_provider/sandboxd.py` 的 `network` 入参），**没有出网 allowlist**：要么全禁、要么放任意公网。
-  - **无沙箱审计事件**（`services/workspace-service` 全目录 `audit` 零命中）：沙箱创建/执行/销毁不进审计面。
-  - **无 `sandboxMs` 计量**：`exec` 有单次 `duration_ms`，但无账号/工作区维度的累计用量。
+  - **无 `sandboxMs` 计量**：审计事件已记单次 `duration_ms`，但还没有账号/工作区维度的累计汇总。
   - 恢复条件=对外多租户开放前；契约落点建议 `design/tool-service.md` 与 workspace README。
 - **step 级 token 成本**（2026-12-02 承接）：`run.step.v1` 的 payload 只有 node/phase/时间/状态，无 tokens 与 `checkpoint_id`，成本只能到 run 粒度；恢复条件=需要按节点看成本或按 checkpoint 归因时。
 
