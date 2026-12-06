@@ -99,6 +99,11 @@
 | `database_url` | str | `postgresql+asyncpg://beauty:beauty@localhost:5432/beauty_...` |
 | `auto_create_tables` | bool | `False` |
 | `alembic_version_table` | str | None | — |
+| `auth_enabled` | bool | `True` |
+| `auth_issuer` | str | `http://127.0.0.1:8001` |
+| `auth_audience` | str | None | `beauty-api` |
+| `auth_jwks_url` | str | None | — |
+| `auth_account_claim` | str | `account_id` |
 | `sse_poll_interval_seconds` | float | `1.0` |
 | `sse_keepalive_polls` | int | `30` |
 | `run_delta_streaming` | bool | `True` |
@@ -276,11 +281,6 @@
 | `hooks_max_per_account` | int | `20` |
 | `hooks_allow_http` | bool | `False` |
 | `cors_allow_origins` | list | `['http://localhost:5173', 'http://127.0.0.1:5173']` |
-| `auth_enabled` | bool | `True` |
-| `auth_issuer` | str | `http://127.0.0.1:8001` |
-| `auth_audience` | str | None | `beauty-api` |
-| `auth_jwks_url` | str | None | — |
-| `auth_account_claim` | str | `account_id` |
 | `internal_auth_secret`* | str | — |
 
 ## llm-gateway
@@ -428,13 +428,13 @@
 | `database_url` | str | `postgresql+asyncpg://beauty:beauty@localhost:5432/beauty_...` |
 | `auto_create_tables` | bool | `False` |
 | `alembic_version_table` | str | None | — |
-| `object_max_bytes` | int | `20971520` |
-| `default_workspace_name` | str | `默认工作区` |
 | `auth_enabled` | bool | `True` |
 | `auth_issuer` | str | `http://127.0.0.1:8001` |
 | `auth_audience` | str | None | `beauty-api` |
 | `auth_jwks_url` | str | None | — |
 | `auth_account_claim` | str | `account_id` |
+| `object_max_bytes` | int | `20971520` |
+| `default_workspace_name` | str | `默认工作区` |
 | `sandbox_provider` | str | `microsandbox` |
 | `sandbox_default_image` | str | `python` |
 | `sandbox_default_ttl_seconds` | int | `1800` |

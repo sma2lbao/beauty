@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from eval_service.api.deps import get_settings, get_viewer_account
+from eval_service.api.deps import get_settings, get_viewer_account_id
 from eval_service.core.config import Settings
 from eval_service.schemas.evals import EvalDatasetListRead, EvalDatasetRead
 from eval_service.services import (
@@ -17,7 +17,7 @@ from eval_service.services import (
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
 
-ViewerDep = Annotated[str | None, Depends(get_viewer_account)]
+ViewerDep = Annotated[str | None, Depends(get_viewer_account_id)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 

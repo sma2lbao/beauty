@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from eval_service.api.deps import get_account_id, get_session, get_viewer_account
+from eval_service.api.deps import get_account_id, get_session, get_viewer_account_id
 from eval_service.schemas.evals import (
     EvalBaselineApproveBody,
     EvalBaselineListRead,
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/baselines", tags=["baselines"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 AccountDep = Annotated[str, Depends(get_account_id)]
-ViewerDep = Annotated[str | None, Depends(get_viewer_account)]
+ViewerDep = Annotated[str | None, Depends(get_viewer_account_id)]
 
 
 @router.get("", response_model=EvalBaselineListRead)

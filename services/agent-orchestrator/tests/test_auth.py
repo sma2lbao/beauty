@@ -115,3 +115,15 @@ def test_token_without_account_claim_rejected(tmp_path, jwks, private_key) -> No
         )
         assert resp.status_code == 401
         assert resp.json()["code"] == "auth.account_missing"
+
+
+def test_auth_disabled_requires_account_header(tmp_path) -> None:
+    """显式关闭鉴权才认 X-Account-Id 临时头;缺头仍 401(不静默匿名)。"""
+    app = create_app(_settings(tmp_path, "header.db", auth_enabled=False))
+    with TestClient(app) as client:
+        missing = client.get("/api/v1/runs")
+        assert missing.status_code == 401
+        assert missing.json()["code"] == "auth.account_missing"
+
+        ok = client.get("/api/v1/runs", headers={"X-Account-Id": "t-1"})
+        assert ok.status_code == 200
