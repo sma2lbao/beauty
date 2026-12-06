@@ -20,7 +20,7 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 
 import structlog
-from common.errors import AppError, ConflictError, UpstreamError
+from common.errors import AppError, ConflictError, QuotaExceededError, UpstreamError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from workspace_service.core.config import Settings
@@ -110,6 +110,28 @@ __all__ = [
 ]
 
 
+async def _enforce_quota(
+    session: AsyncSession, account_id: str, settings: Settings
+) -> None:
+    """新沙箱准入:账号占用中(creating/running)数量达到上限即 429。
+
+    并发创建不同 scope_key 时,两边可能同时读到未达上限(计数与插入不在
+    同一可见快照里);这是有意的 best-effort 口径——沙箱创建本身低频,
+    用账号级锁会把它和 provider 的外部调用串在一起。同 scope_key 的并发
+    仍由唯一约束兜底,不会多占名额。
+    """
+    limit = settings.sandbox_max_per_account
+    if limit <= 0:  # 0 = 不限制(本地/单账号部署)
+        return
+    active = await SandboxRepository(session).count_occupied(account_id)
+    if active >= limit:
+        raise QuotaExceededError(
+            "sandbox.quota_exceeded",
+            "账号沙箱数量已达上限,请先销毁闲置沙箱",
+            details={"limit": limit, "active": active},
+        )
+
+
 async def create_sandbox(
     session: AsyncSession,
     account_id: str,
@@ -121,6 +143,7 @@ async def create_sandbox(
 
     失败时保留 failed 记录(含 last_error)再抛错,便于运维追查。
     """
+    await _enforce_quota(session, account_id, settings)
     record = _new_sandbox(account_id, data, provider, settings)
     await SandboxRepository(session).add(record)
     await _start_runtime(session, record, provider, settings)
@@ -146,6 +169,8 @@ async def ensure_sandbox(
     for _ in range(ENSURE_ATTEMPTS):
         record = await _find_by_scope(session, account_id, scope_key)
         if record is None:
+            # 只对新占名额的沙箱做准入;命中已有行(复用/重建)不重复计数。
+            await _enforce_quota(session, account_id, settings)
             inserted = await _insert_ensured(
                 session, account_id, scope_key, spec, provider, settings
             )
