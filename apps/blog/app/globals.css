@@ -321,6 +321,18 @@
   opacity: 0.75;
 }
 
+/* KaTeX:继承正文色;宽公式横向滚动,不撑破阅读栏。 */
+.prose-post .katex {
+  color: inherit;
+  font-size: 1.05em;
+}
+
+.prose-post .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+}
+
 .prose-post [data-footnotes] {
   margin-top: 3em;
   border-top: 1px solid var(--ha-border);

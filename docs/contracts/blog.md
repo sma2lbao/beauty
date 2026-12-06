@@ -320,7 +320,7 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 
 - 预览：`app/posts/[slug]/page.tsx` 读 `searchParams.preview`，有 token 时调 `getPostForPreview`、跳过上一篇/下一篇、顶部渲染「预览模式」横幅，metadata 置 `robots: noindex` 且不声明 canonical；token 无效/过期渲染提示页而非 404 页。
 - slug 一经发布不可改（服务端唯一约束）；改名需在网关或 Vercel 配 301。
-- MDX 渲染仍在 Next：`next-mdx-remote/rsc` + `remark-gfm` + `rehype-slug` + `rehype-autolink-headings` + `rehype-pretty-code`；TOC 仍由 `lib/blog/toc.ts` 从正文抽取，锚点与旧站一致。
+- MDX 渲染仍在 Next：`next-mdx-remote/rsc` + `remark-gfm` + `remark-math` + `rehype-slug` + `rehype-autolink-headings` + `rehype-pretty-code` + `rehype-katex`；KaTeX 的 CSS 由根 layout 引入，公式在服务端渲染成 HTML，运行时不把 KaTeX/Shiki 发到浏览器。TOC 仍由 `lib/blog/toc.ts` 从正文抽取，锚点与旧站一致。`$...$`/`$$...$$` 同时解决了 MDX 把 LaTeX 花括号当 JS 表达式解析的问题（否则含公式的章节会编译失败）。
 - 正文图片用原生 `img`（`components/mdx-components.tsx` 的 `ContentImage`）：`max-width:100%`、`height:auto`，带 `loading="lazy"`/`decoding="async"`；Markdown 的 title 渲染成 `figcaption`。图片 URL 已按内容寻址且 immutable，不引入 `next/image`，也不需要 `remotePatterns`。
 - `next.config.ts` 移除 `output:'export'`；`images.unoptimized` 保留（不走 Next 图片优化器）；`transpilePackages:['@beauty/design']` 保留。
 - 依赖移除 `gray-matter`、`scripts/blog-feed.mjs`；feed 改由 Route Handler 提供。

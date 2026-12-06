@@ -44,7 +44,7 @@ npx nx run @beauty/blog:typecheck
 ## 路由
 
 - `/`:最新笔记(排除专题章节)、专题、系列、标签;
-- `/posts/[slug]`:正文(MDX 在服务端编译,语法高亮不进浏览器)、目录、上下篇;
+- `/posts/[slug]`:正文(MDX 在服务端编译,语法高亮与 KaTeX 公式都不进浏览器)、目录、上下篇;
   - 带 `?preview=<token>` 时进入草稿预览:`no-store` 直取预览接口,顶部显示「预览模式」,隐藏上下篇并置 `noindex`;token 由 blog-service 签发、默认 24h 过期;
   - 属于专题时左侧显示全书目录(按部/篇),底部改为专题内上一章/下一章;
 - `/topics`、`/topics/[slug]`:专题索引与落地页(封面、导读、来源与许可、章节目录);

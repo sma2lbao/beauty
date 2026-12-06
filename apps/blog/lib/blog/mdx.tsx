@@ -1,14 +1,16 @@
 import { compileMDX } from 'next-mdx-remote/rsc';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
+import rehypeKatex from 'rehype-katex';
 import rehypePrettyCode from 'rehype-pretty-code';
 import rehypeSlug from 'rehype-slug';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 
 import { mdxComponents } from '@/components/mdx-components';
 
 /**
  * 在服务端把 MDX 编译成 RSC 内容。
- * 语法高亮发生在构建期,不会把 shiki 发到浏览器。
+ * 语法高亮与 KaTeX 公式都在构建/请求期完成,shiki、katex 的运行时都不进浏览器。
  */
 export async function renderMdx(source: string) {
   const { content } = await compileMDX({
@@ -17,9 +19,10 @@ export async function renderMdx(source: string) {
     options: {
       parseFrontmatter: false,
       mdxOptions: {
-        remarkPlugins: [remarkGfm],
+        remarkPlugins: [remarkGfm, remarkMath],
         rehypePlugins: [
           rehypeSlug,
+          [rehypeKatex, { throwOnError: false, strict: false }],
           [
             rehypeAutolinkHeadings,
             {
