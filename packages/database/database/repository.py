@@ -24,7 +24,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from common.errors import NotFoundError
 from sqlalchemy import Select, delete, func, select
@@ -34,10 +34,8 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from database.base import AccountMixin, Base
 
-EntityT = TypeVar("EntityT", bound=Base)
 
-
-class Repository(Generic[EntityT]):
+class Repository[EntityT: Base]:
     """无账号语义的仓储(账号表、全局配置等)。"""
 
     model: type[EntityT]
@@ -84,6 +82,23 @@ class Repository(Generic[EntityT]):
             statement = statement.options(*options)
         return list(await self.session.scalars(statement))
 
+    async def list_page(
+        self,
+        *criteria: ColumnElement[bool],
+        limit: int,
+        offset: int = 0,
+        order_by: Sequence[Any] | None = None,
+    ) -> list[EntityT]:
+        """带过滤条件的稳定分页(limit 必填,避免无界查询)。
+
+        各服务此前各自实现「criteria + order_by + limit/offset」;
+        有域级过滤参数的仓储可保留薄包装,底层统一走这里。
+        """
+        statement = select(self.model).where(*criteria).offset(offset).limit(limit)
+        if order_by is not None:
+            statement = statement.order_by(*order_by)
+        return list(await self.session.scalars(statement))
+
     async def count(self, *criteria: ColumnElement[bool]) -> int:
         statement = select(func.count()).select_from(self.model).where(*criteria)
         return int(await self.session.scalar(statement) or 0)
@@ -114,7 +129,7 @@ class Repository(Generic[EntityT]):
         )
 
 
-class AccountRepository(Repository[EntityT]):
+class AccountRepository[EntityT: Base](Repository[EntityT]):
     """账号隔离仓储:所有读取自动带 `account_id` 过滤。
 
     绑定 `model` 的类必须混入 `AccountMixin`(类定义时即校验,防止漏隔离)。

@@ -4,9 +4,9 @@ import base64
 import hashlib
 import re
 
+from blog_service.main import create_app
 from common.service_testkit import app_client
 
-from blog.main import create_app
 from tests.conftest import INTERNAL, _settings, create_post
 
 PNG_BASE64 = (

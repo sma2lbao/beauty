@@ -5,11 +5,11 @@ import json
 import time
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import mcp as mcp_service
 from agent_orchestrator.services.mcp_oauth import sign_state
+from fastapi.testclient import TestClient
+
 from tests.support.mcp_oauth import _patch_client, _server, _settings
 
 # ------------------------------------------------ 工具调用:401 → 刷新 → 重试

@@ -13,7 +13,6 @@ from typing import Any
 
 import httpx
 import pytest
-
 from agent_orchestrator.services.mcp_client import (
     MCPAuthRequired,
     MCPClient,

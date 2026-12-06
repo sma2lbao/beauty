@@ -17,8 +17,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.graph.builder import (
     route_after_confirm,
     route_after_tool_exec,
@@ -32,6 +30,8 @@ from agent_orchestrator.main import create_app
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.subagents import build_spawn_tool
 from agent_orchestrator.services.tools import build_tools
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     _IDP,
     ACCOUNT,

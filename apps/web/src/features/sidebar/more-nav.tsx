@@ -26,11 +26,7 @@ import { ConsoleNavLink } from '@/components/console/ui';
 import { useAccountRole } from '@/features/auth/use-account-role';
 import { cn } from '@/lib/utils';
 
-import {
-  MORE_GROUPS,
-  isNavItemActive,
-  visibleGroups,
-} from './nav-state';
+import { MORE_GROUPS, isNavItemActive, visibleGroups } from './nav-state';
 
 export function MoreNav() {
   const { pathname } = useLocation();

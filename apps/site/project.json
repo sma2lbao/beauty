@@ -35,6 +35,15 @@
         "cwd": "apps/site"
       },
       "cache": true
+    },
+    "test:ci": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/test-output/vitest"],
+      "options": {
+        "command": "npx vitest run --coverage",
+        "cwd": "apps/site"
+      },
+      "cache": true
     }
   },
   "tags": []

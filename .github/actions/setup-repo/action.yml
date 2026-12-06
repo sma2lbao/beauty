@@ -1,0 +1,48 @@
+name: setup-repo
+description: >-
+  checkout + Node/npm + 可选 uv 与仓库本地缓存；CI 各 job 的统一前置。
+  之前 12 个 job 各自复制同一段 setup（约 150 行），改一处要同步十几处。
+
+inputs:
+  python:
+    description: 是否安装 uv 并恢复 .uv-cache/.uv-python/.venv
+    required: false
+    default: 'true'
+  sync:
+    description: 是否执行 npx nx run common:sync（共享 venv）
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+
+    - name: Install Node dependencies
+      shell: bash
+      run: npm ci
+
+    - if: inputs.python == 'true'
+      uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: false
+        python-version: '3.12'
+
+    - if: inputs.python == 'true'
+      name: Cache local uv dirs
+      uses: actions/cache@v6
+      with:
+        path: |
+          .uv-cache
+          .uv-python
+          .venv
+        key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+        restore-keys: uv-${{ runner.os }}-
+
+    - if: inputs.sync == 'true'
+      name: Sync shared venv (uv workspace)
+      shell: bash
+      run: npx nx run common:sync

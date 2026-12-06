@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Account } from '@/lib/account-api';
 import { accountApi } from '@/lib/account-api';
-import { adminApi, type AdminAccount, type AuditLogList } from '@/lib/admin-api';
+import {
+  adminApi,
+  type AdminAccount,
+  type AuditLogList,
+} from '@/lib/admin-api';
 import { ApiError } from '@/lib/http';
 
 import { ADMIN_PAGE_SIZE, useAdminModel } from './use-admin-model';
@@ -77,7 +81,10 @@ function renderModel() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(accountApi.me).mockResolvedValue(me);
-  vi.mocked(adminApi.listAccounts).mockResolvedValue({ items: [row], total: 1 });
+  vi.mocked(adminApi.listAccounts).mockResolvedValue({
+    items: [row],
+    total: 1,
+  });
   vi.mocked(adminApi.listAuditLogs).mockResolvedValue(emptyAudit);
   vi.mocked(adminApi.updateRole).mockResolvedValue({ ...row, role: 'admin' });
 });
@@ -129,7 +136,10 @@ describe('useAdminModel 账号列表', () => {
     await waitFor(() => expect(result.current.access).toBe('ok'));
 
     act(() => {
-      result.current.accounts.applyFilters({ query: '  ops ', status: 'disabled' });
+      result.current.accounts.applyFilters({
+        query: '  ops ',
+        status: 'disabled',
+      });
     });
     await waitFor(() =>
       expect(adminApi.listAccounts).toHaveBeenLastCalledWith({
@@ -155,7 +165,10 @@ describe('useAdminModel 账号列表', () => {
 
   it('写操作成功后刷新账号与审计查询', async () => {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -173,9 +186,9 @@ describe('useAdminModel 账号列表', () => {
 
     expect(adminApi.updateRole).toHaveBeenCalledWith(row.id, { role: 'admin' });
     await waitFor(() =>
-      expect(vi.mocked(adminApi.listAccounts).mock.calls.length).toBeGreaterThan(
-        before,
-      ),
+      expect(
+        vi.mocked(adminApi.listAccounts).mock.calls.length,
+      ).toBeGreaterThan(before),
     );
   });
 });

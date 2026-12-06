@@ -32,7 +32,10 @@ export function WorkspaceListPanel({ model }: { model: WorkspacePageModel }) {
         {workspaces.map((workspace) => {
           const selected = workspace.id === activeWorkspaceId;
           return (
-            <li key={workspace.id} className="group/workspace flex items-center">
+            <li
+              key={workspace.id}
+              className="group/workspace flex items-center"
+            >
               {/* 选中区与操作入口是并列的两个按钮,避免 button 套 button */}
               <button
                 type="button"

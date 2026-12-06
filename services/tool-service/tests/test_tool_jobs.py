@@ -15,10 +15,10 @@ import pytest
 from common.clients.sandbox import SandboxExecResult
 from common.errors import UpstreamError
 from fastapi.testclient import TestClient
-
-from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings, verifier
 from tool_service.main import create_app
 from tool_service.services.execution import job_scripts
+
+from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings, verifier
 
 JOB_ID = "b" * 32
 OTHER_JOB_ID = "c" * 32

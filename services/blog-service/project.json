@@ -30,10 +30,7 @@
       "executor": "@nxlv/python:ruff-check",
       "outputs": [],
       "options": {
-        "lintFilePatterns": [
-          "blog",
-          "tests"
-        ]
+        "lintFilePatterns": ["blog_service", "tests"]
       },
       "cache": true
     },
@@ -41,10 +38,7 @@
       "executor": "@nxlv/python:ruff-format",
       "outputs": [],
       "options": {
-        "filePatterns": [
-          "blog",
-          "tests"
-        ]
+        "filePatterns": ["blog_service", "tests"]
       },
       "cache": true
     },
@@ -67,7 +61,7 @@
     "serve": {
       "executor": "@nxlv/python:run-commands",
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run uvicorn blog.main:app --port 8010 --no-access-log",
+        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run uvicorn blog_service.main:app --port 8010 --no-access-log",
         "env": {
           "_UV_ROOT": "{projectRoot}/../.."
         },
@@ -75,10 +69,6 @@
       }
     }
   },
-  "implicitDependencies": [
-    "common",
-    "database",
-    "events"
-  ],
+  "implicitDependencies": ["common", "database", "events"],
   "tags": []
 }

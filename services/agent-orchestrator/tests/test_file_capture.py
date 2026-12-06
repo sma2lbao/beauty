@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from common.errors import UpstreamError
-
 from agent_orchestrator.services.file_capture import (
     FILE_EXTENSIONS,
     DownloadedFile,
@@ -18,6 +16,7 @@ from agent_orchestrator.services.file_capture import (
     extract_file_urls,
     sanitize_filename,
 )
+from common.errors import UpstreamError
 
 # ---------------------------------------------------------------------------
 # extract_file_urls

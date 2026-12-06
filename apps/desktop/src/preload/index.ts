@@ -46,7 +46,10 @@ const bridge: DesktopBridge = {
     send: (input) => ipcRenderer.invoke(IPC.agentSend, input),
     cancel: (sessionId) => ipcRenderer.invoke(IPC.agentCancel, sessionId),
     subscribe: (listener) => {
-      const handler = (_event: Electron.IpcRendererEvent, payload: AgentEvent): void => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        payload: AgentEvent,
+      ): void => {
         listener(payload);
       };
       ipcRenderer.on(IPC.agentEvent, handler);

@@ -16,8 +16,7 @@ process.chdir(projectRoot);
 
 const renderer = await createServer({ configFile: 'vite.renderer.config.mts' });
 await renderer.listen();
-const devUrl =
-  renderer.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5174/';
+const devUrl = renderer.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5174/';
 
 await build({ configFile: 'vite.main.config.mts', mode: 'development' });
 await build({ configFile: 'vite.preload.config.mts', mode: 'development' });

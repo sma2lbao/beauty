@@ -4,8 +4,9 @@ Revision ID: 1cbf87af2f2b
 Revises: a60c8a781e43
 Create Date: 2026-11-05 23:20:00.000000
 
-拆掉组织/套餐产品层后的账号边界(account_id = users.id):knowledge_documents / document_chunks 的
-tenant_id → account_id,索引同步改名;只改名,不删数据、不改约束语义。
+拆掉组织/套餐产品层后的账号边界(account_id = users.id):
+knowledge_documents / document_chunks 的 tenant_id → account_id,索引同步改名;
+只改名,不删数据、不改约束语义。
 
 SQLite 不支持裸 ALTER,列改名统一走 batch_alter_table(重建表);
 Postgres 上 batch 模式退化为逐条 ALTER。
@@ -61,9 +62,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_document_chunks_account_id", table_name="document_chunks")
-    op.drop_index(
-        "ix_knowledge_documents_account_id", table_name="knowledge_documents"
-    )
+    op.drop_index("ix_knowledge_documents_account_id", table_name="knowledge_documents")
 
     with op.batch_alter_table("document_chunks") as batch_op:
         batch_op.alter_column(

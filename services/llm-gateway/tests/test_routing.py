@@ -12,12 +12,12 @@ import pytest
 from common.errors import AppError
 from common.service_testkit import app_client, build_settings
 from fastapi.testclient import TestClient
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.services import completions
 from llm_gateway.services.byok import ByokResolver
 from llm_gateway.services.byok_catalog import ByokCatalog
+
 from tests.fakes import chunk, response, sse_frames, stream
 
 ALLOWED = "prov-a/allowed"

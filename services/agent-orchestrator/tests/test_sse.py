@@ -2,14 +2,14 @@
 
 import json
 
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.api.v1.runs import _event_stream
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.schemas.runs import RunCreate
 from agent_orchestrator.services import runs as runs_service
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT
 
 

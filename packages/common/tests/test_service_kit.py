@@ -5,12 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from fastapi import APIRouter, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.testclient import TestClient
-from pydantic import ValidationError
-from starlette.middleware.base import BaseHTTPMiddleware
-
 from common.middleware import REQUEST_ID_HEADER
 from common.service_kit import (
     ServiceSettings,
@@ -19,6 +13,11 @@ from common.service_kit import (
     create_health_router,
     create_service_app,
 )
+from fastapi import APIRouter, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from starlette.middleware.base import BaseHTTPMiddleware
 
 
 def _settings(**overrides: Any) -> ServiceSettings:

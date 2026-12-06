@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from connector.core.config import Settings
-from connector.providers.base import BaseProvider, ToolSpec
+from connector_service.core.config import Settings
+from connector_service.providers.base import BaseProvider, ToolSpec
+
 from tests.demo_provider_auth import _AuthMixin
 from tests.demo_provider_http import _HttpMixin
 from tests.demo_provider_tools import TOOLS, _ToolsMixin

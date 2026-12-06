@@ -10,14 +10,14 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from database.base import Base
-from database.session import create_session_factory, session_scope
-
 from agent_orchestrator.models.conversations import ChatMessage
 from agent_orchestrator.models.hook import AccountHook
 from agent_orchestrator.repositories import HookRepository
 from agent_orchestrator.services import compaction
 from agent_orchestrator.services import hooks as hooks_service
+from database.base import Base
+from database.session import create_session_factory, session_scope
+
 from tests.conftest import FakeLLM, _settings
 from tests.support.hooks_mounts import HOOK_TARGET, _HookServer, _resolver
 

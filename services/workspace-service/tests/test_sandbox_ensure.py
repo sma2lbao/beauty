@@ -14,12 +14,12 @@ import pytest
 from database.session import session_scope
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from workspace_service.core.config import Settings
+from workspace_service.models.sandbox import SandboxInstance
+from workspace_service.schemas.sandbox import SandboxCreate
+from workspace_service.services import sandbox as sandbox_service
 
 from tests.conftest import ACCOUNT, OTHER, FakeSandboxProvider
-from workspace.core.config import Settings
-from workspace.models.sandbox import SandboxInstance
-from workspace.schemas.sandbox import SandboxCreate
-from workspace.services import sandbox as sandbox_service
 
 ENSURE_URL = "/v1/sandboxes:ensure"
 

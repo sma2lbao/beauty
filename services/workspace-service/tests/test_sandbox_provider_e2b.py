@@ -6,6 +6,7 @@ import shlex
 
 import pytest
 from common.errors import NotFoundError, UpstreamError
+from workspace_service.services.sandbox_provider import E2bSandboxProvider
 
 from tests.support.sandbox_provider_e2b import (
     AuthenticationException,
@@ -21,7 +22,6 @@ from tests.support.sandbox_provider_e2b import (
     _use_fake_e2b,
     _utc_now,
 )
-from workspace.services.sandbox_provider import E2bSandboxProvider
 
 
 def _provider(**overrides: object) -> E2bSandboxProvider:

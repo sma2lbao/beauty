@@ -10,10 +10,6 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from database.session import session_scope
-from fastapi.testclient import TestClient
-from sqlalchemy import select
-
 from agent_orchestrator.models.notification import Notification
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.repositories import NotificationRepository
@@ -24,6 +20,10 @@ from agent_orchestrator.services.notifications import (
     notification_for,
     notification_stream,
 )
+from database.session import session_scope
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from tests.fixtures.auth import ACCOUNT, OTHER
 
 #: conftest 里 ACCOUNT = _IDP.bearer("t-1")

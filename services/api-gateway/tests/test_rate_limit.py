@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from api_gateway.main import create_app
 from common.security import (
     RedisFixedWindowLimiter,
     SlidingWindowLimiter,
@@ -11,7 +12,6 @@ from common.security import (
 )
 from fastapi.testclient import TestClient
 
-from api_gateway.main import create_app
 from tests.conftest import handler, login, settings
 
 

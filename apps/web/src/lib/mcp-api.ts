@@ -85,8 +85,7 @@ export type MCPServerStdioCreateInput = MCPServerCreateBase & {
 
 /** 注册 MCP server 的入参:按 transport 判别,不会混传两套字段。 */
 export type MCPServerCreateInput =
-  | MCPServerHttpCreateInput
-  | MCPServerStdioCreateInput;
+  MCPServerHttpCreateInput | MCPServerStdioCreateInput;
 
 export type MCPServerUpdateInput = {
   enabled?: boolean;

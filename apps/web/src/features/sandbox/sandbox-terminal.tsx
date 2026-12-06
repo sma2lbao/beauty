@@ -16,10 +16,12 @@ import { useState } from 'react';
 import { TerminalSession } from './sandbox-terminal-session';
 
 // 纯函数保持从原路径可导入(既有引用方与测试零改动)。
+/* eslint-disable react-refresh/only-export-components -- 兼容旧导入路径的纯函数 re-export */
 export {
   parseSessionEvent,
   stripTerminalControls,
 } from './sandbox-terminal-stream';
+/* eslint-enable react-refresh/only-export-components */
 
 /**
  * 外层只负责「重开会话」的换 key:key 一变内层整块重挂载,状态自然归零,

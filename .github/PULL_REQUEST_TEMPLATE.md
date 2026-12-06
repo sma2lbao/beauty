@@ -17,6 +17,8 @@
 
 <!-- 命令矩阵见 playbook §6.1；受限环境先固化缓存：UV_CACHE_DIR=$PWD/.uv-cache UV_PYTHON_INSTALL_DIR=$PWD/.uv-python -->
 
+- [ ] `npm run format:check`（Prettier + ruff format）
+- [ ] 提交信息符合 Conventional Commits（`npm run hooks:install` 后自动校验）
 - [ ] `npx nx lint <项目>`
 - [ ] `npx nx typecheck <项目>`（TS）
 - [ ] `npx nx test <项目> -- --run`（TS）/ `npx nx test <项目>`（Python）

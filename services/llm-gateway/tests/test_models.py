@@ -11,7 +11,6 @@ from typing import Any
 import httpx
 from common.service_testkit import build_settings
 from fastapi.testclient import TestClient
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.services.byok_catalog import ByokCatalog

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from agent_orchestrator.services.run_trace import run_trace
 from common import langfuse
 from opentelemetry import baggage
 from opentelemetry.sdk.trace import TracerProvider
@@ -12,8 +13,6 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF
-
-from agent_orchestrator.services.run_trace import run_trace
 
 
 def _run(**overrides):

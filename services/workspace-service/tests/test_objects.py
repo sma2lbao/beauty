@@ -6,9 +6,9 @@ import base64
 import hashlib
 
 from fastapi.testclient import TestClient
+from workspace_service.main import create_app
 
 from tests.conftest import ACCOUNT, OTHER, _settings, verifier
-from workspace.main import create_app
 
 # 带 zip 魔数与 NUL/非 UTF-8 字节,确认二进制不被文本路径破坏
 SKILL_ZIP = b"PK\x03\x04skill-package\x00\xff\xfe"

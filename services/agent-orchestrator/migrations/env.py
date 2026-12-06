@@ -7,11 +7,6 @@
 
 from __future__ import annotations
 
-from alembic import context
-from common.alembic_kit import apply_service_config, run_migrations
-from database.base import Base
-from events import outbox as outbox_models  # noqa: F401  注册 outbox/幂等表
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.models import alert as alert_models  # noqa: F401
 from agent_orchestrator.models import approval as approval_models  # noqa: F401
@@ -26,6 +21,10 @@ from agent_orchestrator.models import (  # noqa: F401  注册 ORM
 )
 from agent_orchestrator.models import runs as runs_models  # noqa: F401  注册 ORM
 from agent_orchestrator.models import skills as skills_models  # noqa: F401  注册 ORM
+from alembic import context
+from common.alembic_kit import apply_service_config, run_migrations
+from database.base import Base
+from events import outbox as outbox_models  # noqa: F401  注册 outbox/幂等表
 
 config = context.config
 apply_service_config(config, Settings())

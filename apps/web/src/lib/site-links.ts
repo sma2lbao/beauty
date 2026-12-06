@@ -6,8 +6,6 @@
  */
 import { siteUrl as SITE_URL } from '@/config/env';
 
-export { SITE_URL };
-
 export function siteUrl(path = '/'): string {
   return SITE_URL + (path.startsWith('/') ? path : '/' + path);
 }

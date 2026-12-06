@@ -15,7 +15,6 @@ from typing import Any
 
 import httpx
 import pytest
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.graph.ports import (
     HOOK_ARGUMENT_CHARS,

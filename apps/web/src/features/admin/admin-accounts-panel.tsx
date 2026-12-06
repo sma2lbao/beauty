@@ -160,12 +160,8 @@ export function AdminAccountsPanel({ model }: { model: AdminModel }) {
                 <TableHead>账号</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead>角色</TableHead>
-                <TableHead className="text-right">
-                  本月 tokens
-                </TableHead>
-                <TableHead className="text-right">
-                  本月成本
-                </TableHead>
+                <TableHead className="text-right">本月 tokens</TableHead>
+                <TableHead className="text-right">本月成本</TableHead>
                 <TableHead>配额</TableHead>
                 <TableHead>创建时间</TableHead>
                 <TableHead className="text-right">操作</TableHead>

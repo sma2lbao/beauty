@@ -186,22 +186,24 @@ const SUMMARY: EvalRunSummary = {
 
 function mockRun() {
   vi.mocked(evalApi.summary).mockResolvedValue(SUMMARY);
-  vi.mocked(evalApi.cases).mockImplementation(async (_runId, suite, options = {}) => {
-    const all = flattenCases(REPORT).filter((item) => item.suite === suite);
-    const filtered = all.filter((item) => {
-      if (options.status === 'passed') return item.ok;
-      if (options.status === 'failed') return !item.ok;
-      return true;
-    });
-    const offset = options.offset ?? 0;
-    const limit = options.limit ?? 50;
-    return {
-      items: filtered.slice(offset, offset + limit),
-      total: filtered.length,
-      limit,
-      offset,
-    };
-  });
+  vi.mocked(evalApi.cases).mockImplementation(
+    async (_runId, suite, options = {}) => {
+      const all = flattenCases(REPORT).filter((item) => item.suite === suite);
+      const filtered = all.filter((item) => {
+        if (options.status === 'passed') return item.ok;
+        if (options.status === 'failed') return !item.ok;
+        return true;
+      });
+      const offset = options.offset ?? 0;
+      const limit = options.limit ?? 50;
+      return {
+        items: filtered.slice(offset, offset + limit),
+        total: filtered.length,
+        limit,
+        offset,
+      };
+    },
+  );
   vi.mocked(evalApi.case).mockImplementation(async (_runId, _suite, caseId) => {
     const found = findCase(REPORT, caseId);
     if (!found) throw new Error('missing case');

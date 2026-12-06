@@ -16,7 +16,6 @@ account-service 换密钥),INTERNAL_SECRET 留空(本地 dev 放行语义)。
 from __future__ import annotations
 
 from common.service_testkit import client_fixture, settings_factory
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 
@@ -25,6 +24,14 @@ _settings = settings_factory(
     defaults={
         "byok_enabled": False,
         "internal_secret": "",
+        # Nx 会注入项目 .env;钉住平台凭据与默认模型,否则本地 nx test 会读到
+        # 真实 key/百炼模型而与断言不符(CI 无 .env 时才是默认值)。
+        "api_key": "sk-platform",
+        "embedding_api_key": "sk-platform",
+        "rerank_api_key": "",
+        "embedding_api_base": "",
+        "rerank_api_base": "",
+        "default_embedding_model": "bge-m3",
         "available_models": [],
         "fallback_models": [],
         "max_images_per_request": 8,

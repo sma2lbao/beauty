@@ -191,17 +191,15 @@ export function createFakeBridge(options: FakeBridgeOptions = {}) {
     },
   );
 
-  const shellRun = vi.fn(
-    async (command: string): Promise<CommandResult> => ({
-      command,
-      exitCode: 0,
-      stdout: '',
-      stderr: '',
-      durationMs: 1,
-      truncated: false,
-      cancelled: false,
-    }),
-  );
+  const shellRun = vi.fn(async (command: string): Promise<CommandResult> => ({
+    command,
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    durationMs: 1,
+    truncated: false,
+    cancelled: false,
+  }));
   const cloudOpenConsole = vi.fn(async (_url?: string) => undefined);
 
   const bridge: DesktopBridge = {

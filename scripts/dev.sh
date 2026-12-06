@@ -19,18 +19,16 @@ cd "$ROOT"
 LOG_DIR="$ROOT/.cache/dev"
 mkdir -p "$LOG_DIR"
 
-SERVICES=(
-  "account-service|8001|/healthz"
-  "agent-orchestrator|8002|/healthz"
-  "llm-gateway|8003|/healthz"
-  "connector-service|8004|/healthz"
-  "workspace-service|8005|/healthz"
-  "knowledge-service|8006|/healthz"
-  "tool-service|8008|/healthz"
-  "eval-service|8009|/healthz"
-  "blog-service|8010|/healthz"
-  "api-gateway|8007|/api/health"
-)
+# 服务清单唯一真源:scripts/services.json(端口/健康路径/库名同时供
+# reset/seed/migrate/gen-docs 与 doc-drift 使用)。
+SERVICES=()
+while IFS= read -r _spec; do
+  [ -n "$_spec" ] && SERVICES+=("$_spec")
+done < <(node "$ROOT/scripts/lib/services.mjs" dev)
+if [ "${#SERVICES[@]}" -eq 0 ]; then
+  echo "无法从 scripts/services.json 读取服务清单" >&2
+  exit 1
+fi
 
 MODE="start"
 WITH_WEB=1
@@ -56,12 +54,7 @@ for arg in "$@"; do
 done
 
 # 受限环境(如 agent sandbox)下把 uv 缓存放仓库内;普通环境不覆盖已有配置
-if [ -d "$ROOT/.uv-cache" ] && [ -z "${UV_CACHE_DIR:-}" ]; then
-  export UV_CACHE_DIR="$ROOT/.uv-cache"
-fi
-if [ -d "$ROOT/.uv-python" ] && [ -z "${UV_PYTHON_INSTALL_DIR:-}" ]; then
-  export UV_PYTHON_INSTALL_DIR="$ROOT/.uv-python"
-fi
+source "$ROOT/scripts/lib/uv-env.sh" "$ROOT"
 
 # 让回环地址绕过系统代理:服务间调用全走 127.0.0.1,而 Python httpx 的 trust_env
 # 会继承系统代理。macOS 上 urllib.getproxies() 只返回系统代理、不返回「绕过代理」
@@ -187,9 +180,10 @@ cleanup() {
         kill -- -"$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
       fi
     done
-    # 兜底:按命令行特征清掉本脚本拉起的 uvicorn/vite 孤儿(仅限我们的端口)。
+    # 兜底:只清理本脚本记录过的端口上的 uvicorn/vite/node 孤儿。
+    # 不再扫描全部固定端口——那会误杀用户在 800x/5173 上跑的其他进程。
     sleep 1
-    for port in 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010 5173 3000; do
+    for port in $STARTED_PORTS; do
       local orphan
       orphan="$(port_pid "$port")"
       # 空 = 未占用;含「lsof 不可用」= 探测回退模式拿不到 pid,跳过。
@@ -280,6 +274,7 @@ if [ "$WITH_WEB" = "1" ]; then
     echo "▶ 启动 web(:5173)"
     (cd "$ROOT" && npx nx dev @beauty/web) > "$LOG_DIR/web.log" 2>&1 &
     PIDS+=("$!")
+    STARTED_PORTS="$STARTED_PORTS5173 "
   fi
 fi
 
@@ -290,6 +285,7 @@ if [ "$WITH_SITE" = "1" ]; then
     echo "▶ 启动 site(:3000)"
     (cd "$ROOT" && npx nx run @beauty/site:dev) > "$LOG_DIR/site.log" 2>&1 &
     PIDS+=("$!")
+    STARTED_PORTS="$STARTED_PORTS3000 "
   fi
 fi
 

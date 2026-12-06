@@ -16,8 +16,6 @@ import litellm
 import pytest
 from common.service_testkit import app_client, build_settings
 from fastapi.testclient import TestClient
-from structlog.testing import capture_logs
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.schemas.completions import (
@@ -27,6 +25,8 @@ from llm_gateway.schemas.completions import (
     text_chars,
 )
 from llm_gateway.services import completions
+from structlog.testing import capture_logs
+
 from tests.fakes import chunk, response, stream
 
 PNG = "data:image/png;base64,iVBORw0KGgo="

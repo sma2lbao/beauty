@@ -8,7 +8,6 @@ import pytest
 from common.errors import AppError
 from database.base import Base
 from database.session import create_session_factory
-
 from eval_service.schemas.evals import EvalRunUpload
 from eval_service.services.evals import (
     approve_baseline,
@@ -20,6 +19,7 @@ from eval_service.services.evals import (
     load_index,
     load_report,
 )
+
 from tests.conftest import _settings
 
 
@@ -280,9 +280,8 @@ async def test_corrupt_baseline_payload_is_reported(session: Any) -> None:
         approved_by="t-1",
     )
     await session.commit()
-    from sqlalchemy import update
-
     from eval_service.models import EvalBaseline
+    from sqlalchemy import update
 
     await session.execute(update(EvalBaseline).values(payload_json="{not json"))
     await session.commit()

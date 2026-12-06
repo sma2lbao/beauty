@@ -7,10 +7,9 @@ from typing import Any
 import httpx
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import rsa
-
 from common.auth import JwtVerifier
 from common.errors import UnauthorizedError, UpstreamError
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 ISSUER = "https://idp.example.com/oidc"
 AUDIENCE = "beauty-api"

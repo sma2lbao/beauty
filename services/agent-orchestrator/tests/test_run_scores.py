@@ -5,9 +5,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from common import langfuse
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import run_scores
 from agent_orchestrator.services.post_commit import (
@@ -15,6 +12,9 @@ from agent_orchestrator.services.post_commit import (
     bind_runtime,
     drain_after_commit,
 )
+from common import langfuse
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     _IDP,
     ACCOUNT,

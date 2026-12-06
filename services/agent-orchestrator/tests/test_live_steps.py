@@ -14,15 +14,15 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.graph.runtime import GRAPH_RUNTIME_KEY, GraphRuntime
 from agent_orchestrator.graph.steps import StepProjector, StepSpan, instrument_node
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.services.run_events import _step_stream
 from agent_orchestrator.services.run_steps import list_steps
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import _settings
 
 ACCOUNT = "t-1"

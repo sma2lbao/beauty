@@ -7,10 +7,10 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+from connector_service.core.clock import utcnow
+from connector_service.providers.base import Credentials, Identity
+from connector_service.providers.errors import ProviderError
 
-from connector.core.clock import utcnow
-from connector.providers.base import Credentials, Identity
-from connector.providers.errors import ProviderError
 from tests.demo_provider_http import (
     _AUTH_ERROR_CODES,
     _RATE_LIMIT_CODES,

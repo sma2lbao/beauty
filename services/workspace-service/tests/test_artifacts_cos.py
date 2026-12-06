@@ -9,10 +9,10 @@ from common.cos_artifacts import CosArtifactConfig, CosArtifactStore
 from common.errors import StorageError
 from fastapi.testclient import TestClient
 from qcloud_cos import CosServiceError
+from workspace_service.core.storage import build_store
+from workspace_service.main import create_app
 
 from tests.conftest import ACCOUNT, _create_artifact, _settings, verifier
-from workspace.core.storage import build_store
-from workspace.main import create_app
 
 CONTENT = "# 周报\n\n- 本周要点\n"
 BUCKET = "demo-1250000000"
@@ -158,7 +158,14 @@ def test_binary_artifact_and_object_api_use_cos(tmp_path) -> None:
 
 
 def test_build_store_requires_cos_credentials(tmp_path) -> None:
-    settings = _settings(tmp_path, "cos.db", artifact_store="cos")
+    # Nx 会把项目 .env 注入任务环境；显式清空凭据，避免本地 .env 让断言失效。
+    settings = _settings(
+        tmp_path,
+        "cos.db",
+        artifact_store="cos",
+        artifact_cos_secret_id="",
+        artifact_cos_secret_key="",
+    )
     with pytest.raises(StorageError) as exc_info:
         build_store(settings)
     assert exc_info.value.code == "artifact.cos_config_invalid"

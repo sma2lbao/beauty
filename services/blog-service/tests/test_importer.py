@@ -3,8 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-
-from blog.importer.mdx import ParseError, dump_mdx, load_posts, parse_mdx
+from blog_service.importer.mdx import ParseError, dump_mdx, load_posts, parse_mdx
 
 
 def _write(tmp_path, name: str, body: str):

@@ -16,9 +16,9 @@ import asyncio
 import time
 from pathlib import Path
 
+from agent_orchestrator.main import create_app
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import _IDP, FakeLLM, _settings
 
 TIMEOUT = 0.05

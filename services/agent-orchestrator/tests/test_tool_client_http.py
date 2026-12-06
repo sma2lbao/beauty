@@ -15,9 +15,6 @@ from typing import Any
 
 import httpx
 import pytest
-from common.errors import UpstreamError
-from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
-
 from agent_orchestrator.services.tool_client import (
     UNREACHABLE_CODE,
     UPSTREAM_ERROR_CODE,
@@ -25,6 +22,8 @@ from agent_orchestrator.services.tool_client import (
     ToolCatalog,
     ToolClient,
 )
+from common.errors import UpstreamError
+from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
 
 BASE_URL = "http://tool.local"
 Handler = Callable[[httpx.Request], Any]

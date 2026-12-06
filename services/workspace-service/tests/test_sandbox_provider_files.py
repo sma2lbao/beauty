@@ -7,6 +7,11 @@ from pathlib import Path
 
 import pytest
 from common.errors import NotFoundError, UpstreamError
+from workspace_service.core.config import Settings
+from workspace_service.services.sandbox_provider import (
+    MicrosandboxProvider,
+    build_sandbox_provider,
+)
 
 from tests.support.sandbox_provider import (
     FakeSdkError,
@@ -18,11 +23,6 @@ from tests.support.sandbox_provider import (
     SandboxNotFoundError,
     _spec,
     _use_fake_sdk,
-)
-from workspace.core.config import Settings
-from workspace.services.sandbox_provider import (
-    MicrosandboxProvider,
-    build_sandbox_provider,
 )
 
 

@@ -7,18 +7,18 @@ from typing import Any
 
 import httpx
 import pytest
+from tool_service.services.executors.web_search import (
+    EMPTY_RESULTS_NOTE,
+    SNIPPET_TRUNCATED_NOTE,
+    TITLE_TRUNCATED_NOTE,
+    SearchClient,
+)
 
 from tests.web_search_support import (
     json_handler,
     respond,
     search_client,
     tavily_payload,
-)
-from tool_service.services.executors.web_search import (
-    EMPTY_RESULTS_NOTE,
-    SNIPPET_TRUNCATED_NOTE,
-    TITLE_TRUNCATED_NOTE,
-    SearchClient,
 )
 
 

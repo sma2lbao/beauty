@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-
 from tool_service.services.executors.web_search import SearchClient
 
 PUBLIC_IP = "93.184.216.34"

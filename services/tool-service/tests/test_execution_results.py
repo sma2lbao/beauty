@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tests.conftest import FakeSandboxProvider
-from tests.execution_support import execution_context, make_runner
 from tool_service.constants import MAX_TOOL_CHARS
 from tool_service.services.execution import (
     audit_columns,
 )
+
+from tests.conftest import FakeSandboxProvider
+from tests.execution_support import execution_context, make_runner
 
 # ---- 服务端补丁:只落审计,不进模型可见结果 -----------------------------
 

@@ -10,8 +10,10 @@ import { cn } from '../../lib/utils.js';
  * 勾选图标用 SVG 描边,选中态由 data-state 表达,键盘可达性与原生一致。
  */
 
-export interface CheckboxProps
-  extends Omit<ComponentPropsWithRef<'input'>, 'type'> {
+export interface CheckboxProps extends Omit<
+  ComponentPropsWithRef<'input'>,
+  'type'
+> {
   /** 受控选中状态 */
   checked?: boolean;
   /** 非受控初始状态 */

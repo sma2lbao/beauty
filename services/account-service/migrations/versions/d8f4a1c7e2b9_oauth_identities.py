@@ -76,16 +76,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(
-        op.f("ix_oauth_identities_user_id"), table_name="oauth_identities"
-    )
-    op.drop_index(
-        op.f("ix_oauth_identities_subject"), table_name="oauth_identities"
-    )
-    op.drop_index(
-        op.f("ix_oauth_identities_provider"), table_name="oauth_identities"
-    )
-    op.drop_index(
-        op.f("ix_oauth_identities_tenant_id"), table_name="oauth_identities"
-    )
+    op.drop_index(op.f("ix_oauth_identities_user_id"), table_name="oauth_identities")
+    op.drop_index(op.f("ix_oauth_identities_subject"), table_name="oauth_identities")
+    op.drop_index(op.f("ix_oauth_identities_provider"), table_name="oauth_identities")
+    op.drop_index(op.f("ix_oauth_identities_tenant_id"), table_name="oauth_identities")
     op.drop_table("oauth_identities")

@@ -3,19 +3,28 @@
   "version": "0.1.0",
   "license": "MIT",
   "scripts": {
-    "lint": "eslint .",
+    "lint": "UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} nx run-many -t lint",
+    "typecheck": "nx run-many -t typecheck",
     "dev": "bash scripts/dev.sh",
     "dev:migrate": "bash scripts/migrate-local.sh",
     "dev:site": "bash scripts/dev.sh --site",
     "dev:status": "bash scripts/dev.sh --status",
     "dev:reset": "bash scripts/reset-local.sh",
     "dev:seed": "bash scripts/seed-local.sh",
-    "test": "nx run-many -t test --projects=@beauty/web,@beauty/desktop,@beauty/design,@beauty/blog -- --run",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "docs:check": "bash scripts/check-docs.sh",
+    "test": "nx run-many -t test --projects=@beauty/web,@beauty/desktop,@beauty/design,@beauty/blog,@beauty/site,@beauty/app-utils -- --run",
+    "format": "prettier --write . && UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} uv run ruff format .",
+    "format:check": "prettier --check . && UV_CACHE_DIR=${UV_CACHE_DIR:-$PWD/.uv-cache} UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python} uv run ruff format --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck",
+    "check:repo": "node scripts/checks/versions.mjs && node scripts/checks/workspace.mjs && bash scripts/check-python-size.sh",
+    "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*",
+    "prepare": "git config core.hooksPath .githooks >/dev/null 2>&1 || true",
+    "docs:check": "node scripts/checks/docs.mjs",
+    "docs:gen": "uv run python scripts/gen-docs.py",
     "gate": "bash scripts/refactor-gate.sh",
-    "golden": "bash scripts/golden-run/golden-run.sh"
+    "golden": "bash scripts/golden-run/golden-run.sh",
+    "eval": "nx run evalkit:eval",
+    "eval:baseline": "nx run evalkit:eval-baseline",
+    "eval:ao": "bash scripts/eval/eval.sh"
   },
   "private": true,
   "devDependencies": {
@@ -41,6 +50,7 @@
   ],
   "dependencies": {},
   "engines": {
-    "node": ">=22.22.2"
+    "node": ">=22.22.2",
+    "npm": ">=10"
   }
 }

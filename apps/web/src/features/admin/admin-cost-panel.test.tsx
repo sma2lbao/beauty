@@ -97,12 +97,12 @@ describe('AdminCostPanel 渲染', () => {
     ).toHaveTextContent('未计价');
     expect(screen.getByText(/自 2026-10-12 起/)).toBeInTheDocument();
 
-    expect(
-      screen.getByTestId('admin-cost-source-platform'),
-    ).toHaveTextContent('平台承担');
-    expect(
-      screen.getByTestId('admin-cost-source-platform'),
-    ).toHaveTextContent('$1.10');
+    expect(screen.getByTestId('admin-cost-source-platform')).toHaveTextContent(
+      '平台承担',
+    );
+    expect(screen.getByTestId('admin-cost-source-platform')).toHaveTextContent(
+      '$1.10',
+    );
     expect(screen.getByTestId('admin-cost-source-byok')).toHaveTextContent(
       'BYOK(自带 key)',
     );
@@ -116,8 +116,14 @@ describe('AdminCostPanel 渲染', () => {
       'title',
       expect.stringContaining('2026-10-12'),
     );
-    expect(bars[0]).toHaveAttribute('title', expect.stringContaining('$0.2000'));
-    expect(bars[0]).toHaveAttribute('title', expect.stringContaining('2 次调用'));
+    expect(bars[0]).toHaveAttribute(
+      'title',
+      expect.stringContaining('$0.2000'),
+    );
+    expect(bars[0]).toHaveAttribute(
+      'title',
+      expect.stringContaining('2 次调用'),
+    );
 
     expect(screen.getByTestId('admin-cost-model-row')).toHaveTextContent(
       'gpt-x',
@@ -125,9 +131,9 @@ describe('AdminCostPanel 渲染', () => {
     expect(screen.getByTestId('admin-cost-model-row')).toHaveTextContent(
       '$0.90',
     );
-    expect(
-      screen.getByTestId('admin-cost-account-row'),
-    ).toHaveTextContent('ops@example.com');
+    expect(screen.getByTestId('admin-cost-account-row')).toHaveTextContent(
+      'ops@example.com',
+    );
   });
 
   it('email 缺失时退回账号 id 前缀', () => {
@@ -149,18 +155,19 @@ describe('AdminCostPanel 渲染', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId('admin-cost-account-row'),
-    ).toHaveTextContent('01234567…');
+    expect(screen.getByTestId('admin-cost-account-row')).toHaveTextContent(
+      '01234567…',
+    );
   });
 
   it('范围切换回调 setRange,当前范围 aria-pressed', () => {
     const setRange = vi.fn();
     render(<AdminCostPanel model={makeModel({ range: 30, setRange })} />);
 
-    expect(
-      screen.getByRole('button', { name: '最近 30 天' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '最近 30 天' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     fireEvent.click(screen.getByRole('button', { name: '最近 7 天' }));
     expect(setRange).toHaveBeenCalledWith(7);
   });
@@ -168,7 +175,11 @@ describe('AdminCostPanel 渲染', () => {
 
 describe('AdminCostPanel 状态', () => {
   it('加载中显示占位', () => {
-    render(<AdminCostPanel model={makeModel({ data: undefined, isLoading: true })} />);
+    render(
+      <AdminCostPanel
+        model={makeModel({ data: undefined, isLoading: true })}
+      />,
+    );
 
     expect(screen.getByText('加载成本汇总…')).toBeInTheDocument();
   });
@@ -212,9 +223,7 @@ describe('AdminCostPanel 状态', () => {
       />,
     );
 
-    expect(
-      screen.getByText('读取成本汇总失败:服务不可用'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('读取成本汇总失败:服务不可用')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '重试' }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });

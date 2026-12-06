@@ -26,11 +26,7 @@ export type AdminTab = 'accounts' | 'audit' | 'cost';
 
 /** 整页闸门:加载中 / 可访问 / 未登录 / 非管理员 / 读取失败。 */
 export type AdminAccess =
-  | 'loading'
-  | 'ok'
-  | 'unauthorized'
-  | 'forbidden'
-  | 'error';
+  'loading' | 'ok' | 'unauthorized' | 'forbidden' | 'error';
 
 /** 查询错误里只有鉴权类错误值得升级成整页闸门。 */
 function accessFromError(error: unknown): 'unauthorized' | 'forbidden' | null {

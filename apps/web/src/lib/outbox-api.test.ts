@@ -71,7 +71,9 @@ describe('outboxApi', () => {
   it('outbox 未启用时映射为 409 ApiError', async () => {
     mockFetch(409, { code: 'outbox.disabled', message: 'outbox 未启用' });
 
-    const error = (await outboxApi.stats().catch((err: unknown) => err)) as ApiError;
+    const error = (await outboxApi
+      .stats()
+      .catch((err: unknown) => err)) as ApiError;
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(409);

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from agent_orchestrator.main import create_app
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import _IDP, ACCOUNT, OTHER, _settings
 
 

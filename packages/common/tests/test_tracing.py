@@ -14,17 +14,16 @@ from typing import Any
 import httpx
 import pytest
 import structlog
+from common import tracing
+from common.config import BaseAppSettings
+from common.logging import setup_logging
+from common.middleware import RequestContextMiddleware
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 from structlog.testing import capture_logs
-
-from common import tracing
-from common.config import BaseAppSettings
-from common.logging import setup_logging
-from common.middleware import RequestContextMiddleware
 
 TRACE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 SPAN_ID_RE = re.compile(r"^[0-9a-f]{16}$")
@@ -170,7 +169,9 @@ def test_http_client_injects_current_traceparent() -> None:
     try:
         with tracer.start_as_current_span("caller") as span:
             context = span.get_span_context()
-            with httpx.Client() as client:
+            # trust_env=False:macOS 的系统代理(Clash 等)会拦截 127.0.0.1，
+            # 这是开发机常见陷阱(AGENTS.md 的 NO_PROXY 说明同源)。
+            with httpx.Client(trust_env=False) as client:
                 response = client.get(f"http://127.0.0.1:{server.server_port}/v1/ping")
             assert response.status_code == 200
     finally:

@@ -20,7 +20,9 @@ const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const args = parseArgs(process.argv.slice(2));
 const reportsDir = resolve(repoRoot, args.reports ?? 'reports/eval');
 const baselinesDir = resolve(repoRoot, args.baselines ?? 'evals/baselines');
-const url = String(args.url ?? process.env.EVAL_SERVICE_URL ?? 'http://127.0.0.1:8009');
+const url = String(
+  args.url ?? process.env.EVAL_SERVICE_URL ?? 'http://127.0.0.1:8009',
+);
 const secret = String(process.env.EVAL_INTERNAL_SECRET ?? '');
 const optional = args.optional === true;
 
@@ -88,7 +90,8 @@ function prNumber() {
 async function main() {
   const path = latestReport();
   if (!path || !existsSync(path)) {
-    const message = '没有找到 reports/eval/*.json,先运行 bash scripts/eval/platform.sh run';
+    const message =
+      '没有找到 reports/eval/*.json,先运行 bash scripts/eval/platform.sh run';
     if (optional) {
       console.log(`[eval-upload] 跳过:${message}`);
       return 0;

@@ -12,11 +12,11 @@ from pathlib import Path
 
 import httpx
 import pytest
+from account_service.core.config import Settings
+from account_service.main import create_app
 from common.auth import JwtVerifier
 from fastapi.testclient import TestClient
 
-from account.core.config import Settings
-from account.main import create_app
 from tests.conftest import _register_account
 
 ADMIN_EMAIL = "root@example.com"

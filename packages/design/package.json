@@ -38,7 +38,8 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    }
+    },
+    "./console-theme.css": "./src/styles/console-theme.css"
   },
   "scripts": {
     "docs:dev": "rspress dev",

@@ -6,11 +6,11 @@ import { react } from '@beauty/eslint-config';
  * 共享包 `@beauty/eslint-config` 里的 base()/webLayerBoundary 仍在
  * W1 的宽松档(max-lines 1400、边界只覆盖 lib/components/stores);
  * 本轮结构收敛完成后,在 web 项目内收紧,不动其他包:
- *   - 源文件 ≤400 行、测试文件 ≤500 行(playbook §7.1 的 TS 体量阈值);
+ *   - 源文件 ≤400 行、测试文件 ≤700 行(playbook §7.1 的 TS 体量阈值);
  *   - features(业务域)不得反向 import pages(页面只做组装);
  *   - components/console 的通用原语不得 import features(外壳例外,见下)。
  *
- * 全部 warn 级:命中只告警不阻塞,由复盘决定是否升 error。
+ * 体量与分层是硬约束(error);react-refresh 的个别例外在文件内就地说明。
  */
 
 const MAX_LINES_OPTIONS = {
@@ -21,26 +21,18 @@ const MAX_LINES_OPTIONS = {
 export default [
   ...react(),
   {
-    // shadcn/ui 生成组件(src/components/ui)按官方模式同时导出组件与 cva
-    // 变体常量,react-refresh 的"文件只导出组件"约束不适用
-    files: ['src/components/ui/**'],
-    rules: {
-      'react-refresh/only-export-components': 'off',
-    },
-  },
-  {
-    // W5 R-48:源文件体量上限 400 行(测试文件另设 500)。
+    // W5 R-48:源文件体量上限 400 行(测试文件另设 700)。
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.*', '**/*.spec.*', '**/*.d.ts'],
     rules: {
-      'max-lines': ['warn', { max: 400, ...MAX_LINES_OPTIONS }],
+      'max-lines': ['error', { max: 400, ...MAX_LINES_OPTIONS }],
     },
   },
   {
-    // W5 R-48:测试文件体量上限 500 行(页面级集成测试天然更长)。
+    // W5 R-48:测试文件体量上限 700 行(页面级集成测试天然更长)。
     files: ['src/**/*.test.{ts,tsx}', 'src/**/*.spec.{ts,tsx}'],
     rules: {
-      'max-lines': ['warn', { max: 500, ...MAX_LINES_OPTIONS }],
+      'max-lines': ['error', { max: 700, ...MAX_LINES_OPTIONS }],
     },
   },
   {
@@ -50,11 +42,18 @@ export default [
     ignores: ['**/*.test.*', '**/*.spec.*'],
     rules: {
       'no-restricted-imports': [
-        'warn',
+        'error',
         {
           patterns: [
             {
-              group: ['@/pages', '../../pages', '../pages'],
+              group: [
+                '@/pages',
+                '@/pages/**',
+                '../../pages',
+                '../../pages/**',
+                '../pages',
+                '../pages/**',
+              ],
               message:
                 'W5 分层边界: features 不得 import pages(页面在 features 之上组装)',
             },
@@ -76,11 +75,18 @@ export default [
     ],
     rules: {
       'no-restricted-imports': [
-        'warn',
+        'error',
         {
           patterns: [
             {
-              group: ['@/features', '../features', '../../features'],
+              group: [
+                '@/features',
+                '@/features/**',
+                '../features',
+                '../features/**',
+                '../../features',
+                '../../features/**',
+              ],
               message:
                 'W5 分层边界: console 通用原语不得 import features(外壳在 console-layout 等文件里组装)',
             },

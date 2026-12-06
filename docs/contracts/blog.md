@@ -89,7 +89,7 @@ services/blog-service/
     api/v1/public.py        # /v1/blog/*
     api/v1/admin.py         # /v1/blog/admin/*
     importer/mdx.py         # MDX ↔ frontmatter 解析/序列化
-    cli.py                  # python -m blog.cli import|export
+    cli.py                  # python -m blog_service.cli import|export
   migrations/versions/5802a4badbc9_blog_content_tables.py
   migrations/versions/c3f1a9d7b2e4_blog_media.py
   tests/
@@ -188,8 +188,8 @@ outbox_events / processed_events  # events 库，事务性 outbox
 
 ```sh
 cd services/blog-service
-uv run python -m blog.cli import --content-dir ../../apps/blog/content [--dry-run] [--update] [--account-id import]
-uv run python -m blog.cli export --output-dir /tmp/blog-export
+uv run python -m blog_service.cli import --content-dir ../../apps/blog/content [--dry-run] [--update] [--account-id import]
+uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 ```
 
 - 导入是**幂等 upsert**：默认按 slug 跳过已存在；`--update` 覆盖并升版+落修订；`draft: true` 以草稿入库，其余直接发布。
@@ -315,7 +315,7 @@ uv run python -m blog.cli export --output-dir /tmp/blog-export
 - `services/blog-service`：`cd services/blog-service && uv run pytest tests/ -q`，aiosqlite + MockTransport，零网络；覆盖率门槛 85。重点覆盖：公共查询过滤、状态迁移、版本冲突 409、修订/回滚、feed、revalidate 消费者、导入幂等；预览（签名/过期/绑定 slug/禁用 fail closed/软删 404）与图片（1x1 PNG 往返、ETag/304、魔数、大小 413、无 store 503、返回 Markdown/alt 转义）。当前 71 passed，覆盖率 91.85%。
 - `services/api-gateway`：`uv run pytest tests/ -q`；重点覆盖：白名单/穿越 404、写方法 405、独立限流、MCP 双栈与版本头、鉴权失败、管理员角色 fail closed。
 - `apps/blog`：`npx nx test @beauty/blog -- --run`（posts 聚合测试改为对 API 客户端打桩）、`npx nx typecheck @beauty/blog`、`npx nx build @beauty/blog`。
-- 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/22 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
+- 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/23 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
 - 迁移检查：改表必须配 alembic 迁移；服务目录内 `uv run alembic check`。
 
 ## 8. `labs/` 案例隔离
@@ -389,7 +389,7 @@ labs/
 - **图片 404/503**：404 多为 key 已被软删或写入了非 `media/` 前缀；503 是存储后端运行期不可用（COS 网络/权限）。默认 COS 缺配置会在启动期直接失败，而不是 503；本地用 `filesystem` 回退时容器重建丢卷也会 404。上传成功但库回滚会留孤儿对象，可按 key 清理。
 - **上传 413**：`MEDIA_MAX_BYTES` 是解码后字节数，MCP 侧 8MB 是 Base64 编码后长度；两边要留出 ≈33% 余量。
 - **回滚代码**：api-gateway/blog-service 回滚镜像 tag；apps/blog 回滚 Vercel deployment。数据库迁移只前进（必要时补 down 迁移并演练）。
-- **备份**：`beauty_blog` 随 Postgres 常规备份；`blog.cli export` 可随时导出 MDX 到对象存储做内容级快照。
+- **备份**：`beauty_blog` 随 Postgres 常规备份；`blog_service.cli export` 可随时导出 MDX 到对象存储做内容级快照。
 
 ## 11. 分期与验收
 
@@ -415,5 +415,5 @@ labs/
 ```sh
 cd services/blog-service
 uv run alembic upgrade head
-uv run python -m blog.cli import --content-dir ../../apps/blog/content
+uv run python -m blog_service.cli import --content-dir ../../apps/blog/content
 ```

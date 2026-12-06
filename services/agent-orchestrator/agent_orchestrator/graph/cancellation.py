@@ -20,11 +20,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
 
 from agent_orchestrator.graph.runtime import GraphRuntime
-
-T = TypeVar("T")
 
 #: 执行期轮询取消探针的间隔;太小会放大查库次数,太大会托住取消的响应。
 GUARD_POLL_SECONDS = 0.25
@@ -51,7 +48,7 @@ async def raise_if_cancelled(runtime: GraphRuntime) -> None:
         raise RunCancelled()
 
 
-async def guarded(
+async def guarded[T](
     runtime: GraphRuntime,
     start: Callable[[], Awaitable[T]],
     *,

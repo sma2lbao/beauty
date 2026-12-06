@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from evalkit.config import find_config, load_config, select_suites
 from evalkit.errors import ConfigError
 

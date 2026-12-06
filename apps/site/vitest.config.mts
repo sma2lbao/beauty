@@ -14,19 +14,25 @@ import { thresholds } from '../../vitest.config.mts';
  */
 export default defineConfig({
   plugins: [react()],
+  // Vitest 4 的 cacheDir 是 Vite 顶层配置,不属于 test 对象
+  cacheDir: '../../node_modules/.vite/apps/site',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('.', import.meta.url)),
     },
+    // 与 Next 的 @beauty/source 条件一致：测试消费 design 源码而不是 dist
+    conditions: ['@beauty/source'],
   },
   test: {
     name: '@beauty/site',
     root: import.meta.dirname,
-    cacheDir: '../../node_modules/.vite/apps/site',
     watch: false,
     globals: true,
     environment: 'jsdom',
-    include: ['app/**/*.test.{ts,tsx}', 'components/**/*.test.{ts,tsx}'],
+    include: [
+      'app/**/*.{test,spec}.{ts,tsx}',
+      'components/**/*.{test,spec}.{ts,tsx}',
+    ],
     reporters: ['default'],
     coverage: {
       reportsDirectory: './test-output/vitest/coverage',

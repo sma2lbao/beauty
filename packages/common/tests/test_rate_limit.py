@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from common.security import rate_limit
 from common.security.rate_limit import (
     RedisFixedWindowLimiter,

@@ -6,13 +6,13 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
-from database.base import Base
-from database.session import create_session_factory, session_scope
-
 from agent_orchestrator.models.mcp import MCPServer, MCPServerAuth
 from agent_orchestrator.services import mcp_runtime
 from agent_orchestrator.services.mcp_client import MCPAuthRequired
 from agent_orchestrator.services.mcp_crypto import encrypt_token
+from database.base import Base
+from database.session import create_session_factory, session_scope
+
 from tests.conftest import _settings as base_settings
 
 RESOURCE_URL = "http://resource.local/mcp"

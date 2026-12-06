@@ -11,13 +11,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import httpx
+from account_service.core.config import Settings
+from account_service.main import create_app
 from common.auth import JwtVerifier
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
 from fastapi.testclient import TestClient
-
-from account.core.config import Settings
-from account.main import create_app
 
 _IDP = TestIdP()
 # 以 account_id 直接签 token:不关心账号行的用例无需先注册

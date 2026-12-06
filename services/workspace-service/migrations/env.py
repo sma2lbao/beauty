@@ -9,11 +9,10 @@ from __future__ import annotations
 from alembic import context
 from common.alembic_kit import apply_service_config, run_migrations
 from database.base import Base
-
-from workspace.core.config import Settings
-from workspace.models import sandbox as sandbox_models  # noqa: F401  注册 ORM
-from workspace.models import shell as shell_models  # noqa: F401  注册 ORM
-from workspace.models import workspace as workspace_models  # noqa: F401  注册 ORM
+from workspace_service.core.config import Settings
+from workspace_service.models import sandbox as sandbox_models  # noqa: F401  注册 ORM
+from workspace_service.models import shell as shell_models  # noqa: F401  注册 ORM
+from workspace_service.models import workspace as workspace_models  # noqa: F401  注册 ORM
 
 config = context.config
 apply_service_config(config, Settings())

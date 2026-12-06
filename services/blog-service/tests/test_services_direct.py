@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import pytest
+from blog_service.schemas import PostCreate, PostUpdate
+from blog_service.services import editorial, posts
 from common.errors import ConflictError, NotFoundError
 from events.outbox import OutboxEvent
 from pydantic import ValidationError
 from sqlalchemy import select
-
-from blog.api.v1.schemas import PostCreate, PostUpdate
-from blog.services import editorial, posts
 
 
 async def _create(session, slug: str, **overrides):

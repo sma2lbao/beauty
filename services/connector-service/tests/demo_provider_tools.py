@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-
-from connector.providers.base import Credentials, ToolSpec
-from connector.providers.errors import ProviderError
+from connector_service.providers.base import Credentials, ToolSpec
+from connector_service.providers.errors import ProviderError
 
 _PAGE_SIZE_DEFAULT = 20
 _PAGE_SIZE_MAX = 50

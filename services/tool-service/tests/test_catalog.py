@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
-
 from tool_service.services import catalog
 
 

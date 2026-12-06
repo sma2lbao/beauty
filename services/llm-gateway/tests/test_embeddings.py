@@ -6,13 +6,22 @@ import litellm
 import pytest
 from common.service_testkit import build_settings
 from fastapi.testclient import TestClient
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 
 
 def _settings(**overrides) -> Settings:
-    values = {"byok_enabled": False, "internal_secret": ""}
+    values = {
+        "byok_enabled": False,
+        "internal_secret": "",
+        # Nx 会注入项目 .env;平台凭据与默认模型钉死,避免读取真实 key。
+        "api_key": "sk-platform",
+        "embedding_api_key": "sk-platform",
+        "rerank_api_key": "",
+        "embedding_api_base": "",
+        "rerank_api_base": "",
+        "default_embedding_model": "bge-m3",
+    }
     values.update(overrides)
     return build_settings(Settings, **values)
 

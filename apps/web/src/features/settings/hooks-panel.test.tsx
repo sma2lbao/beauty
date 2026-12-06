@@ -9,9 +9,7 @@ import { HooksPanel } from './hooks-panel';
 
 vi.mock('@/lib/hooks-api', async () => {
   const actual =
-    await vi.importActual<typeof import('@/lib/hooks-api')>(
-      '@/lib/hooks-api',
-    );
+    await vi.importActual<typeof import('@/lib/hooks-api')>('@/lib/hooks-api');
   return {
     ...actual,
     hooksApi: {
@@ -92,9 +90,7 @@ describe('HooksPanel', () => {
 
     renderPanel();
 
-    expect(
-      await screen.findByText(/当前部署未启用 hooks/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/当前部署未启用 hooks/)).toBeTruthy();
   });
 
   it('创建成功弹一次性 secret,复制并关闭后不再显示', async () => {
@@ -115,9 +111,7 @@ describe('HooksPanel', () => {
     expect(await screen.findByText('已复制到剪贴板')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '我已保存,关闭' }));
-    await waitFor(() =>
-      expect(screen.queryByText(/hook 签名密钥/)).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText(/hook 签名密钥/)).toBeNull());
   });
 
   it('后端拒绝目标地址时就地显示错误', async () => {
@@ -142,16 +136,10 @@ describe('HooksPanel', () => {
     await screen.findByText('工具调用前');
 
     fireEvent.click(screen.getByLabelText('删除 工具调用前 hook'));
-    await waitFor(() =>
-      expect(hooksApi.remove).toHaveBeenCalledWith('hook-1'),
-    );
+    await waitFor(() => expect(hooksApi.remove).toHaveBeenCalledWith('hook-1'));
 
-    fireEvent.click(
-      screen.getByLabelText('轮换 工具调用前 hook 的签名密钥'),
-    );
-    await waitFor(() =>
-      expect(hooksApi.rotate).toHaveBeenCalledWith('hook-1'),
-    );
+    fireEvent.click(screen.getByLabelText('轮换 工具调用前 hook 的签名密钥'));
+    await waitFor(() => expect(hooksApi.rotate).toHaveBeenCalledWith('hook-1'));
     expect(await screen.findByText('rotated')).toBeTruthy();
   });
 });

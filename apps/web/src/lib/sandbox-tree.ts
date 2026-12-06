@@ -64,7 +64,10 @@ export function toSandboxPath(path: unknown): string | null {
   const withRoot = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   const normalized = normalizeSandboxPath(withRoot);
   if (!normalized) return null;
-  if (normalized === SANDBOX_ROOT || normalized.startsWith(`${SANDBOX_ROOT}/`)) {
+  if (
+    normalized === SANDBOX_ROOT ||
+    normalized.startsWith(`${SANDBOX_ROOT}/`)
+  ) {
     return normalized;
   }
   return normalized === '/' ? SANDBOX_ROOT : `${SANDBOX_ROOT}${normalized}`;

@@ -6,9 +6,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
 from common.service_testkit import (
     NETWORK_SWITCHES,
     app_client,
@@ -17,6 +14,8 @@ from common.service_testkit import (
     settings_factory,
     sqlite_url,
 )
+from fastapi import FastAPI
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class _Settings(BaseSettings):

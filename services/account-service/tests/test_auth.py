@@ -16,14 +16,13 @@ from pathlib import Path
 
 import httpx
 import pytest
+from account_service.core.config import Settings
+from account_service.core.idp import IdPSigner
+from account_service.main import create_app
 from common.auth import JwtVerifier
 from common.errors import UnauthorizedError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from account.core.config import Settings
-from account.core.idp import IdPSigner
-from account.main import create_app
 
 ISSUER = "http://auth-test.local"
 AUDIENCE = "beauty-api"

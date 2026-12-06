@@ -86,16 +86,10 @@ export function useEvalRunModel(runId: string) {
   });
 
   const suites = summary.data?.suites ?? [];
-  const activeSuite =
-    requestedSuite ?? suites[0]?.name ?? '';
+  const activeSuite = requestedSuite ?? suites[0]?.name ?? '';
 
   const casesQuery = useQuery({
-    queryKey: queryKeys.evalRunCases(
-      runId,
-      activeSuite,
-      status,
-      page,
-    ),
+    queryKey: queryKeys.evalRunCases(runId, activeSuite, status, page),
     queryFn: () =>
       evalApi.cases(runId, activeSuite, {
         status: status === 'all' ? undefined : status,

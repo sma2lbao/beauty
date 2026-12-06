@@ -11,6 +11,10 @@ import pytest
 from database.session import session_scope
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from workspace_service.main import create_app
+from workspace_service.models.sandbox import SandboxInstance
+from workspace_service.repositories import CrossAccountSandboxRepository, _is_postgres
+from workspace_service.services.sandbox import reap_expired
 
 from tests.conftest import (
     ACCOUNT,
@@ -19,10 +23,6 @@ from tests.conftest import (
     _settings,
     verifier,
 )
-from workspace.main import create_app
-from workspace.models.sandbox import SandboxInstance
-from workspace.repositories import CrossAccountSandboxRepository, _is_postgres
-from workspace.services.sandbox import reap_expired
 
 
 def _create(client: TestClient, **payload: Any) -> dict[str, Any]:
@@ -350,8 +350,7 @@ async def test_reap_twice_destroys_once(
 def test_claim_statement_locks_rows_on_postgres() -> None:
     """PG 多副本靠 FOR UPDATE SKIP LOCKED 领取;SQLite 分支没有该子句。"""
     from sqlalchemy.dialects import postgresql
-
-    from workspace.repositories import _claim_statement
+    from workspace_service.repositories import _claim_statement
 
     now = datetime.now(UTC)
     locked = str(

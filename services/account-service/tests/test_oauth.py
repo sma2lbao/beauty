@@ -7,10 +7,9 @@ from pathlib import Path
 
 import httpx
 import pytest
+from account_service.core.config import Settings
+from account_service.main import create_app
 from fastapi.testclient import TestClient
-
-from account.core.config import Settings
-from account.main import create_app
 
 
 def _handler(request: httpx.Request) -> httpx.Response:

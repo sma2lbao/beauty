@@ -68,9 +68,7 @@ def build_settings(
         values.update(
             {switch: False for switch in NETWORK_SWITCHES if switch in fields}
         )
-        values.update(
-            {outlet: None for outlet in NETWORK_OUTLETS if outlet in fields}
-        )
+        values.update({outlet: None for outlet in NETWORK_OUTLETS if outlet in fields})
     values.update(overrides)
     return settings_cls(**values)
 

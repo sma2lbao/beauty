@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from eval_service.main import create_app
 from fastapi.testclient import TestClient
 
-from eval_service.main import create_app
 from tests.conftest import AUTH, INTERNAL, _settings
 
 

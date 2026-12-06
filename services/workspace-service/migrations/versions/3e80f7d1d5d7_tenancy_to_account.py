@@ -4,8 +4,8 @@ Revision ID: 3e80f7d1d5d7
 Revises: e5a7c9b1d3f4
 Create Date: 2026-11-05 23:20:00.000000
 
-拆掉组织/套餐产品层后的账号边界(account_id = users.id):tenant_id → account_id,并把依赖旧列名的
-唯一约束/索引一起改名(只改名,不删数据、不改语义)。
+拆掉组织/套餐产品层后的账号边界(account_id = users.id):tenant_id → account_id,
+并把依赖旧列名的唯一约束/索引一起改名(只改名,不删数据、不改语义)。
 
 - workspaces: ix_workspaces_tenant_id → ix_workspaces_account_id,
   uq_workspaces_tenant_id → uq_workspaces_account_id("同账号内名称唯一")
@@ -66,14 +66,18 @@ def upgrade() -> None:
             existing_nullable=False,
         )
 
-    op.create_index("ix_workspaces_account_id", "workspaces", ["account_id"], unique=False)
+    op.create_index(
+        "ix_workspaces_account_id", "workspaces", ["account_id"], unique=False
+    )
     op.create_index(
         "ix_workspace_artifacts_account_id",
         "workspace_artifacts",
         ["account_id"],
         unique=False,
     )
-    op.create_index("ix_sandboxes_account_id", "sandboxes", ["account_id"], unique=False)
+    op.create_index(
+        "ix_sandboxes_account_id", "sandboxes", ["account_id"], unique=False
+    )
 
     # 唯一约束必须落在 batch 里:SQLite 不支持 ALTER TABLE ADD CONSTRAINT
     with op.batch_alter_table("workspaces") as batch_op:
@@ -128,7 +132,9 @@ def downgrade() -> None:
             "uq_workspaces_tenant_id", ["tenant_id", "name"]
         )
 
-    op.create_index("ix_workspaces_tenant_id", "workspaces", ["tenant_id"], unique=False)
+    op.create_index(
+        "ix_workspaces_tenant_id", "workspaces", ["tenant_id"], unique=False
+    )
     op.create_index(
         "ix_workspace_artifacts_tenant_id",
         "workspace_artifacts",

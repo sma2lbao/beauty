@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from agent_orchestrator.services.mcp_stdio import MARKER, PROBE_JS, PROBE_PY
+
 from tests.support.mcp_stdio import DUMMY_JS, DUMMY_PY, SLOW_PY
 
 

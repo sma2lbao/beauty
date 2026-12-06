@@ -8,7 +8,11 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_COMMAND_TIMEOUT_MS, resolveShellInvocation, runCommand } from './command-runner';
+import {
+  DEFAULT_COMMAND_TIMEOUT_MS,
+  resolveShellInvocation,
+  runCommand,
+} from './command-runner';
 
 let cwd: string;
 
@@ -46,7 +50,8 @@ describe('runCommand', () => {
   });
 
   it('保留 stderr 与非零退出码', async () => {
-    const result = await runCommand('printf "boom" >&2; exit 3', { cwd }).promise;
+    const result = await runCommand('printf "boom" >&2; exit 3', { cwd })
+      .promise;
     expect(result.stderr).toContain('boom');
     expect(result.exitCode).toBe(3);
   });
@@ -61,7 +66,10 @@ describe('runCommand', () => {
   it('超时会连带杀掉 sh 的孙进程(按进程组)', async () => {
     // 孙进程继承了 stdout/stderr 管道时,'close' 会被拖到它自己退出之后;
     // 这里要求事件在 timeout 附近就结算,而不是等 sleep 5 跑完。
-    const result = await runCommand("/bin/sh -c 'sleep 5'", { cwd, timeoutMs: 100 }).promise;
+    const result = await runCommand("/bin/sh -c 'sleep 5'", {
+      cwd,
+      timeoutMs: 100,
+    }).promise;
     expect(result.exitCode).toBe(124);
     expect(result.durationMs).toBeLessThan(2000);
   });
@@ -84,13 +92,18 @@ describe('runCommand', () => {
   });
 
   it('输出超过上限时截断并标记', async () => {
-    const result = await runCommand('printf "0123456789"', { cwd, maxOutputBytes: 4 }).promise;
+    const result = await runCommand('printf "0123456789"', {
+      cwd,
+      maxOutputBytes: 4,
+    }).promise;
     expect(result.truncated).toBe(true);
     expect(result.stdout.length).toBeLessThanOrEqual(4);
   });
 
   it('空命令直接报错', async () => {
-    await expect(runCommand('   ', { cwd }).promise).rejects.toThrow('命令不能为空');
+    await expect(runCommand('   ', { cwd }).promise).rejects.toThrow(
+      '命令不能为空',
+    );
   });
 
   it('默认超时是 120s', () => {

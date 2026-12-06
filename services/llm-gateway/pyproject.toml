@@ -3,7 +3,7 @@ name = "llm-gateway"
 version = "0.1.0"
 description = "模型网关:全平台唯一的 LLM/embedding 调用出口(架构 §5,litellm 统一路由)"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = [
     # 共享库(uv workspace,本地 editable)
     "common",
@@ -47,14 +47,3 @@ addopts = """
  --cov-fail-under=95
  --disable-socket --allow-unix-socket
 """
-
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []

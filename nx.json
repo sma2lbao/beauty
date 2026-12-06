@@ -44,6 +44,12 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "test:ci": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
     "build": {
       "dependsOn": ["^build"]
     }
@@ -63,7 +69,8 @@
       "!workspace-service",
       "!tool-service",
       "!eval-service",
-      "!api-gateway"
+      "!api-gateway",
+      "!blog-service"
     ],
     "conventionalCommits": true,
     "git": {

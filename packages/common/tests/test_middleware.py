@@ -8,11 +8,6 @@ from typing import Any
 
 import httpx
 import structlog
-from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse
-from fastapi.testclient import TestClient
-from structlog.testing import capture_logs
-
 from common.config import BaseAppSettings
 from common.errors import NotFoundError
 from common.logging import (
@@ -30,6 +25,10 @@ from common.middleware import (
     install_app_error_handler,
     normalize_path_template,
 )
+from fastapi import FastAPI, Request
+from fastapi.responses import StreamingResponse
+from fastapi.testclient import TestClient
+from structlog.testing import capture_logs
 
 TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"

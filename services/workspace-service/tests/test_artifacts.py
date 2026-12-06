@@ -9,9 +9,9 @@ import pytest
 from common.artifacts import build_artifact_store
 from common.errors import StorageError
 from fastapi.testclient import TestClient
+from workspace_service.main import create_app
 
 from tests.conftest import ACCOUNT, OTHER, _create_artifact, _settings, verifier
-from workspace.main import create_app
 
 CONTENT = "# 周报\n\n- 本周要点\n"
 

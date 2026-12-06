@@ -13,13 +13,13 @@ import threading
 import time
 from dataclasses import replace
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.graph.cancellation import RunCancelled, raise_if_cancelled
 from agent_orchestrator.graph.ports import CancellationPort, GraphPorts
 from agent_orchestrator.graph.runtime import GRAPH_RUNTIME_KEY, GraphRuntime
 from agent_orchestrator.graph.steps import instrument_node
 from agent_orchestrator.main import create_app
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, ACCOUNT, FakeLLM, _settings
 
 ACCOUNT_ID = "t-1"

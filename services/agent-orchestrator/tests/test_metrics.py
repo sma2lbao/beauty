@@ -14,9 +14,6 @@ from __future__ import annotations
 from typing import Any
 
 import structlog
-from common.logging import clear_request_context
-from common.metrics import configure, metrics_payload
-
 from agent_orchestrator.metrics import (
     job_failures_total,
     llm_upstream_errors_total,
@@ -29,6 +26,8 @@ from agent_orchestrator.metrics import (
     observe_run_outcome,
     run_outcomes_total,
 )
+from common.logging import clear_request_context
+from common.metrics import configure, metrics_payload
 
 
 def _value(counter: Any, **labels: str) -> float:

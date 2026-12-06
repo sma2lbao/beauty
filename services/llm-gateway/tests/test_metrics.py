@@ -8,7 +8,6 @@ from __future__ import annotations
 from typing import Any
 
 from common.metrics import metrics_payload
-
 from llm_gateway.metrics import (
     llm_request_duration_seconds,
     llm_tokens_total,

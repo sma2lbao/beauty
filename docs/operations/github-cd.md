@@ -35,7 +35,7 @@
 | 迁移     | 人工执行 `migrate.sh`（8 个库串行 `alembic upgrade head`），在发布之前手动跑                      | `deploy/tencent/scripts/migrate.sh` |
 | 自检     | 人工执行 `verify.sh`：容器状态 / 回环 `/healthz` / 公网 TLS / 证书 / 资源                         | `deploy/tencent/scripts/verify.sh`  |
 | 回滚     | 手改 `TAG` 回上一个 sha，再跑一遍 `deploy.sh`                                                     | `deploy/tencent/README.md` §5       |
-| CI       | 10 个 job；`docker-build` 只做 `push: false` 的可构建性验证（能构建，但不产出可部署产物）         | `.github/workflows/ci.yml` Job 9/10 |
+| CI       | 12 个 job；`docker-build` 只做 `push: false` 的可构建性验证（能构建，但不产出可部署产物）         | `.github/workflows/ci.yml` Job 9/12 |
 | 触发器   | 无 CD workflow；`main` 推送与「是否上线」之间没有因果关系                                         | 只有 `ci.yml`                       |
 | 密钥     | 全量配置在服务器 `.env`（600）+ 卷内 RSA PEM；GitHub 侧无任何 secret                              | `hybrid-deployment.md` §3.7         |
 
@@ -88,7 +88,7 @@
 ## 5. 总体架构
 
 ```text
- PR ──► CI（现有 10 job 门禁）
+ PR ──► CI（现有 12 job 门禁）
           │ merge 到 main
           ▼
   CI success ──workflow_run──► release.yml

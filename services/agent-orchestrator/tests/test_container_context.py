@@ -19,9 +19,6 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from common.clients.sandbox import SandboxExecResult, SandboxInfo
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.context.offload import ToolOutputOffloader
 from agent_orchestrator.context.pipeline import ContextPipeline, ContextRequest
 from agent_orchestrator.context.policy import ContextPolicy
@@ -29,6 +26,9 @@ from agent_orchestrator.core import container as container_module
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRisk
+from common.clients.sandbox import SandboxExecResult, SandboxInfo
+from fastapi.testclient import TestClient
+
 from tests.conftest import _settings, verifier
 
 #: 账号 id(conftest 的 ACCOUNT 是鉴权头,不是 id)

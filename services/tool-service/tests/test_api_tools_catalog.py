@@ -6,11 +6,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from tool_service.services import catalog
 
 from tests.conftest import (
     ACCOUNT,
 )
-from tool_service.services import catalog
 
 
 def _execute(

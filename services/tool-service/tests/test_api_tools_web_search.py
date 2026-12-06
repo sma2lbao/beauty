@@ -8,6 +8,9 @@ from typing import Any
 
 import httpx
 from fastapi.testclient import TestClient
+from tool_service.main import create_app
+from tool_service.services.executors.http import HttpToolExecutor
+from tool_service.services.executors.web_search import SearchClient
 
 from tests.conftest import (
     ACCOUNT,
@@ -15,9 +18,6 @@ from tests.conftest import (
     _settings,
     verifier,
 )
-from tool_service.main import create_app
-from tool_service.services.executors.http import HttpToolExecutor
-from tool_service.services.executors.web_search import SearchClient
 
 TOOL_NAME = "web_search"
 

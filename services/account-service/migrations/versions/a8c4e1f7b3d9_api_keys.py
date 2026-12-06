@@ -46,9 +46,7 @@ def upgrade() -> None:
         op.f("ix_api_keys_tenant_id"), "api_keys", ["tenant_id"], unique=False
     )
     op.create_index(op.f("ix_api_keys_prefix"), "api_keys", ["prefix"], unique=False)
-    op.create_index(
-        op.f("ix_api_keys_key_hash"), "api_keys", ["key_hash"], unique=True
-    )
+    op.create_index(op.f("ix_api_keys_key_hash"), "api_keys", ["key_hash"], unique=True)
 
 
 def downgrade() -> None:

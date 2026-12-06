@@ -24,10 +24,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from common.artifacts import FilesystemArtifactStore
-from database.base import Base
-from database.session import create_session_factory, session_scope
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.models import runs as runs_models  # noqa: F401  注册 ORM
 from agent_orchestrator.models.runs import Run
@@ -39,6 +35,10 @@ from agent_orchestrator.services.skill_runner import (
     UNPACK_PATH,
     SkillRunner,
 )
+from common.artifacts import FilesystemArtifactStore
+from database.base import Base
+from database.session import create_session_factory, session_scope
+
 from tests.conftest import FakeWorkspace, _settings
 
 MANIFEST: dict[str, Any] = {

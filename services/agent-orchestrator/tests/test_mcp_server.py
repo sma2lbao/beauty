@@ -6,11 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services.mcp_server import MCPPrincipal
 from agent_orchestrator.services.tools import ToolRisk
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, _settings
 
 AUTH = {"Authorization": "Bearer bm_live_test"}

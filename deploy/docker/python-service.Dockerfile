@@ -12,8 +12,7 @@
 #   docker run --rm -p 8007:8007 --env-file services/api-gateway/.env beauty-moon/api-gateway
 #
 # 不进镜像的:node_modules、JS 侧源码、.venv、.git、文档——本文件只 COPY Python workspace。
-# TODO(W4 后续):仓库根还没有 .dockerignore,本地构建时上下文仍会带上 node_modules/.git;
-# CI checkout 是干净工作树所以不受影响(建议后续补根 .dockerignore,见 deploy/web/README.md)。
+# 构建上下文由仓库根 .dockerignore 收敛(W4 R-36 已补),不再需要本地兜底说明。
 
 # ── 构建阶段:按 uv.lock 精确安装运行依赖(不含 pytest/ruff 等 dev 依赖) ──────────
 FROM python:3.12-slim-bookworm AS builder
@@ -33,6 +32,9 @@ COPY packages ./packages
 COPY services ./services
 # 评测数据集随镜像发布:eval-service 直接扫描 evals/datasets/*,不落数据库。
 COPY evals ./evals
+# agent 内置技能清单:agent-orchestrator 运行时按仓库根相对路径读取 skills/,
+# 不 COPY 会导致容器内技能注册表静默为空(只打 warning,不影响健康检查)。
+COPY skills ./skills
 
 # 防御性清理:本地工作树里的服务 .env(可能含真实密钥)与 SQLite/产物目录
 # 不应进镜像。仓库根暂无 .dockerignore,CI 干净 checkout 没有这些文件;
@@ -76,4 +78,4 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
 # SERVICE -> (uvicorn 模块, 端口)。端口和 docs/local-dev.md、各服务 project.json 的
 # serve target 保持一致;--no-access-log 与本地 serve 一致(访问日志由 common 的
 # 结构化 http_request 中间件负责,避免重复)。
-CMD ["sh", "-c", "case \"$SERVICE\" in account-service) exec uvicorn account.main:app --host 0.0.0.0 --port 8001 --no-access-log ;; agent-orchestrator) exec uvicorn agent_orchestrator.main:app --host 0.0.0.0 --port 8002 --no-access-log ;; llm-gateway) exec uvicorn llm_gateway.main:app --host 0.0.0.0 --port 8003 --no-access-log ;; connector-service) exec uvicorn connector.main:app --host 0.0.0.0 --port 8004 --no-access-log ;; workspace-service) exec uvicorn workspace.main:app --host 0.0.0.0 --port 8005 --no-access-log ;; knowledge-service) exec uvicorn knowledge.main:app --host 0.0.0.0 --port 8006 --no-access-log ;; tool-service) exec uvicorn tool_service.main:app --host 0.0.0.0 --port 8008 --no-access-log ;; eval-service) exec uvicorn eval_service.main:app --host 0.0.0.0 --port 8009 --no-access-log ;; blog-service) exec uvicorn blog.main:app --host 0.0.0.0 --port 8010 --no-access-log ;; api-gateway) exec uvicorn api_gateway.main:app --host 0.0.0.0 --port 8007 --no-access-log ;; *) echo \"unknown SERVICE: $SERVICE\" >&2; exit 64 ;; esac"]
+CMD ["sh", "-c", "case \"$SERVICE\" in account-service) exec uvicorn account_service.main:app --host 0.0.0.0 --port 8001 --no-access-log ;; agent-orchestrator) exec uvicorn agent_orchestrator.main:app --host 0.0.0.0 --port 8002 --no-access-log ;; llm-gateway) exec uvicorn llm_gateway.main:app --host 0.0.0.0 --port 8003 --no-access-log ;; connector-service) exec uvicorn connector_service.main:app --host 0.0.0.0 --port 8004 --no-access-log ;; workspace-service) exec uvicorn workspace_service.main:app --host 0.0.0.0 --port 8005 --no-access-log ;; knowledge-service) exec uvicorn knowledge_service.main:app --host 0.0.0.0 --port 8006 --no-access-log ;; tool-service) exec uvicorn tool_service.main:app --host 0.0.0.0 --port 8008 --no-access-log ;; eval-service) exec uvicorn eval_service.main:app --host 0.0.0.0 --port 8009 --no-access-log ;; blog-service) exec uvicorn blog_service.main:app --host 0.0.0.0 --port 8010 --no-access-log ;; api-gateway) exec uvicorn api_gateway.main:app --host 0.0.0.0 --port 8007 --no-access-log ;; *) echo \"unknown SERVICE: $SERVICE\" >&2; exit 64 ;; esac"]

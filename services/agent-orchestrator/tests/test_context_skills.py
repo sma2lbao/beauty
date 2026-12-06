@@ -12,11 +12,6 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.context.pipeline import ContextRequest
 from agent_orchestrator.context.policy import ContextPolicy
 from agent_orchestrator.context.skills import (
@@ -31,6 +26,11 @@ from agent_orchestrator.context.skills import (
 from agent_orchestrator.models.runs import Run, RunEvent
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRisk
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import _settings
 
 ACCOUNT = "t-1"

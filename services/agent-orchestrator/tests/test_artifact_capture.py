@@ -6,12 +6,12 @@
 
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services.file_capture import DownloadedFile, FakeDownloader
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.tools import build_tools
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     ACCOUNT,
     FakeKnowledge,

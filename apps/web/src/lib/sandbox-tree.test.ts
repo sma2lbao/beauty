@@ -78,8 +78,14 @@ describe('fileTreeFrom', () => {
     const workspace = roots[0];
     expect(workspace.path).toBe('/workspace');
     expect(workspace.kind).toBe('dir');
-    expect(workspace.children.map((node) => node.name)).toEqual(['src', 'a.ts', 'b.ts']);
-    expect(workspace.children[0]?.children.map((node) => node.name)).toEqual(['a.ts']);
+    expect(workspace.children.map((node) => node.name)).toEqual([
+      'src',
+      'a.ts',
+      'b.ts',
+    ]);
+    expect(workspace.children[0]?.children.map((node) => node.name)).toEqual([
+      'a.ts',
+    ]);
   });
 
   it('缺失的祖先补成目录节点', () => {
@@ -89,7 +95,10 @@ describe('fileTreeFrom', () => {
     const nested = deep?.children[0];
 
     expect(deep).toMatchObject({ path: '/workspace/deep', kind: 'dir' });
-    expect(nested).toMatchObject({ path: '/workspace/deep/nested', kind: 'dir' });
+    expect(nested).toMatchObject({
+      path: '/workspace/deep/nested',
+      kind: 'dir',
+    });
     expect(nested?.children[0]?.path).toBe('/workspace/deep/nested/a.ts');
   });
 });
@@ -133,7 +142,9 @@ describe('mergeTreeEntries', () => {
       '/workspace/src/a.ts',
       '/workspace/src/b.ts',
     ]);
-    expect(merged.filter((item) => item.path === '/workspace/src/a.ts')).toHaveLength(1);
+    expect(
+      merged.filter((item) => item.path === '/workspace/src/a.ts'),
+    ).toHaveLength(1);
   });
 });
 
@@ -148,11 +159,9 @@ describe('flattenTree', () => {
     expect(flattenTree(roots, new Set()).map((row) => row.node.path)).toEqual([
       '/workspace',
     ]);
-    expect(flattenTree(roots, new Set(['/workspace'])).map((row) => row.node.path)).toEqual([
-      '/workspace',
-      '/workspace/src',
-      '/workspace/README.md',
-    ]);
+    expect(
+      flattenTree(roots, new Set(['/workspace'])).map((row) => row.node.path),
+    ).toEqual(['/workspace', '/workspace/src', '/workspace/README.md']);
   });
 });
 

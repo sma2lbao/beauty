@@ -7,7 +7,10 @@ import { ApiError } from '@/lib/http';
 import { queryKeys } from '@/lib/query-keys';
 
 import { rewriteErrorMessage } from './rewrite-error';
-import { createChatStreamHandlers, type ChatToolEvent } from './stream-handlers';
+import {
+  createChatStreamHandlers,
+  type ChatToolEvent,
+} from './stream-handlers';
 import type { ChatPending } from './use-chat-stream';
 
 /** 编辑重发/重新生成的就地错误:按消息 id 归位到对应气泡。 */
@@ -53,9 +56,8 @@ export function useChatRewrite({
   setSending,
   abortRef,
 }: UseChatRewriteOptions) {
-  const [rewriteFailure, setRewriteFailure] = useState<ChatRewriteFailure | null>(
-    null,
-  );
+  const [rewriteFailure, setRewriteFailure] =
+    useState<ChatRewriteFailure | null>(null);
 
   /** 重写成功后过期当前 run(旧 run 可能被替换)与任务列表。 */
   const refreshRun = async (runId: string | null) => {

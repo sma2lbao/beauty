@@ -16,8 +16,6 @@ from typing import Any
 import httpx
 from database.session import session_scope
 from sqlalchemy import select
-
-from tests.conftest import _IDP, ACCOUNT, FakeSandboxProvider, _settings
 from tool_service.main import create_app
 from tool_service.models.tool_call import (
     STATUS_CANCELLED,
@@ -26,6 +24,8 @@ from tool_service.models.tool_call import (
     ToolCall,
 )
 from tool_service.services.execution import arguments_digest
+
+from tests.conftest import _IDP, ACCOUNT, FakeSandboxProvider, _settings
 
 KEY = "orch1:" + "b" * 64
 

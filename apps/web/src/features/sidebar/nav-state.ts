@@ -28,10 +28,7 @@ export const MORE_GROUPS: NavGroup[] = NAV_GROUPS.filter(
  * 按角色过滤导航项:adminOnly 项只对管理员显示。
  * 角色未知/加载中调用方传 false —— 失败关闭,避免非管理员看到入口闪现。
  */
-export function visibleNavItems(
-  items: NavItem[],
-  isAdmin: boolean,
-): NavItem[] {
+export function visibleNavItems(items: NavItem[], isAdmin: boolean): NavItem[] {
   return isAdmin ? items : items.filter((item) => !item.adminOnly);
 }
 
@@ -41,6 +38,9 @@ export function visibleGroups(
   isAdmin: boolean,
 ): NavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: visibleNavItems(group.items, isAdmin) }))
+    .map((group) => ({
+      ...group,
+      items: visibleNavItems(group.items, isAdmin),
+    }))
     .filter((group) => group.items.length > 0);
 }

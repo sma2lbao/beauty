@@ -44,7 +44,11 @@ export interface AgentSessionStore {
   updateMessage(
     id: string,
     messageId: string,
-    patch: { content?: string; toolName?: string; toolStatus?: ChatMessage['toolStatus'] },
+    patch: {
+      content?: string;
+      toolName?: string;
+      toolStatus?: ChatMessage['toolStatus'];
+    },
   ): Promise<LocalSession>;
   removeMessage(id: string, messageId: string): Promise<LocalSession>;
 }
@@ -53,7 +57,10 @@ export interface LocalAgentOptions {
   sessions: AgentSessionStore;
   workspace: WorkspaceApi;
   /** 在工作区里执行命令;由调用方注入(便于测试替身)。 */
-  runCommand: (command: string, options: { cwd: string; signal: AbortSignal }) => Promise<CommandResult>;
+  runCommand: (
+    command: string,
+    options: { cwd: string; signal: AbortSignal },
+  ) => Promise<CommandResult>;
   readSettings: () => Promise<DesktopSettings>;
   onEvent: (event: AgentEvent) => void;
   /** 默认 globalThis.fetch;测试注入 fake。 */
@@ -81,7 +88,11 @@ interface OpenAiToolCall {
 }
 
 type OpenAiMessage =
-  | { role: 'system' | 'user' | 'assistant'; content: string; tool_calls?: OpenAiToolCall[] }
+  | {
+      role: 'system' | 'user' | 'assistant';
+      content: string;
+      tool_calls?: OpenAiToolCall[];
+    }
   | { role: 'tool'; content: string; tool_call_id: string };
 
 interface ToolCallDraft {
@@ -117,7 +128,10 @@ function applyToolCallDelta(raw: unknown, state: StreamState): void {
     id?: unknown;
     function?: { name?: unknown; arguments?: unknown } | null;
   };
-  const index = typeof record.index === 'number' && record.index >= 0 ? record.index : state.toolCalls.length;
+  const index =
+    typeof record.index === 'number' && record.index >= 0
+      ? record.index
+      : state.toolCalls.length;
   let draft = state.toolCalls[index];
   if (!draft) {
     draft = { id: '', name: '', arguments: '' };
@@ -133,7 +147,11 @@ function applyToolCallDelta(raw: unknown, state: StreamState): void {
 }
 
 /** 解析一个 SSE data 块(可能包含多个 choice)并累积到 state。 */
-function applyStreamPayload(payload: unknown, state: StreamState, onDelta: (delta: string) => void): void {
+function applyStreamPayload(
+  payload: unknown,
+  state: StreamState,
+  onDelta: (delta: string) => void,
+): void {
   if (!payload || typeof payload !== 'object') return;
   const choices = (payload as { choices?: unknown }).choices;
   if (!Array.isArray(choices)) return;
@@ -154,13 +172,19 @@ function applyStreamPayload(payload: unknown, state: StreamState, onDelta: (delt
 }
 
 /** 解析非流式 JSON 响应(部分端点/代理会忽略 stream:true)。 */
-function parseCompletionJson(payload: unknown, onDelta: (delta: string) => void): CompletionOutcome {
+function parseCompletionJson(
+  payload: unknown,
+  onDelta: (delta: string) => void,
+): CompletionOutcome {
   const state = createStreamState();
-  if (!payload || typeof payload !== 'object') return { content: '', toolCalls: [] };
+  if (!payload || typeof payload !== 'object')
+    return { content: '', toolCalls: [] };
   const choices = (payload as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || choices.length === 0) return { content: '', toolCalls: [] };
+  if (!Array.isArray(choices) || choices.length === 0)
+    return { content: '', toolCalls: [] };
   const message = (choices[0] as { message?: unknown }).message;
-  if (!message || typeof message !== 'object') return { content: '', toolCalls: [] };
+  if (!message || typeof message !== 'object')
+    return { content: '', toolCalls: [] };
   const content = (message as { content?: unknown }).content;
   if (typeof content === 'string' && content) {
     state.content = content;
@@ -176,12 +200,19 @@ function parseCompletionJson(payload: unknown, onDelta: (delta: string) => void)
       };
       state.toolCalls.push({
         id: typeof record.id === 'string' ? record.id : '',
-        name: typeof record.function?.name === 'string' ? record.function.name : '',
-        arguments: typeof record.function?.arguments === 'string' ? record.function.arguments : '',
+        name:
+          typeof record.function?.name === 'string' ? record.function.name : '',
+        arguments:
+          typeof record.function?.arguments === 'string'
+            ? record.function.arguments
+            : '',
       });
     }
   }
-  return { content: state.content, toolCalls: state.toolCalls.filter((item) => item.name) };
+  return {
+    content: state.content,
+    toolCalls: state.toolCalls.filter((item) => item.name),
+  };
 }
 
 /** 按工具要求裁剪回填给模型的内容。 */
@@ -206,7 +237,12 @@ function assertNotCancelled(signal: AbortSignal): void {
 }
 
 /** 工具定义(JSON Schema),发给模型。 */
-export const LOCAL_TOOL_NAMES = ['list_files', 'read_file', 'write_file', 'run_command'] as const;
+export const LOCAL_TOOL_NAMES = [
+  'list_files',
+  'read_file',
+  'write_file',
+  'run_command',
+] as const;
 
 const TOOL_DEFINITIONS = [
   {
@@ -220,7 +256,8 @@ const TOOL_DEFINITIONS = [
         properties: {
           path: {
             type: 'string',
-            description: '相对工作区根目录的目录路径,例如 src 或 src/main;留空表示根目录。',
+            description:
+              '相对工作区根目录的目录路径,例如 src 或 src/main;留空表示根目录。',
           },
         },
         required: [],
@@ -232,11 +269,15 @@ const TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'read_file',
-      description: '读取工作区里的一个文本文件(最多 256KB,超出会截断)。路径必须相对工作区根目录。',
+      description:
+        '读取工作区里的一个文本文件(最多 256KB,超出会截断)。路径必须相对工作区根目录。',
       parameters: {
         type: 'object',
         properties: {
-          path: { type: 'string', description: '相对工作区根目录的文件路径,例如 src/App.tsx。' },
+          path: {
+            type: 'string',
+            description: '相对工作区根目录的文件路径,例如 src/App.tsx。',
+          },
         },
         required: ['path'],
         additionalProperties: false,
@@ -253,7 +294,10 @@ const TOOL_DEFINITIONS = [
         type: 'object',
         properties: {
           path: { type: 'string', description: '相对工作区根目录的文件路径。' },
-          content: { type: 'string', description: '要写入的完整文本内容(会整体覆盖原文件)。' },
+          content: {
+            type: 'string',
+            description: '要写入的完整文本内容(会整体覆盖原文件)。',
+          },
         },
         required: ['path', 'content'],
         additionalProperties: false,
@@ -269,7 +313,10 @@ const TOOL_DEFINITIONS = [
       parameters: {
         type: 'object',
         properties: {
-          command: { type: 'string', description: '要执行的完整命令,例如 npm test。' },
+          command: {
+            type: 'string',
+            description: '要执行的完整命令,例如 npm test。',
+          },
         },
         required: ['command'],
         additionalProperties: false,
@@ -323,12 +370,14 @@ export class LocalAgent {
     this.onEvent = options.onEvent;
     this.fetchImpl = options.fetch ?? globalThis.fetch;
     this.maxIterations = options.maxIterations ?? DEFAULT_MAX_ITERATIONS;
-    this.maxToolOutputChars = options.maxToolOutputChars ?? DEFAULT_MAX_TOOL_OUTPUT_CHARS;
+    this.maxToolOutputChars =
+      options.maxToolOutputChars ?? DEFAULT_MAX_TOOL_OUTPUT_CHARS;
   }
 
   /** 追加用户消息并异步开始一轮执行;返回时执行尚未结束,进度通过事件推送。 */
   async send(input: SendMessageInput): Promise<void> {
-    const sessionId = typeof input?.sessionId === 'string' ? input.sessionId : '';
+    const sessionId =
+      typeof input?.sessionId === 'string' ? input.sessionId : '';
     const text = typeof input?.text === 'string' ? input.text.trim() : '';
     if (!sessionId) throw new Error('缺少会话 id。');
     if (!text) throw new Error('消息内容不能为空。');
@@ -338,7 +387,10 @@ export class LocalAgent {
     const session = await this.sessions.get(sessionId);
     if (!session) throw new Error('会话不存在,可能已被删除。');
 
-    const appended = await this.sessions.appendMessage(sessionId, { role: 'user', content: text });
+    const appended = await this.sessions.appendMessage(sessionId, {
+      role: 'user',
+      content: text,
+    });
     this.emit({ type: 'session.updated', session: appended.session });
 
     const controller = new AbortController();
@@ -389,7 +441,10 @@ export class LocalAgent {
     }
   }
 
-  private async executeRun(sessionId: string, signal: AbortSignal): Promise<void> {
+  private async executeRun(
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
     this.emit({ type: 'run.started', sessionId });
     let status: 'ok' | 'error' | 'cancelled' = 'ok';
     let errorText: string | undefined;
@@ -422,14 +477,22 @@ export class LocalAgent {
       );
     }
     if (!model) {
-      throw new Error('尚未配置模型名称(model)。请到设置里填写模型名,例如 deepseek-chat。');
+      throw new Error(
+        '尚未配置模型名称(model)。请到设置里填写模型名,例如 deepseek-chat。',
+      );
     }
 
     const session = await this.sessions.get(sessionId);
     if (!session) throw new Error('会话不存在,可能已被删除。');
-    const workspaceRoot = (session.workspaceRoot ?? settings.workspaceRoot ?? '').trim();
+    const workspaceRoot = (
+      session.workspaceRoot ??
+      settings.workspaceRoot ??
+      ''
+    ).trim();
     if (!workspaceRoot) {
-      throw new Error('该会话尚未绑定工作区目录。请先选择本地工作区,再发送消息。');
+      throw new Error(
+        '该会话尚未绑定工作区目录。请先选择本地工作区,再发送消息。',
+      );
     }
 
     const messages: OpenAiMessage[] = [
@@ -464,12 +527,20 @@ export class LocalAgent {
         });
       } catch (error) {
         // 已经吐出的半截回答要保住;一个字都没有就把占位消息删掉。
-        await this.finalizeAssistantMessage(sessionId, messageId, streamed).catch(() => undefined);
+        await this.finalizeAssistantMessage(
+          sessionId,
+          messageId,
+          streamed,
+        ).catch(() => undefined);
         throw error;
       }
 
       const assistantContent = outcome.content || streamed;
-      await this.finalizeAssistantMessage(sessionId, messageId, assistantContent);
+      await this.finalizeAssistantMessage(
+        sessionId,
+        messageId,
+        assistantContent,
+      );
 
       if (outcome.toolCalls.length === 0) {
         return; // 模型认为任务结束
@@ -496,11 +567,20 @@ export class LocalAgent {
         });
         this.emit({ type: 'session.updated', session: running.session });
 
-        const result = await this.executeTool(toolName, call.arguments, workspaceRoot, signal);
-        const finished = await this.sessions.updateMessage(sessionId, running.message.id, {
-          content: result.content,
-          toolStatus: result.ok ? 'ok' : 'error',
-        });
+        const result = await this.executeTool(
+          toolName,
+          call.arguments,
+          workspaceRoot,
+          signal,
+        );
+        const finished = await this.sessions.updateMessage(
+          sessionId,
+          running.message.id,
+          {
+            content: result.content,
+            toolStatus: result.ok ? 'ok' : 'error',
+          },
+        );
         this.emit({ type: 'session.updated', session: finished });
 
         messages.push({
@@ -511,7 +591,9 @@ export class LocalAgent {
       }
     }
 
-    throw new Error(`已达到最大执行轮数(${this.maxIterations}),本轮已停止。可以让我继续处理剩余任务。`);
+    throw new Error(
+      `已达到最大执行轮数(${this.maxIterations}),本轮已停止。可以让我继续处理剩余任务。`,
+    );
   }
 
   /** 助手占位消息收尾:有正文就更新,没正文就删掉(避免留下空气泡)。 */
@@ -521,7 +603,9 @@ export class LocalAgent {
     content: string,
   ): Promise<void> {
     if (content.trim()) {
-      const updated = await this.sessions.updateMessage(sessionId, messageId, { content });
+      const updated = await this.sessions.updateMessage(sessionId, messageId, {
+        content,
+      });
       this.emit({ type: 'session.updated', session: updated });
     } else {
       const updated = await this.sessions.removeMessage(sessionId, messageId);
@@ -561,7 +645,9 @@ export class LocalAgent {
         headers: {
           'content-type': 'application/json',
           accept: 'text/event-stream',
-          ...(params.apiKey ? { authorization: `Bearer ${params.apiKey}` } : {}),
+          ...(params.apiKey
+            ? { authorization: `Bearer ${params.apiKey}` }
+            : {}),
         },
         body: JSON.stringify({
           model: params.model,
@@ -582,14 +668,18 @@ export class LocalAgent {
     }
 
     if (!response.ok) {
-      const snippet = (await response.text().catch(() => '')).trim().slice(0, 2000);
+      const snippet = (await response.text().catch(() => ''))
+        .trim()
+        .slice(0, 2000);
       const statusText = response.statusText ? ` ${response.statusText}` : '';
       throw new Error(
         `模型端点返回 HTTP ${response.status}${statusText}:${snippet || '(无响应内容)'}。请检查 baseUrl、模型名与 API Key。`,
       );
     }
 
-    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    const contentType = (
+      response.headers.get('content-type') ?? ''
+    ).toLowerCase();
     if (contentType.includes('application/json')) {
       const payload: unknown = await response.json().catch(() => null);
       return parseCompletionJson(payload, params.onDelta);
@@ -647,10 +737,15 @@ export class LocalAgent {
     } catch (error) {
       assertNotCancelled(signal);
       await reader.cancel().catch(() => undefined);
-      throw new Error(`读取模型响应流失败:${describeError(error)}。`, { cause: error });
+      throw new Error(`读取模型响应流失败:${describeError(error)}。`, {
+        cause: error,
+      });
     }
 
-    return { content: state.content, toolCalls: state.toolCalls.filter((item) => item.name) };
+    return {
+      content: state.content,
+      toolCalls: state.toolCalls.filter((item) => item.name),
+    };
   }
 
   /** 执行一次工具调用,始终返回可读文本(失败也变成工具结果,让模型自己纠错)。 */
@@ -686,7 +781,9 @@ export class LocalAgent {
 
   private parseToolArguments(
     rawArguments: string,
-  ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
+  ):
+    | { ok: true; value: Record<string, unknown> }
+    | { ok: false; error: string } {
     const text = (rawArguments ?? '').trim();
     if (!text) return { ok: true, value: {} };
     try {
@@ -696,7 +793,10 @@ export class LocalAgent {
       }
       return { ok: true, value: parsed as Record<string, unknown> };
     } catch {
-      return { ok: false, error: `工具参数不是合法 JSON:${text.slice(0, 500)}` };
+      return {
+        ok: false,
+        error: `工具参数不是合法 JSON:${text.slice(0, 500)}`,
+      };
     }
   }
 
@@ -704,37 +804,70 @@ export class LocalAgent {
     return clipToolContent(content, this.maxToolOutputChars);
   }
 
-  private async toolListFiles(workspaceRoot: string, args: Record<string, unknown>): Promise<ToolOutcome> {
+  private async toolListFiles(
+    workspaceRoot: string,
+    args: Record<string, unknown>,
+  ): Promise<ToolOutcome> {
     const relPath = typeof args.path === 'string' ? args.path : '';
     const entries = await this.workspace.listDirectory(workspaceRoot, relPath);
     const header = `目录 ${relPath || '.'} 共 ${entries.length} 项:`;
     const lines = entries
       .slice(0, 300)
       .map((entry: FileEntry) =>
-        entry.kind === 'directory' ? `[目录] ${entry.path}/` : `[文件] ${entry.path} (${entry.size} B)`,
+        entry.kind === 'directory'
+          ? `[目录] ${entry.path}/`
+          : `[文件] ${entry.path} (${entry.size} B)`,
       );
-    if (entries.length > lines.length) lines.push(`…(还有 ${entries.length - lines.length} 项未列出)`);
+    if (entries.length > lines.length)
+      lines.push(`…(还有 ${entries.length - lines.length} 项未列出)`);
     return { ok: true, content: this.clip([header, ...lines].join('\n')) };
   }
 
-  private async toolReadFile(workspaceRoot: string, args: Record<string, unknown>): Promise<ToolOutcome> {
+  private async toolReadFile(
+    workspaceRoot: string,
+    args: Record<string, unknown>,
+  ): Promise<ToolOutcome> {
     const relPath = typeof args.path === 'string' ? args.path.trim() : '';
-    if (!relPath) return { ok: false, content: '缺少 path 参数:请给出相对工作区根目录的文件路径。' };
+    if (!relPath)
+      return {
+        ok: false,
+        content: '缺少 path 参数:请给出相对工作区根目录的文件路径。',
+      };
     const file = await this.workspace.readTextFile(workspaceRoot, relPath);
     const suffix = file.truncated ? '\n…(文件超过 256KB,内容已截断)' : '';
     return {
       ok: true,
-      content: this.clip(`${file.path}(${file.size} 字节)\n\n${file.content}${suffix}`),
+      content: this.clip(
+        `${file.path}(${file.size} 字节)\n\n${file.content}${suffix}`,
+      ),
     };
   }
 
-  private async toolWriteFile(workspaceRoot: string, args: Record<string, unknown>): Promise<ToolOutcome> {
+  private async toolWriteFile(
+    workspaceRoot: string,
+    args: Record<string, unknown>,
+  ): Promise<ToolOutcome> {
     const relPath = typeof args.path === 'string' ? args.path.trim() : '';
     const content = typeof args.content === 'string' ? args.content : null;
-    if (!relPath) return { ok: false, content: '缺少 path 参数:请给出相对工作区根目录的文件路径。' };
-    if (content === null) return { ok: false, content: '缺少 content 参数:请给出要写入的完整文本内容。' };
-    const written = await this.workspace.writeTextFile(workspaceRoot, relPath, content);
-    return { ok: true, content: `已写入 ${written.path}(${written.bytes} 字节)。` };
+    if (!relPath)
+      return {
+        ok: false,
+        content: '缺少 path 参数:请给出相对工作区根目录的文件路径。',
+      };
+    if (content === null)
+      return {
+        ok: false,
+        content: '缺少 content 参数:请给出要写入的完整文本内容。',
+      };
+    const written = await this.workspace.writeTextFile(
+      workspaceRoot,
+      relPath,
+      content,
+    );
+    return {
+      ok: true,
+      content: `已写入 ${written.path}(${written.bytes} 字节)。`,
+    };
   }
 
   private async runCommandTool(
@@ -743,10 +876,17 @@ export class LocalAgent {
     signal: AbortSignal,
   ): Promise<ToolOutcome> {
     const command = typeof args.command === 'string' ? args.command.trim() : '';
-    if (!command) return { ok: false, content: '缺少 command 参数:请给出要执行的命令。' };
+    if (!command)
+      return { ok: false, content: '缺少 command 参数:请给出要执行的命令。' };
     assertNotCancelled(signal);
-    const result = await this.runCommandImpl(command, { cwd: workspaceRoot, signal });
-    return { ok: result.exitCode === 0, content: this.clip(this.formatCommandResult(result)) };
+    const result = await this.runCommandImpl(command, {
+      cwd: workspaceRoot,
+      signal,
+    });
+    return {
+      ok: result.exitCode === 0,
+      content: this.clip(this.formatCommandResult(result)),
+    };
   }
 
   private formatCommandResult(result: CommandResult): string {

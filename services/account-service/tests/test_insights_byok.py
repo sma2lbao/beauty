@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from account_service.services import insights as insights_service
 from common.security import SecretBox
 
-from account.services import insights as insights_service
 from tests.conftest import ACCOUNT, ACCOUNT_ID, OTHER_ACCOUNT
 from tests.insights_support import (
     INTERNAL,

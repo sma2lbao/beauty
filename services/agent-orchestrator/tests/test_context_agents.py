@@ -13,8 +13,6 @@
 from __future__ import annotations
 
 import pytest
-from common.clients.sandbox import SandboxExecResult, SandboxInfo
-
 from agent_orchestrator.context.agents import (
     BUDGET_NOTE,
     AgentsMdProvider,
@@ -30,6 +28,7 @@ from agent_orchestrator.context.sandbox_files import (
     run_id_from_scope_key,
     scope_key_for,
 )
+from common.clients.sandbox import SandboxExecResult, SandboxInfo
 
 ACCOUNT = "t-1"
 PREFIX = "/workspace/.agent/offload"

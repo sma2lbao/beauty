@@ -9,11 +9,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from common.errors import StorageError
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-from sqlalchemy import select
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.models.runs import Run, RunArtifact
 from agent_orchestrator.repositories import ArtifactRepository
@@ -26,6 +21,11 @@ from agent_orchestrator.services.artifacts import (
     read_artifact_bytes,
     read_artifact_text,
 )
+from common.errors import StorageError
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from tests.conftest import ACCOUNT, FakeLLM, _create_run, _settings, verifier
 
 VERIFY_PASS = '{"summary": "验收通过", "verdicts": {"日程已整理": true}}'

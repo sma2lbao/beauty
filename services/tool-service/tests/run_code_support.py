@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
-
-from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings, verifier
 from tool_service.main import create_app
 from tool_service.services.execution import ExecutionContext, ToolRunner
+
+from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings, verifier
 
 
 def run_code_context(**overrides: Any) -> ExecutionContext:

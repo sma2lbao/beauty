@@ -39,10 +39,15 @@ outbox 把待发事件写进**与业务状态同一事务**的表,再由 dispatc
 
 ```python
 async def on_delivered(envelope: EventEnvelope) -> None:
-    if not await mark_processed(session, account_id=envelope.account_id,
-                                consumer="my-consumer", event_id=envelope.id):
+    if not await mark_processed(
+        session,
+        account_id=envelope.account_id,
+        consumer="my-consumer",
+        event_id=envelope.id,
+    ):
         return  # 重投,跳过
     ...  # 做你的活;抛异常即交给 outbox 退避重试
+
 
 bus.subscribe("run.delivered.v1", on_delivered)
 ```

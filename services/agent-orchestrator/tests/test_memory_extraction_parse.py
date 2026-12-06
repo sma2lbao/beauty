@@ -15,10 +15,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from database.base import Base
-from database.session import create_session_factory
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.models.conversations import ChatMessage
 from agent_orchestrator.services.llm import LLMReply
 from agent_orchestrator.services.memory_extraction import (
@@ -26,6 +22,10 @@ from agent_orchestrator.services.memory_extraction import (
     extract_candidates,
     parse_candidates,
 )
+from database.base import Base
+from database.session import create_session_factory
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import _settings
 
 #: 记忆服务只认 account_id 字符串;与 conftest 的 bearer 账号保持一致。

@@ -2,7 +2,7 @@
   "_comment": [
     "W4 R-35 漏洞允许清单:仅登记【dev 工具链传递依赖】中无可用 fix(或 fix 需破坏性 --force 升级)的条目。",
     "生产依赖(--omit=dev)必须 0 漏洞,不进本清单;清单条目到期(expires)未处理时,",
-    "scripts/check-audit-allowlist.cjs 会失败以强制复核。复核流程见 docs/operations/security.md。",
+    "scripts/checks/audit-allowlist.mjs --check 会失败以强制复核。复核流程见 docs/operations/security.md。",
     "pip 条目已于 2026-11-16 全部移除:litellm 1.105.0→1.109.1 放宽 filelock 上界(<5),filelock 升到 4.2.10,13 条 filelock CVE 消解。"
   ],
   "entries": [

@@ -15,7 +15,6 @@ import pytest
 from common.clients.sandbox import SandboxExecResult
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
-
 from tool_service.core.config import Settings
 from tool_service.main import create_app
 from tool_service.services.executors.http import HttpToolExecutor

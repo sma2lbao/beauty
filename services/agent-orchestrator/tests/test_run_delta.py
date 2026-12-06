@@ -14,9 +14,9 @@
 import json
 from pathlib import Path
 
+from agent_orchestrator.main import create_app
 from fastapi.testclient import TestClient
 
-from agent_orchestrator.main import create_app
 from tests.conftest import ACCOUNT, FakeLLM, _settings, verifier
 
 PLAN = "# 执行计划\n\n## 步骤\n1. 整理日程"

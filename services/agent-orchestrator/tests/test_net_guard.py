@@ -10,7 +10,6 @@ import json
 
 import httpx
 import pytest
-
 from agent_orchestrator.services import net_guard
 from agent_orchestrator.services.mcp_client import (
     MCPClient,
@@ -240,9 +239,8 @@ def test_mcp_client_allowed_host_still_reaches_server() -> None:
 
 
 def test_tool_extras_failure_is_logged_not_swallowed() -> None:
-    from structlog.testing import capture_logs
-
     from agent_orchestrator.graph.nodes.toolkit import _load_toolkit
+    from structlog.testing import capture_logs
 
     async def failing_extras(account_id: str) -> list:
         raise RuntimeError("mcp spec load blew up")

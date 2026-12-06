@@ -12,9 +12,6 @@ from typing import Any
 
 import httpx
 import pytest
-from common.errors import ConflictError
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import models as models_service
 from agent_orchestrator.services import triage
@@ -25,6 +22,9 @@ from agent_orchestrator.services.llm import (
     notify_fallbacks,
 )
 from agent_orchestrator.services.tools import ToolRegistry, ToolSpec
+from common.errors import ConflictError
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, ACCOUNT, FakeLLM, _client, _settings
 
 

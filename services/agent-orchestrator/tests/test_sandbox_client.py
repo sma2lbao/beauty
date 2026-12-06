@@ -13,14 +13,13 @@ from typing import Any
 
 import httpx
 import pytest
-from common.errors import UpstreamError
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.services.sandbox import (
     SandboxClient,
     SandboxExecResult,
     SandboxInfo,
 )
+from common.errors import UpstreamError
 
 BASE_URL = "http://sandbox.local"
 

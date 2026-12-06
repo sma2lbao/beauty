@@ -10,10 +10,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from common.tools import validate_arguments
-
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.tools import ToolRisk, ToolSpec
+from common.tools import validate_arguments
 
 
 class FakeDangerTool:

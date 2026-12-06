@@ -14,7 +14,6 @@ import hashlib
 import json
 
 import pytest
-
 from agent_orchestrator.context.offload import (
     DEFAULT_PAGE_CHARS,
     MAX_PAGE_CHARS,
@@ -25,6 +24,7 @@ from agent_orchestrator.context.offload import (
 from agent_orchestrator.context.policy import ContextPolicy
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRisk
+
 from tests.test_context_agents import ACCOUNT, FakeWorkspaceFiles
 
 PREFIX = "/workspace/.agent/offload"

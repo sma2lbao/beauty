@@ -33,10 +33,20 @@ export function AdminConfirmDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" size="sm" disabled={pending} onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={onClose}
+          >
             取消
           </Button>
-          <Button variant="danger" size="sm" disabled={pending} onClick={onConfirm}>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={pending}
+            onClick={onConfirm}
+          >
             {pending ? '提交中…' : confirmLabel}
           </Button>
         </>

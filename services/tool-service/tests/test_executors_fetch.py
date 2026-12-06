@@ -6,7 +6,6 @@ from typing import Any
 
 import httpx
 import pytest
-
 from tool_service.services.executors.fetch import (
     ALLOWED_SCHEMES,
     DEFAULT_FETCH_MAX_BYTES,

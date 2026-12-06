@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tests.conftest import FakeSandboxProvider
-from tests.execution_support import execution_context, make_runner
 from tool_service.services.execution import (
     arguments_digest,
     audit_columns,
 )
+
+from tests.conftest import FakeSandboxProvider
+from tests.execution_support import execution_context, make_runner
 
 
 def test_arguments_digest_ignores_key_order() -> None:

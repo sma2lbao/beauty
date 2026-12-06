@@ -26,6 +26,13 @@ export const ignores = [
   '**/.pytest_cache/**',
   '**/.ruff_cache/**',
   '**/.playwright-mcp/**',
+  // agent / IDE 工作树(DSH、Claude 会在仓库内创建工作树,不属于源码)
+  '**/.agents/**',
+  '**/.claude/**',
+  '**/.git/**',
+  // 本地运行产物
+  '**/tmp/**',
+  '**/test-output/**',
 ];
 
 /**
@@ -109,11 +116,17 @@ const WEB_LAYER_BOUNDARIES = [
     ],
     groups: [
       '@/pages',
+      '@/pages/**',
       '@/components',
+      '@/components/**',
       '../../pages',
+      '../../pages/**',
       '../pages',
+      '../pages/**',
       '../../components',
+      '../../components/**',
       '../components',
+      '../components/**',
     ],
     message:
       'W1 分层边界: lib 不得 import pages/components(数据与工具层保持最底层)',
@@ -126,7 +139,14 @@ const WEB_LAYER_BOUNDARIES = [
       'src/components/**/*.ts',
       'src/components/**/*.tsx',
     ],
-    groups: ['@/pages', '../../pages', '../pages'],
+    groups: [
+      '@/pages',
+      '@/pages/**',
+      '../../pages',
+      '../../pages/**',
+      '../pages',
+      '../pages/**',
+    ],
     message: 'W1 分层边界: components 不得 import pages(页面在组件之上组装)',
   },
   {
@@ -137,7 +157,14 @@ const WEB_LAYER_BOUNDARIES = [
       'src/stores/**/*.ts',
       'src/stores/**/*.tsx',
     ],
-    groups: ['@/pages', '../../pages', '../pages'],
+    groups: [
+      '@/pages',
+      '@/pages/**',
+      '../../pages',
+      '../../pages/**',
+      '../pages',
+      '../pages/**',
+    ],
     message: 'W1 分层边界: stores 不得 import pages(状态层不感知路由页面)',
   },
 ];

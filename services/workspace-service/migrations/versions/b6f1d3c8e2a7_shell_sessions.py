@@ -91,9 +91,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_shell_sessions_lease", table_name="shell_sessions")
-    op.drop_index(
-        op.f("ix_shell_sessions_owner_instance"), table_name="shell_sessions"
-    )
+    op.drop_index(op.f("ix_shell_sessions_owner_instance"), table_name="shell_sessions")
     op.drop_index(op.f("ix_shell_sessions_status"), table_name="shell_sessions")
     op.drop_index(op.f("ix_shell_sessions_sandbox_id"), table_name="shell_sessions")
     op.drop_index(op.f("ix_shell_sessions_account_id"), table_name="shell_sessions")

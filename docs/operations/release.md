@@ -8,7 +8,7 @@
   发布单元 = 整仓：一个版本号、一个 tag、一份 workspace CHANGELOG。
 - **pre-1.0**：`0.x.y` 阶段允许破坏性变更，**minor 即 breaking**（不使用 `!` 语义化突增）。
 - **版本号在哪**：JS 在各 package.json 的 `version`；Python 在各 pyproject.toml 的 `version`；一致性问题由
-  `scripts/check-versions.sh` 门禁兜底（断言 22 处版本一致 + CHANGELOG 段存在 + nx.json release 配置存在）。
+  `scripts/checks/versions.mjs` 门禁兜底（断言 22 处版本一致、Python 下限 `>=3.12,<4`、CHANGELOG 段存在、nx.json release 配置存在）。
 - Python 成员版本由 uv workspace 统一（成员间依赖写死 `==` 同版本），随 `uv lock` 联动。
 
 ## 2. 发版步骤（每一步在仓库根执行）
@@ -49,9 +49,9 @@ git push origin main --follow-tags
 ## 4. 发版收口 checklist（每个版本复制到 PR/issue 勾选）
 
 ```text
-[ ] 1. 工作树干净，HEAD 已 push，CI 全绿（附 run 链接与 10 job 表）
+[ ] 1. 工作树干净，HEAD 已 push，CI 全绿（附 run 链接与 12 job 表）
 [ ] 2. bash scripts/refactor-gate.sh（或 --affected）EXIT 0
-[ ] 3. bash scripts/check-versions.sh EXIT 0；bash scripts/check-workspace.sh EXIT 0
+[ ] 3. node scripts/checks/versions.mjs EXIT 0；node scripts/checks/workspace.mjs EXIT 0
 [ ] 4. npx nx release --dry-run EXIT 0，且预览只含版本/CHANGELOG/锁文件
 [ ] 5. CHANGELOG 段落抽查：不含与实测漂移的硬数字（测试数/文件数一律指向 verification 报告）
 [ ] 6. npx nx release <version> → uv lock → npm install --package-lock-only
@@ -68,5 +68,5 @@ git push origin main --follow-tags
 | ---------------------------- | --------------------------------------------------------------------------------- |
 | nx.json `release` 段         | nx release 配置（projects、conventionalCommits、tagPrefix v、workspaceChangelog） |
 | CHANGELOG.md                 | 发布历史（workspace 级，nx release 维护）                                         |
-| scripts/check-versions.sh    | 版本一致性门禁（22 处 + CHANGELOG + release 配置）                                |
+| scripts/checks/versions.mjs  | 版本一致性门禁（22 处 + CHANGELOG + release 配置）                                |
 | .github/COMMIT_CONVENTION.md | 提交规范（changelog 分组的输入）                                                  |

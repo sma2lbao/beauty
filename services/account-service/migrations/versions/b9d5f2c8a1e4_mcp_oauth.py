@@ -149,7 +149,5 @@ def downgrade() -> None:
         table_name="oauth_authorization_codes",
     )
     op.drop_table("oauth_authorization_codes")
-    op.drop_index(
-        op.f("ix_oauth_clients_client_id"), table_name="oauth_clients"
-    )
+    op.drop_index(op.f("ix_oauth_clients_client_id"), table_name="oauth_clients")
     op.drop_table("oauth_clients")

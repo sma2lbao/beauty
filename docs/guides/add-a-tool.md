@@ -23,11 +23,11 @@ MY_TOOL = ToolDescriptor(
         "required": ["query"],
         "additionalProperties": False,
     },
-    risk=ToolRisk.READ,          # READ / WRITE / DESTRUCTIVE
+    risk=ToolRisk.READ,  # READ / WRITE / DESTRUCTIVE
     kind=ToolKind.FUNCTION,
     executor=ExecutorKind.SANDBOX,  # SANDBOX / HTTP / CONNECTOR
     timeout_seconds=20.0,
-    enabled=False,                # 默认关：新工具先关着，按部署开启
+    enabled=False,  # 默认关：新工具先关着，按部署开启
 )
 ```
 

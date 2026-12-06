@@ -27,7 +27,7 @@
 | 命令执行     | 缺失:目录 9 个工具里没有 exec,也没有 shell                                                                                   | 同上 `TOOLS`                                                                                          |
 | 内部 exec    | 有,但只服务内部逻辑:上下文文件发现、技能执行                                                                                 | `services/agent-orchestrator/agent_orchestrator/context/sandbox_files.py`、`services/skill_runner.py` |
 | 桌面本地模式 | 有 `run_command`(工作区根目录、默认 120s、>256KB 截断)                                                                       | `apps/desktop/src/main/local/agent.ts`                                                                |
-| 沙箱隔离     | 内核级隔离默认(microsandbox microVM;可选 e2b、sandboxd gVisor + Docker),`sandbox_network=deny`,exec 默认 60s、256KB 输出上限 | `services/workspace-service/workspace/services/sandbox_provider/`                                     |
+| 沙箱隔离     | 内核级隔离默认(microsandbox microVM;可选 e2b、sandboxd gVisor + Docker),`sandbox_network=deny`,exec 默认 60s、256KB 输出上限 | `services/workspace-service/workspace_service/services/sandbox_provider/`                             |
 | 结果上限     | 超过 25,000 字符直接回 `tool.too_large`(模型拿不到更大结果)                                                                  | `services/tool-service/tool_service/constants.py`                                                     |
 
 D13 原文(需修订的决策)在 `docs/contracts/tool-service.md` §决策表:「不引入任意命令执行、不开沙箱联网」。当时的理由是没有可用的隔离执行面;**当前沙箱已经具备**(microVM + 网络 deny + 输出/超时上限),因此改为「默认关闭、按部署开启、逐次确认」。

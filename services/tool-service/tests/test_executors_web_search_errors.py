@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
+from tool_service.services.executors.web_search import SearchError
 
 from tests.web_search_support import (
     json_handler,
@@ -16,7 +17,6 @@ from tests.web_search_support import (
     tavily_payload,
 )
 from tests.web_search_support import resolver as make_resolver
-from tool_service.services.executors.web_search import SearchError
 
 
 @pytest.mark.parametrize("status", [401, 403])

@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Any
 
 from common.clients.sandbox import SandboxExecResult, SandboxInfo
-
-from tests.conftest import _settings, read_envelope
 from tool_service.services.sandbox import (
     HttpSandboxProvider,
     SandboxRuntime,
     scope_key_for,
 )
+
+from tests.conftest import _settings, read_envelope
 
 
 def test_scope_key_precedence() -> None:

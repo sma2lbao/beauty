@@ -9,9 +9,6 @@ from __future__ import annotations
 
 import asyncio
 
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.context.sandbox_files import WORKSPACE_ROOT
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.services import sandbox_artifacts
@@ -19,6 +16,9 @@ from agent_orchestrator.services.run_artifacts import (
     _capture_sandbox_files,
     _deliver_artifacts,
 )
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, _create_run
 
 SNAKE_HTML = "<!doctype html><html><body><script>1</script></body></html>"

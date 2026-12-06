@@ -12,8 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.services.llm import (
     GatewayClient,
     LLMReply,
@@ -24,6 +22,8 @@ from agent_orchestrator.services.llm import (
     reset_fallback_observer,
     reset_model,
 )
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, _client
 
 #: 1x1 PNG(内容本身不重要,只验证 base64 往返与 parts 形状)

@@ -23,9 +23,7 @@
             "run.tool.called.v1",
             "run.usage.v1"
           ],
-          "tool_calls": [
-            "external_publish"
-          ]
+          "tool_calls": ["external_publish"]
         },
         "tool-arguments/multi-tool-arguments": {
           "ok": true,
@@ -42,10 +40,7 @@
             "run.tool.called.v1",
             "run.usage.v1"
           ],
-          "tool_calls": [
-            "external_publish",
-            "search_knowledge"
-          ]
+          "tool_calls": ["external_publish", "search_knowledge"]
         }
       }
     }

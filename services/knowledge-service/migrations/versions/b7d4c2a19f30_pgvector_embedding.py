@@ -25,9 +25,8 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from knowledge_service.core.vectors import EMBEDDING_DIM
 from pgvector.sqlalchemy import VECTOR
-
-from knowledge.core.vectors import EMBEDDING_DIM
 
 revision: str = "b7d4c2a19f30"
 down_revision: str | None = "1cbf87af2f2b"

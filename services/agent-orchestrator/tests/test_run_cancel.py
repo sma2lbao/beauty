@@ -5,14 +5,14 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from database.session import session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.repositories import JobRepository
 from agent_orchestrator.schemas.runs import RunCreate
 from agent_orchestrator.services import jobs as jobs_service
 from agent_orchestrator.services import runs as runs_service
+from database.session import session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import _IDP, ACCOUNT, OTHER, _create_run, _settings
 
 

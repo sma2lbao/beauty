@@ -1,11 +1,11 @@
 """eval-service 配置。"""
 
+from common.artifact_settings import ArtifactStoreSettings
 from common.service_kit import ServiceSettings
-from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
 
 
-class Settings(ServiceSettings):
+class Settings(ServiceSettings, ArtifactStoreSettings):
     """评测服务配置;环境变量前缀为 EVAL__(双下划线)。"""
 
     model_config = SettingsConfigDict(
@@ -33,14 +33,4 @@ class Settings(ServiceSettings):
     # COS 桶生命周期兜底：对象存储里的报告在 retention 之外再按桶规则过期。
     artifact_lifecycle_days: int = 180
     artifact_lifecycle_prefix: str = "eval-runs/"
-    # COS 后端（artifact_store=cos），字段与 workspace-service 保持一致。
-    artifact_cos_bucket: str = ""
-    artifact_cos_region: str = ""
-    artifact_cos_secret_id: SecretStr | None = None
-    artifact_cos_secret_key: SecretStr | None = None
-    artifact_cos_token: SecretStr | None = None
-    artifact_cos_scheme: str = "https"
-    artifact_cos_endpoint: str = ""
-    artifact_cos_timeout_seconds: float = 30.0
-    artifact_cos_retry_times: int = 3
-    artifact_cos_pool_max_size: int = 10
+    # COS 后端字段与装配见 common.artifact_settings。

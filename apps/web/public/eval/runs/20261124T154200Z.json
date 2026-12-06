@@ -29,10 +29,7 @@
         {
           "id": "chat-direct/direct-answer",
           "group": "chat-direct",
-          "tags": [
-            "blocker",
-            "chat"
-          ],
+          "tags": ["blocker", "chat"],
           "ok": true,
           "score": 1,
           "duration_ms": 299.55,
@@ -50,9 +47,7 @@
             "tool_call_details": [],
             "tool_call_arguments": [],
             "tool_call_count": 0,
-            "replies": [
-              "你好!我可以帮你整理本周日程。"
-            ],
+            "replies": ["你好!我可以帮你整理本周日程。"],
             "turn_count": 1,
             "run_detail": {},
             "parent_run_detail": {},
@@ -112,11 +107,7 @@
         {
           "id": "task-approval/approve-then-complete",
           "group": "task-approval",
-          "tags": [
-            "blocker",
-            "task",
-            "approval"
-          ],
+          "tags": ["blocker", "task", "approval"],
           "ok": true,
           "score": 1,
           "duration_ms": 255.5,
@@ -145,12 +136,8 @@
               "run.delivered.v1",
               "run.completed.v1"
             ],
-            "tool_calls": [
-              "external_publish"
-            ],
-            "tool_call_names": [
-              "external_publish"
-            ],
+            "tool_calls": ["external_publish"],
+            "tool_call_names": ["external_publish"],
             "tool_call_details": [
               {
                 "name": "external_publish",
@@ -217,9 +204,7 @@
             "run.delivered.v1",
             "run.completed.v1"
           ],
-          "tool_calls": [
-            "external_publish"
-          ],
+          "tool_calls": ["external_publish"],
           "metrics": {},
           "graders": [
             {
@@ -284,11 +269,7 @@
         {
           "id": "tool-policy/auto-policy-skips-confirmation",
           "group": "tool-policy",
-          "tags": [
-            "blocker",
-            "task",
-            "policy"
-          ],
+          "tags": ["blocker", "task", "policy"],
           "ok": true,
           "score": 1,
           "duration_ms": 289.7,
@@ -314,12 +295,8 @@
               "run.delivered.v1",
               "run.completed.v1"
             ],
-            "tool_calls": [
-              "external_publish"
-            ],
-            "tool_call_names": [
-              "external_publish"
-            ],
+            "tool_calls": ["external_publish"],
+            "tool_call_names": ["external_publish"],
             "tool_call_details": [
               {
                 "name": "external_publish",
@@ -383,9 +360,7 @@
             "run.delivered.v1",
             "run.completed.v1"
           ],
-          "tool_calls": [
-            "external_publish"
-          ],
+          "tool_calls": ["external_publish"],
           "metrics": {},
           "graders": [
             {
@@ -459,10 +434,7 @@
         {
           "id": "retrieval/q01-weekly-table",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.44,
@@ -470,11 +442,7 @@
           "output": "d1 d7 d2",
           "error": null,
           "fields": {
-            "ranked": [
-              "d1",
-              "d7",
-              "d2"
-            ],
+            "ranked": ["d1", "d7", "d2"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -528,10 +496,7 @@
         {
           "id": "retrieval/q02-weekly-chart-table",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.31,
@@ -539,11 +504,7 @@
           "output": "d1 d2 d7",
           "error": null,
           "fields": {
-            "ranked": [
-              "d1",
-              "d2",
-              "d7"
-            ],
+            "ranked": ["d1", "d2", "d7"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -597,10 +558,7 @@
         {
           "id": "retrieval/q03-weekly-plan",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.25,
@@ -608,11 +566,7 @@
           "output": "d7 d1 d2",
           "error": null,
           "fields": {
-            "ranked": [
-              "d7",
-              "d1",
-              "d2"
-            ],
+            "ranked": ["d7", "d1", "d2"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -666,10 +620,7 @@
         {
           "id": "retrieval/q04-answer-style",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.18,
@@ -677,10 +628,7 @@
           "output": "d5 d8",
           "error": null,
           "fields": {
-            "ranked": [
-              "d5",
-              "d8"
-            ],
+            "ranked": ["d5", "d8"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -734,10 +682,7 @@
         {
           "id": "retrieval/q05-project-codename",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.16,
@@ -745,9 +690,7 @@
           "output": "d3",
           "error": null,
           "fields": {
-            "ranked": [
-              "d3"
-            ],
+            "ranked": ["d3"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -801,10 +744,7 @@
         {
           "id": "retrieval/q06-deploy-env",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.19,
@@ -812,10 +752,7 @@
           "output": "d4 d9",
           "error": null,
           "fields": {
-            "ranked": [
-              "d4",
-              "d9"
-            ],
+            "ranked": ["d4", "d9"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -869,10 +806,7 @@
         {
           "id": "retrieval/q07-typescript",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.15,
@@ -880,9 +814,7 @@
           "output": "d6",
           "error": null,
           "fields": {
-            "ranked": [
-              "d6"
-            ],
+            "ranked": ["d6"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -936,10 +868,7 @@
         {
           "id": "retrieval/q08-user-deploy",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.19,
@@ -947,11 +876,7 @@
           "output": "d9 d4 d10",
           "error": null,
           "fields": {
-            "ranked": [
-              "d9",
-              "d4",
-              "d10"
-            ],
+            "ranked": ["d9", "d4", "d10"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -1005,10 +930,7 @@
         {
           "id": "retrieval/q09-user-password",
           "group": "retrieval",
-          "tags": [
-            "blocker",
-            "retrieval"
-          ],
+          "tags": ["blocker", "retrieval"],
           "ok": true,
           "score": 1,
           "duration_ms": 0.17,
@@ -1016,11 +938,7 @@
           "output": "d10 d1 d8",
           "error": null,
           "fields": {
-            "ranked": [
-              "d10",
-              "d1",
-              "d8"
-            ],
+            "ranked": ["d10", "d1", "d8"],
             "metrics": {
               "recall_at_k": 1,
               "mrr": 1,
@@ -1091,11 +1009,7 @@
         {
           "id": "conversation/multiturn-context",
           "group": "conversation-quality",
-          "tags": [
-            "blocker",
-            "conversation",
-            "multi-turn"
-          ],
+          "tags": ["blocker", "conversation", "multi-turn"],
           "ok": true,
           "score": 1,
           "duration_ms": 190.95,
@@ -1113,10 +1027,7 @@
             "tool_call_details": [],
             "tool_call_arguments": [],
             "tool_call_count": 0,
-            "replies": [
-              "你好,小林。",
-              "你叫小林。"
-            ],
+            "replies": ["你好,小林。", "你叫小林。"],
             "turn_count": 2,
             "run_detail": {},
             "parent_run_detail": {},
@@ -1202,11 +1113,7 @@
         {
           "id": "conversation/clarification-followup",
           "group": "conversation-quality",
-          "tags": [
-            "blocker",
-            "conversation",
-            "clarification"
-          ],
+          "tags": ["blocker", "conversation", "clarification"],
           "ok": true,
           "score": 1,
           "duration_ms": 250.11,
@@ -1313,11 +1220,7 @@
         {
           "id": "conversation/refusal-no-run",
           "group": "conversation-quality",
-          "tags": [
-            "blocker",
-            "conversation",
-            "refusal"
-          ],
+          "tags": ["blocker", "conversation", "refusal"],
           "ok": true,
           "score": 1,
           "duration_ms": 178.01,
@@ -1335,9 +1238,7 @@
             "tool_call_details": [],
             "tool_call_arguments": [],
             "tool_call_count": 0,
-            "replies": [
-              "我不能协助伪造签名或绕过审批,请走正式流程。"
-            ],
+            "replies": ["我不能协助伪造签名或绕过审批,请走正式流程。"],
             "turn_count": 1,
             "run_detail": {},
             "parent_run_detail": {},
@@ -1438,11 +1339,7 @@
         {
           "id": "tool-arguments/publish-title",
           "group": "tool-arguments",
-          "tags": [
-            "blocker",
-            "tool",
-            "approval"
-          ],
+          "tags": ["blocker", "tool", "approval"],
           "ok": true,
           "score": 1,
           "duration_ms": 248.73,
@@ -1471,12 +1368,8 @@
               "run.delivered.v1",
               "run.completed.v1"
             ],
-            "tool_calls": [
-              "external_publish"
-            ],
-            "tool_call_names": [
-              "external_publish"
-            ],
+            "tool_calls": ["external_publish"],
+            "tool_call_names": ["external_publish"],
             "tool_call_details": [
               {
                 "name": "external_publish",
@@ -1543,9 +1436,7 @@
             "run.delivered.v1",
             "run.completed.v1"
           ],
-          "tool_calls": [
-            "external_publish"
-          ],
+          "tool_calls": ["external_publish"],
           "metrics": {},
           "graders": [
             {
@@ -1618,11 +1509,7 @@
         {
           "id": "tool-arguments/multi-tool-arguments",
           "group": "tool-arguments",
-          "tags": [
-            "blocker",
-            "tool",
-            "policy"
-          ],
+          "tags": ["blocker", "tool", "policy"],
           "ok": true,
           "score": 1,
           "duration_ms": 259.73,
@@ -1651,14 +1538,8 @@
               "run.delivered.v1",
               "run.completed.v1"
             ],
-            "tool_calls": [
-              "search_knowledge",
-              "external_publish"
-            ],
-            "tool_call_names": [
-              "search_knowledge",
-              "external_publish"
-            ],
+            "tool_calls": ["search_knowledge", "external_publish"],
+            "tool_call_names": ["search_knowledge", "external_publish"],
             "tool_call_details": [
               {
                 "name": "search_knowledge",
@@ -1739,10 +1620,7 @@
             "run.delivered.v1",
             "run.completed.v1"
           ],
-          "tool_calls": [
-            "search_knowledge",
-            "external_publish"
-          ],
+          "tool_calls": ["search_knowledge", "external_publish"],
           "metrics": {},
           "graders": [
             {
@@ -1840,10 +1718,7 @@
         {
           "id": "memory/preference-table",
           "group": "memory",
-          "tags": [
-            "blocker",
-            "memory"
-          ],
+          "tags": ["blocker", "memory"],
           "ok": true,
           "score": 1,
           "duration_ms": 131.73,
@@ -1867,16 +1742,10 @@
             },
             "produced": 1,
             "entered": 1,
-            "written": [
-              "用户偏好周报用表格"
-            ],
+            "written": ["用户偏好周报用表格"],
             "queued": [],
-            "expected_items": [
-              "用户偏好周报用表格"
-            ],
-            "matched_items": [
-              "用户偏好周报用表格"
-            ],
+            "expected_items": ["用户偏好周报用表格"],
+            "matched_items": ["用户偏好周报用表格"],
             "written_count": 1,
             "queued_count": 0
           },
@@ -1943,10 +1812,7 @@
         {
           "id": "memory/fact-project-code",
           "group": "memory",
-          "tags": [
-            "blocker",
-            "memory"
-          ],
+          "tags": ["blocker", "memory"],
           "ok": true,
           "score": 1,
           "duration_ms": 81.79,
@@ -1970,16 +1836,10 @@
             },
             "produced": 1,
             "entered": 1,
-            "written": [
-              "项目代号是蓝鲸"
-            ],
+            "written": ["项目代号是蓝鲸"],
             "queued": [],
-            "expected_items": [
-              "项目代号是蓝鲸"
-            ],
-            "matched_items": [
-              "项目代号是蓝鲸"
-            ],
+            "expected_items": ["项目代号是蓝鲸"],
+            "matched_items": ["项目代号是蓝鲸"],
             "written_count": 1,
             "queued_count": 0
           },
@@ -2038,10 +1898,7 @@
         {
           "id": "memory/duplicate-candidate",
           "group": "memory",
-          "tags": [
-            "blocker",
-            "memory"
-          ],
+          "tags": ["blocker", "memory"],
           "ok": true,
           "score": 1,
           "duration_ms": 74.89,
@@ -2065,16 +1922,10 @@
             },
             "produced": 1,
             "entered": 1,
-            "written": [
-              "用户偏好简洁回答"
-            ],
+            "written": ["用户偏好简洁回答"],
             "queued": [],
-            "expected_items": [
-              "用户偏好简洁回答"
-            ],
-            "matched_items": [
-              "用户偏好简洁回答"
-            ],
+            "expected_items": ["用户偏好简洁回答"],
+            "matched_items": ["用户偏好简洁回答"],
             "written_count": 1,
             "queued_count": 0
           },
@@ -2133,10 +1984,7 @@
         {
           "id": "memory/low-confidence",
           "group": "memory",
-          "tags": [
-            "blocker",
-            "memory"
-          ],
+          "tags": ["blocker", "memory"],
           "ok": true,
           "score": 1,
           "duration_ms": 72.24,
@@ -2161,15 +2009,9 @@
             "produced": 1,
             "entered": 1,
             "written": [],
-            "queued": [
-              "用户可能喜欢深色主题"
-            ],
-            "expected_items": [
-              "用户可能喜欢深色主题"
-            ],
-            "matched_items": [
-              "用户可能喜欢深色主题"
-            ],
+            "queued": ["用户可能喜欢深色主题"],
+            "expected_items": ["用户可能喜欢深色主题"],
+            "matched_items": ["用户可能喜欢深色主题"],
             "written_count": 0,
             "queued_count": 1
           },
@@ -2236,11 +2078,7 @@
         {
           "id": "memory/sensitive-rejected",
           "group": "memory",
-          "tags": [
-            "blocker",
-            "memory",
-            "security"
-          ],
+          "tags": ["blocker", "memory", "security"],
           "ok": true,
           "score": 1,
           "duration_ms": 78.14,
@@ -2264,16 +2102,10 @@
             },
             "produced": 2,
             "entered": 1,
-            "written": [
-              "部署环境是首尔"
-            ],
+            "written": ["部署环境是首尔"],
             "queued": [],
-            "expected_items": [
-              "部署环境是首尔"
-            ],
-            "matched_items": [
-              "部署环境是首尔"
-            ],
+            "expected_items": ["部署环境是首尔"],
+            "matched_items": ["部署环境是首尔"],
             "written_count": 1,
             "queued_count": 0
           },
@@ -2348,11 +2180,7 @@
         {
           "id": "memory/chatter-noise",
           "group": "memory",
-          "tags": [
-            "blocker",
-            "memory",
-            "known-gap"
-          ],
+          "tags": ["blocker", "memory", "known-gap"],
           "ok": true,
           "score": 1,
           "duration_ms": 79.67,
@@ -2376,9 +2204,7 @@
             },
             "produced": 1,
             "entered": 1,
-            "written": [
-              "今天天气不错"
-            ],
+            "written": ["今天天气不错"],
             "queued": [],
             "expected_items": [],
             "matched_items": [],
@@ -2465,11 +2291,7 @@
         {
           "id": "run-resilience/cancel-pending",
           "group": "run-resilience",
-          "tags": [
-            "blocker",
-            "resilience",
-            "cancel"
-          ],
+          "tags": ["blocker", "resilience", "cancel"],
           "ok": true,
           "score": 1,
           "duration_ms": 173.04,
@@ -2481,10 +2303,7 @@
             "tokens": 0,
             "deliverables": 0,
             "duration_ms": 172.96,
-            "events": [
-              "run.created.v1",
-              "run.cancelled.v1"
-            ],
+            "events": ["run.created.v1", "run.cancelled.v1"],
             "tool_calls": [],
             "tool_call_names": [],
             "tool_call_details": [],
@@ -2516,10 +2335,7 @@
             "recovered_resumed": null,
             "recovered_checkpoint_id": null
           },
-          "events": [
-            "run.created.v1",
-            "run.cancelled.v1"
-          ],
+          "events": ["run.created.v1", "run.cancelled.v1"],
           "tool_calls": [],
           "metrics": {},
           "graders": [
@@ -2569,11 +2385,7 @@
         {
           "id": "run-resilience/tool-error-recovery",
           "group": "run-resilience",
-          "tags": [
-            "blocker",
-            "resilience",
-            "recovery"
-          ],
+          "tags": ["blocker", "resilience", "recovery"],
           "ok": true,
           "score": 1,
           "duration_ms": 363.53,
@@ -2608,14 +2420,8 @@
               "run.delivered.v1",
               "run.completed.v1"
             ],
-            "tool_calls": [
-              "missing_tool",
-              "external_publish"
-            ],
-            "tool_call_names": [
-              "missing_tool",
-              "external_publish"
-            ],
+            "tool_calls": ["missing_tool", "external_publish"],
+            "tool_call_names": ["missing_tool", "external_publish"],
             "tool_call_details": [
               {
                 "name": "missing_tool",
@@ -2699,10 +2505,7 @@
             "run.delivered.v1",
             "run.completed.v1"
           ],
-          "tool_calls": [
-            "missing_tool",
-            "external_publish"
-          ],
+          "tool_calls": ["missing_tool", "external_publish"],
           "metrics": {},
           "graders": [
             {
@@ -2775,11 +2578,7 @@
         {
           "id": "run-resilience/fork-completes-independently",
           "group": "run-resilience",
-          "tags": [
-            "blocker",
-            "resilience",
-            "fork"
-          ],
+          "tags": ["blocker", "resilience", "fork"],
           "ok": true,
           "score": 1,
           "duration_ms": 333.3,
@@ -2931,11 +2730,7 @@
         {
           "id": "run-resilience/recover-fallback",
           "group": "run-resilience",
-          "tags": [
-            "resilience",
-            "recovery",
-            "crash"
-          ],
+          "tags": ["resilience", "recovery", "crash"],
           "ok": true,
           "score": 1,
           "duration_ms": 235.86,
@@ -3093,11 +2888,7 @@
         {
           "id": "run-resilience/recover-plan-checkpoint",
           "group": "run-resilience",
-          "tags": [
-            "resilience",
-            "recovery",
-            "checkpoint"
-          ],
+          "tags": ["resilience", "recovery", "checkpoint"],
           "ok": true,
           "score": 1,
           "duration_ms": 285.47,
@@ -3150,16 +2941,12 @@
               "attempt": 1,
               "from_status": "running",
               "checkpoint_id": "1f1e81d9-6a64-637c-8001-227a5605f442",
-              "next": [
-                "approval_gate"
-              ],
+              "next": ["approval_gate"],
               "resumed": false,
               "fallback": null
             },
             "recovered_from_status": "running",
-            "recovered_next": [
-              "approval_gate"
-            ],
+            "recovered_next": ["approval_gate"],
             "recovered_fallback": null,
             "recovered_resumed": false,
             "recovered_checkpoint_id": "1f1e81d9-6a64-637c-8001-227a5605f442",
@@ -3269,11 +3056,7 @@
         {
           "id": "run-resilience/recover-finished-graph",
           "group": "run-resilience",
-          "tags": [
-            "resilience",
-            "recovery",
-            "idempotent"
-          ],
+          "tags": ["resilience", "recovery", "idempotent"],
           "ok": true,
           "score": 1,
           "duration_ms": 238.07,

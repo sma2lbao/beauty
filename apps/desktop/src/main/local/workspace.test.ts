@@ -2,7 +2,14 @@
  * 工作区文件守卫与读写:重点验证「越界一律拒绝」。
  * 纯 node 测试,用 os.tmpdir() 下的临时目录,零网络。
  */
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -47,7 +54,9 @@ describe('resolveWithin', () => {
     await expect(resolveWithin(root, '../outside.txt')).rejects.toMatchObject({
       code: 'outside-root',
     });
-    await expect(resolveWithin(root, 'src/../../outside.txt')).rejects.toMatchObject({
+    await expect(
+      resolveWithin(root, 'src/../../outside.txt'),
+    ).rejects.toMatchObject({
       code: 'outside-root',
     });
   });
@@ -57,7 +66,9 @@ describe('resolveWithin', () => {
     try {
       await writeFile(path.join(outside, 'secret.txt'), 'top secret', 'utf8');
       await symlink(outside, path.join(root, 'link'));
-      await expect(resolveWithin(root, 'link/secret.txt')).rejects.toMatchObject({
+      await expect(
+        resolveWithin(root, 'link/secret.txt'),
+      ).rejects.toMatchObject({
         code: 'outside-root',
       });
     } finally {
@@ -66,13 +77,15 @@ describe('resolveWithin', () => {
   });
 
   it('工作区目录不存在时给出可读错误', async () => {
-    await expect(resolveWithin(path.join(root, 'missing'), '')).rejects.toBeInstanceOf(
-      WorkspaceError,
-    );
+    await expect(
+      resolveWithin(path.join(root, 'missing'), ''),
+    ).rejects.toBeInstanceOf(WorkspaceError);
   });
 
   it('拒绝空白根目录', async () => {
-    await expect(resolveWithin('   ', '')).rejects.toMatchObject({ code: 'root-missing' });
+    await expect(resolveWithin('   ', '')).rejects.toMatchObject({
+      code: 'root-missing',
+    });
   });
 });
 
@@ -100,7 +113,9 @@ describe('listDirectory', () => {
 
   it('对文件路径报「不是目录」', async () => {
     await writeFile(path.join(root, 'a.txt'), 'x', 'utf8');
-    await expect(listDirectory(root, 'a.txt')).rejects.toMatchObject({ code: 'not-directory' });
+    await expect(listDirectory(root, 'a.txt')).rejects.toMatchObject({
+      code: 'not-directory',
+    });
   });
 });
 
@@ -108,12 +123,21 @@ describe('readTextFile', () => {
   it('返回文本内容', async () => {
     await writeFile(path.join(root, 'a.txt'), 'hello 世界', 'utf8');
     const file = await readTextFile(root, 'a.txt');
-    expect(file).toMatchObject({ path: 'a.txt', content: 'hello 世界', truncated: false });
+    expect(file).toMatchObject({
+      path: 'a.txt',
+      content: 'hello 世界',
+      truncated: false,
+    });
   });
 
   it('拒绝二进制文件', async () => {
-    await writeFile(path.join(root, 'bin.dat'), Buffer.from([0x00, 0x01, 0x02]));
-    await expect(readTextFile(root, 'bin.dat')).rejects.toMatchObject({ code: 'binary' });
+    await writeFile(
+      path.join(root, 'bin.dat'),
+      Buffer.from([0x00, 0x01, 0x02]),
+    );
+    await expect(readTextFile(root, 'bin.dat')).rejects.toMatchObject({
+      code: 'binary',
+    });
   });
 
   it('超过上限时截断并标记', async () => {
@@ -127,20 +151,28 @@ describe('readTextFile', () => {
 
   it('拒绝目录', async () => {
     await mkdir(path.join(root, 'dir'));
-    await expect(readTextFile(root, 'dir')).rejects.toMatchObject({ code: 'not-file' });
+    await expect(readTextFile(root, 'dir')).rejects.toMatchObject({
+      code: 'not-file',
+    });
   });
 });
 
 describe('writeTextFile', () => {
   it('自动创建父目录并写盘', async () => {
-    const result = await writeTextFile(root, 'deep/nested/file.ts', 'export const a = 1;\n');
+    const result = await writeTextFile(
+      root,
+      'deep/nested/file.ts',
+      'export const a = 1;\n',
+    );
     expect(result.path).toBe('deep/nested/file.ts');
     const file = await readTextFile(root, 'deep/nested/file.ts');
     expect(file.content).toBe('export const a = 1;\n');
   });
 
   it('写入路径同样受守卫保护', async () => {
-    await expect(writeTextFile(root, '../escape.txt', 'x')).rejects.toMatchObject({
+    await expect(
+      writeTextFile(root, '../escape.txt', 'x'),
+    ).rejects.toMatchObject({
       code: 'outside-root',
     });
   });

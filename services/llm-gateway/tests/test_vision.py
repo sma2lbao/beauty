@@ -20,13 +20,13 @@ import pytest
 from common.errors import AppError
 from common.service_testkit import app_client, build_settings
 from fastapi.testclient import TestClient
-from structlog.testing import capture_logs
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.schemas.completions import CompletionRequest, Message
 from llm_gateway.services import completions, vision
 from llm_gateway.services.completion_routing import candidates
+from structlog.testing import capture_logs
+
 from tests.fakes import response
 
 PNG = "data:image/png;base64,iVBORw0KGgo="

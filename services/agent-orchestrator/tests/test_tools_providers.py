@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services.documents import DocumentLibrary
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.tools import build_tools
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, _create_run, _settings, verifier
 
 VERIFY_PASS = '{"summary": "ok", "verdicts": {"日程已整理": true}}'

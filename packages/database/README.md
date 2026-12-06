@@ -17,7 +17,8 @@ class RunRepository(AccountRepository[Run]):
     model = Run
     not_found_code = "run.not_found"
     not_found_message = "run 不存在"
-    id_detail_key = "run_id"      # 404 details 的主键键名(保持各服务既有契约)
+    id_detail_key = "run_id"  # 404 details 的主键键名(保持各服务既有契约)
+
 
 run = await RunRepository(session).require_for_account(account_id, run_id)
 ```

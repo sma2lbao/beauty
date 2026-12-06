@@ -7,9 +7,9 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_orchestrator.services import mcp_oauth
 from common.errors import AppError, UpstreamError
 
-from agent_orchestrator.services import mcp_oauth
 from tests.support.mcp_oauth import (
     AUTHORIZE_ENDPOINT,
     ISSUER,

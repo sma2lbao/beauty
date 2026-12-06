@@ -42,9 +42,7 @@ describe('RunDetailActions 危险确认授权范围', () => {
   it('默认按「本次允许」确认', async () => {
     render(<RunDetailActions model={makeModel()} />);
 
-    fireEvent.click(
-      screen.getByRole('button', { name: '确认执行危险操作' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: '确认执行危险操作' }));
 
     await waitFor(() =>
       expect(runsApi.confirm).toHaveBeenCalledWith(
@@ -75,9 +73,7 @@ describe('RunDetailActions 危险确认授权范围', () => {
   it('选「始终允许这些工具」后确认,grant 透传 always', async () => {
     render(<RunDetailActions model={makeModel()} />);
 
-    fireEvent.click(
-      screen.getByRole('button', { name: '始终允许这些工具' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: '始终允许这些工具' }));
     fireEvent.click(screen.getByRole('button', { name: '确认执行危险操作' }));
 
     await waitFor(() =>

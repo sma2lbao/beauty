@@ -1,7 +1,6 @@
 import pytest
-from pydantic import ValidationError
-
 from common.config import BaseAppSettings
+from pydantic import ValidationError
 
 
 class TestAppSettings(BaseAppSettings):

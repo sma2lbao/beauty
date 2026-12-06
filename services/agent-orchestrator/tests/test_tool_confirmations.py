@@ -14,9 +14,6 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.repositories import (
     ChatToolConfirmationRepository,
@@ -24,6 +21,9 @@ from agent_orchestrator.repositories import (
 )
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.tools import ToolRegistry, ToolRisk, ToolSpec
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, OTHER, FakeLLM, _settings, verifier
 
 ACCOUNT_ID = "t-1"

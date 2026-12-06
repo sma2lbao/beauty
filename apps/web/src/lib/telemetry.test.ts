@@ -151,13 +151,11 @@ describe('事件脱敏', () => {
 describe('traceparentHeader', () => {
   it('采样命中(01)时返回 W3C traceparent', async () => {
     mocks.getTraceData.mockReturnValue({
-      traceparent:
-        '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     });
     const telemetry = await loadTelemetry();
     expect(telemetry.traceparentHeader()).toEqual({
-      traceparent:
-        '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     });
     expect(mocks.getTraceData).toHaveBeenCalledWith({
       propagateTraceparent: true,
@@ -167,8 +165,7 @@ describe('traceparentHeader', () => {
   it('未采样(00)/无数据/抛错时不带 traceparent', async () => {
     const telemetry = await loadTelemetry();
     mocks.getTraceData.mockReturnValueOnce({
-      traceparent:
-        '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00',
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00',
     });
     expect(telemetry.traceparentHeader()).toEqual({});
     mocks.getTraceData.mockReturnValueOnce({});

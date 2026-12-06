@@ -91,7 +91,9 @@ def upgrade() -> None:
     op.create_index("ix_oauth_sessions_account_id", "oauth_sessions", ["account_id"])
     op.create_index("ix_account_apps_account_id", "account_apps", ["account_id"])
     op.create_index("ix_outbox_events_account_id", "outbox_events", ["account_id"])
-    op.create_index("ix_processed_events_account_id", "processed_events", ["account_id"])
+    op.create_index(
+        "ix_processed_events_account_id", "processed_events", ["account_id"]
+    )
 
     # 唯一约束必须落在 batch 里重建表：SQLite 不支持 ALTER TABLE ADD CONSTRAINT
     with op.batch_alter_table("connections") as batch_op:

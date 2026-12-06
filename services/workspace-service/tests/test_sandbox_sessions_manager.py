@@ -10,14 +10,14 @@ import asyncio
 
 import pytest
 from common.errors import ConflictError
-
-from tests.conftest import FakeSandboxProvider
-from tests.support.sandbox_sessions import _open_managed
-from workspace.services.shell_sessions import (
+from workspace_service.services.shell_sessions import (
     ShellEvent,
     ShellSessionManager,
     iter_sse_frames,
 )
+
+from tests.conftest import FakeSandboxProvider
+from tests.support.sandbox_sessions import _open_managed
 
 # --- 管理器单元测试(直接跑在测试自己的事件循环里)-------------------------
 

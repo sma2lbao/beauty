@@ -12,10 +12,10 @@ from typing import Any
 import httpx
 import pytest
 from common.service_testkit import app_client
+from connector_service.core.config import Settings
+from connector_service.main import create_app
 from fastapi.testclient import TestClient
 
-from connector.core.config import Settings
-from connector.main import create_app
 from tests.conftest import _IDP, ACCOUNT, INTERNAL_HEADERS, DemoMock, _settings
 from tests.demo_provider import DemoProvider
 

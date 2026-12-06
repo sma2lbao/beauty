@@ -1,0 +1,24 @@
+root = true
+
+# 全仓库统一的基础编辑规范:UTF-8、LF、文件末尾换行、行尾不留空白。
+# 具体缩进由语言决定(TS/JSON/YAML 2 空格,Python 4 空格,Makefile 用 Tab)。
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_size = 4
+
+[*.md]
+# Markdown 的行尾两个空格是硬换行语法,不能裁剪
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab
+
+[*.{diff,patch}]
+trim_trailing_whitespace = false

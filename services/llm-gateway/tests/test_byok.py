@@ -14,9 +14,9 @@ import json
 import httpx
 import pytest
 from common.metrics import metrics_payload
+from llm_gateway.services.byok import ResolvedKey
 from structlog.testing import capture_logs
 
-from llm_gateway.services.byok import ResolvedKey
 from tests.byok_support import (
     HINT,
     KEY,

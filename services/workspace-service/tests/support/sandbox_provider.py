@@ -1,7 +1,7 @@
 """MicrosandboxProvider 测试夹具:用假 SDK 验证调用形状与异常映射。
 
 不 import 真实 microsandbox、不启动 microVM:monkeypatch
-`workspace.services.sandbox_provider.microsandbox._import_sdk` 返回内存假模块
+`workspace_service.services.sandbox_provider.microsandbox._import_sdk` 返回内存假模块
 (W5 拆包后 SDK 惰性导入点位于 microsandbox 子模块)。
 """
 
@@ -11,9 +11,8 @@ from enum import Enum
 from typing import Any
 
 import pytest
-
-from workspace.services.sandbox_provider import SandboxSpec
-from workspace.services.sandbox_provider import microsandbox as provider_impl
+from workspace_service.services.sandbox_provider import SandboxSpec
+from workspace_service.services.sandbox_provider import microsandbox as provider_impl
 
 
 class FakeSdkError(Exception):

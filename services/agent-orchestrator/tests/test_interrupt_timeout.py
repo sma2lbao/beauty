@@ -5,8 +5,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.repositories import (
     QUESTION_ANSWERED_EVENT,
@@ -16,6 +14,8 @@ from agent_orchestrator.repositories import (
 from agent_orchestrator.services import interrupts
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.tools import build_tools
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     _IDP,
     ACCOUNT,

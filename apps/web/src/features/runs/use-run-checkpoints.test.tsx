@@ -115,9 +115,7 @@ describe('useRunCheckpoints', () => {
       }),
     );
     await waitFor(() => expect(result.current.rewindTarget).toBeNull());
-    await waitFor(() =>
-      expect(runsApi.checkpoints).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(runsApi.checkpoints).toHaveBeenCalledTimes(2));
   });
 
   it('回退原因为空时 body 不带 reason', async () => {
@@ -223,7 +221,13 @@ describe('useRunCheckpoints', () => {
         count: 1,
         tools: ['files.write'],
         side_effects: [
-          { seq: 2, tool_call_id: 'call-9', name: 'files.write', risk: 'write', ok: true },
+          {
+            seq: 2,
+            tool_call_id: 'call-9',
+            name: 'files.write',
+            risk: 'write',
+            ok: true,
+          },
         ],
       },
     );
@@ -278,9 +282,9 @@ describe('useRunCheckpoints', () => {
   });
 
   it('其他错误保留后端 message', () => {
-    expect(checkpointErrorMessage(new ApiError(500, 'boom', '服务开小差了'))).toBe(
-      '服务开小差了',
-    );
+    expect(
+      checkpointErrorMessage(new ApiError(500, 'boom', '服务开小差了')),
+    ).toBe('服务开小差了');
     expect(checkpointErrorMessage(new Error('网络错误'))).toBe('网络错误');
     expect(checkpointErrorMessage(null)).toBe('操作失败,请重试。');
   });

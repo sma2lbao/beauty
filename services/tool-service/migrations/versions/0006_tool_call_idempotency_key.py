@@ -37,7 +37,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     with op.batch_alter_table("tool_calls") as batch_op:
-        batch_op.drop_constraint(
-            "uq_tool_calls_account_idempotency", type_="unique"
-        )
+        batch_op.drop_constraint("uq_tool_calls_account_idempotency", type_="unique")
         batch_op.drop_column("idempotency_key")

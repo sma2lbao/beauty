@@ -7,10 +7,10 @@ import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
+from account_service.main import create_app
 from common.errors import StorageError
 from fastapi.testclient import TestClient
 
-from account.main import create_app
 from tests.conftest import _IDP, ACCOUNT_ID, OTHER_ACCOUNT_ID, _settings
 
 # 内部端点:共享密钥 + 显式 X-Account-Id(不认用户 token)

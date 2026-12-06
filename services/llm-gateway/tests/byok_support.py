@@ -11,7 +11,6 @@ import httpx
 from common.metrics import service_label
 from common.service_testkit import build_settings
 from fastapi.testclient import TestClient
-
 from llm_gateway.core.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.metrics import llm_byok_lookups_total
@@ -37,6 +36,14 @@ def _settings(**overrides) -> Settings:
         # 钉死模型配置:Nx 会注入项目 .env,避免白名单/fl备用链影响本文件语义
         "available_models": [],
         "fallback_models": [],
+        # 平台凭据与默认模型同样钉死:本地 .env 的嵌入/重排 key 会经 Nx 注入,
+        # 不钉住时"回退平台 key"用例会读到真实百炼 key。
+        "api_key": "sk-platform",
+        "embedding_api_key": "sk-platform",
+        "rerank_api_key": "",
+        "embedding_api_base": "",
+        "rerank_api_base": "",
+        "default_embedding_model": "bge-m3",
     }
     values.update(overrides)
     return build_settings(Settings, **values)

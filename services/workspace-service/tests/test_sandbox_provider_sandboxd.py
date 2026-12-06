@@ -8,6 +8,11 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from common.errors import NotFoundError, UpstreamError
+from workspace_service.core.config import Settings
+from workspace_service.services.sandbox_provider import (
+    SandboxdProvider,
+    build_sandbox_provider,
+)
 
 from tests.support.sandbox_provider_sandboxd import (
     DEFAULT_EXEC,
@@ -16,11 +21,6 @@ from tests.support.sandbox_provider_sandboxd import (
     PtyHandshakeError,
     SandboxdStub,
     _spec,
-)
-from workspace.core.config import Settings
-from workspace.services.sandbox_provider import (
-    SandboxdProvider,
-    build_sandbox_provider,
 )
 
 

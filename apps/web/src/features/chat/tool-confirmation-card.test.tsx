@@ -154,9 +154,7 @@ describe('ToolConfirmationCard', () => {
         'session',
       ),
     );
-    expect(
-      await screen.findByText('本会话内该工具不再确认。'),
-    ).toBeTruthy();
+    expect(await screen.findByText('本会话内该工具不再确认。')).toBeTruthy();
   });
 
   it('选「始终允许该工具」后确认:grant=always 并提示可在设置页修改', async () => {
@@ -178,7 +176,9 @@ describe('ToolConfirmationCard', () => {
         'always',
       ),
     );
-    expect(await screen.findByText(/可在设置页「工具审批策略」修改/)).toBeTruthy();
+    expect(
+      await screen.findByText(/可在设置页「工具审批策略」修改/),
+    ).toBeTruthy();
   });
 
   it('取消成功:提示已取消,操作不会执行', async () => {

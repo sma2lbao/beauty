@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 from common.errors import NotFoundError, PermissionDeniedError
 from common.tools import ExecutorKind, ToolRisk
-
-from tests.conftest import FakeSandboxProvider
-from tests.execution_support import execution_context, make_runner
 from tool_service.services import catalog
 from tool_service.services.execution import (
     audit_columns,
 )
+
+from tests.conftest import FakeSandboxProvider
+from tests.execution_support import execution_context, make_runner
 
 
 async def test_execute_read_returns_envelope(tmp_path: Path) -> None:

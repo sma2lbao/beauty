@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from connector_service.services import apps
 from fastapi.testclient import TestClient
 
-from connector.services import apps
 from tests.conftest import (
     ACCOUNT,
     _settings,

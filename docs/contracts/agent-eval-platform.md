@@ -346,6 +346,7 @@ fork 用例还暴露血缘快照，便于断言“子 run 成功且父 run 不�
 ```python
 class Adapter(Protocol):
     name: str
+
     def run(self, case: Case) -> Observation: ...
     def close(self) -> None: ...
 ```
@@ -570,9 +571,9 @@ npx nx test evalkit
 npx nx lint eval-service
 npx nx test eval-service
 node scripts/eval/upload.mjs --optional  # 服务可用则上报，不可用则跳过
-bash scripts/check-versions.sh
-bash scripts/check-workspace.sh
-bash scripts/check-docs.sh
+node scripts/checks/versions.mjs
+node scripts/checks/workspace.mjs
+node scripts/checks/docs.mjs
 ```
 
 ## 11. 后续路线

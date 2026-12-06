@@ -12,11 +12,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from common.errors import AppError
-from database.base import Base
-from database.session import create_session_factory, session_scope
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from agent_orchestrator.models.memory import Memory
 from agent_orchestrator.services import memory as memory_service
 from agent_orchestrator.services.embeddings import EmbeddingUnavailable
@@ -25,6 +20,11 @@ from agent_orchestrator.services.memory_remote import (
     MemoryProviderUnavailable,
     RemoteMemoryProvider,
 )
+from common.errors import AppError
+from database.base import Base
+from database.session import create_session_factory, session_scope
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from tests.conftest import _settings
 
 ACCOUNT = "t-1"

@@ -11,8 +11,7 @@ from pathlib import Path
 
 from alembic import command
 from common.alembic_kit import check, heads, make_config, upgrade
-
-from workspace.core.config import Settings
+from workspace_service.core.config import Settings
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 

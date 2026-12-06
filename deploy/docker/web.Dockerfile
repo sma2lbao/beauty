@@ -13,8 +13,7 @@
 #     浏览器会因无路由/CORS 失败;session 模式所有请求同源 /api,compose 开箱即用。
 #   VITE_SITE_URL 控制台"官网"入口;compose 未部署 apps/site,默认留本地 3000 仅作占位。
 #
-# TODO(W4 后续):仓库根还没有 .dockerignore,本地构建上下文会带上 node_modules/.venv/.git;
-# CI checkout 是干净工作树,不受影响。建议补根 .dockerignore(内容见 deploy/web/README.md)。
+# 构建上下文由仓库根 .dockerignore 收敛(W4 R-36 已补),CI 与本地一致。
 
 # ── 构建阶段:Node 22 + npm workspaces 安装 + Vite 构建 ───────────────────────
 FROM node:22-bookworm-slim AS builder

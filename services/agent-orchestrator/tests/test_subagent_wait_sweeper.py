@@ -14,10 +14,6 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from database.session import create_session_factory, session_scope
-from fastapi.testclient import TestClient
-from sqlalchemy import select, update
-
 from agent_orchestrator.main import create_app
 from agent_orchestrator.models.runs import Job, Run
 from agent_orchestrator.schemas.runs import RunStatus
@@ -26,6 +22,10 @@ from agent_orchestrator.services.subagent_wait_sweeper import (
     WAIT_TIMEOUT_REASON,
     sweep_once,
 )
+from database.session import create_session_factory, session_scope
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+
 from tests.conftest import _settings
 
 ACCOUNT_ID = "t-1"

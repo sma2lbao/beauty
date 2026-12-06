@@ -12,8 +12,8 @@ import { defineConfig } from 'vite';
  */
 const sentryUpload = Boolean(
   process.env.SENTRY_AUTH_TOKEN &&
-    process.env.SENTRY_ORG &&
-    process.env.SENTRY_PROJECT,
+  process.env.SENTRY_ORG &&
+  process.env.SENTRY_PROJECT,
 );
 
 // https://vite.dev/config/
@@ -30,8 +30,7 @@ export default defineConfig({
             telemetry: false,
             release: {
               name:
-                process.env.VITE_SENTRY_RELEASE ??
-                process.env.SENTRY_RELEASE,
+                process.env.VITE_SENTRY_RELEASE ?? process.env.SENTRY_RELEASE,
             },
             sourcemaps: {
               assets: './dist/**',

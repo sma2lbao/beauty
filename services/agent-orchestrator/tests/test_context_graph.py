@@ -33,6 +33,7 @@ from agent_orchestrator.graph.ports import ApprovalDecision, GraphPorts
 from agent_orchestrator.graph.runtime import GRAPH_RUNTIME_KEY, GraphRuntime
 from agent_orchestrator.graph.state import RunGraphState
 from agent_orchestrator.services.llm import LLMReply, ToolCall
+
 from tests.conftest import FakeLLM
 
 CONTEXT_BLOCK = "## 工作区约定(AGENTS.md)\n- 提交信息用中文"

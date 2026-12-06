@@ -3,7 +3,7 @@ name = "database"
 version = "0.1.0"
 description = "数据库共享基座:表命名约定、DeclarativeBase、Repository/UoW、测试夹具"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = [
     "sqlalchemy[asyncio]>=2.0.54",
 ]
@@ -35,16 +35,6 @@ addopts = """
 """
 asyncio_mode = "auto"
 
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []
 
 [dependency-groups]
 dev = [

@@ -17,7 +17,11 @@ import {
   relativeTime,
 } from '@/lib/presentation';
 
-import { isTimeoutFailure, priorityLabel, timeoutLabel } from './run-recovery-meta';
+import {
+  isTimeoutFailure,
+  priorityLabel,
+  timeoutLabel,
+} from './run-recovery-meta';
 import type { RunDetailModel } from './use-run-detail';
 
 export function RunDetailSummary({
@@ -82,8 +86,7 @@ export function RunDetailSummary({
             data-testid="run-langfuse-link"
             className="inline-flex items-center gap-1 font-mono text-[11px] text-ha-muted transition-colors hover:text-ha-text-2"
           >
-            <ExternalLink aria-hidden className="size-3.5" />
-            在 Langfuse 查看
+            <ExternalLink aria-hidden className="size-3.5" />在 Langfuse 查看
           </a>
         ) : null}
         {run ? (

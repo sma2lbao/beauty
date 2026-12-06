@@ -13,7 +13,6 @@ from adapter_fixture import (
     RecordingAdapter,
     make_adapter,
 )
-
 from evalkit.adapters import (
     load_adapter,
     register_adapter,

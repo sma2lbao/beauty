@@ -133,6 +133,11 @@ dev 显式失败)。
 - `POST /v1/sandboxes/{id}/touch`:显式续期;
 - `DELETE /v1/sandboxes/{id}`(204):先销毁运行时,再删记录;同时关闭该沙箱的
   **全部持久 shell 会话**;
+- `GET /v1/sandbox-audit?sandbox_id=&action=&limit=&offset=`:本账号沙箱审计
+  (创建/执行/销毁,新建在前,返回 `{items, total}`)。成功动作与业务同事务,
+  失败动作独立短事务写入(`status=failure`);`detail` 只含 argv 截断、env
+  键名与错误码,**不落 env 值/密钥**;执行事件的 `duration_ms` 同时是后续
+  `sandboxMs` 计量的数据源;
 - `POST /v1/sandboxes/{id}/sessions`(201):开一个**持久 shell 会话**(见下文
   「持久 shell 会话」),body `{cwd?, cols?=120, rows?=32}`,返回
   `{session_id, sandbox_id, cwd, created_at}`;
@@ -175,6 +180,7 @@ dev 显式失败)。
 | `SANDBOX_DEFAULT_CPUS`(1.0) / `SANDBOX_DEFAULT_MEMORY_MB`(512)          | 默认配额                                                                                                                                                                                                |
 | `SANDBOX_NETWORK`(deny)                                                 | 默认网络策略(`deny`/`public`)                                                                                                                                                                           |
 | `SANDBOX_EXEC_TIMEOUT_SECONDS`(60) / `SANDBOX_MAX_OUTPUT_BYTES`(262144) | 执行超时与输出截断上限                                                                                                                                                                                  |
+| `SANDBOX_MAX_PER_ACCOUNT`(10)                                           | 账号同时占用(creating/running)的沙箱上限;`0` = 不限制;超限创建/ensure 返回 429 `sandbox.quota_exceeded`                                                                                                 |
 | `SANDBOX_REAPER_ENABLED`(true) / `SANDBOX_REAPER_INTERVAL_SECONDS`(60)  | 过期回收开关/间隔                                                                                                                                                                                       |
 | `SANDBOX_MSB_HOME`("")                                                  | microsandbox runtime home(空=SDK 默认 `~/.microsandbox`)                                                                                                                                                |
 | `SANDBOX_WORKSPACE_ROOT`("")                                            | 每沙箱私有 `/workspace` 的宿主根目录(空= `<MSB_HOME>/workspaces`);每个沙箱一个 `<root>/<name>/`,destroy/过期回收时删除                                                                                  |

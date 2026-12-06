@@ -114,8 +114,7 @@ async def _capture_sandbox_files(
             {
                 "path": target.path,
                 "error": (
-                    "沙箱未启用(AGENT_ORCHESTRATOR__SANDBOX_ENABLED=false),"
-                    "成品未回收"
+                    "沙箱未启用(AGENT_ORCHESTRATOR__SANDBOX_ENABLED=false),成品未回收"
                 ),
             }
             for target in targets

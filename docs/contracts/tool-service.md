@@ -379,45 +379,54 @@ apps/web ──SSE/HTTP──▶ api-gateway(:8007) ──▶ agent-orchestrator
 ```python
 # 工具风险：与 OpenAI/Claude 的只读-写-危险三档对齐
 class ToolRisk(StrEnum):
-    READ = "read"            # 无副作用，可自动执行
-    WRITE = "write"          # 产生持久副作用，需审批策略裁决
+    READ = "read"  # 无副作用，可自动执行
+    WRITE = "write"  # 产生持久副作用，需审批策略裁决
     DESTRUCTIVE = "destructive"  # 不可逆/高风险，必须人工确认
 
+
 class ToolKind(StrEnum):
-    FUNCTION = "function"        # 普通工具，返回结果
+    FUNCTION = "function"  # 普通工具，返回结果
     INTERACTION = "interaction"  # 需要用户输入的交互工具（ask_question）
 
+
 class ExecutorKind(StrEnum):
-    SANDBOX = "sandbox"      # 在 workspace-service 沙箱内执行
-    HTTP = "http"            # 代理到下游服务（knowledge 等）
-    NONE = "none"            # 无副作用，tool-service 内完成（如 ask_question 的校验）
+    SANDBOX = "sandbox"  # 在 workspace-service 沙箱内执行
+    HTTP = "http"  # 代理到下游服务（knowledge 等）
+    NONE = "none"  # 无副作用，tool-service 内完成（如 ask_question 的校验）
+
 
 @dataclass(frozen=True, slots=True)
 class ToolDescriptor:
     name: str
     description: str
-    input_schema: dict[str, Any]       # JSON Schema（Object）
+    input_schema: dict[str, Any]  # JSON Schema（Object）
     output_schema: dict[str, Any] | None
     risk: ToolRisk
     kind: ToolKind
     executor: ExecutorKind
     timeout_seconds: float
-    scopes: tuple[str, ...] = ()       # 需要的能力，如 ("fs.read",)
+    scopes: tuple[str, ...] = ()  # 需要的能力，如 ("fs.read",)
     aliases: tuple[str, ...] = ()
     enabled: bool = True
     version: str = "1"
 
+
 @dataclass(frozen=True, slots=True)
 class ToolExecuteRequest:
-    tool_call_id: str                  # 本次调用 id（模型 call id 或 orchestrator 生成）
-    idempotency_key: str | None = None # 跨 attempt 稳定键（仅写操作），缺省回落 tool_call_id
+    tool_call_id: str  # 本次调用 id（模型 call id 或 orchestrator 生成）
+    idempotency_key: str | None = (
+        None  # 跨 attempt 稳定键（仅写操作），缺省回落 tool_call_id
+    )
     arguments: dict[str, Any]
     run_id: str | None = None
     conversation_id: str | None = None
     workspace_id: str | None = None
-    sandbox_scope: str | None = None   # 缺省="conversation:<conversation_id>" 或 "run:<run_id>"
+    sandbox_scope: str | None = (
+        None  # 缺省="conversation:<conversation_id>" 或 "run:<run_id>"
+    )
     timeout_seconds: float | None = None
-    approved: bool = False             # 仅 destructive/write 需要；由 orchestrator 审批闸写入
+    approved: bool = False  # 仅 destructive/write 需要；由 orchestrator 审批闸写入
+
 
 @dataclass(frozen=True, slots=True)
 class ToolError:
@@ -426,10 +435,11 @@ class ToolError:
     hint: str = ""
     retryable: bool = False
 
+
 @dataclass(frozen=True, slots=True)
 class ToolExecuteResponse:
     ok: bool
-    result: dict[str, Any] | None = None      # 成功时顶层平铺进响应
+    result: dict[str, Any] | None = None  # 成功时顶层平铺进响应
     error: ToolError | None = None
     truncated: bool = False
     duration_ms: int = 0
@@ -470,8 +480,8 @@ CATALOG: tuple[ToolDescriptor, ...] = (
     ToolDescriptor(
         name="read",
         description="读取工作区内的文本文件，返回带行号的内容与截断元数据。",
-        input_schema=READ_SCHEMA,        # 见 §7.1
-        output_schema=None,               # 信封结构固定，schema 只做文档
+        input_schema=READ_SCHEMA,  # 见 §7.1
+        output_schema=None,  # 信封结构固定，schema 只做文档
         risk=ToolRisk.READ,
         kind=ToolKind.FUNCTION,
         executor=ExecutorKind.SANDBOX,
@@ -479,7 +489,7 @@ CATALOG: tuple[ToolDescriptor, ...] = (
         scopes=("fs.read",),
         aliases=("code_read_file",),
     ),
-    ...
+    ...,
 )
 ```
 
@@ -864,7 +874,7 @@ tool-service workspace-service
 
 关键点：
 
-1. **helper 脚本是常量源码，不含任何模型数据**：模型参数只经 `stdin` 传入，避免 argv 注入与命令长度限制；沙箱 provider 的 `exec` 本就 **argv 不经 shell**（`workspace/services/sandbox_provider.py` 协议注释）。
+1. **helper 脚本是常量源码，不含任何模型数据**：模型参数只经 `stdin` 传入，避免 argv 注入与命令长度限制；沙箱 provider 的 `exec` 本就 **argv 不经 shell**（`workspace_service/services/sandbox_provider.py` 协议注释）。
 2. **同一套 helper 也用于 host 模式测试**：`FsBackend` 抽象（`SandboxFs` / `HostJail`），参数化测试保证两条路径错误码与截断语义一致。
 3. 错误映射：`exit_code != 0` 时解析 stdout 的 `{"ok":false,"error":{...}}`；解析失败 → `tool.io_error`（附 `exit_code`，不回传 stderr 原文，防泄漏宿主路径）。沙箱 provider 的 `sandbox.exec_timeout` → `tool.timeout`；`sandbox.unreachable`/`sandbox.upstream_error` → `tool.upstream_unavailable`（503）。
 4. **scope_key 规则**：优先 `conversation:<conversation_id>`（对话级复用，符合 architecture §8.2 的「按对话级复用」）；无 conversation 时 `run:<run_id>`；都没有 → 拒绝 `tool.invalid_args`（不允许匿名共享沙箱）。
@@ -1356,7 +1366,9 @@ tool_service/core/config.py：
 
 ```python
 class Settings(ServiceSettings):
-    model_config = SettingsConfigDict(env_prefix="TOOL__", env_nested_delimiter="__", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="TOOL__", env_nested_delimiter="__", extra="ignore"
+    )
 
     sandbox_service_url: str = "http://127.0.0.1:8005"
     sandbox_timeout_seconds: float = 60.0
@@ -1366,7 +1378,7 @@ class Settings(ServiceSettings):
     knowledge_service_url: str = "http://127.0.0.1:8006"
     http_executor_enabled: bool = True
     tool_call_retention_days: int = 30
-    read_before_write: bool = True   # P1；P0 先落字段但写工具未注册
+    read_before_write: bool = True  # P1；P0 先落字段但写工具未注册
 ```
 
 ServiceSettings 已带 database_url（必填）、auto_create_tables=False、auth_enabled、auth_issuer、auth_audience、auth_account_claim，与其约定一致（packages/common/common/service_kit/）。
@@ -1375,16 +1387,22 @@ ServiceSettings 已带 database_url（必填）、auto_create_tables=False、aut
 
 #### 第 7 步：tool_service/main.py（service-kit 入口）
 
-照 services/connector-service/connector/main.py-41 写：
+照 services/connector-service/connector_service/main.py-41 写：
 
 ```python
-from common.service_kit import build_lifespan, create_health_router, create_service_app, install_database
+from common.service_kit import (
+    build_lifespan,
+    create_health_router,
+    create_service_app,
+    install_database,
+)
 
 from tool_service.api.v1.router import api_router
 from tool_service.core.config import Settings
 
 _lifespan = build_lifespan(startup=install_database)
 health_router = create_health_router()
+
 
 def create_app(settings: Settings | None = None, token_verifier=None):
     return create_service_app(
@@ -1394,6 +1412,7 @@ def create_app(settings: Settings | None = None, token_verifier=None):
         routers=[(health_router, ""), (api_router, "/v1")],
         state={"token_verifier": token_verifier},
     )
+
 
 app = create_app()
 ```
@@ -1423,9 +1442,16 @@ class ToolEntry:
     aliases: tuple[str, ...] = ()
     enabled: bool = True
 
+
 CATALOG_VERSION = "2026-10-25.1"
 TOOLS: tuple[ToolEntry, ...] = (read, write, edit, glob, grep, list_dir, ask_question)
-ALIASES: dict[str, str] = {"code_read_file": "read", "code_write_file": "write", "code_edit_file": "edit", "code_search_text": "grep", "code_list_files": "glob"}
+ALIASES: dict[str, str] = {
+    "code_read_file": "read",
+    "code_write_file": "write",
+    "code_edit_file": "edit",
+    "code_search_text": "grep",
+    "code_list_files": "glob",
+}
 ```
 
 首版（P0）只注册 read、glob、grep、list_dir 加 5 个 alias；write、edit、ask_question 用 enabled=False 预埋（P1/P2 打开，避免单个 PR 过大）。单测：工具名与 alias 唯一、risk 与 executor 组合合法（interaction 等价于 executor=none）、每个 input_schema 可 json.dumps、description 非空且不超过 1,024 字符。
@@ -1434,7 +1460,7 @@ ALIASES: dict[str, str] = {"code_read_file": "read", "code_write_file": "write",
 
 #### 第 10 步：数据模型与 alembic 迁移
 
-- models/tool_call.py 按 §11.1 的 DDL 落 SQLAlchemy 模型，继承 UUIDMixin、AccountMixin、TimestampMixin、Base（同 services/workspace-service/workspace/models/sandbox.py 风格）；file_read.py 按 §11.1 的 file_reads（P1 再提交迁移）；
+- models/tool_call.py 按 §11.1 的 DDL 落 SQLAlchemy 模型，继承 UUIDMixin、AccountMixin、TimestampMixin、Base（同 services/workspace-service/workspace_service/models/sandbox.py 风格）；file_read.py 按 §11.1 的 file_reads（P1 再提交迁移）；
 - alembic.ini、migrations/env.py、migrations/script.py.mako 直接抄 services/workspace-service/，只改 script_location = migrations 与 env 里读的配置前缀（TOOL\_\_DATABASE_URL）；
 - 首个版本 migrations/versions/<rev>\_tool_calls.py：建表 + 唯一约束 uq_tool_calls_account_call (account_id, tool_call_id) + 两个索引（(account_id, created_at)、(account_id, run_id)）；
 - tests/test_migrations.py 抄 services/workspace-service/tests/test_migrations.py：空库 upgrade head → downgrade base → 再 upgrade head，断言表与约束存在。
@@ -1463,8 +1489,8 @@ api/v1/tool_calls.py：GET /v1/tool-calls?run_id=&tool_name=&limit=、GET /v1/to
 按 §11.2：
 
 - models/sandbox.py 加 scope_key: Mapped[str | None] = mapped_column(String(96), index=True)；迁移 migrations/versions/<rev>\_sandbox_scope_key.py 建列并且加账号内唯一索引 uq_sandboxes_account_scope (account_id, scope_key) WHERE scope_key IS NOT NULL（PG 与 SQLite 都支持 partial unique index）；
-- workspace/services/sandbox.py 加 ensure_sandbox(session, account_id, \*, scope_key, spec)：查 (account_id, scope_key) → 命中且 running 返回；命中但 stopped/expired → 重建并更新行；未命中 → 走现有 create_sandbox 逻辑；IntegrityError 时回滚重查（并发创建兜底）；
-- workspace/api/v1/sandboxes.py 加 POST /v1/sandboxes:ensure（请求体 scope_key 与 spec，返回 200 SandboxRead）；
+- workspace_service/services/sandbox.py 加 ensure_sandbox(session, account_id, \*, scope_key, spec)：查 (account_id, scope_key) → 命中且 running 返回；命中但 stopped/expired → 重建并更新行；未命中 → 走现有 create_sandbox 逻辑；IntegrityError 时回滚重查（并发创建兜底）；
+- workspace_service/api/v1/sandboxes.py 加 POST /v1/sandboxes:ensure（请求体 scope_key 与 spec，返回 200 SandboxRead）；
 - 测试：并发两次 ensure 只产生一行；touch 续期沿用现有逻辑；跨账号同 scope_key 互不可见。
 
 #### 第 13 步：沙箱执行器（文件类工具的唯一后端）
@@ -1532,7 +1558,7 @@ bash scripts/golden-run/golden-run.sh     # 必须仍为零网络 9 阶段
 | P0-02 | 服务骨架（pyproject/project.json/settings/main/health） | services/tool-service/\*（13.2 第 1–7 步）                                                  | /healthz、/readyz 通；npx nx run tool-service:sync 成功                             |
 | P0-03 | catalog v1（read/glob/grep/list_dir + 5 alias）         | tool_service/services/catalog.py、schemas/tools.py                                          | GET /v1/tools 返回 4 个主工具；目录约束单测过                                       |
 | P0-04 | tool_calls 表 + 迁移 + 仓储 + 幂等                      | models/tool_call.py、migrations/、repositories.py                                           | upgrade/downgrade/upgrade 循环过；alembic check 无 diff；重复 tool_call_id 不落两行 |
-| P0-05 | workspace scope_key 与 :ensure（独立 PR）               | workspace/models/sandbox.py、services/sandbox.py、api/v1/sandboxes.py                       | 并发 ensure 只一行；跨账号隔离                                                      |
+| P0-05 | workspace scope_key 与 :ensure（独立 PR）               | workspace_service/models/sandbox.py、services/sandbox.py、api/v1/sandboxes.py               | 并发 ensure 只一行；跨账号隔离                                                      |
 | P0-06 | 沙箱执行器 + 4 个 helper                                | services/executors/sandbox.py、helpers/                                                     | 恶意路径用例全过；argv 无模型数据（断言 argv 长度固定）                             |
 | P0-07 | tools API（list/get/execute）+ 错误信封                 | api/v1/tools.py                                                                             | 未知工具 404；坏参数回 tool.invalid_args；HTTP 一律 200                             |
 | P0-08 | orchestrator ToolClient + RemoteToolkit                 | services/tool_client.py（新）、services/tools.py                                            | ToolkitPort 协议测试（schemas/risk/execute/restricted）过                           |
@@ -1906,7 +1932,7 @@ run.tool.called.v1 的 type 与语义不变（仍由 orchestrator 在 \_apply_gr
 | 部署         | deploy/docker/python-service.Dockerfile、deploy/docker-compose.yml、deploy/postgres/initdb/01-create-databases.sql                                                                                                                                                                                                                                                                                            | 13.2 第 15 步                       |
 | CI           | .github/workflows/ci.yml                                                                                                                                                                                                                                                                                                                                                                                      | 3 个 matrix + 4 处计数              |
 | common       | packages/common/common/service_testkit/settings.py                                                                                                                                                                                                                                                                                                                                                            | NETWORK_SWITCHES 登记               |
-| workspace    | workspace/models/sandbox.py、workspace/services/sandbox.py、workspace/api/v1/sandboxes.py                                                                                                                                                                                                                                                                                                                     | scope_key 与 :ensure                |
+| workspace    | workspace_service/models/sandbox.py、workspace_service/services/sandbox.py、workspace_service/api/v1/sandboxes.py                                                                                                                                                                                                                                                                                             | scope_key 与 :ensure                |
 | orchestrator | core/config.py、core/container.py、core/container_assemblies.py、api/deps.py、services/tools.py、services/chat.py、services/conversations.py、services/conversations_persist.py、services/run_execution_approvals.py、services/run_lifecycle.py、services/interrupts.py、services/jobs_worker.py、graph/state.py、graph/nodes.py、graph/builder.py、schemas/runs.py、api/v1/run_actions.py、tests/conftest.py | 12 条集成改造点（§12.3）            |
 | 前端         | apps/web/src/features/chat/tool-call-card.tsx、features/chat/question-card.tsx（P2）、message-list.tsx、lib/runs-api.ts、lib/presentation/question.ts（P2）、presentation/run.ts、lib/query-keys.ts                                                                                                                                                                                                           | 卡片与状态文案                      |
 | 删除         | services/agent-orchestrator/agent*orchestrator/services/code_tools.py、tests/test_code_tools.py；tool-service catalog 的 `code*\*` alias                                                                                                                                                                                                                                                                      | P2 收口（§15.7）                    |

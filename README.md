@@ -36,6 +36,17 @@ npm run dev:reset    # 重置本地 Postgres 库(8 个)与 SQLite/产物
 活跃事项与未完成计划见 [docs/roadmap.md](docs/roadmap.md)（唯一真源）；架构与选型见 [docs/architecture.md](docs/architecture.md)。
 历史缺口审计与旧方案文档已于 2026-12-02 清理，需要时见 git 历史。
 
+## 工程规范
+
+贡献流程与不可协商的编码规范见 [CONTRIBUTING.md](./CONTRIBUTING.md);安全报告见
+[SECURITY.md](./SECURITY.md)。常用质量门禁:
+
+```sh
+npm run hooks:install   # 启用 commit-msg / pre-commit hooks
+npm run format:check    # Prettier + ruff format(含 Markdown 代码块)
+npm run check           # 格式 + 全仓 lint + typecheck
+```
+
 ## 目录结构
 
 ```
@@ -179,3 +190,7 @@ npx nx run common:sync              # 同步 .venv
 - **源码解析**：`tsconfig.base.json` 通过 customConditions 让包间解析直接指向源码。
 - **共享 venv**：所有 Python 项目共用仓库根 `.venv`（uv workspace），Python 统一 3.12，依赖只装一份。
 - **发布**：Python 项目已内置 `@nxlv/python` 的 release 集成，TS 包可用 `npx nx release`。
+
+## 许可证
+
+[MIT](./LICENSE)

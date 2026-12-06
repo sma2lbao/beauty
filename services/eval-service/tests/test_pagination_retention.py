@@ -11,9 +11,6 @@ from common.artifacts import FilesystemArtifactStore
 from common.errors import AppError
 from database.base import Base
 from database.session import create_session_factory
-from fastapi.testclient import TestClient
-from sqlalchemy import select, update
-
 from eval_service.maintenance import main as maintenance_main
 from eval_service.models import EvalCaseRun, EvalRun
 from eval_service.schemas.evals import EvalRunUpload
@@ -25,6 +22,9 @@ from eval_service.services.evals import (
     load_run_summary,
 )
 from eval_service.services.retention import purge_expired
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+
 from tests.conftest import AUTH, _settings
 from tests.test_evals import case, report, suite, upload
 

@@ -14,8 +14,6 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
-from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
-
 from agent_orchestrator.services.tool_client import (
     UNREACHABLE_CODE,
     HybridToolkit,
@@ -26,6 +24,7 @@ from agent_orchestrator.services.tool_client import (
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRisk as LegacyRisk
 from agent_orchestrator.services.tools import ToolSpec
+from common.tools import ExecutorKind, ToolDescriptor, ToolKind, ToolRisk
 
 BASE_URL = "http://tool.local"
 Handler = Callable[[httpx.Request], Any]

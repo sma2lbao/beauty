@@ -3,8 +3,10 @@ import type { ComponentPropsWithRef, MouseEvent } from 'react';
 
 import { cn } from '../../lib/utils.js';
 
-export interface SwitchProps
-  extends Omit<ComponentPropsWithRef<'button'>, 'onChange'> {
+export interface SwitchProps extends Omit<
+  ComponentPropsWithRef<'button'>,
+  'onChange'
+> {
   /** 受控开关状态 */
   checked?: boolean;
   /** 非受控初始状态 */

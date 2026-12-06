@@ -4,11 +4,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils.js';
 
 export type AlertVariant =
-  | 'info'
-  | 'success'
-  | 'warning'
-  | 'danger'
-  | 'neutral';
+  'info' | 'success' | 'warning' | 'danger' | 'neutral';
 
 const alertVariants = cva('bd-alert', {
   variants: {
@@ -34,8 +30,10 @@ const ICON_PATHS: Record<AlertVariant, string> = {
   neutral: 'M12 8v.01M12 11v5',
 };
 
-export interface AlertProps
-  extends Omit<ComponentPropsWithoutRef<'div'>, 'title'> {
+export interface AlertProps extends Omit<
+  ComponentPropsWithoutRef<'div'>,
+  'title'
+> {
   /** 语义类型 */
   variant?: AlertVariant;
   /** 标题,可选;正文放在 children */

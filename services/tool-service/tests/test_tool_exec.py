@@ -12,8 +12,6 @@ from common.clients.sandbox import SandboxExecResult
 from common.errors import NotFoundError, UpstreamError
 from common.tools import ExecutorKind, ToolKind, ToolRisk
 from fastapi.testclient import TestClient
-
-from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings, verifier
 from tool_service.constants import MAX_EXEC_STDOUT_CHARS, MAX_TOOL_CHARS
 from tool_service.main import create_app
 from tool_service.services import catalog, execution
@@ -25,6 +23,8 @@ from tool_service.services.execution import (
     resolve_exec_cwd,
 )
 from tool_service.services.execution import limits as execution_limits
+
+from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings, verifier
 
 
 def _context(**overrides: Any) -> ExecutionContext:

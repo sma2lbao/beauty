@@ -1,7 +1,6 @@
-from structlog.testing import capture_logs
-
 from common.config import BaseAppSettings
 from common.logging import get_logger, setup_logging
+from structlog.testing import capture_logs
 
 
 class TestLogSettings(BaseAppSettings):

@@ -4,12 +4,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils.js';
 
 export type TagColor =
-  | 'neutral'
-  | 'primary'
-  | 'success'
-  | 'danger'
-  | 'warning'
-  | 'info';
+  'neutral' | 'primary' | 'success' | 'danger' | 'warning' | 'info';
 
 const tagVariants = cva(
   // 语义类名,样式见 tag.css

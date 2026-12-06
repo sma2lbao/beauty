@@ -10,11 +10,7 @@ import { formatDateTime } from '@/lib/presentation';
 
 import type { McpPageModel } from './use-mcp-page-model';
 
-export function OAuthAuthorizationBlock({
-  model,
-}: {
-  model: McpPageModel;
-}) {
+export function OAuthAuthorizationBlock({ model }: { model: McpPageModel }) {
   const {
     selected,
     oauthAuthorized,

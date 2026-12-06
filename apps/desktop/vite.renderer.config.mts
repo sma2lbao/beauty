@@ -18,7 +18,12 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src/renderer', import.meta.url)),
       '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)),
     },
-    conditions: ['@beauty/source', 'module', 'browser', 'development|production'],
+    conditions: [
+      '@beauty/source',
+      'module',
+      'browser',
+      'development|production',
+    ],
   },
   server: {
     port: 5174,

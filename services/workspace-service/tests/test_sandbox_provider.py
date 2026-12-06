@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from common.errors import UpstreamError
+from workspace_service.services.sandbox_provider import MicrosandboxProvider
 
 from tests.support.sandbox_provider import (
     ExecTimeoutError,
@@ -14,7 +15,6 @@ from tests.support.sandbox_provider import (
     _spec,
     _use_fake_sdk,
 )
-from workspace.services.sandbox_provider import MicrosandboxProvider
 
 
 async def test_create_passes_sdk_shape(

@@ -6,9 +6,9 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from api_gateway.main import create_app
 from fastapi.testclient import TestClient
 
-from api_gateway.main import create_app
 from tests.conftest import settings
 
 CALLBACK = "/api/mcp/oauth/callback"

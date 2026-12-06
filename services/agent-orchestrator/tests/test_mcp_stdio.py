@@ -5,10 +5,10 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
-
 from agent_orchestrator.schemas.mcp import MCPServerCreate
 from agent_orchestrator.services.mcp_client import MCPError
+from pydantic import ValidationError
+
 from tests.conftest import ACCOUNT
 from tests.support.mcp_stdio import (
     HTTP_SERVER,

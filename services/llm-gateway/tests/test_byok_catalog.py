@@ -14,11 +14,10 @@ import httpx
 import pytest
 from common.metrics import metrics_payload, service_label
 from common.service_testkit import build_settings
-from structlog.testing import capture_logs
-
 from llm_gateway.core.config import Settings
 from llm_gateway.metrics import llm_byok_catalog_lookups_total
 from llm_gateway.services.byok_catalog import ByokCatalog
+from structlog.testing import capture_logs
 
 SECRET = "internal-secret"
 MODELS = ["openai/gpt-4o-mini", "deepseek/deepseek-chat"]

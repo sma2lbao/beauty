@@ -10,11 +10,7 @@ import { runsBase as BASE } from '@/config/env';
 
 /** 五个生命周期挂点(与后端 schemas/hook.py 的枚举一致)。 */
 export type HookEvent =
-  | 'PreToolUse'
-  | 'PostToolUse'
-  | 'SessionStart'
-  | 'SessionEnd'
-  | 'PreCompact';
+  'PreToolUse' | 'PostToolUse' | 'SessionStart' | 'SessionEnd' | 'PreCompact';
 
 export const HOOK_EVENTS: HookEvent[] = [
   'PreToolUse',

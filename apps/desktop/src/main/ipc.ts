@@ -8,7 +8,11 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron';
 import type { OpenDialogOptions } from 'electron';
 
-import type { AgentEvent, DesktopSettings, SendMessageInput } from '@shared/contract';
+import type {
+  AgentEvent,
+  DesktopSettings,
+  SendMessageInput,
+} from '@shared/contract';
 import { IPC } from '@shared/ipc';
 
 import { DesktopService } from './service';
@@ -87,7 +91,10 @@ export function registerIpcHandlers(service: DesktopService): void {
   ipcMain.handle(IPC.workspaceInfo, () => service.workspaceInfo());
 
   ipcMain.handle(IPC.workspaceChoose, async () => {
-    const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
+    const parent =
+      BrowserWindow.getFocusedWindow() ??
+      BrowserWindow.getAllWindows()[0] ??
+      null;
     const result = parent
       ? await dialog.showOpenDialog(parent, CHOOSE_DIRECTORY_OPTIONS)
       : await dialog.showOpenDialog(CHOOSE_DIRECTORY_OPTIONS);
@@ -116,7 +123,10 @@ export function registerIpcHandlers(service: DesktopService): void {
   );
 
   ipcMain.handle(IPC.sessionsRename, (_event, id: unknown, title: unknown) =>
-    service.renameSession(requireString(id, 'id'), requireString(title, 'title')),
+    service.renameSession(
+      requireString(id, 'id'),
+      requireString(title, 'title'),
+    ),
   );
 
   ipcMain.handle(IPC.sessionsRemove, (_event, id: unknown) =>

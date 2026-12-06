@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import asyncio
 
-from database.session import create_session_factory, session_scope
-
 from agent_orchestrator.repositories import ConversationApprovalGrantRepository
 from agent_orchestrator.services import approval as approval_service
+from database.session import create_session_factory, session_scope
+
 from tests.conftest import ACCOUNT, FakeLLM, _settings, _tool_client
 
 # ---- 服务层:grant 合并 / 替换不动 grant / 授权落库 ----

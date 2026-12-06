@@ -10,16 +10,16 @@ import base64
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from workspace_service.main import create_app
+from workspace_service.services.sandbox_provider import (
+    LOCAL_WORKSPACE_SUBDIR,
+    LocalSandboxProvider,
+)
 
 from tests.conftest import ACCOUNT, _settings, verifier
 from tests.support.sandbox_local import (
     _dir_of,
     posix_only,
-)
-from workspace.main import create_app
-from workspace.services.sandbox_provider import (
-    LOCAL_WORKSPACE_SUBDIR,
-    LocalSandboxProvider,
 )
 
 # --- HTTP 端到端(不注入 provider,走 lifespan 的 build 分支) ----------------

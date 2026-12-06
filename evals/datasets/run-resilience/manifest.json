@@ -4,10 +4,5 @@
   "description": "任务韧性:取消、工具失败恢复、fork、崩溃续跑",
   "owner": "agent-platform",
   "adapter": "agent_orchestrator.evals.platform_adapter:AgentOrchestratorAdapter",
-  "tags": [
-    "agent",
-    "resilience",
-    "offline",
-    "blocker"
-  ]
+  "tags": ["agent", "resilience", "offline", "blocker"]
 }

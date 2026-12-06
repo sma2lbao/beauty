@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import asyncio
 
+from blog_service import cli
+from blog_service.core.config import Settings
 from database.base import Base
 from database.session import create_session_factory
-
-from blog import cli
-from blog.core.config import Settings
 
 PUBLISHED = """---
 title: 已发布

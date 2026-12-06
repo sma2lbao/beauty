@@ -11,15 +11,14 @@ import json
 from typing import Any
 
 import httpx
+from common import langfuse, tracing
+from common.config import BaseAppSettings
 from opentelemetry import baggage
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
-
-from common import langfuse, tracing
-from common.config import BaseAppSettings
 
 
 class LangfuseSettings(BaseAppSettings):
@@ -162,9 +161,8 @@ def test_langfuse_scope_propagates_trace_attributes_to_child_spans() -> None:
 
 
 def test_baggage_processor_ignores_foreign_and_malformed_baggage() -> None:
-    from opentelemetry import context
-
     from common.langfuse import TRACE_TAGS
+    from opentelemetry import context
 
     processor = langfuse.LangfuseBaggageSpanProcessor()
     ctx = context.get_current()

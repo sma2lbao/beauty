@@ -10,11 +10,10 @@ from typing import Any
 
 import litellm
 from common import metrics
-from structlog.testing import capture_logs
-
 from llm_gateway.core.config import Settings
 from llm_gateway.schemas.completions import CompletionRequest
 from llm_gateway.services import completions
+from structlog.testing import capture_logs
 
 MODEL = "observe/observe-model"
 PROMPT = "你是周报助手" + "x" * 50

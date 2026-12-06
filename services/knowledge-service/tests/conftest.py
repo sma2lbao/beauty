@@ -8,9 +8,8 @@ from __future__ import annotations
 from common.service_testkit import client_fixture, settings_factory
 from common.testing import TestIdP
 from fastapi.testclient import TestClient
-
-from knowledge.core.config import Settings
-from knowledge.main import create_app
+from knowledge_service.core.config import Settings
+from knowledge_service.main import create_app
 
 _IDP = TestIdP()
 ACCOUNT = _IDP.bearer("t-1")
@@ -22,7 +21,15 @@ def verifier():
     return _IDP.verifier()
 
 
-_settings = settings_factory(Settings)
+_settings = settings_factory(
+    Settings,
+    defaults={
+        # Nx 会注入项目 .env(优先级高于 settings 默认值);钉住零网络的本地嵌入,
+        # 否则本地运行 nx test 会真的去连 llm-gateway。
+        "embedding_provider": "local",
+        "rerank_provider": "none",
+    },
+)
 client = client_fixture(
     create_app,
     _settings,

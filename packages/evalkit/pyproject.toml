@@ -3,7 +3,7 @@ name = "evalkit"
 version = "0.1.0"
 description = "离线 Agent/LLM 评测平台:数据集、adapter、确定性 grader、基线与报告"
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.12,<4"
 dependencies = []
 
 [build-system]
@@ -33,16 +33,6 @@ addopts = """
 """
 asyncio_mode = "auto"
 
-[tool.ruff]
-exclude = [".ruff_cache", ".svn", ".tox", ".venv", "dist"]
-line-length = 88
-indent-width = 4
-
-[tool.ruff.lint]
-select = ["E", "F", "UP", "B", "SIM", "I"]
-ignore = []
-fixable = ["ALL"]
-unfixable = []
 
 [dependency-groups]
 dev = [

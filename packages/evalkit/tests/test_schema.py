@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 from conftest import simple_case, write_dataset
-
 from evalkit.errors import SchemaError
 from evalkit.schema import (
     load_cases,

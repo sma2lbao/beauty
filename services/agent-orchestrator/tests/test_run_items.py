@@ -19,10 +19,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from common.service_testkit import app_client
-from database.session import session_scope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.graph import items
 from agent_orchestrator.graph.items import (
     KIND_FILE_CHANGE,
@@ -43,6 +39,10 @@ from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.run_events import append_event
 from agent_orchestrator.services.todos import build_todo_tool
 from agent_orchestrator.services.tools import ToolRisk, ToolSpec, build_tools
+from common.service_testkit import app_client
+from database.session import session_scope
+from fastapi.testclient import TestClient
+
 from tests.conftest import (
     ACCOUNT,
     FakeKnowledge,

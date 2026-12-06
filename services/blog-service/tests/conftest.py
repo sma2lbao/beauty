@@ -6,13 +6,12 @@
 from __future__ import annotations
 
 import pytest
+from blog_service.core.config import Settings
+from blog_service.main import create_app  # noqa: F401  注册全部模型与 outbox 表
 from common.service_testkit import client_fixture, settings_factory
 from database.base import Base
 from database.session import create_session_factory, session_scope
 from fastapi.testclient import TestClient
-
-from blog.core.config import Settings
-from blog.main import create_app  # noqa: F401  注册全部模型与 outbox 表
 
 _settings = settings_factory(
     Settings,
@@ -20,6 +19,9 @@ _settings = settings_factory(
         "internal_secret": "test-secret",
         "revalidate_url": None,
         "outbox_enabled": False,
+        # Nx 会把项目 .env 注入任务环境(优先级高于 settings 默认值);
+        # 固定站点地址,避免测试断言随本地 .env 的 BLOG__SITE_URL 漂移。
+        "site_url": "https://blog.beautymoon.cn",
         # 预览与图片默认开启,但都限制在临时目录/固定测试密钥内
         "preview_secret": "test-preview-secret",
         "artifact_store": "filesystem",

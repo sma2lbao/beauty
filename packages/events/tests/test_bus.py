@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from events.bus import ALL, HandlerError, InMemoryEventBus, _matches
 from events.envelope import EventEnvelope
 

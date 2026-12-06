@@ -3,11 +3,10 @@ import type { ComponentPropsWithoutRef, MouseEvent, ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 
-export interface DialogProps
-  extends Omit<
-    ComponentPropsWithoutRef<'dialog'>,
-    'open' | 'onClose' | 'title'
-  > {
+export interface DialogProps extends Omit<
+  ComponentPropsWithoutRef<'dialog'>,
+  'open' | 'onClose' | 'title'
+> {
   /** 是否打开(受控) */
   open: boolean;
   /** 打开态变化时触发;关闭按钮 / ESC / 点遮罩都会走这里 */

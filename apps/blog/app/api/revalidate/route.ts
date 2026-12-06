@@ -16,10 +16,7 @@ const MAX_TAGS = 50;
 export async function POST(request: Request) {
   const secret = process.env.BLOG_REVALIDATE_SECRET;
   if (!secret) {
-    return NextResponse.json(
-      { error: 'revalidate.disabled' },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: 'revalidate.disabled' }, { status: 503 });
   }
 
   if (request.headers.get(SECRET_HEADER) !== secret) {
@@ -56,10 +53,7 @@ export async function POST(request: Request) {
     : [];
 
   if (tags.length === 0) {
-    return NextResponse.json(
-      { error: 'revalidate.no_tags' },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: 'revalidate.no_tags' }, { status: 400 });
   }
 
   for (const tag of tags) {

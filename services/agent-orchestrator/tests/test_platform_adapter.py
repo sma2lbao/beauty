@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from evalkit.schema import Case as PlatformCase
-
 from agent_orchestrator.evals.memory_quality import GOLDEN_CASES
 from agent_orchestrator.evals.platform_adapter import (
     AgentOrchestratorAdapter,
@@ -12,6 +10,7 @@ from agent_orchestrator.evals.platform_adapter import (
     RetrievalQualityAdapter,
 )
 from agent_orchestrator.evals.retrieval_quality import GOLDEN_QUERIES
+from evalkit.schema import Case as PlatformCase
 
 
 def platform_case(case_id: str = "eval/one", **input_data) -> PlatformCase:

@@ -5,12 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 import sentry_sdk
-from sentry_sdk.transport import Transport
-
 from common.config import BaseAppSettings
 from common.errors import NotFoundError, UpstreamError
 from common.logging import bind_request_context, clear_request_context
 from common.sentry import REDACTED, before_send, init_sentry
+from sentry_sdk.transport import Transport
 
 
 class SentrySettings(BaseAppSettings):

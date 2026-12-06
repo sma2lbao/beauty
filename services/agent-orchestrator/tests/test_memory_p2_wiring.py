@@ -12,11 +12,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from database.session import create_session_factory, session_scope
-from events.bus import InMemoryEventBus
-from events.envelope import EventEnvelope
-from fastapi.testclient import TestClient
-
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.main import create_app
 from agent_orchestrator.models.conversations import ChatMessage
@@ -39,6 +34,11 @@ from agent_orchestrator.services.post_commit import (
     drain_after_commit,
     register_after_commit,
 )
+from database.session import create_session_factory, session_scope
+from events.bus import InMemoryEventBus
+from events.envelope import EventEnvelope
+from fastapi.testclient import TestClient
+
 from tests.conftest import ACCOUNT, FakeLLM, _settings, verifier
 from tests.support.conversations import _create_conversation, _post_message
 

@@ -7,8 +7,9 @@ W5 测试拆分后 `test_sandbox_sessions_manager.py` 与
 
 from __future__ import annotations
 
+from workspace_service.services.shell_sessions import ShellSessionManager
+
 from tests.conftest import FakeSandboxProvider
-from workspace.services.shell_sessions import ShellSessionManager
 
 
 async def _open_managed(

@@ -8,6 +8,9 @@ from typing import Any
 import httpx
 from common.service_testkit import app_client
 from fastapi.testclient import TestClient
+from tool_service.main import create_app
+from tool_service.services.executors.fetch import FetchClient
+from tool_service.services.executors.http import HttpToolExecutor
 
 from tests.conftest import (
     ACCOUNT,
@@ -17,9 +20,6 @@ from tests.conftest import (
     read_envelope,
     verifier,
 )
-from tool_service.main import create_app
-from tool_service.services.executors.fetch import FetchClient
-from tool_service.services.executors.http import HttpToolExecutor
 
 
 def _execute(

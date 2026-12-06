@@ -311,7 +311,9 @@ describe('RunDetail 检查点页签', () => {
     const row = await screen.findByTestId('run-checkpoint-ck-1');
 
     fireEvent.click(within(row).getByRole('button', { name: '分叉' }));
-    expect(await screen.findByTestId('run-side-effects-notice')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('run-side-effects-notice'),
+    ).toBeInTheDocument();
     const confirm = screen.getByRole('button', { name: '确认分叉' });
     expect(confirm).toBeDisabled();
 

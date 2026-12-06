@@ -107,3 +107,13 @@ htmlcov/
 # Electron/Chromium 运行时产物（单实例锁、socket），非源码
 apps/desktop/Singleton*
 apps/desktop/chrome_debug.log
+
+# agent 工作树/会话产物(DSH/Claude/ZCode 在本仓内创建的工作树与缓存)
+/.agents/
+/.claude/
+/.zcode/
+
+# 编辑器临时文件
+*.swp
+*.swo
+*~

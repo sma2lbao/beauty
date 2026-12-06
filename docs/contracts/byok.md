@@ -10,20 +10,20 @@
 
 现状（2026-10-26）：P0-6「BYOK 存而不用」已收口——调用链已打通，落点如下。
 
-| 能力                                      | 实现位置                                                                              | 状态                        |
-| ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------- |
-| 加密存储 / 掩码列表 / 删除                | `services/account-service/account/services/insights.py`、`account/api/v1/insights.py` | ✅                          |
-| 信封 v2 + KMS 抽象（local / vault）       | `services/account-service/account/core/byok_kms.py`                                   | ✅                          |
-| 内部明文解析端点（服务间）                | `GET /v1/byok/{provider}/secret`                                                      | ✅                          |
-| 批量重加密端点                            | `POST /v1/byok/rotate`                                                                | ✅                          |
-| 网关按账号解析 + 缓存 + 回退              | `services/llm-gateway/llm_gateway/services/byok.py`                                   | ✅                          |
-| completion / stream / embeddings 三路接入 | `llm_gateway/api/v1/completions.py`、`embeddings.py`                                  | ✅                          |
-| 调用方透传账号与内部密钥                  | orchestrator `services/llm.py`、knowledge `services/embeddings.py`                    | ✅                          |
-| 日志脱敏与指标                            | `llm_gateway/services/byok.py`、`metrics.py`                                          | ✅                          |
-| 自定义模型清单（每 provider 一组模型 id） | `byok_keys.models`、`account/services/insights.py`                                    | ✅ §3.1/§4.1                |
-| 账号自定义模型进入模型目录与白名单        | `llm_gateway/services/byok_catalog.py`、`api/v1/models.py`、`completion_routing.py`   | ✅ §3.3                     |
-| 独立审计表（谁在何时用了哪把 key）        | —                                                                                     | ❌ 见 §12                   |
-| 成本归因区分 byok / platform 来源         | `usage_events.billing_source`（platform/byok）                                        | ✅ 已落（P0-1，2026-11-09） |
+| 能力                                      | 实现位置                                                                                              | 状态                        |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------- |
+| 加密存储 / 掩码列表 / 删除                | `services/account-service/account_service/services/insights.py`、`account_service/api/v1/insights.py` | ✅                          |
+| 信封 v2 + KMS 抽象（local / vault）       | `services/account-service/account_service/core/byok_kms.py`                                           | ✅                          |
+| 内部明文解析端点（服务间）                | `GET /v1/byok/{provider}/secret`                                                                      | ✅                          |
+| 批量重加密端点                            | `POST /v1/byok/rotate`                                                                                | ✅                          |
+| 网关按账号解析 + 缓存 + 回退              | `services/llm-gateway/llm_gateway/services/byok.py`                                                   | ✅                          |
+| completion / stream / embeddings 三路接入 | `llm_gateway/api/v1/completions.py`、`embeddings.py`                                                  | ✅                          |
+| 调用方透传账号与内部密钥                  | orchestrator `services/llm.py`、knowledge `services/embeddings.py`                                    | ✅                          |
+| 日志脱敏与指标                            | `llm_gateway/services/byok.py`、`metrics.py`                                                          | ✅                          |
+| 自定义模型清单（每 provider 一组模型 id） | `byok_keys.models`、`account_service/services/insights.py`                                            | ✅ §3.1/§4.1                |
+| 账号自定义模型进入模型目录与白名单        | `llm_gateway/services/byok_catalog.py`、`api/v1/models.py`、`completion_routing.py`                   | ✅ §3.3                     |
+| 独立审计表（谁在何时用了哪把 key）        | —                                                                                                     | ❌ 见 §12                   |
+| 成本归因区分 byok / platform 来源         | `usage_events.billing_source`（platform/byok）                                                        | ✅ 已落（P0-1，2026-11-09） |
 
 ### 1.1 关键决策（D1–D11）
 

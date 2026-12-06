@@ -21,6 +21,9 @@
   "include": ["src", "vite.config.ts"],
   "references": [
     {
+      "path": "../../packages/app-utils"
+    },
+    {
       "path": "../../packages/design"
     }
   ]

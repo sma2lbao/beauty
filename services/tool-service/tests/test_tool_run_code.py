@@ -9,6 +9,8 @@ import pytest
 from common.errors import NotFoundError
 from common.tools import ExecutorKind, ToolKind, ToolRisk
 from fastapi.testclient import TestClient
+from tool_service.services import catalog
+from tool_service.services.execution import ToolRunner, is_available
 
 from tests.conftest import ACCOUNT, FakeSandboxProvider, _settings
 from tests.run_code_support import (
@@ -16,8 +18,6 @@ from tests.run_code_support import (
     run_code_client,
     run_code_context,
 )
-from tool_service.services import catalog
-from tool_service.services.execution import ToolRunner, is_available
 
 # ---- 目录与开关 ---------------------------------------------------------
 

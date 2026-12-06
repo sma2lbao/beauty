@@ -5,7 +5,6 @@ from __future__ import annotations
 from io import BytesIO
 
 import pytest
-
 from agent_orchestrator.services.documents import DocumentParseError, extract_text
 
 

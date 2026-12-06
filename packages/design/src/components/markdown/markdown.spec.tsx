@@ -157,7 +157,9 @@ describe('Markdown', () => {
   });
 
   it('行内代码不带语言时按内联样式渲染', () => {
-    const { container } = render(<Markdown content={'运行 `npm run dev` 启动'} />);
+    const { container } = render(
+      <Markdown content={'运行 `npm run dev` 启动'} />,
+    );
     const code = container.querySelector('code');
     expect(code).toHaveClass('bd-markdown__code', 'bd-markdown__code--inline');
     expect(code?.textContent).toBe('npm run dev');

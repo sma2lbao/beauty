@@ -54,7 +54,9 @@ describe('SessionStore', { timeout: 15_000 }, () => {
 
     const list = await store.list();
     expect(list).toHaveLength(2);
-    expect(list.map((item) => item.id)).toEqual(expect.arrayContaining([first.id, second.id]));
+    expect(list.map((item) => item.id)).toEqual(
+      expect.arrayContaining([first.id, second.id]),
+    );
     expect(list[0]?.id).toBe(first.id);
     expect(list[1]?.id).toBe(second.id);
     expect(list[0]).not.toHaveProperty('messages');
@@ -109,9 +111,13 @@ describe('SessionStore', { timeout: 15_000 }, () => {
 
   it('读取损坏的会话给出可读错误', async () => {
     const store = new SessionStore(directory);
-    await writeFile(path.join(directory, '00000000-0000-4000-8000-000000000000.json'), '{', 'utf8');
-    await expect(store.get('00000000-0000-4000-8000-000000000000')).rejects.toThrow(
-      '会话数据已损坏',
+    await writeFile(
+      path.join(directory, '00000000-0000-4000-8000-000000000000.json'),
+      '{',
+      'utf8',
     );
+    await expect(
+      store.get('00000000-0000-4000-8000-000000000000'),
+    ).rejects.toThrow('会话数据已损坏');
   });
 });

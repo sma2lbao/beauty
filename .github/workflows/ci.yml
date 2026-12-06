@@ -15,6 +15,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
 concurrency:
@@ -30,47 +31,31 @@ env:
 
 jobs:
   # ------------------------------------------------------------------
-  # Job 1/10：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
+  # Job 1/13：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
   # ------------------------------------------------------------------
   setup:
     name: setup (deps + caches)
     runs-on: ubuntu-latest
+    outputs:
+      # Python 项目 = 带 sync target 的项目（4 个共享库 + 10 个服务），
+      # 避免 workflow 里再维护一份 14 项硬编码清单。
+      python_projects: ${{ steps.python_projects.outputs.list }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # nx affected 需要完整历史
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-repo
         with:
-          node-version-file: .nvmrc
-          cache: npm
+          sync: 'true'
 
-      - name: Install Node dependencies
-        run: npm ci
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false # 缓存目录由下方 action 按仓库本地路径恢复
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
-
-      - name: Sync shared venv (uv workspace)
-        # 与本地等价：npx nx run common:sync（不能写 npx nx sync common，会被 Nx 内置命令抢占）
-        run: npx nx run common:sync
+      - name: Resolve Python projects (dynamic matrix)
+        id: python_projects
+        run: echo "list=$(npx nx show projects --with-target sync --json)" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------
-  # Job 2/10：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
-  # 与本地等价：bash scripts/check-docs.sh（纯 bash+node，无 Python 依赖，可与 setup 并行）
+  # Job 2/13：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
+  # 与本地等价：node scripts/checks/docs.mjs（纯 bash+node，无 Python 依赖，可与 setup 并行）
   # ------------------------------------------------------------------
   docs-check:
     name: docs-check (prettier + links + drift)
@@ -90,18 +75,23 @@ jobs:
         run: npm ci
 
       - name: Docs gate (prettier + links + anchors + drift)
-        run: bash scripts/check-docs.sh
+        run: node scripts/checks/docs.mjs
 
       - name: Workspace hygiene (no archive copies + docs index + tracked artifacts)
         # W4 R-38：与 refactor-gate.sh 的 workspace 段共用同一脚本，避免本地/CI 判据漂移。
-        run: bash scripts/check-workspace.sh
+        run: node scripts/checks/workspace.mjs
 
       - name: Python size ratchet (≤500 lines, allowlist)
         # W5 R-45：与 refactor-gate.sh 的 py-size 段共用同一脚本（RFC-006 §4）；纯 bash，无依赖。
         run: bash scripts/check-python-size.sh
 
+      - name: Version consistency (22 fields + requires-python + release config)
+        # W7 B0：此前只在文档里被称作发布门禁，CI/gate 均未执行（假门禁）。
+        # 期望版本取自根 package.json；与 refactor-gate.sh 的 versions 段同一脚本。
+        run: node scripts/checks/versions.mjs
+
   # ------------------------------------------------------------------
-  # Job 3/10：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
+  # Job 3/13：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
   # 生产依赖必须 0 high；dev 工具链漏洞非阻断留报告；允许清单到期即失败。
   # ------------------------------------------------------------------
   security-audit:
@@ -132,7 +122,7 @@ jobs:
 
       - name: Audit allowlist validity (blocking)
         # 允许清单条目到期即失败,强制季度复核(docs/operations/security.md)。
-        run: node scripts/check-audit-allowlist.cjs
+        run: node scripts/checks/audit-allowlist.mjs --check
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -145,13 +135,13 @@ jobs:
         # --no-deps:uv export 输出已是完整解析结果,不需要 pip-audit 再解析
         # (--disable-pip 需配合 hashed requirements,这里不加,避免再次踩该参数约束)。
         # 豁免项来自 security/audit-allowlist.json 的 ecosystem=pip 条目(带 owner + expires),
-        # 由 scripts/pip-audit-ignore.cjs 转成 --ignore-vuln;过期条目由 allowlist 校验步骤拦住。
+        # 由 scripts/checks/audit-allowlist.mjs --pip-flags 转成 --ignore-vuln;过期条目由 allowlist 校验步骤拦住。
         run: |
           uv export --format requirements-txt --no-hashes > /tmp/requirements.txt
-          uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/pip-audit-ignore.cjs)
+          uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/checks/audit-allowlist.mjs --pip-flags)
 
   # ------------------------------------------------------------------
-  # Job 4/10：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
+  # Job 4/13：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
   # ------------------------------------------------------------------
   affected-js:
     name: affected-js (lint+typecheck+build+test)
@@ -179,7 +169,7 @@ jobs:
         # Python lint 由 python-lint job 逐个 npx nx lint 覆盖，这里显式排除。
         run: |
           npx nx affected -t lint,typecheck,build --base=origin/main \
-            --exclude=common,database,events,agent-orchestrator,llm-gateway,connector-service,knowledge-service,account-service,workspace-service,tool-service,eval-service,blog-service,api-gateway
+            --exclude=common,database,events,evalkit,agent-orchestrator,llm-gateway,connector-service,knowledge-service,account-service,workspace-service,tool-service,eval-service,blog-service,api-gateway
 
       # 覆盖率门禁（R-31b）：阈值唯一数字来源是根 vitest.config.mts 的 `thresholds`，
       # 各项目 vitest 配置 import 后挂到自身 coverage.thresholds；这里必须带 --coverage。
@@ -191,6 +181,8 @@ jobs:
         run: npx nx test @beauty/web -- --run --coverage
       - name: Test + coverage @beauty/design
         run: npx nx test @beauty/design -- --run --coverage
+      - name: Test + coverage @beauty/app-utils
+        run: npx nx test @beauty/app-utils -- --run --coverage
       - name: Test + coverage @beauty/site
         run: npx nx test @beauty/site -- --run --coverage
 
@@ -205,7 +197,7 @@ jobs:
         run: npx vitest run --config vitest.node.config.mts --coverage
 
   # ------------------------------------------------------------------
-  # Job 5/10：python-lint——14 个 Python 项目逐个 npx nx lint
+  # Job 5/13：python-lint——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx lint
   # ------------------------------------------------------------------
   python-lint:
     name: python-lint (${{ matrix.project }})
@@ -214,57 +206,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project:
-          [
-            common,
-            database,
-            events,
-            evalkit,
-            agent-orchestrator,
-            llm-gateway,
-            connector-service,
-            knowledge-service,
-            account-service,
-            workspace-service,
-            tool-service,
-            eval-service,
-            blog-service,
-            api-gateway,
-          ]
+        project: ${{ fromJSON(needs.setup.outputs.python_projects) }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+      - uses: ./.github/actions/setup-repo
 
       - name: Lint ${{ matrix.project }}
         # 与本地等价：npx nx lint <项目>（底层 uv run ruff check；缓存已固化）
         run: npx nx lint ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 6/10：python-test——14 个 Python 项目逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
+  # Job 6/13：python-test——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
   # ------------------------------------------------------------------
   python-test:
     name: python-test (${{ matrix.project }})
@@ -273,50 +228,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project:
-          [
-            common,
-            database,
-            events,
-            evalkit,
-            agent-orchestrator,
-            llm-gateway,
-            connector-service,
-            knowledge-service,
-            account-service,
-            workspace-service,
-            tool-service,
-            eval-service,
-            blog-service,
-            api-gateway,
-          ]
+        project: ${{ fromJSON(needs.setup.outputs.python_projects) }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+      - uses: ./.github/actions/setup-repo
 
       - name: Test ${{ matrix.project }}
         # 与本地等价：npx nx test <项目>（底层 uv run pytest tests/，零网络；缓存已固化）
@@ -326,7 +244,7 @@ jobs:
         run: npx nx test ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 7/10：lock-check——uv.lock 与 package-lock.json 与清单一致
+  # Job 7/13：lock-check——uv.lock 与 package-lock.json 与清单一致
   # ------------------------------------------------------------------
   lock-check:
     name: lock-check (uv + npm)
@@ -368,7 +286,7 @@ jobs:
 
   # ------------------------------------------------------------------
   # ------------------------------------------------------------------
-  # Job 8/10：alembic-check——8 个有迁移的服务模型与迁移一致
+  # Job 8/13：alembic-check——8 个有迁移的服务模型与迁移一致
   # ------------------------------------------------------------------
   alembic-check:
     name: alembic-check (${{ matrix.service }})
@@ -418,28 +336,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: false
-          python-version: '3.12'
-
-      - name: Cache local uv dirs
-        uses: actions/cache@v6
-        with:
-          path: |
-            .uv-cache
-            .uv-python
-            .venv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: uv-${{ runner.os }}-
+      - uses: ./.github/actions/setup-repo
 
       - name: Alembic check (${{ matrix.service }})
         # alembic check 会连接数据库比对版本，空库直接跑必红
@@ -455,7 +352,7 @@ jobs:
           uv run alembic check
 
   # ------------------------------------------------------------------
-  # Job 9/10：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
+  # Job 9/13：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
   # 等价本地：docker compose -f deploy/docker-compose.yml config -q
   # ------------------------------------------------------------------
   docker-build:
@@ -539,7 +436,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
 
   # ------------------------------------------------------------------
-  # Job 10/10：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
+  # Job 10/13：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
   # 本地等价：bash scripts/golden-run/golden-run.sh / bash scripts/eval/eval.sh /
   # bash scripts/eval/platform.sh / node scripts/eval/upload.mjs。第一步断言 REST/SSE 契约、run 状态机、交付物字节与
   # sqlite 落库；第二步跑 AO 内置 3 个评测套件并与 evals/baseline.json 比对；第三步跑 evalkit
@@ -607,3 +504,123 @@ jobs:
             sleep 1
           done
           node scripts/eval/upload.mjs
+
+  # ------------------------------------------------------------------
+  # Job 11/13：format-check——全仓格式门禁（Prettier + ruff format）
+  # 本地等价：npm run format:check。格式不参与 code review 讨论，CI 直接判红。
+  # ------------------------------------------------------------------
+  format-check:
+    name: format-check (prettier + ruff format)
+    runs-on: ubuntu-latest
+    needs: setup
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Prettier (all tracked text files, incl. Markdown code blocks)
+        run: npx prettier --check .
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+          python-version: '3.12'
+
+      - name: Cache local uv dirs
+        uses: actions/cache@v6
+        with:
+          path: |
+            .uv-cache
+            .uv-python
+            .venv
+          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - name: Sync shared venv (all packages + groups)
+        # format 检查只需要 ruff,但共享 venv 的 dev group 必须一次装齐,
+        # 避免 uv 在 workspace 成员之间反复剪裁依赖。
+        run: uv sync --all-packages --all-groups
+
+      - name: Ruff format
+        # 配置唯一真源:根 pyproject.toml 的 [tool.ruff];
+        # 同时校验 Markdown 里的 Python 代码块（ruff 0.17+ 支持）。
+        run: uv run ruff format --check .
+
+  # ------------------------------------------------------------------
+  # Job 12/13：commit-lint——Conventional Commits（PR 标题 + 提交序列）
+  # 本地等价：npm run hooks:install 后的 commit-msg hook。
+  # ------------------------------------------------------------------
+  commit-lint:
+    name: commit-lint (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Fetch base branch
+        # pull_request 事件默认只检出 PR 分支,显式拉取 base 供提交序列校验。
+        run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+
+      - name: PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-commit-message.mjs --subject "$PR_TITLE"
+
+      - name: PR commits
+        # 合并提交、Revert 与 release 提交由校验器放行。
+        run: node scripts/check-commit-message.mjs --range "origin/${{ github.base_ref }}..HEAD"
+
+  # ------------------------------------------------------------------
+  # Job 13/13：ci-gate——聚合门（GitHub 分支规则集唯一的必需检查）
+  # 为什么需要聚合：python-lint/python-test/alembic-check 是动态矩阵（由 nx 项目
+  # 清单推导），逐个名字列进 ruleset 会在增删或改名项目后永久卡住 PR——消失的
+  # 检查永不再上报，GitHub 就一直等它。这里用 needs 汇总全部 job：矩阵 job 的
+  # result 是全部分片聚合后的整体值，ruleset 只挂 ci-gate 一个名字即可自动覆盖。
+  # 「Require workflows」这类 ruleset 规则只对组织拥有的仓库开放，个人仓库没有，
+  # 所以只能在 workflow 侧做这层聚合。
+  # 判定：任何 job 为 failure/cancelled 即失败；skipped 放行（commit-lint 只在
+  # pull_request 事件运行，push 到 main 时是 skipped）。
+  # ------------------------------------------------------------------
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs:
+      - setup
+      - docs-check
+      - security-audit
+      - affected-js
+      - python-lint
+      - python-test
+      - lock-check
+      - alembic-check
+      - docker-build
+      - e2e
+      - format-check
+      - commit-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify every job succeeded
+        # 用 toJSON(needs) 而不是 needs.<job>.result：job id 含连字符，
+        # 点号属性访问会被表达式解析器当成减法。
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '[.[] | .result] | all(. == "success" or . == "skipped")' > /dev/null || {
+            echo "::error::ci-gate：有必需 job 未通过（失败清单见上一步输出）"
+            exit 1
+          }

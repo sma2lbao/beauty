@@ -86,7 +86,9 @@ def downgrade() -> None:
         batch.drop_constraint("uq_users_subject", type_="unique")
         batch.drop_column("quota")
         batch.add_column(
-            sa.Column("role", sa.String(length=16), nullable=False, server_default="member")
+            sa.Column(
+                "role", sa.String(length=16), nullable=False, server_default="member"
+            )
         )
         batch.add_column(sa.Column("tenant_id", sa.String(length=32), nullable=True))
         batch.create_unique_constraint("uq_users_tenant_id", ["tenant_id", "subject"])
