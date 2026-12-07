@@ -44,6 +44,7 @@ class E2bSandboxProvider:
     """E2B 0.6+/2.x 实现:控制面创建沙箱,按 metadata 名字查回执行。"""
 
     provider = "e2b"
+    supports_egress_allowlist = False
 
     def __init__(
         self,
@@ -89,6 +90,12 @@ class E2bSandboxProvider:
         return "base"
 
     async def create(self, spec: SandboxSpec) -> None:
+        if spec.egress is not None:
+            raise UpstreamError(
+                "sandbox.egress_unsupported",
+                "e2b provider 不支持 allowlist",
+                details={"provider": self.provider},
+            )
         self._require_key()
         sdk = _import_e2b()
         metadata = {_META_NAME: spec.name, _META_ACCOUNT: spec.account_id}

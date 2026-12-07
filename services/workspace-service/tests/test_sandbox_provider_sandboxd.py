@@ -10,6 +10,8 @@ import pytest
 from common.errors import NotFoundError, UpstreamError
 from workspace_service.core.config import Settings
 from workspace_service.services.sandbox_provider import (
+    EgressPolicySpec,
+    EgressRuleSpec,
     SandboxdProvider,
     build_sandbox_provider,
 )
@@ -84,6 +86,46 @@ async def test_create_passes_image_network_and_resources() -> None:
     assert body["ttl_seconds"] == 600
     assert body["cpus"] == 2.0
     assert body["memory_mb"] == 1024
+
+
+async def test_create_sends_allowlist_only_when_supported() -> None:
+    policy = EgressPolicySpec(
+        default="deny",
+        rules=(
+            EgressRuleSpec("api.example.com", (443,), "allow"),
+            EgressRuleSpec("blocked.example.com", (443,), "deny"),
+        ),
+    )
+    stub = SandboxdStub()
+    provider = _provider(stub, egress_supported=True)
+
+    await provider.create(_spec(network="allowlist", egress=policy))
+
+    body = _json(stub.requests[0])
+    # 沙箱自身断网,只允许 egress proxy 转发;不认 egress 的 sandboxd 也不会放开公网
+    assert body["network"] is False
+    assert body["egress"] == {
+        "mode": "allowlist",
+        "default": "deny",
+        "rules": [
+            {"host": "api.example.com", "ports": [443], "decision": "allow"},
+            {"host": "blocked.example.com", "ports": [443], "decision": "deny"},
+        ],
+    }
+
+
+async def test_create_allowlist_without_proxy_is_rejected() -> None:
+    stub = SandboxdStub()
+    provider = _provider(stub)
+    policy = EgressPolicySpec(
+        default="deny", rules=(EgressRuleSpec("api.example.com", (443,), "allow"),)
+    )
+
+    with pytest.raises(UpstreamError) as excinfo:
+        await provider.create(_spec(network="allowlist", egress=policy))
+
+    assert excinfo.value.code == "sandbox.egress_unsupported"
+    assert stub.requests == []
 
 
 async def test_create_auth_failure_is_provider_unavailable() -> None:

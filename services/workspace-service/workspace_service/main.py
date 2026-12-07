@@ -15,12 +15,14 @@ from common.auth import JwtVerifier
 from common.service_kit import build_lifespan, create_service_app, install_database
 from fastapi import FastAPI
 
+from workspace_service.api import internal
 from workspace_service.api.health import health_router
 from workspace_service.api.v1.router import api_router
 from workspace_service.core.config import Settings
 from workspace_service.core.storage import build_store
 from workspace_service.models import sandbox as sandbox_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import shell as shell_models  # noqa: F401  注册 ORM 元数据
+from workspace_service.models import usage as usage_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import workspace as workspace_models  # noqa: F401
 from workspace_service.services.sandbox import reap_expired
 from workspace_service.services.sandbox_provider import (
@@ -166,7 +168,7 @@ def create_app(
         name="workspace-service",
         settings=settings or Settings(),
         lifespan=_lifespan,
-        routers=[(health_router, ""), (api_router, "/v1")],
+        routers=[(health_router, ""), (internal.router, ""), (api_router, "/v1")],
         state={
             "artifact_store": artifact_store,
             "token_verifier": token_verifier,

@@ -41,6 +41,7 @@ def build_sandbox_provider(settings: Settings) -> SandboxProvider:
             request_timeout_seconds=settings.sandbox_sandboxd_request_timeout_seconds,
             max_output_bytes=settings.sandbox_max_output_bytes,
             default_exec_timeout_seconds=settings.sandbox_exec_timeout_seconds,
+            egress_supported=settings.sandbox_sandboxd_egress_supported,
         )
     if settings.sandbox_provider == "local":
         return LocalSandboxProvider(

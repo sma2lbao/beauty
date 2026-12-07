@@ -97,6 +97,7 @@ class LocalSandboxProvider:
     """
 
     provider = "local"
+    supports_egress_allowlist = False
 
     def __init__(
         self,

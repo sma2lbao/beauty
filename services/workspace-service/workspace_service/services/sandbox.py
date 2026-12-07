@@ -34,6 +34,7 @@ from workspace_service.schemas.sandbox import (
     SandboxFileWrite,
     ensure_workspace_path,
 )
+from workspace_service.services import sandbox_usage
 from workspace_service.services.sandbox_lifecycle import (
     ENSURE_ATTEMPTS,
     ERROR_MAX_LEN,
@@ -56,6 +57,7 @@ from workspace_service.services.sandbox_lifecycle import (
     _start_runtime,
     _ttl_seconds,
     _write_back_reaped,
+    validate_egress_support,
 )
 from workspace_service.services.sandbox_provider import (
     ExecResult,
@@ -86,6 +88,7 @@ __all__ = [
     "require_usable_sandbox",
     "touch_sandbox",
     "write_file",
+    "validate_egress_support",
     # provider 契约(原模块命名空间里就有这些名字)
     "ExecResult",
     "FileEntry",
@@ -143,6 +146,7 @@ async def create_sandbox(
 
     失败时保留 failed 记录(含 last_error)再抛错,便于运维追查。
     """
+    validate_egress_support(data, provider, settings)
     await _enforce_quota(session, account_id, settings)
     record = _new_sandbox(account_id, data, provider, settings)
     await SandboxRepository(session).add(record)
@@ -166,6 +170,7 @@ async def ensure_sandbox(
     命中 running 未过期→续期复用;命中 stopped/failed/已过期→原地重建。
     IntegrityError 不会抛给调用方。
     """
+    validate_egress_support(spec, provider, settings)
     for _ in range(ENSURE_ATTEMPTS):
         record = await _find_by_scope(session, account_id, scope_key)
         if record is None:
@@ -190,7 +195,19 @@ async def ensure_sandbox(
                 details={"sandbox_id": record.id, "scope_key": scope_key},
             )
         stale_name = record.external_name
+        usage_snapshot = (
+            sandbox_usage.snapshot(record)
+            if record.status in ("running", "stopped")
+            else None
+        )
         if await _claim_rebuild(session, record, spec, provider, settings):
+            if usage_snapshot is not None:
+                await sandbox_usage.record_from_snapshot(
+                    session,
+                    usage_snapshot,
+                    ended_at=_now(),
+                    reason="expired" if expired_running else "replaced",
+                )
             if expired_running:
                 # 回收放在抢到行之后,并发下只有一个副本销毁旧运行时
                 await _destroy_quietly(provider, stale_name)
@@ -281,6 +298,9 @@ async def destroy_sandbox(
             "销毁沙箱失败",
             details={"sandbox_id": record.id},
         ) from exc
+    await sandbox_usage.record_usage(
+        session, record, ended_at=_now(), reason="destroyed"
+    )
     await SandboxRepository(session).delete(record)
     return record
 

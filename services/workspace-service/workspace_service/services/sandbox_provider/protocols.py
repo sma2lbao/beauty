@@ -25,6 +25,23 @@ _SHELL_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 @dataclass(frozen=True)
+class EgressRuleSpec:
+    """归一化后的单条出网规则;host 已小写,ports 已去重排序。"""
+
+    host: str
+    ports: tuple[int, ...]
+    decision: str = "allow"
+
+
+@dataclass(frozen=True)
+class EgressPolicySpec:
+    """allowlist 策略(default=deny);provider 不能执行时必须拒绝创建。"""
+
+    default: str
+    rules: tuple[EgressRuleSpec, ...]
+
+
+@dataclass(frozen=True)
 class SandboxSpec:
     """创建沙箱所需的全部参数(provider 无关)。"""
 
@@ -36,6 +53,8 @@ class SandboxSpec:
     memory_mb: int
     network: str
     ttl_seconds: int
+    #: 仅 network=allowlist 时非空;具体是否执行由 provider 能力决定
+    egress: EgressPolicySpec | None = None
 
 
 @dataclass(frozen=True)
@@ -95,6 +114,9 @@ class SandboxProvider(Protocol):
     """沙箱运行时协议:创建/执行/文件读写/销毁,全部 async。"""
 
     provider: str
+    #: 是否能执行 allowlist(由 provider 侧 egress proxy 落实);不能时业务层
+    #: 必须在创建前拒绝,不能退化成 public。
+    supports_egress_allowlist: bool
 
     async def create(self, spec: SandboxSpec) -> None:
         """按 spec 创建沙箱(已存在视为失败,由业务层生成唯一名)。"""

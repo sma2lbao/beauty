@@ -6,11 +6,13 @@
 
 from __future__ import annotations
 
+import ipaddress
+import re
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from common.errors import AppError
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 WORKSPACE_ROOT = "/workspace"
 DEFAULT_CWD = WORKSPACE_ROOT
@@ -29,9 +31,73 @@ MAX_TREE_ENTRIES = 500
 # ensure 幂等键(设计 §11.2):conversation:<conversation_id> / run:<run_id>,最长 96
 MAX_SCOPE_KEY_LENGTH = 96
 SCOPE_KEY_PATTERN = r"^[a-z0-9:_-]+$"
+# 出网策略:单沙箱规则/端口上限,防止一条策略把匹配面撑得过大
+MAX_EGRESS_RULES = 64
+MAX_EGRESS_PORTS = 8
+MAX_EGRESS_HOST_LENGTH = 253
+# 永远不允许作为 allow 目标的域名后缀(本机/内网语义,与 net guard 对齐)
+BLOCKED_HOST_SUFFIXES = (".localhost", ".local", ".internal")
+_HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 SandboxKind = Literal["skill", "mcp", "generic"]
-SandboxNetwork = Literal["deny", "public"]
+SandboxNetwork = Literal["deny", "allowlist", "public"]
+
+
+def _validate_domain(host: str) -> None:
+    """校验域名形态:至少两段、每段是合法 label,不接受空段/下划线。"""
+    labels = host.split(".")
+    if len(labels) < 2:
+        raise ValueError("host 必须是完整域名(不能是单段主机名或 IP 字面量)")
+    if any(not label or not _HOST_LABEL.match(label) for label in labels):
+        raise ValueError("host 含有非法字符或空 label")
+
+
+class EgressRule(BaseModel):
+    """一条出网规则:host 精确匹配或 `*.suffix` 子域匹配。"""
+
+    host: str = Field(min_length=1, max_length=MAX_EGRESS_HOST_LENGTH)
+    ports: list[int] = Field(
+        default_factory=lambda: [443], min_length=1, max_length=MAX_EGRESS_PORTS
+    )
+    decision: Literal["allow", "deny"] = "allow"
+
+    @field_validator("host")
+    @classmethod
+    def _check_host(cls, value: str) -> str:
+        text = value.strip().lower().rstrip(".")
+        if not text:
+            raise ValueError("host 不能为空")
+        if text == "*" or ("*" in text and not text.startswith("*.")):
+            raise ValueError("host 只支持精确域名或 *.example.com 通配")
+        if any(char in text for char in "/:@?# \t"):
+            raise ValueError("host 不能带协议、端口、路径或空白")
+        base = text[2:] if text.startswith("*.") else text
+        if "*" in base:
+            raise ValueError("host 只允许一个前导通配符")
+        if base in {"localhost"} or base.endswith(BLOCKED_HOST_SUFFIXES):
+            raise ValueError("host 不能指向本机或内网域名")
+        try:
+            ipaddress.ip_address(base)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("host 不能是 IP 字面量,请写域名")
+        _validate_domain(base)
+        return text
+
+    @field_validator("ports")
+    @classmethod
+    def _check_ports(cls, value: list[int]) -> list[int]:
+        if any(port < 1 or port > 65535 for port in value):
+            raise ValueError("port 必须在 1..65535")
+        return sorted(set(value))
+
+
+class EgressPolicy(BaseModel):
+    """allowlist 模式下的规则集:显式 deny 优先,未命中按 default 拒绝。"""
+
+    default: Literal["deny"] = "deny"
+    rules: list[EgressRule] = Field(default_factory=list, max_length=MAX_EGRESS_RULES)
 
 
 class SandboxCreate(BaseModel):
@@ -44,8 +110,22 @@ class SandboxCreate(BaseModel):
     cpus: float | None = Field(default=None, gt=0, le=MAX_CPUS)
     memory_mb: int | None = Field(default=None, ge=64, le=MAX_MEMORY_MB)
     network: SandboxNetwork | None = None
+    # 只有 network=allowlist 时才有意义;必须显式给出,避免"默认配置悄悄放行"
+    egress_policy: EgressPolicy | None = None
     workspace_id: str | None = Field(default=None, max_length=32)
     run_id: str | None = Field(default=None, max_length=32)
+
+    @model_validator(mode="after")
+    def _check_egress(self) -> SandboxCreate:
+        if self.egress_policy is None:
+            if self.network == "allowlist":
+                raise ValueError("network=allowlist 时必须提供 egress_policy.rules")
+            return self
+        if self.network != "allowlist":
+            raise ValueError("egress_policy 只能与 network=allowlist 一起使用")
+        if not any(rule.decision == "allow" for rule in self.egress_policy.rules):
+            raise ValueError("egress_policy 至少需要一条 allow 规则")
+        return self
 
 
 class SandboxEnsure(SandboxCreate):
@@ -75,6 +155,8 @@ class SandboxRead(BaseModel):
     cpus: float
     memory_mb: int
     network: str
+    # 归一化后的 allowlist 规则(仅 network=allowlist 时非空);只读回显,不下发客户端执行
+    egress_policy: dict[str, Any] | None = None
     workspace_id: str | None
     run_id: str | None
     scope_key: str | None = None

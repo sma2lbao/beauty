@@ -24,6 +24,8 @@ from workspace_service.repositories import (
     SandboxRepository,
 )
 from workspace_service.schemas.sandbox import SandboxCreate
+from workspace_service.services import egress as egress_service
+from workspace_service.services import sandbox_usage
 from workspace_service.services.sandbox_provider import SandboxProvider, SandboxSpec
 
 # 拆分前就在 sandbox 模块顶层的日志器:名字显式钉住,不随本模块改名
@@ -96,6 +98,33 @@ def _new_name() -> str:
     return f"{NAME_PREFIX}{uuid4().hex[:NAME_HEX_LEN]}"
 
 
+def validate_egress_support(
+    data: SandboxCreate,
+    provider: SandboxProvider,
+    settings: Settings,
+) -> str:
+    """创建前的 fail-closed 检查:allowlist 必须显式给策略且 provider 能执行。
+
+    返回本次实际生效的 network 模式。provider 不支持时**拒绝创建**,绝不把
+    allowlist 退化成 public——那会让调用方以为已经受限。
+    """
+    network = data.network or settings.sandbox_network
+    if network != "allowlist":
+        return network
+    if data.egress_policy is None:
+        raise AppError(
+            "sandbox.egress_policy_required",
+            "network=allowlist 时必须提供 egress_policy",
+        )
+    if not getattr(provider, "supports_egress_allowlist", False):
+        raise AppError(
+            "sandbox.egress_unsupported",
+            "当前沙箱 provider 不支持 allowlist,请改用 deny/public",
+            details={"provider": provider.provider},
+        )
+    return network
+
+
 def _new_sandbox(
     account_id: str,
     data: SandboxCreate,
@@ -119,6 +148,9 @@ def _new_sandbox(
         if data.memory_mb is not None
         else settings.sandbox_default_memory_mb
     )
+    egress_policy = (
+        data.egress_policy.model_dump() if data.egress_policy is not None else None
+    )
     return SandboxInstance(
         id=uuid4().hex,
         account_id=account_id,
@@ -131,12 +163,13 @@ def _new_sandbox(
         cpus=cpus,
         memory_mb=memory_mb,
         network=data.network or settings.sandbox_network,
+        egress_policy=egress_policy,
         workspace_id=data.workspace_id,
         run_id=data.run_id,
         status="creating",
         expires_at=now + timedelta(seconds=ttl),
         last_used_at=now,
-        meta={"ttl_seconds": ttl},
+        meta={"ttl_seconds": ttl, "runtime_started_at": now.isoformat()},
     )
 
 
@@ -151,6 +184,7 @@ def _spec_from(record: SandboxInstance, settings: Settings) -> SandboxSpec:
         memory_mb=record.memory_mb,
         network=record.network,
         ttl_seconds=_ttl_seconds(record, settings),
+        egress=egress_service.policy_spec_from_payload(record.egress_policy),
     )
 
 
@@ -240,6 +274,7 @@ async def _claim_rebuild(
             "cpus",
             "memory_mb",
             "network",
+            "egress_policy",
             "workspace_id",
             "run_id",
             "expires_at",
@@ -316,6 +351,10 @@ async def _write_back_reaped(
             record = records.get(sandbox_id)
             if record is None:
                 continue
+            # 先冻结生命周期(行随后置 stopped,无法再由 created_at 推算)
+            await sandbox_usage.record_usage(
+                session, record, ended_at=_now(), reason="reaped"
+            )
             record.status = "stopped"
             record.last_error = None
         for sandbox_id, error_text in failed:
@@ -353,6 +392,7 @@ async def _ensure_usable(
         )
     if _as_utc(record.expires_at) > _now():
         return
+    await sandbox_usage.record_usage(session, record, ended_at=_now(), reason="expired")
     record.status = "stopped"
     record.last_error = "沙箱已过期,已触发回收"
     await session.commit()

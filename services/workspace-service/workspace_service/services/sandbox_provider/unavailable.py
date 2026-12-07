@@ -21,6 +21,7 @@ class UnavailableSandboxProvider:
     """
 
     provider = "unavailable"
+    supports_egress_allowlist = False
 
     @staticmethod
     def _unavailable() -> UpstreamError:

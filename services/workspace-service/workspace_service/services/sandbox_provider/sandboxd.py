@@ -251,9 +251,13 @@ class SandboxdProvider:
         request_timeout_seconds: float = 30.0,
         max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
         default_exec_timeout_seconds: int = DEFAULT_EXEC_TIMEOUT_SECONDS,
+        egress_supported: bool = False,
         transport: httpx.AsyncBaseTransport | None = None,
         ws_connect: Callable[..., Awaitable[Any]] | None = None,
     ) -> None:
+        #: 由部署方声明 sandboxd 侧 egress proxy 已能执行 allowlist;
+        #: 未声明时业务层拒绝创建,绝不退化成 public。
+        self.supports_egress_allowlist = bool(egress_supported)
         self._base_url = (base_url or os.environ.get("SANDBOXD_URL") or "").rstrip("/")
         self._token = (token or os.environ.get("SANDBOXD_TOKEN") or "").strip()
         self._default_image = default_image.strip() or "python:3.11-slim"
@@ -429,14 +433,35 @@ class SandboxdProvider:
 
     async def create(self, spec: SandboxSpec) -> None:
         ttl_seconds = max(1, int(spec.ttl_seconds))
-        body = {
+        if spec.egress is not None and not self.supports_egress_allowlist:
+            raise UpstreamError(
+                "sandbox.egress_unsupported",
+                "sandboxd 未启用 egress proxy,不能执行 allowlist",
+                details={"provider": self.provider},
+            )
+        body: dict[str, Any] = {
             "image": self._image_for(spec),
             "ttl_seconds": ttl_seconds,
+            # allowlist 时沙箱本身默认断网,只允许 egress proxy 转发;
+            # sandboxd 不认 egress 字段时会退化成无网络(fail-closed),不会放开公网。
             "network": spec.network == "public",
             "owner": spec.name,
             "memory_mb": int(spec.memory_mb),
             "cpus": float(spec.cpus),
         }
+        if spec.egress is not None:
+            body["egress"] = {
+                "mode": "allowlist",
+                "default": spec.egress.default,
+                "rules": [
+                    {
+                        "host": rule.host,
+                        "ports": list(rule.ports),
+                        "decision": rule.decision,
+                    }
+                    for rule in spec.egress.rules
+                ],
+            }
         response = await self._request(
             "POST",
             "/v1/sandboxes",
