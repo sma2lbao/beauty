@@ -195,19 +195,7 @@ async def ensure_sandbox(
                 details={"sandbox_id": record.id, "scope_key": scope_key},
             )
         stale_name = record.external_name
-        usage_snapshot = (
-            sandbox_usage.snapshot(record)
-            if record.status in ("running", "stopped")
-            else None
-        )
         if await _claim_rebuild(session, record, spec, provider, settings):
-            if usage_snapshot is not None:
-                await sandbox_usage.record_from_snapshot(
-                    session,
-                    usage_snapshot,
-                    ended_at=_now(),
-                    reason="expired" if expired_running else "replaced",
-                )
             if expired_running:
                 # 回收放在抢到行之后,并发下只有一个副本销毁旧运行时
                 await _destroy_quietly(provider, stale_name)

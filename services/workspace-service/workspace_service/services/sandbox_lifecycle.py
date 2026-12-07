@@ -259,6 +259,12 @@ async def _claim_rebuild(
     WHERE 带上旧 status/name,若行已被别的副本改掉则 rowcount=0;
     调用方 rollback 后重新查询(此时通常已是 running)。
     """
+    usage = (
+        sandbox_usage.snapshot(record)
+        if record.status in ("running", "stopped")
+        else None
+    )
+    reason = "expired" if record.status == "running" else "replaced"
     candidate = _new_sandbox(
         record.account_id, data, provider, settings, scope_key=record.scope_key
     )
@@ -295,6 +301,10 @@ async def _claim_rebuild(
     )
     if result.rowcount != 1:
         return False
+    if usage is not None:
+        await sandbox_usage.record_from_snapshot(
+            session, usage, ended_at=_now(), reason=reason
+        )
     await session.refresh(record)
     return True
 

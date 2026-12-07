@@ -36,6 +36,7 @@ from uuid import uuid4
 import httpx
 from common.errors import NotFoundError, UpstreamError
 
+from workspace_service.services.sandbox_provider.egress_wire import egress_payload
 from workspace_service.services.sandbox_provider.protocols import (
     DEFAULT_EXEC_TIMEOUT_SECONDS,
     DEFAULT_MAX_OUTPUT_BYTES,
@@ -433,35 +434,17 @@ class SandboxdProvider:
 
     async def create(self, spec: SandboxSpec) -> None:
         ttl_seconds = max(1, int(spec.ttl_seconds))
-        if spec.egress is not None and not self.supports_egress_allowlist:
-            raise UpstreamError(
-                "sandbox.egress_unsupported",
-                "sandboxd 未启用 egress proxy,不能执行 allowlist",
-                details={"provider": self.provider},
-            )
         body: dict[str, Any] = {
             "image": self._image_for(spec),
             "ttl_seconds": ttl_seconds,
-            # allowlist 时沙箱本身默认断网,只允许 egress proxy 转发;
-            # sandboxd 不认 egress 字段时会退化成无网络(fail-closed),不会放开公网。
+            # allowlist 时沙箱本身保持断网,只允许 egress proxy 转发;
+            # sandboxd 不认 egress 字段时也只会无网络(fail-closed)。
             "network": spec.network == "public",
             "owner": spec.name,
             "memory_mb": int(spec.memory_mb),
             "cpus": float(spec.cpus),
         }
-        if spec.egress is not None:
-            body["egress"] = {
-                "mode": "allowlist",
-                "default": spec.egress.default,
-                "rules": [
-                    {
-                        "host": rule.host,
-                        "ports": list(rule.ports),
-                        "decision": rule.decision,
-                    }
-                    for rule in spec.egress.rules
-                ],
-            }
+        body.update(egress_payload(spec, supported=self.supports_egress_allowlist))
         response = await self._request(
             "POST",
             "/v1/sandboxes",
