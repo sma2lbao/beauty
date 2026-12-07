@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 10 个服务，共 **293** 个端点。
+覆盖 10 个服务，共 **295** 个端点。
 
 ## account-service（:8001）
 
@@ -205,11 +205,12 @@
 
 ## workspace-service（:8005）
 
-共 31 个端点。
+共 33 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
 | GET | `/healthz` |
+| POST | `/internal/egress/check` |
 | GET | `/readyz` |
 | POST | `/v1/artifacts` |
 | DELETE | `/v1/artifacts/{artifact_id}` |
@@ -219,6 +220,7 @@
 | GET | `/v1/objects` |
 | POST | `/v1/objects` |
 | GET | `/v1/sandbox-audit` |
+| GET | `/v1/sandbox-usage` |
 | GET | `/v1/sandboxes` |
 | POST | `/v1/sandboxes` |
 | DELETE | `/v1/sandboxes/{sandbox_id}` |

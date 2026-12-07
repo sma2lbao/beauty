@@ -12,8 +12,13 @@ from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from sqlalchemy import JSON, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-#: 审计动作(与路由一一对应,不要写成自由文本)
-SANDBOX_AUDIT_ACTIONS = ("sandbox.create", "sandbox.exec", "sandbox.destroy")
+#: 审计动作(与路由/内部判定入口对应,不要写成自由文本)
+SANDBOX_AUDIT_ACTIONS = (
+    "sandbox.create",
+    "sandbox.exec",
+    "sandbox.destroy",
+    "sandbox.egress",
+)
 
 
 class SandboxAuditEvent(UUIDMixin, AccountMixin, TimestampMixin, Base):

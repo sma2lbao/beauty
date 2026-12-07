@@ -8,6 +8,7 @@
 | 文档                                                                   | 负责的机制                                                                  |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | [tool-service.md](./tool-service.md)                                   | 内置工具服务：catalog 结构、执行面、审计、幂等预留                          |
+| [browser-tool.md](./browser-tool.md)                                   | 浏览器工具（草案）：工具面、快照、风险分级、live view、残余                 |
 | [tool-execution.md](./tool-execution.md)                               | `exec` 工具：契约、审批链、截断、与 `run_code` 的分工                       |
 | [code-execution.md](./code-execution.md)                               | `run_code` 工具：stdin 直传语义、风险档、部署前提                           |
 | [tool-policy.md](./tool-policy.md)                                     | 参数级审批规则、once/session/always 三档授权                                |
@@ -24,6 +25,7 @@
 | [composer-context-and-commands.md](./composer-context-and-commands.md) | 输入区：@ 引用、/ 命令、`context_refs` 契约                                 |
 | [mcp-dual-stack.md](./mcp-dual-stack.md)                               | MCP 双栈：2025-03-26 与 2026-07-28 分流、server/discover、自动协商          |
 | [mcp-security.md](./mcp-security.md)                                   | MCP 出站安全：SSRF 校验、白名单、降级可见                                   |
+| [sandbox-egress.md](./sandbox-egress.md)                               | 沙箱出网（草案）：网络策略、凭据代理、审计与计量                            |
 | [connector.md](./connector.md)                                         | 连接器平台：OAuth/静态令牌、凭证托管、刷新单飞、内置 GitHub                 |
 | [byok.md](./byok.md)                                                   | BYOK：信任边界、解析与回退、信封 v2 与 KMS、轮换                            |
 | [cost-attribution.md](./cost-attribution.md)                           | 成本归因：网关价目表单源、缓存价、未计价语义、`billing_source`              |
@@ -38,7 +40,7 @@
 
 ## 写作要求
 
-1. **开头必须有状态行**：`> 状态：已落地（日期）` 或 `> 状态：部分落地（哪些已落，哪些没有）`。读者据此判断能不能依赖本文。
+1. **开头必须有状态行**：`> 状态：已落地（日期）`、`> 状态：部分落地（哪些已落，哪些没有）` 或 `> 状态：草案（未落地）`。草案只作评审基线，不得作为已实现能力引用；读者据此判断能不能依赖本文。
 2. **只写现状**。不要写「落地位置见 §11」「实测 452 passed」「P1-A 已于某日落地」——这些是历史，进 `CHANGELOG` 与 git。
 3. **不写行号**。定位用符号名（`catalog/registry.py` 的 `TOOLS`），`check-doc-drift.cjs` 会拦。
 4. **残余风险必须写**。一节「残余」比十段「已完成」有用。

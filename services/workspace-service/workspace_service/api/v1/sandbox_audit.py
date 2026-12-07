@@ -15,7 +15,9 @@ router = APIRouter(prefix="/sandbox-audit", tags=["sandbox-audit"])
 
 DBSession = Annotated[AsyncSession, Depends(get_session)]
 AccountId = Annotated[str, Depends(get_account_id)]
-AuditAction = Literal["sandbox.create", "sandbox.exec", "sandbox.destroy"]
+AuditAction = Literal[
+    "sandbox.create", "sandbox.exec", "sandbox.destroy", "sandbox.egress"
+]
 
 
 @router.get("", response_model=SandboxAuditListRead)

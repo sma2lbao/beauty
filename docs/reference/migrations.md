@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 扫各服务 `migrations/versions/` 生成，**不要手改**。
 > 每服务独立库、独立迁移链，head 由 `alembic heads` 决定；CI 的 `alembic-check` 会校验可升级。
 
-共 **78** 个迁移文件，分布在 10 个服务。
+共 **80** 个迁移文件，分布在 10 个服务。
 
 ## account-service
 
@@ -82,16 +82,18 @@
 
 ## workspace-service
 
-共 8 个迁移。
+共 10 个迁移。
 
 | 迁移文件 |
 | --- |
 | `3e80f7d1d5d7_tenancy_to_account.py` |
 | `895bb1452ed8_workspaces_artifacts.py` |
 | `a1b7c3d9e5f2_sandbox_audit.py` |
+| `b3d5f7a9c1e2_sandbox_egress_policy.py` |
 | `b6f1d3c8e2a7_shell_sessions.py` |
 | `b9d4e6f1a2c3_workspace_default_flag.py` |
 | `c4d8e6f2a9b1_sandboxes.py` |
+| `c5e7a9b1d3f6_sandbox_usage_events.py` |
 | `e5a7c9b1d3f4_sandbox_scope_key.py` |
 | `f7b2c9d41a08_artifact_binary.py` |
 

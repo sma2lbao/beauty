@@ -7,6 +7,7 @@ from workspace_service.api.v1 import (
     objects,
     sandbox_audit,
     sandbox_sessions,
+    sandbox_usage,
     sandboxes,
     workspaces,
 )
@@ -18,3 +19,4 @@ api_router.include_router(objects.router)
 api_router.include_router(sandboxes.router)
 api_router.include_router(sandbox_sessions.router)
 api_router.include_router(sandbox_audit.router)
+api_router.include_router(sandbox_usage.router)

@@ -55,6 +55,8 @@ from .protocols import (
     DEFAULT_SHELL_ROWS,
     MAX_ERROR_DETAIL_CHARS,
     SHELL_READ_CHUNK,
+    EgressPolicySpec,
+    EgressRuleSpec,
     ExecResult,
     FileEntry,
     SandboxProvider,
@@ -91,6 +93,8 @@ __all__ = [
     "SHELL_READ_CHUNK",
     "_SHELL_CANDIDATES",
     # 数据契约 / 协议
+    "EgressPolicySpec",
+    "EgressRuleSpec",
     "ExecResult",
     "FileEntry",
     "SandboxProvider",

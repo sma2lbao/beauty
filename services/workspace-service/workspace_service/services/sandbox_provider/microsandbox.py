@@ -163,6 +163,7 @@ class MicrosandboxProvider:
     """
 
     provider = "microsandbox"
+    supports_egress_allowlist = False
 
     def __init__(
         self,
@@ -231,6 +232,12 @@ class MicrosandboxProvider:
             return
 
     async def create(self, spec: SandboxSpec) -> None:
+        if spec.egress is not None:
+            raise UpstreamError(
+                "sandbox.egress_unsupported",
+                "microsandbox provider 不支持 allowlist",
+                details={"provider": self.provider},
+            )
         sdk = _import_sdk()
         # public 只放公网:不能用 allow_all()——它会连宿主/私网一起放行,
         # 多账号下等于把用户 MCP/脚本接到平台内网。

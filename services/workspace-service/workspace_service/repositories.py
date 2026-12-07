@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.models.audit import SandboxAuditEvent
 from workspace_service.models.sandbox import SandboxInstance
+from workspace_service.models.usage import SandboxUsageEvent
 from workspace_service.models.workspace import Workspace, WorkspaceArtifact
 
 #: 回收器认的"占用中"状态:creating 也可能是过期无人接管的孤儿行。
@@ -136,14 +137,25 @@ class SandboxAuditRepository(AccountRepository[SandboxAuditEvent]):
         return int(await self.session.scalar(statement) or 0)
 
 
-class CrossAccountSandboxRepository:
-    """回收器专用:跨账号查询/领取过期沙箱(后台任务没有"当前账号")。
+class SandboxUsageRepository(AccountRepository[SandboxUsageEvent]):
+    """沙箱生命周期计量:append-only,查询一律带账号。"""
 
-    仅用于 `reap_expired`;HTTP 路径一律走 `SandboxRepository`(账号隔离)。
+    model = SandboxUsageEvent
+
+
+class CrossAccountSandboxRepository:
+    """后台/内部专用:跨账号查询过期沙箱与按 id 取策略(无"当前账号")。
+
+    仅用于 `reap_expired` 与 `/internal/egress/check`;HTTP 业务路径一律走
+    `SandboxRepository`(账号隔离)。
     """
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def get(self, sandbox_id: str) -> SandboxInstance | None:
+        """按 id 取沙箱(内部 egress 判定用;调用方已由内部密钥鉴权)。"""
+        return await self.session.get(SandboxInstance, sandbox_id)
 
     async def list_expired(
         self, now: datetime, *, limit: int = 100

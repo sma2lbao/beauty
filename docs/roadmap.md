@@ -9,11 +9,31 @@
 - **桌面端体验补齐**：md/diff/审批渲染与 `shell.run` UI 未接（`apps/desktop`）；恢复条件=桌面端进入日常使用。
 - **知识库设计真源缺位**：`docs/contracts/knowledge-and-memory-upgrade.md` 承诺迁出 `design/knowledge.md` 但至今不存在；K3 结构化分块/解析与 K5–K9 未做。
 - **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
-- **沙箱出网与计量**（2026-12-02 从 2026-10 缺口册承接；per-account 配额、创建/执行/销毁审计已于 2026-12-06 落地）：
-  - 沙箱网络只有 `deny | public` 二值（`services/workspace-service/workspace_service/services/sandbox_provider/sandboxd.py` 的 `network` 入参），**没有出网 allowlist**：要么全禁、要么放任意公网。
-  - **无 `sandboxMs` 计量**：审计事件已记单次 `duration_ms`，但还没有账号/工作区维度的累计汇总。
-  - 恢复条件=对外多租户开放前；契约落点建议 `design/tool-service.md` 与 workspace README。
+- **沙箱出网与计量**（2026-12-07 更新：策略/审计/计量已落地，执行面仍待 sandboxd）：
+  - ✅ `deny | allowlist | public` 策略模型、规则校验与持久化（`sandboxes.egress_policy`）、sandboxd 下发、fail-closed 能力门禁（未声明支持的 provider 直接 400，不退化成 public）、内部判定端点 `/internal/egress/check` 与 `sandbox.egress` 审计已落地，契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
+  - ✅ `sandboxMs` 计量已落地：销毁/过期/回收/重建四条路径写 `sandbox_usage_events`，`GET /v1/sandbox-usage` 按账号/工作区/网络模式汇总。
+  - ⏳ 仍缺：sandboxd 侧 egress proxy（真实流量拦截）、凭据代理/surrogate token、出网体量计量。
+  - 恢复条件=sandboxd 升级并启用 `WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true`；对外多租户开放前必须完成。
 - **step 级 token 成本**（2026-12-02 承接）：`run.step.v1` 的 payload 只有 node/phase/时间/状态，无 tokens 与 `checkpoint_id`，成本只能到 run 粒度；恢复条件=需要按节点看成本或按 checkpoint 归因时。
+
+### 通用 Agent 能力对标（2026-12-07 评估，待排期）
+
+> 对照对象是 Muse / Manus / Genspark 这类云端通用 Agent 的公共能力面。优先级：**P0** = 缺了不构成通用 Agent；**P1** = 日常使用闭环；**P2** = 体验补强。每项只写现状、验收口径与落点，机制细节进对应契约。
+
+- **P0-1 浏览器/电脑操作**：现状只有 `fetch` / `web_search` / `exec` / `run_code`，没有浏览器依赖，登录态站点与需要点击/填表的流程都做不了。验收=在沙箱内完成「打开 → 读取 → 点按/填表 → 提交 → 下载」全链路，截图与下载登记为 artifact，DANGER 动作走确认闸；orchestrator 与 tool-service 进程内不启动 Chromium。落点=`tool-service` 新增 browser executor、sandboxd 侧 Chromium 镜像、`workspace-service` live-view 通道、Web 接管 UI；契约见 [browser-tool.md](contracts/browser-tool.md)。
+- **P0-2 定时/触发/主动任务**：现状无 automations 表与调度器，run 只能手动发起。验收=cron/单次/事件三类触发、occurrence 幂等、每次触发带预算上限与失败退避、完成/失败进通知。落点=`agent-orchestrator` 新增 automations 表与调度 worker（复用 jobs 表）、`/v1/automations`、Web `/automations` 页。
+- **P0-3 知识库文档链路**：现状只收 `title + content` 纯文本，默认 local 哈希嵌入不是语义嵌入，rerank 默认关，K3/K5–K9 未做。验收=md/html/txt/pdf/docx 可直接入库，标题/表格感知分块，语义嵌入与 rerank 可配置开启，检索有 recall@5/MRR 基线。落点=`knowledge-service` 解析与分块、`llm-gateway` 嵌入/重排、`evalkit` 检索评测。
+- **P0-4 产物生成/预览/打包**：现状只有单交付物下载，无 docx/xlsx/pptx/pdf 生成，无服务端预览与多文件打包。验收=四类文档可生成，PDF/Office 可预览，多产物可 zip 下载，artifact 带 MIME 与来源。落点=`tool-service` 文档工具、沙箱内 LibreOffice、`workspace-service` 预览/打包端点、Web `/changes`。
+- **P0-5 无人值守安全边界**：策略/规则校验/审计/`sandboxMs` 已落地（见上方「沙箱出网与计量」）；仍缺 sandboxd 侧 egress proxy 的实际拦截、凭据代理（真实 secret 不进沙箱，只发短时 opaque token）、工具/MCP 输出提示注入过滤。验收=allowlist 模式下默认拒绝、被拒连接可审计、沙箱内读不到明文凭据。落点=`workspace-service` sandboxd provider 与策略表、`tool-service` 输出过滤；契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
+- **P1-6 账号闭环**：现状无密码重置、无邮箱验证、无计费扣费（只有配额准入）。验收=邮箱验证 + 重置密码全流程；额度包/订阅与扣费口径明确。落点=`account-service` 认证与 usage ledger、`api-gateway` 回调、Web 登录/设置页。
+- **P1-7 分享/导出/会话分支**：现状分享只是复制 URL，无只读分享页、无会话导出、历史轮次不可编辑、无消息分支。验收=artifact/会话签名分享（可撤销、可过期）、会话导出、消息分支切换。落点=`workspace-service` 分享 token、`agent-orchestrator` 会话导出与分支、Web。
+- **P1-8 公开 API/SDK/CLI**：现状无第三方 REST scope、无幂等键、无平台 webhook、无 SDK/CLI/headless；`stream-token` 已实现但前端仍走网关代理 SSE。验收=第三方可凭 API Key/OAuth 建 run 并收 webhook；TS/Python SDK 与 CLI 可用；长流走直连或网关显式限流。落点=`account-service` scope、`api-gateway` 公开路由、`agent-orchestrator` webhook 投递、`apps/web` stream-token 接入。
+- **P1-9 通知到达**：现状只有站内通知。验收=Web Push + 邮件（Resend 或等价）+ 通知偏好分区；定时任务完成后可触达。落点=`agent-orchestrator` 通知投影、`account-service` 邮件通道、Web Service Worker。
+- **P1-10 连接器广度**：现状原生只有 GitHub（8 读 + 3 写），Notion 走 MCP。验收=Google Workspace（Gmail/Calendar/Drive）、Slack/飞书至少各一套读写工具，凭证走统一托管与刷新。落点=`connector-service` provider 注册表、[connector.md](contracts/connector.md)。
+- **P2-11 多模态输出**：现状只有图片输入（且仅对话路径），无生成、无语音。验收=图片生成与 TTS/STT 经 `llm-gateway` 统一出口、计入用量与配额。落点=`llm-gateway` 新增生成/语音端点、`tool-service` 薄封装、Web 输入区。
+- **P2-12 桌面端补齐**：现状只有 4 个工具、12 步、无 MCP/技能/审批。验收=桌面本地模式接 MCP、技能与审批渲染，补齐签名/公证与 CSP。落点=`apps/desktop/src/main/local/`、桌面 UI。
+
+**取舍**：消费者支付/购物/电话/社交分发、组织/成员/多租户暂不跟进；Stripe、Resend、多区域仍按「暂缓」处理，恢复条件见文末。
 
 ## 已完成（按时间倒序留档）
 

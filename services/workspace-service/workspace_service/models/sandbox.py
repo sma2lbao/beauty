@@ -55,6 +55,9 @@ class SandboxInstance(UUIDMixin, AccountMixin, TimestampMixin, Base):
     cpus: Mapped[float] = mapped_column(Float, default=1.0)
     memory_mb: Mapped[int] = mapped_column(Integer, default=512)
     network: Mapped[str] = mapped_column(String(16), default="deny")
+    # allowlist 模式的归一化规则(default + rules);deny/public 为 NULL。
+    # 只存策略事实,真实流量拦截在 sandboxd 侧 egress proxy。
+    egress_policy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     workspace_id: Mapped[str | None] = mapped_column(String(32))
     run_id: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="creating", index=True)
