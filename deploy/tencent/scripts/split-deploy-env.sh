@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # 把平铺的 deploy/tencent/.env 拆成分层配置（P1）：
-#   env/platform.env            所有服务共享的非密钥项（ENV/API_HOST）
-#   env/services/<service>.env  仅该服务注入（<PREFIX>__*、第三方密钥）
+#   env/platform.env            compose 自用项（API_HOST；不进业务进程配置）
+#   env/services/<service>.env  仅该服务注入（<PREFIX>__*、第三方密钥，以及
+#                               按前缀展开的共享字段，见下）
 #   env/hosts/node.env          本节点覆盖层（默认空；最后注入，优先级最高）
 #   env/alloy.env               日志外送凭据（仅 Alloy 注入；可选，manifest 的 alloy 归属）
+#
+# 共享字段（manifest 的 common）按服务前缀展开：服务的 pydantic-settings 设了
+# env_prefix="<PREFIX>__"，只认 <PREFIX>__<KEY>，无前缀写法会被静默忽略
+# （曾导致生产 ENV 一直取默认 dev、日志走 Console 而非 JSON）。
 #
 # 别名（如 SANDBOXD_URL）按 env.manifest 的 alias 目标改写为前缀键。
 # 只在迁移时跑一次；生成后 compose 只读 env/，不再读 .env。
@@ -123,7 +128,7 @@ append_key() { # $1=file $2=desc $3=key $4=value
   printf "%s=%s\n" "$3" "$4" >>"$1"
 }
 
-resolve_target() { # $1=key -> "service|<svc>|<outkey>" / "platform|<key>" / "alloy|<key>" / "skip|<key>" / "unknown|<key>"
+resolve_target() { # $1=key -> "service|<svc>|<outkey>" / "shared|<key>" / "platform|<key>" / "alloy|<key>" / "skip|<key>" / "unknown|<key>"
   local key="$1" p svc target
   case "$key" in
     *__*)
@@ -139,7 +144,7 @@ resolve_target() { # $1=key -> "service|<svc>|<outkey>" / "platform|<key>" / "al
     if [ -n "$svc" ]; then printf "service|%s|%s\n" "$svc" "$target"; return 0; fi
     printf "unknown|%s\n" "$key"; return 0
   fi
-  if grep -qx "$key" "$COMMON"; then printf "platform|%s\n" "$key"; return 0; fi
+  if grep -qx "$key" "$COMMON"; then printf "shared|%s\n" "$key"; return 0; fi
   if grep -qx "$key" "$ALLOY"; then printf "alloy|%s\n" "$key"; return 0; fi
   if grep -qx "$key" "$DEPLOY"; then
     case "$key" in
@@ -179,7 +184,15 @@ while IFS= read -r line || [ -n "$line" ]; do
       append_key "$OUT_TREE/services/$a.env" "服务层: $a (仅该服务注入)" "$b" "$value"
       ;;
     platform)
-      append_key "$OUT_TREE/platform.env" "平台层: 所有服务共享(非密钥)" "$a" "$value"
+      append_key "$OUT_TREE/platform.env" "平台层: compose 自用(API_HOST; 不进业务进程配置)" "$a" "$value"
+      ;;
+    shared)
+      # 共享字段按服务前缀展开：服务只读 <PREFIX>__<KEY>（见文件头）。
+      while read -r p svc; do
+        [ -n "$p" ] || continue
+        append_key "$OUT_TREE/services/$svc.env" "服务层: $svc (仅该服务注入)" "${p}__$a" "$value"
+      done <"$PREFIXES"
+      comments=()
       [ "$a" = "ENV" ] && SAW_ENV=1
       ;;
     alloy)
@@ -195,9 +208,16 @@ while IFS= read -r line || [ -n "$line" ]; do
 done <"$SOURCE"
 
 PLATFORM="$OUT_TREE/platform.env"
-[ -f "$PLATFORM" ] || write_header "$PLATFORM" "平台层: 所有服务共享(非密钥)"
+[ -f "$PLATFORM" ] || write_header "$PLATFORM" "平台层: compose 自用(API_HOST; 不进业务进程配置)"
 grep -q "^API_HOST=" "$PLATFORM" || fail "source 缺少 API_HOST(compose 入口域名)"
-if [ "$SAW_ENV" = 0 ]; then printf "ENV=%s\n" "$ENV_NAME" >>"$PLATFORM"; fi
+if [ "$SAW_ENV" = 0 ]; then
+  # 源文件没有 ENV：按 --env-name（默认 prod）补到每个服务层。写无前缀 ENV 没用——
+  # 服务的 env_prefix 只认 <PREFIX>__ENV。
+  while read -r p svc; do
+    [ -n "$p" ] || continue
+    append_key "$OUT_TREE/services/$svc.env" "服务层: $svc (仅该服务注入)" "${p}__ENV" "$ENV_NAME"
+  done <"$PREFIXES"
+fi
 
 HOST="$OUT_TREE/hosts/node.env"
 write_header "$HOST" "主机层: 本节点覆盖(最后注入, 优先级最高; 默认为空)"

@@ -34,30 +34,36 @@
 
 ### 3.1 分层与优先级（后层覆盖前层）
 
-| 层       | 文件                         | 内容                                                          | 谁能读       |
-| -------- | ---------------------------- | ------------------------------------------------------------- | ------------ |
-| L0 平台  | `env/platform.env`           | `ENV`、`API_HOST`（+ 未来共享开关）                           | 所有容器     |
-| L2 服务  | `env/services/<service>.env` | `<PREFIX>__*`、DB/Redis DSN、COS/LLM/OAuth 密钥               | 仅该服务     |
-| 日志外送 | `env/alloy.env`（可选）      | `GRAFANA_LOGS_*`（Grafana Cloud 写入凭据）                    | 仅 alloy     |
-| 迁移     | `env/migrate.env`            | 8 个库的 `DATABASE_URL` + `ALEMBIC_VERSION_TABLE`（自动生成） | 仅 migrate   |
-| L3 主机  | `env/hosts/node.env`         | `instance_id`、本地路径、节点特有开关（默认空）               | 该节点容器   |
-| L4 发布  | `release.env`                | `IMAGE`、`TAG`（由 `release.sh` 原子写）                      | compose 插值 |
+| 层       | 文件                         | 内容                                                                  | 谁能读       |
+| -------- | ---------------------------- | --------------------------------------------------------------------- | ------------ |
+| L0 平台  | `env/platform.env`           | `API_HOST`（compose 自用；不进业务进程配置）                          | compose 插值 |
+| L2 服务  | `env/services/<service>.env` | `<PREFIX>__*`、DB/Redis DSN、COS/LLM/OAuth 密钥、按前缀展开的共享字段 | 仅该服务     |
+| 日志外送 | `env/alloy.env`（可选）      | `GRAFANA_LOGS_*`（Grafana Cloud 写入凭据）                            | 仅 alloy     |
+| 迁移     | `env/migrate.env`            | 8 个库的 `DATABASE_URL` + `ALEMBIC_VERSION_TABLE`（自动生成）         | 仅 migrate   |
+| L3 主机  | `env/hosts/node.env`         | `instance_id`、本地路径、节点特有开关（默认空）                       | 该节点容器   |
+| L4 发布  | `release.env`                | `IMAGE`、`TAG`（由 `release.sh` 原子写）                              | compose 插值 |
 
 - 目录与文件权限：`env/` 0700，含密钥的层 0600，属主 `deploy`。
 - 注入方式：compose 每个服务显式 `env_file: [platform, services/<svc>, hosts/node]`；`migrate` 只拿 `platform + migrate.env + hosts/node`；`caddy` 只拿 `API_HOST`；`alloy` 只拿 `alloy.env`（存在时）。不再有 `x-common` 的全量注入。
+- 共享字段**不带无前缀形式**：服务的 pydantic-settings 设了 `env_prefix="<PREFIX>__"`，只认 `<PREFIX>__<KEY>`；
+  `common` 键在 `.env` 模板里无前缀，拆层时按每个服务展开成 `<PREFIX>__<KEY>` 写进 L2。无前缀写法会被静默忽略
+  （曾导致生产 `ENV` 落到默认 `dev`，日志退化成 Console 文本而非 JSON）。
+- 存量部署迁移（2026-12）：把 `env/platform.env` 的 `ENV=` 搬到各 `env/services/<svc>.env` 的 `<PREFIX>__ENV=`，
+  删掉平台层那行，再 `env-bootstrap.sh --import --force` 重新加密 `env.enc/`；`env-audit` 会把服务层里的
+  无前缀共享键判红，防止再写错。
 - 基础设施连接（PG/Redis/sandboxd）都带服务前缀，随 L2 下发，不再单独设 `infra.env`。
 
 ### 3.2 变量归属（唯一性）
 
 仓库内维护一份**键归属清单** `deploy/tencent/env.manifest`（纯文本，服务器无 Python/Node 也能读）：
 
-| 类型                    | 含义                               | 例                                                                     |
-| ----------------------- | ---------------------------------- | ---------------------------------------------------------------------- |
-| `prefix <P> <svc>`      | `<P>__XXX` 只属于该服务            | `prefix WORKSPACE workspace-service`                                   |
-| `alias <K> <svc> <T>`   | 非前缀别名及其收敛目标键           | `alias SANDBOXD_URL workspace-service WORKSPACE__SANDBOX_SANDBOXD_URL` |
-| `deploy <K>`            | compose/发布脚本自用，不进业务进程 | `deploy IMAGE`、`deploy API_HOST`                                      |
-| `common <K>`            | 所有服务共享的无前缀变量           | `common LOG_LEVEL`                                                     |
-| `require <svc> <FIELD>` | 该服务必填：`<P>__<FIELD>`         | `require account-service DATABASE_URL`                                 |
+| 类型                    | 含义                                          | 例                                                                     |
+| ----------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
+| `prefix <P> <svc>`      | `<P>__XXX` 只属于该服务                       | `prefix WORKSPACE workspace-service`                                   |
+| `alias <K> <svc> <T>`   | 非前缀别名及其收敛目标键                      | `alias SANDBOXD_URL workspace-service WORKSPACE__SANDBOX_SANDBOXD_URL` |
+| `deploy <K>`            | compose/发布脚本自用，不进业务进程            | `deploy IMAGE`、`deploy API_HOST`                                      |
+| `common <K>`            | 所有服务共享的字段（拆层时展开为 `<P>__<K>`） | `common LOG_LEVEL`                                                     |
+| `require <svc> <FIELD>` | 该服务必填：`<P>__<FIELD>`                    | `require account-service DATABASE_URL`                                 |
 
 校验由 `deploy/tencent/scripts/env-audit.sh` 完成（bash 3.2+，不依赖 node/Python）：
 

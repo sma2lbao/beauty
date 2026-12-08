@@ -403,6 +403,11 @@ jobs:
             --manifest "$tmp/env.manifest" \
             --audit deploy/tencent/scripts/env-audit.sh
           test -f "$tmp/env/alloy.env" || { echo "env/alloy.env 未生成（检查 manifest 的 alloy 归属）"; exit 1; }
+          # 共享字段必须按服务前缀展开到服务层，platform.env 不再承载业务配置
+          grep -qx 'ACCOUNT__ENV=prod' "$tmp/env/services/account-service.env" \
+            || { echo "ENV 没有展开成 ACCOUNT__ENV（common 归属回归）"; exit 1; }
+          ! grep -q '^ENV=' "$tmp/env/platform.env" \
+            || { echo "platform.env 不应再含 ENV（服务读不到无前缀键）"; exit 1; }
           printf 'IMAGE=example.invalid/ns/repo\nTAG=0000000\n' > "$tmp/release.env"
           boot="$(mktemp -d)"
           cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$boot/"

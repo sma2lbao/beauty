@@ -5,8 +5,8 @@
 #   docker compose -f docker-compose.cvm.yml --env-file env/platform.env --env-file release.env run --rm migrate
 #
 # 配置（P1 分层，见 docs/operations/cd-env-management.md）：
-#   env/platform.env        所有服务共享的非密钥项（ENV/API_HOST）
-#   env/services/<svc>.env  仅该服务注入（<PREFIX>__*、第三方密钥）
+#   env/platform.env        compose 自用项（API_HOST；不进业务进程配置）
+#   env/services/<svc>.env  仅该服务注入（<PREFIX>__*、第三方密钥、按前缀展开的共享字段）
 #   env/hosts/node.env      本节点覆盖层（最后注入，优先级最高）
 #   release.env             发布标识 IMAGE/TAG（release.sh 原子写）
 # 每个服务显式列 env_file，不再用 x-common 全量注入；env/ 由 scripts/split-deploy-env.sh 生成。
