@@ -146,6 +146,8 @@ audit_render() {
   for f in "$RENDER_ROOT"/services/*.env; do
     [ -f "$f" ] && files+=("$f")
   done
+  # 日志外送凭据可选层：存在才审计（manifest 的 alloy 归属）
+  if [ -f "$RENDER_ROOT/alloy.env" ]; then files+=("$RENDER_ROOT/alloy.env"); fi
   for f in "${files[@]}"; do
     [ -f "$f" ] || fail "rendered file missing: $f"
   done
@@ -176,7 +178,7 @@ install_render() {
   find "$OUT/env" -type f -exec chmod 600 {} +
   echo "env-bootstrap: rendered -> $OUT/env (node=$NODE, provider=$PROVIDER)"
   [ -z "$backup" ] || echo "  previous env/ -> $backup"
-  for f in "$OUT/env/platform.env" "$OUT/env/migrate.env" "$OUT/env/hosts/node.env" "$OUT"/env/services/*.env; do
+  for f in "$OUT/env/platform.env" "$OUT/env/migrate.env" "$OUT/env/hosts/node.env" "$OUT/env/alloy.env" "$OUT"/env/services/*.env; do
     [ -f "$f" ] || continue
     printf "  %-40s %s keys\n" "${f#"$OUT/env/"}" "$(grep -c "^[A-Za-z_][A-Za-z0-9_]*=" "$f" || true)"
   done

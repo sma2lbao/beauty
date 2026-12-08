@@ -20,6 +20,14 @@ host="$(grep -E '^API_HOST=' env/platform.env 2>/dev/null | cut -d= -f2- || true
 echo "== 容器 =="
 "${COMPOSE[@]}" ps
 
+if [[ -f env/alloy.env ]]; then
+  echo
+  echo "== 日志外送（Alloy → Grafana Cloud）=="
+  "${COMPOSE[@]}" --profile logs ps alloy
+  echo "最近日志（应无 auth/连接错误）："
+  "${COMPOSE[@]}" --profile logs logs --tail=5 alloy 2>&1 | tail -5
+fi
+
 echo
 echo "== 回环健康 =="
 curl -fsS --max-time 3 http://127.0.0.1:8007/healthz && echo || echo "FAIL: 127.0.0.1:8007/healthz"

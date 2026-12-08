@@ -218,17 +218,17 @@ on:
 
 已落库。契约：
 
-| 项     | 约定                                                                                                                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 入参   | 强制命令 `release <tag> <compose_sha> <actor> <image>`；人工 `./release.sh <tag> [sha] [actor] [image]`（省略 image 用 release.env） |
-| 审计   | `env-audit.sh env.manifest env/platform.env env/migrate.env env/hosts/node.env env/services/*.env`：未知前缀/缺必填/重复键 → exit 2  |
-| 配置源 | `env.enc/` 存在时先 `env-bootstrap.sh --provider sops` 渲染 `env/`（失败 exit 2）；`BEAUTY_ENV_BOOTSTRAP=0` 可临时跳过               |
-| 退出码 | 2=参数/环境/审计/被占用/磁盘不足（未动线上）；3=编排指纹不符（未动线上）；1=发布失败（已尝试回滚）                                   |
-| 锁     | `flock` 单实例，锁文件在 `$ROOT/.deploy.lock`（不依赖 `/var/lock` 的组权限）                                                         |
-| 顺序   | `pull` → `run --rm migrate` → `up -d --wait` → 公网 `/healthz` ×6                                                                    |
-| 回滚   | `ERR` trap：`release.env` 换回上一个 `IMAGE`+`TAG` → `up -d --wait` → 再自检；没有上一个 tag 时保留现场 exit 2                       |
-| 记录   | `/srv/beauty/releases.log`：`start/ok/fail/rollback/abort compose-drift`，含 actor、镜像、编排 sha、env 指纹                         |
-| 不碰   | `env/`（只读）、数据库（迁移只前滚）、git（服务器不是检出）                                                                          |
+| 项     | 约定                                                                                                                                                                      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 入参   | 强制命令 `release <tag> <compose_sha> <actor> <image>`；人工 `./release.sh <tag> [sha] [actor] [image]`（省略 image 用 release.env）                                      |
+| 审计   | `env-audit.sh env.manifest env/platform.env env/migrate.env env/hosts/node.env env/services/*.env`（启用日志外送时追加 `env/alloy.env`）：未知前缀/缺必填/重复键 → exit 2 |
+| 配置源 | `env.enc/` 存在时先 `env-bootstrap.sh --provider sops` 渲染 `env/`（失败 exit 2）；`BEAUTY_ENV_BOOTSTRAP=0` 可临时跳过                                                    |
+| 退出码 | 2=参数/环境/审计/被占用/磁盘不足（未动线上）；3=编排指纹不符（未动线上）；1=发布失败（已尝试回滚）                                                                        |
+| 锁     | `flock` 单实例，锁文件在 `$ROOT/.deploy.lock`（不依赖 `/var/lock` 的组权限）                                                                                              |
+| 顺序   | `pull` → `run --rm migrate` → `up -d --wait` → 公网 `/healthz` ×6                                                                                                         |
+| 回滚   | `ERR` trap：`release.env` 换回上一个 `IMAGE`+`TAG` → `up -d --wait` → 再自检；没有上一个 tag 时保留现场 exit 2                                                            |
+| 记录   | `/srv/beauty/releases.log`：`start/ok/fail/rollback/abort compose-drift`，含 actor、镜像、编排 sha、env 指纹                                                              |
+| 不碰   | `env/`（只读）、数据库（迁移只前滚）、git（服务器不是检出）                                                                                                               |
 
 ### 7.3 首次接入顺序（服务器侧）
 

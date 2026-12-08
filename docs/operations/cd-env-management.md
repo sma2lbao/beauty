@@ -34,16 +34,17 @@
 
 ### 3.1 分层与优先级（后层覆盖前层）
 
-| 层      | 文件                         | 内容                                                          | 谁能读       |
-| ------- | ---------------------------- | ------------------------------------------------------------- | ------------ |
-| L0 平台 | `env/platform.env`           | `ENV`、`API_HOST`（+ 未来共享开关）                           | 所有容器     |
-| L2 服务 | `env/services/<service>.env` | `<PREFIX>__*`、DB/Redis DSN、COS/LLM/OAuth 密钥               | 仅该服务     |
-| 迁移    | `env/migrate.env`            | 8 个库的 `DATABASE_URL` + `ALEMBIC_VERSION_TABLE`（自动生成） | 仅 migrate   |
-| L3 主机 | `env/hosts/node.env`         | `instance_id`、本地路径、节点特有开关（默认空）               | 该节点容器   |
-| L4 发布 | `release.env`                | `IMAGE`、`TAG`（由 `release.sh` 原子写）                      | compose 插值 |
+| 层       | 文件                         | 内容                                                          | 谁能读       |
+| -------- | ---------------------------- | ------------------------------------------------------------- | ------------ |
+| L0 平台  | `env/platform.env`           | `ENV`、`API_HOST`（+ 未来共享开关）                           | 所有容器     |
+| L2 服务  | `env/services/<service>.env` | `<PREFIX>__*`、DB/Redis DSN、COS/LLM/OAuth 密钥               | 仅该服务     |
+| 日志外送 | `env/alloy.env`（可选）      | `GRAFANA_LOGS_*`（Grafana Cloud 写入凭据）                    | 仅 alloy     |
+| 迁移     | `env/migrate.env`            | 8 个库的 `DATABASE_URL` + `ALEMBIC_VERSION_TABLE`（自动生成） | 仅 migrate   |
+| L3 主机  | `env/hosts/node.env`         | `instance_id`、本地路径、节点特有开关（默认空）               | 该节点容器   |
+| L4 发布  | `release.env`                | `IMAGE`、`TAG`（由 `release.sh` 原子写）                      | compose 插值 |
 
 - 目录与文件权限：`env/` 0700，含密钥的层 0600，属主 `deploy`。
-- 注入方式：compose 每个服务显式 `env_file: [platform, services/<svc>, hosts/node]`；`migrate` 只拿 `platform + migrate.env + hosts/node`；`caddy` 只拿 `API_HOST`。不再有 `x-common` 的全量注入。
+- 注入方式：compose 每个服务显式 `env_file: [platform, services/<svc>, hosts/node]`；`migrate` 只拿 `platform + migrate.env + hosts/node`；`caddy` 只拿 `API_HOST`；`alloy` 只拿 `alloy.env`（存在时）。不再有 `x-common` 的全量注入。
 - 基础设施连接（PG/Redis/sandboxd）都带服务前缀，随 L2 下发，不再单独设 `infra.env`。
 
 ### 3.2 变量归属（唯一性）
@@ -130,6 +131,7 @@ Compose 原生的 `secrets`/`configs` 只解决「文件挂载」：值仍要落
 - `scripts/env-bootstrap.sh --provider sops`：`sops -d` 解密 → `env-audit` 通过 → 原子替换 `env/`（旧目录备份）→ 失败保留上一份；`release.sh` 发布前调用，或 systemd oneshot（`Before=docker.service`）。
 - 轮换：改配置 → `sops` 重新加密提交 → 发布/重启；轮换 age key 用 `sops updatekeys`；`.sops.yaml` 可按路径加密，例如 `hosts/<node>.env` 只给该节点解密。
 - 多节点：同一份 `env.enc/`，host 层按节点加密；新节点 = 下发私钥 + 跑一次 bootstrap。
+- 可选层：`env/alloy.env` 只放 Grafana Cloud 日志外送的三项凭据（Alloy 的 `env_file`，manifest 归属类型 `alloy`），仍走同一加密/渲染流程；见 [grafana-cloud-logs.md](./grafana-cloud-logs.md)。
 - CI 不接触生产密钥：CI 用 `dir` provider 的 fixture（`.env.example` 拆分）跑 `compose config`，与现在一致。
 - 失败语义：解密/审计失败保留上一份 `env/` 并让发布失败（fail closed），不降级到空配置。
 

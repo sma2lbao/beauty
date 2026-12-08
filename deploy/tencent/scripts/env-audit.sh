@@ -13,7 +13,7 @@ MANIFEST="$1"; shift
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-: >"$tmp/prefixes"; : >"$tmp/aliases"; : >"$tmp/deploy"; : >"$tmp/common"; : >"$tmp/requires"
+: >"$tmp/prefixes"; : >"$tmp/aliases"; : >"$tmp/deploy"; : >"$tmp/common"; : >"$tmp/alloy"; : >"$tmp/requires"
 
 while read -r kind a b c; do
   case "$kind" in
@@ -21,6 +21,7 @@ while read -r kind a b c; do
     alias)   printf '%s %s\n' "$a" "$c" >>"$tmp/aliases" ;;
     deploy)  printf '%s\n' "$a" >>"$tmp/deploy" ;;
     common)  printf '%s\n' "$a" >>"$tmp/common" ;;
+    alloy)   printf '%s\n' "$a" >>"$tmp/alloy" ;;
     require) printf '%s %s\n' "$a" "$b" >>"$tmp/requires" ;;
   esac
 done < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$MANIFEST")
@@ -45,7 +46,7 @@ if [ ! -s "$tmp/keys.all" ]; then
   fail "没有解析到任何键（检查 env 文件格式）"
 fi
 
-# 归属：前缀变量必须在清单里；deploy/alias/common 直接放行；其余只告警。
+# 归属：前缀变量必须在清单里；deploy/alias/common/alloy 直接放行；其余只告警。
 while read -r key; do
   [ -n "$key" ] || continue
   case "$key" in
@@ -56,10 +57,10 @@ while read -r key; do
       fi
       ;;
     *)
-      if grep -qx "$key" "$tmp/deploy" || grep -qx "$key" "$tmp/common" || cut -d' ' -f1 "$tmp/aliases" | grep -qx "$key"; then
+      if grep -qx "$key" "$tmp/deploy" || grep -qx "$key" "$tmp/common" || grep -qx "$key" "$tmp/alloy" || cut -d' ' -f1 "$tmp/aliases" | grep -qx "$key"; then
         :
       else
-        warn "$key 无归属：既不是服务前缀变量，也不在 deploy/common/alias 清单（拼写错会被静默忽略）"
+        warn "$key 无归属：既不是服务前缀变量，也不在 deploy/common/alloy/alias 清单（拼写错会被静默忽略）"
       fi
       ;;
   esac

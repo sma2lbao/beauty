@@ -3,6 +3,7 @@
 #   env/platform.env            所有服务共享的非密钥项（ENV/API_HOST）
 #   env/services/<service>.env  仅该服务注入（<PREFIX>__*、第三方密钥）
 #   env/hosts/node.env          本节点覆盖层（默认空；最后注入，优先级最高）
+#   env/alloy.env               日志外送凭据（仅 Alloy 注入；可选，manifest 的 alloy 归属）
 #
 # 别名（如 SANDBOXD_URL）按 env.manifest 的 alias 目标改写为前缀键。
 # 只在迁移时跑一次；生成后 compose 只读 env/，不再读 .env。
@@ -70,8 +71,8 @@ fi
 WORK="$(mktemp -d)"
 trap "rm -rf \"$WORK\"" EXIT
 
-PREFIXES="$WORK/prefixes"; ALIASES="$WORK/aliases"; DEPLOY="$WORK/deploy"; COMMON="$WORK/common"; REQUIRES="$WORK/requires"
-: >"$PREFIXES"; : >"$ALIASES"; : >"$DEPLOY"; : >"$COMMON"; : >"$REQUIRES"
+PREFIXES="$WORK/prefixes"; ALIASES="$WORK/aliases"; DEPLOY="$WORK/deploy"; COMMON="$WORK/common"; ALLOY="$WORK/alloy"; REQUIRES="$WORK/requires"
+: >"$PREFIXES"; : >"$ALIASES"; : >"$DEPLOY"; : >"$COMMON"; : >"$ALLOY"; : >"$REQUIRES"
 while IFS=" " read -r kind a b c; do
   case "$kind" in
     ""|"#"*) continue ;;
@@ -79,6 +80,7 @@ while IFS=" " read -r kind a b c; do
     alias) printf "%s %s\n" "$a" "$c" >>"$ALIASES" ;;
     deploy) printf "%s\n" "$a" >>"$DEPLOY" ;;
     common) printf "%s\n" "$a" >>"$COMMON" ;;
+    alloy) printf "%s\n" "$a" >>"$ALLOY" ;;
     require) printf "%s %s\n" "$a" "$b" >>"$REQUIRES" ;;
   esac
 done <"$MANIFEST"
@@ -121,7 +123,7 @@ append_key() { # $1=file $2=desc $3=key $4=value
   printf "%s=%s\n" "$3" "$4" >>"$1"
 }
 
-resolve_target() { # $1=key -> "service|<svc>|<outkey>" / "platform|<key>" / "skip|<key>" / "unknown|<key>"
+resolve_target() { # $1=key -> "service|<svc>|<outkey>" / "platform|<key>" / "alloy|<key>" / "skip|<key>" / "unknown|<key>"
   local key="$1" p svc target
   case "$key" in
     *__*)
@@ -138,6 +140,7 @@ resolve_target() { # $1=key -> "service|<svc>|<outkey>" / "platform|<key>" / "sk
     printf "unknown|%s\n" "$key"; return 0
   fi
   if grep -qx "$key" "$COMMON"; then printf "platform|%s\n" "$key"; return 0; fi
+  if grep -qx "$key" "$ALLOY"; then printf "alloy|%s\n" "$key"; return 0; fi
   if grep -qx "$key" "$DEPLOY"; then
     case "$key" in
       API_HOST) printf "platform|%s\n" "$key" ;;
@@ -179,11 +182,14 @@ while IFS= read -r line || [ -n "$line" ]; do
       append_key "$OUT_TREE/platform.env" "平台层: 所有服务共享(非密钥)" "$a" "$value"
       [ "$a" = "ENV" ] && SAW_ENV=1
       ;;
+    alloy)
+      append_key "$OUT_TREE/alloy.env" "日志外送层: 仅 Alloy 注入(Grafana Cloud 凭据)" "$a" "$value"
+      ;;
     skip)
       warn "跳过 deploy 键 $key (由 release.env 承载, 不进入容器配置)"
       ;;
     *)
-      fail "无法归属的键: $key (更新 env.manifest 的 prefix/alias/common/deploy)"
+      fail "无法归属的键: $key (更新 env.manifest 的 prefix/alias/common/deploy/alloy)"
       ;;
   esac
 done <"$SOURCE"
@@ -215,6 +221,7 @@ done <"$REQUIRES"
 # 生成后先审计: 任何归属/必填问题都不落盘.
 audit_files=("$PLATFORM" "$HOST" "$MIGRATE_ENV")
 for f in "$OUT_TREE"/services/*.env; do [ -f "$f" ] && audit_files+=("$f"); done
+if [ -f "$OUT_TREE/alloy.env" ]; then audit_files+=("$OUT_TREE/alloy.env"); fi
 if ! "$AUDIT" "$MANIFEST" "${audit_files[@]}"; then
   if [ "$KEEP_FAILED" = 1 ]; then warn "生成结果保留在 $OUT_TREE"; fi
   fail "分层配置审计未通过, 未写入 $ENV_DIR"
@@ -234,7 +241,7 @@ echo "split-deploy-env: 完成 -> $ENV_DIR"
 [ -z "$BACKUP" ] || echo "  旧目录已备份: $BACKUP"
 echo "  源文件 $SOURCE 未删除(compose 不再读取; 确认后可归档)"
 echo "  下一步: 确认 release.env 的 IMAGE/TAG, 再跑 docker compose config -q"
-for f in "$ENV_DIR/platform.env" "$ENV_DIR/migrate.env" "$ENV_DIR/hosts/node.env" "$ENV_DIR"/services/*.env; do
+for f in "$ENV_DIR/platform.env" "$ENV_DIR/migrate.env" "$ENV_DIR/hosts/node.env" "$ENV_DIR/alloy.env" "$ENV_DIR"/services/*.env; do
   [ -f "$f" ] || continue
   printf "  %-44s %s keys\n" "${f#"$ENV_DIR"/}" "$(grep -c "^[A-Za-z_][A-Za-z0-9_]*=" "$f" || true)"
 done

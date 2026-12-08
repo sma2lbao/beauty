@@ -49,17 +49,18 @@
 
 ## 运维（`operations/`）
 
-| 页面                                                                | 内容                                                        |
-| ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [hybrid-deployment.md](./operations/hybrid-deployment.md)           | **当前部署主线**：Vercel + 腾讯云应用机 + 同 VPC 基础设施机 |
-| [github-cd.md](./operations/github-cd.md)                           | 自动部署：CI 绿触发、镜像推送、强制命令 SSH、迁移与回滚     |
-| [cd-env-management.md](./operations/cd-env-management.md)           | 部署环境变量：分层文件、归属清单、密钥生命周期              |
-| [observability.md](./operations/observability.md)                   | 日志/指标/追踪约定（可观测性契约）                          |
-| [langfuse-observability.md](./operations/langfuse-observability.md) | Langfuse 接入：span 模型、属性映射、自托管栈                |
-| [alerting.md](./operations/alerting.md)                             | 主动告警：阈值规则、alerts 表、读取端点                     |
-| [rate-limiting.md](./operations/rate-limiting.md)                   | 限流后端：进程内回退 / Redis 固定窗口 / fail-open           |
-| [security.md](./operations/security.md)                             | 安全策略与漏洞处置：扫描口径、允许清单                      |
-| [release.md](./operations/release.md)                               | 发布流程：版本策略、发版步骤、回滚                          |
+| 页面                                                                | 内容                                                         |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [hybrid-deployment.md](./operations/hybrid-deployment.md)           | **当前部署主线**：Vercel + 腾讯云应用机 + 同 VPC 基础设施机  |
+| [github-cd.md](./operations/github-cd.md)                           | 自动部署：CI 绿触发、镜像推送、强制命令 SSH、迁移与回滚      |
+| [cd-env-management.md](./operations/cd-env-management.md)           | 部署环境变量：分层文件、归属清单、密钥生命周期               |
+| [observability.md](./operations/observability.md)                   | 日志/指标/追踪约定（可观测性契约）                           |
+| [grafana-cloud-logs.md](./operations/grafana-cloud-logs.md)         | 生产日志外送：Alloy 采集 stdout → Grafana Cloud Loki（Free） |
+| [langfuse-observability.md](./operations/langfuse-observability.md) | Langfuse 接入：span 模型、属性映射、自托管栈                 |
+| [alerting.md](./operations/alerting.md)                             | 主动告警：阈值规则、alerts 表、读取端点                      |
+| [rate-limiting.md](./operations/rate-limiting.md)                   | 限流后端：进程内回退 / Redis 固定窗口 / fail-open            |
+| [security.md](./operations/security.md)                             | 安全策略与漏洞处置：扫描口径、允许清单                       |
+| [release.md](./operations/release.md)                               | 发布流程：版本策略、发版步骤、回滚                           |
 
 ## 指南（`guides/`）
 
