@@ -393,10 +393,16 @@ jobs:
           tmp="$(mktemp -d)"
           cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$tmp/"
           cp deploy/tencent/.env.example "$tmp/.env"
+          # 日志外送可选层：用假值覆盖 manifest 的 alloy 归属、拆层、渲染与 compose 挂载路径
+          printf '%s\n' \
+            'GRAFANA_LOGS_URL=https://logs-prod-000.grafana.net/loki/api/v1/push' \
+            'GRAFANA_LOGS_USER=123456' \
+            'GRAFANA_LOGS_TOKEN=glc_ci_fixture' >> "$tmp/.env"
           bash deploy/tencent/scripts/split-deploy-env.sh \
             --source "$tmp/.env" --out "$tmp" \
             --manifest "$tmp/env.manifest" \
             --audit deploy/tencent/scripts/env-audit.sh
+          test -f "$tmp/env/alloy.env" || { echo "env/alloy.env 未生成（检查 manifest 的 alloy 归属）"; exit 1; }
           printf 'IMAGE=example.invalid/ns/repo\nTAG=0000000\n' > "$tmp/release.env"
           boot="$(mktemp -d)"
           cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$boot/"

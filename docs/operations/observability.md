@@ -1,6 +1,6 @@
 # 服务可观测方案（监控日志）
 
-> 状态：**P0 日志与请求上下文、P1 Sentry（服务端 + Web 前端）、P2 指标与 OTel 追踪均已实施**（2026-10-22；Web 前端 Sentry 2026-11-09）；**P3 Langfuse** 的 Phase 1/2 已实施，**当前接 Langfuse Cloud（EU）并对 Cloud 实测通过**（2026-11-09）；**上报范围已收窄为 agent-orchestrator 与 llm-gateway 两个服务**，api-gateway 及各业务服务保留 `TRACING_ENABLED=true` 只建 span / 注入 `traceparent`、不上报 Langfuse（2026-11-11，见 [design/langfuse-observability.md](langfuse-observability.md) §5.1）。
+> 状态：**P0 日志与请求上下文、P1 Sentry（服务端 + Web 前端）、P2 指标与 OTel 追踪均已实施**（2026-10-22；Web 前端 Sentry 2026-11-09）；**P3 Langfuse** 的 Phase 1/2 已实施，**当前接 Langfuse Cloud（EU）并对 Cloud 实测通过**（2026-11-09）；**上报范围已收窄为 agent-orchestrator 与 llm-gateway 两个服务**，api-gateway 及各业务服务保留 `TRACING_ENABLED=true` 只建 span / 注入 `traceparent`、不上报 Langfuse（2026-11-11，见 [langfuse-observability.md](./langfuse-observability.md) §5.1）；**P4 日志外送已落地采集侧**：生产由 Alloy 采集 stdout → Grafana Cloud Loki（2026-12-08，见 [grafana-cloud-logs.md](./grafana-cloud-logs.md)）。
 > 剩余：`outbox_pending` 派生指标。Langfuse 侧留存与容量策略已定义（`docs/operations/langfuse-observability.md` §9.3）。
 > 对齐 `docs/architecture.md`（现行唯一架构真源）§9：可观测 = **结构化日志 + traceId + Sentry + 指标/追踪**（后两者已落到服务端）。
 > 本文定规范与实施计划；P0 的落地位置见 §11。
@@ -19,7 +19,7 @@
 **非目标（本期）**
 
 - ~~不做分布式追踪（OTel span）与指标端点（Prometheus）~~ → **已实施**（见 §9）：OTel span（FastAPI 原生 telemetry + httpx 插桩、OTLP/HTTP 可选导出）与 `/internal/metrics`；Web 前端 Sentry 已接入（同一 trace_id，见 §8）；
-- 不做日志平台自建（Loki/ELK）；服务只写 stdout，采集归部署侧；
+- 不做日志平台自建（Loki/ELK）；服务只写 stdout，采集归部署侧（生产已由 Alloy 外送 Grafana Cloud Loki，见 [grafana-cloud-logs.md](./grafana-cloud-logs.md)）；
 - 不做 prompt/response 回放与 LLM 成本归因（属于 §11 的 P2 之后）。
 
 ---
@@ -61,7 +61,7 @@
 
 ### 4.1 输出与格式
 
-- 一律写 **stdout**，一行一个 JSON（JSON Lines）；不写文件、不做轮转——采集交给部署侧（Docker/Fly 日志、云日志、Loki）。
+- 一律写 **stdout**，一行一个 JSON（JSON Lines）；不写文件、不做轮转——采集交给部署侧（Docker/Fly 日志、云日志、Loki）。生产实际链路：容器 stdout → Alloy → Grafana Cloud Loki（[grafana-cloud-logs.md](./grafana-cloud-logs.md)）。
 - dev 保持 `ConsoleRenderer` 人读；staging/prod 用 `JSONRenderer(ensure_ascii=False)`（现状已如此）。
 - 时间统一 **UTC ISO8601**（`TimeStamper(fmt="iso", utc=True)`）；排障时再换本地时区。
 - 多行堆栈只出现在 `exception` 字段（JSON 字符串）里，避免一行日志变多行。
@@ -326,13 +326,17 @@ method, route, status, duration_ms, error_code?
 P3 进展：llm-gateway 的 `chat {model}` generation span（含 ingested cost 与缓存 token 拆价）、orchestrator 的 run 根 span 与图节点 span、tool-service 的 `execute_tool {name}` 工具 span 均已实施；**其中只有 orchestrator 与 llm-gateway 的 span 上报 Langfuse**（实测 trace/usage/environment/baggage 均生效，见 [design/langfuse-observability.md](langfuse-observability.md)），tool-service 默认 `LANGFUSE_ENABLED=false`，工具 span 只在开启该服务导出后才出现在 Langfuse。run 评分已接 Langfuse Scores（规则基线 `outcome` + 人工点赞/点踩，本地 `run.score.v1` 事件可回放）。采样分两种口径：直连 Langfuse 用头部 `TRACE_SAMPLE_RATIO`（compose 生产默认 0.1、本地 1.0）；需要「错误/慢 trace 全留」时走可选 OTel Collector 尾部采样（`deploy/otel-collector/config.yaml` + observability profile，服务侧 1.0，见设计文档 §9.2；本机无 Docker 未实测）。导出前属性脱敏由 `common/redaction.py` 的 `AttributeRedactionSpanProcessor` 统一处理（敏感键删除、`LOG_CONTENT` 正文闸门、URL 去参、值截断，注册在导出处理器之前）。Web 前端 Sentry 已接入（§8）：同规则脱敏、`dataCollection` 收紧、`traceparent` 让前后端共享 trace_id、sourcemap 条件上传。
 成本侧缓存命中/写入 token 已按缓存价拆分（`UsageOut.cache_read_tokens/cache_write_tokens`），无已知缺口；留存与容量策略已定义（设计文档 §9.3：分层留存、容量估算、旋钮优先级）。
 
+### P4 日志外送（Grafana Cloud）
+
+**状态：已落地采集侧**（2026-12-08）。落点：`deploy/tencent/alloy/config.alloy` + `docker-compose.cvm.yml` 的 `alloy` 服务（`logs` profile）。服务侧零改动——本文 §4 的 JSON 契约就是查询契约；Alloy 只做标签收敛（`service`/`env`/`cluster`/`stream`/`level`）与结构化元数据（`event`/`request_id`/`trace_id`/`account_id`/`route`），高基数字段不进标签。Free 套餐 50 GB/月写入、14 天保留；启用、验证、告警与排障见 [grafana-cloud-logs.md](./grafana-cloud-logs.md)。
+
 ---
 
 ## 12. 检索与告警建议
 
 进程内阈值规则已落地（§9.3：outbox 失败/积压、run 卡死与失败率、job 失败），由 orchestrator 的 sweeper 执行并写 `alerts` 表；下面这张表是**指标侧**的长期方向——接入 Prometheus/Alertmanager 后由外层聚合判定，与 §9.3 的规则不重复。
 
-- 排障入口：浏览器 Network 里的 `X-Request-ID` → 在日志平台 `request_id="..."` 过滤 → 得到跨服务时间线。
+- 排障入口：浏览器 Network 里的 `X-Request-ID` → 在日志平台 `request_id="..."` 过滤 → 得到跨服务时间线（生产 Grafana Cloud 写作 `{cluster="tencent-seoul"} | request_id="..."`，见 [grafana-cloud-logs.md](./grafana-cloud-logs.md) §5.3）。
 - 常用查询：`event=http_request AND status>=500`；`event=http_request_slow`；`event=job_finished AND level=error`；`event=upstream_error`；`run_id="..."`（任务全生命周期）。
 - 告警草案（阈值待压测后定）：
 

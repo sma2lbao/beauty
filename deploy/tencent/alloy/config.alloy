@@ -1,0 +1,128 @@
+// Grafana Alloy:把本机 Docker Compose(beauty-prod)各服务 stdout 送到
+// Grafana Cloud Loki。运维与排障见 docs/operations/grafana-cloud-logs.md。
+//
+// 边界:只做采集/打标签/外送,不改业务日志格式。服务侧输出已是 structlog
+// 单行 JSON(见 packages/common/common/logging.py 与
+// docs/operations/observability.md §4),字段即查询契约。
+//
+// 凭据来自 env/alloy.env（SOPS 从 env.enc/alloy.env 渲染，compose 的 env_file），
+// 用 sys.env 读取；缺变量时 Alloy 启动即失败（而不是静默丢日志）。
+
+// ── 1. Docker 发现 ─────────────────────────────────────────────────────────
+discovery.docker "prod" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// ── 2. 只留本 compose 项目,输出低基数标签 ─────────────────────────────────
+discovery.relabel "python_services" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "beauty-prod"
+    action        = "keep"
+  }
+
+  // Alloy 自己的日志不回传(否则写入日志本身又产生日志,形成放大);
+  // Caddy 的访问日志写在文件里,按需另接,不在这里重复采集。
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "alloy|caddy"
+    action        = "drop"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+
+  // 固定值标签:容器 hostname 是随机 ID,不能拿来当 instance(基数爆炸)。
+  rule {
+    target_label = "env"
+    replacement  = "prod"
+  }
+
+  rule {
+    target_label = "cluster"
+    replacement  = "tencent-seoul"
+  }
+
+  rule {
+    target_label = "instance"
+    replacement  = "app-1"
+  }
+}
+
+// ── 3. 采集容器 stdout/stderr(Docker API,与 json-file 轮转解耦)───────────
+loki.source.docker "python_services" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.prod.targets
+  relabel_rules = discovery.relabel.python_services.rules
+  labels        = {}
+  forward_to    = [loki.process.structlog.receiver]
+}
+
+// ── 4. 解析 structlog JSON ────────────────────────────────────────────────
+loki.process "structlog" {
+  stage.json {
+    expressions = {
+      ts         = "timestamp",
+      level      = "level",
+      event      = "event",
+      request_id = "request_id",
+      trace_id   = "trace_id",
+      account_id = "account_id",
+      route      = "route",
+    }
+  }
+
+  // 只有 level 值得做标签(5~6 个值);service/env/cluster 已由 relabel 给出。
+  // route/status/request_id 这类中高基数字段进 structured metadata:可按等值
+  // 过滤,但不产生新 stream(observability.md §9.1 的同一原则)。
+  stage.labels {
+    values = { level = "" }
+  }
+
+  stage.structured_metadata {
+    values = {
+      event      = "",
+      request_id = "",
+      trace_id   = "",
+      account_id = "",
+      route      = "",
+    }
+  }
+
+  // 用日志自带时间(UTC ISO8601,毫秒/微秒小数均可),而不是采集时间;
+  // 解析失败回退到采集时间(uvicorn 启动行等非 JSON 日志走这条)。
+  stage.timestamp {
+    source            = "ts"
+    format            = "RFC3339Nano"
+    action_on_failure = "fudge"
+  }
+
+  forward_to = [loki.write.grafana_cloud.receiver]
+}
+
+// ── 5. 写入 Grafana Cloud ─────────────────────────────────────────────────
+// URL 形如 https://logs-prod-0xx.grafana.net/loki/api/v1/push;
+// 不能用账号 API Key,必须是 logs:write 的 Cloud access policy token。
+loki.write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_LOGS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_LOGS_USER")
+      password = sys.env("GRAFANA_LOGS_TOKEN")
+    }
+
+    batch_size     = "1MiB"
+    batch_wait     = "1s"
+    remote_timeout = "10s"
+  }
+}

@@ -5,6 +5,9 @@
 #   - 密文 env.enc/（sops edit / updatekeys / 部署时）
 # 第一匹配先生效；按节点隔离的规则要放在共享规则之前。
 creation_rules:
+  # 日志外送凭据（Alloy 读取；见 docs/operations/grafana-cloud-logs.md）
+  - path_regex: (^|/)(env|env\.enc)/alloy\.env$
+    age: age1SHARED_PUBLIC_KEY
   - path_regex: (^|/)(env|env\.enc)/(platform|migrate)\.env$
     age: age1SHARED_PUBLIC_KEY
   - path_regex: (^|/)(env|env\.enc)/services/.*\.env$

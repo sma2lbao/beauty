@@ -61,6 +61,10 @@ fi
 # P1 分层配置：env/platform.env + env/services/*.env + env/hosts/node.env。
 [ -f docker-compose.cvm.yml ] || fail "missing docker-compose.cvm.yml"
 ENV_FILES=(env/platform.env env/migrate.env env/hosts/node.env env/services/*.env)
+# 日志外送凭据可选：在 env.enc 里存在时才纳入审计与 change-me 检查。
+if [ -f env/alloy.env ]; then
+  ENV_FILES+=(env/alloy.env)
+fi
 for f in "${ENV_FILES[@]}"; do
   [ -f "$f" ] || fail "missing ${f}（先跑 scripts/split-deploy-env.sh）"
 done
@@ -95,6 +99,13 @@ fi
 
 # env/ 存业务配置（只读），release.env 存发布标识（本脚本原子写：IMAGE/TAG）。
 COMPOSE=(docker compose -f docker-compose.cvm.yml --env-file env/platform.env --env-file release.env)
+# 日志外送（可选）：env/alloy.env 存在才启用 logs profile（SOPS 渲染产物，见
+# docs/operations/grafana-cloud-logs.md）。没有凭据时 Alloy 不参与 up --wait，
+# 避免一个崩溃循环的采集器把发布判成失败。
+COMPOSE_RUN=("${COMPOSE[@]}")
+if [ -f env/alloy.env ]; then
+  COMPOSE_RUN+=(--profile logs)
+fi
 PREV_IMAGE="$(sed -n 's/^IMAGE=//p' release.env 2>/dev/null | head -1 || true)"
 PREV_TAG="$(sed -n 's/^TAG=//p' release.env 2>/dev/null | head -1 || true)"
 API_HOST="$(sed -n 's/^API_HOST=//p' env/platform.env | head -1)"
@@ -129,7 +140,7 @@ rollback() {
   [ -n "${PREV_IMAGE:-}" ] || PREV_IMAGE="$IMAGE"
   echo "release: rolling back to ${PREV_IMAGE}:${PREV_TAG}" >&2
   write_release "$PREV_IMAGE" "$PREV_TAG"
-  "${COMPOSE[@]}" up -d --wait --wait-timeout 180 || true
+  "${COMPOSE_RUN[@]}" up -d --wait --wait-timeout 180 || true
   if curl -fsS --max-time 10 "https://${API_HOST}/healthz" >/dev/null; then
     log "rollback ok tag=$PREV_TAG image=$PREV_IMAGE"
     echo "release: rolled back to ${PREV_IMAGE}:${PREV_TAG}" >&2
@@ -150,14 +161,14 @@ log "start tag=$TAG image=$IMAGE compose=$COMPOSE_SHA actor=$ACTOR env=$ENV_SHA"
 write_release "$IMAGE" "$TAG"
 
 CURRENT_STEP=pull
-"${COMPOSE[@]}" pull
+"${COMPOSE_RUN[@]}" pull
 
 # 迁移在切版本之前：失败时旧代码仍在跑，损失最小。迁移只前滚，不回滚。
 CURRENT_STEP=migrate
 "${COMPOSE[@]}" run --rm migrate
 
 CURRENT_STEP=switch
-"${COMPOSE[@]}" up -d --wait --wait-timeout 180
+"${COMPOSE_RUN[@]}" up -d --wait --wait-timeout 180
 
 # 自检只打公网 /healthz：回环健康不代表 Caddy/TLS/安全组通。
 CURRENT_STEP=verify

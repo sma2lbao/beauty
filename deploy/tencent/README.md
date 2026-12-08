@@ -83,7 +83,7 @@ cd /srv/beauty
 cp deploy/tencent/.env.example deploy/tencent/.env
 vi deploy/tencent/.env          # 填 8 个 PG URL（基础设施机）、Redis、sandboxd、域名、密钥；镜像地址不写这里
 
-# 1.5) 拆成分层配置（生成 env/platform.env、env/services/*.env、env/hosts/node.env、env/migrate.env）
+# 1.5) 拆成分层配置（生成 env/platform.env、env/services/*.env、env/hosts/node.env、env/migrate.env；启用日志外送时另有 env/alloy.env）
 #      别名校验、归属审计通过才落盘；旧 env/ 会备份为 env.bak.<ts>；确认后可归档 .env
 bash deploy/tencent/scripts/split-deploy-env.sh
 
@@ -155,7 +155,8 @@ bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不
 ### 5.2 环境变量（P1 分层已启用）
 
 - 运行时只读 `env/` 分层：`platform.env`（`ENV`/`API_HOST`）、`services/<svc>.env`（仅该服务）、`hosts/node.env`（节点覆盖）、
-  `migrate.env`（迁移专用：只有 8 个库的 URL 与版本表）。compose 每个服务显式 `env_file`，不再全量注入；`.env` 已不是运行时配置。
+  `migrate.env`（迁移专用：只有 8 个库的 URL 与版本表）、`alloy.env`（可选：日志外送凭据，仅 Alloy 注入）。
+  compose 每个服务显式 `env_file`，不再全量注入；`.env` 已不是运行时配置。
 - 分层由 `scripts/split-deploy-env.sh` 从平铺 `.env` 生成（别名 `SANDBOXD_URL` → `WORKSPACE__SANDBOX_SANDBOXD_URL`），
   生成后自动跑 `env-audit`，通过才落盘；旧目录备份为 `env.bak.<ts>`。
 - `release.sh` 发布前用同一个 audit 校验 `env/`（失败 exit 2，不碰线上）；CI 用 `.env.example` 跑 splitter + `compose config`。
@@ -167,6 +168,8 @@ bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
   deploy/tencent/env/platform.env deploy/tencent/env/migrate.env \
   deploy/tencent/env/hosts/node.env deploy/tencent/env/services/*.env
 ```
+
+启用日志外送时，在命令末尾追加 `deploy/tencent/env/alloy.env`。
 
 ### 5.3 配置源：SOPS + age（可选，零成本）
 
@@ -250,6 +253,40 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 | 密钥   | `docker run --rm -v beauty-prod_account-keys:/k alpine tar -C /k -cf - . > keys.tar`               |
 | 交付物 | 已由 workspace 直存 COS（`ARTIFACT_STORE=cos`）；本地 `workspace-artifacts` 卷只剩历史对象，可清理 |
 | 监控   | 云监控看 CPU/内存/磁盘；Caddy 访问日志在卷 `caddy-data`；`docker stats` 周检                       |
+
+### 8.1 日志外送（Grafana Cloud，可选）
+
+服务只写 stdout（单行 JSON），生产由 **Alloy** 采集后送到 Grafana Cloud Loki（Free：50 GB/月、14 天保留）。
+完整说明、查询与告警见 [docs/operations/grafana-cloud-logs.md](../../docs/operations/grafana-cloud-logs.md)。
+
+凭据走与其他 env 相同的 SOPS 流程（`env/` 明文 + `env.enc/` 密文，发布时渲染），
+**不要**在机器上长期维护手工 env 文件——渲染会整目录替换 `env/`。
+
+```bash
+cd /srv/beauty/deploy/tencent
+
+# 1) 明文写入渲染目录（env/ 已被 git 忽略）
+cp alloy/alloy.env.example env/alloy.env
+vi env/alloy.env && chmod 600 env/alloy.env   # URL / 实例 ID / logs:write token
+
+# 2) 单文件加密入库（.sops.yaml 已含 alloy.env 规则）
+sops --encrypt --config .sops.yaml --input-type dotenv --output-type dotenv \
+  env/alloy.env > env.enc/alloy.env
+git add env.enc/alloy.env && git commit -m "chore(deploy): add grafana cloud logs credentials"
+
+# 3) 渲染 + 启动
+bash scripts/env-bootstrap.sh --provider sops
+bash scripts/deploy.sh        # 检测到 env/alloy.env 才会加 --profile logs 启动 Alloy
+bash scripts/verify.sh        # 「日志外送」段：容器状态 + 最近日志
+```
+
+要点：
+
+- 启用条件是**渲染后 `env/alloy.env` 存在**；没有它 Alloy 完全不启动，不影响发布与 `up --wait`；
+- 首次迁移也可把三行写进 `deploy/tencent/.env`：`split-deploy-env.sh` 按 manifest 的 `alloy` 归属单独写 `env/alloy.env`；
+- 轮换 token：改 `env/alloy.env` → 单文件 sops 加密提交 → `env-bootstrap.sh --provider sops` → `--profile logs up -d alloy`；
+- 停用：删除 `env.enc/alloy.env` 并提交（只删明文会被下次渲染还原），再 `--profile logs rm -sf alloy`；
+- 采集只覆盖 compose 项目 `beauty-prod`，排除 `alloy` 自身与 `caddy`；Alloy UI 只绑 `127.0.0.1:12345`。
 
 ## 9. 排障
 

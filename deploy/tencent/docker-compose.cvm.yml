@@ -207,6 +207,42 @@ services:
       disable: true
     restart: on-failure
 
+  # ── 日志外送：Alloy → Grafana Cloud Loki（logs profile，按需启用）──────────
+  # 采集各服务 stdout（structlog 单行 JSON），配置见 alloy/config.alloy，
+  # 运维见 docs/operations/grafana-cloud-logs.md。启用条件：env/alloy.env 存在
+  # （由 SOPS 从 env.enc/alloy.env 渲染），deploy.sh / release.sh 会自动追加
+  # `--profile logs`；没有凭据时不创建这个容器，也就不会出现一个空转/崩溃循环的
+  # Alloy 拖住 `up --wait`。
+  # 注意：env_file 用 required:false，CI 的 compose 解析（临时目录无该文件）才能通过。
+  alloy:
+    profiles: ['logs']
+    image: grafana/alloy:${ALLOY_IMAGE_TAG:-v1.22.0}
+    restart: unless-stopped
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    env_file:
+      - path: ./env/alloy.env
+        required: false
+    volumes:
+      # 只读挂载：Alloy 通过 Docker API 读日志，不需要写宿主文件系统
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # UI 无鉴权，只绑回环；排障用 ssh -L 12345:127.0.0.1:12345
+    ports:
+      - '127.0.0.1:12345:12345'
+    networks:
+      - beauty
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '2'
+
   # ── 一次性迁移：8 个库按依赖顺序 alembic upgrade head ─────────────────────
   migrate:
     <<: *common
@@ -240,3 +276,5 @@ volumes:
   workspace-artifacts: {}
   caddy-data: {}
   caddy-config: {}
+  # Alloy 的采集位置（容器/文件读取进度），重启不重发
+  alloy-data: {}
