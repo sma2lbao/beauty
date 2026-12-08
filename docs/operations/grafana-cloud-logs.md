@@ -290,19 +290,20 @@ loki.process "caddy" {
 
 ## 11. 故障排查
 
-| 现象               | 原因 / 处理                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ps` 里没有 alloy  | `env/alloy.env` 不存在（`env.enc/alloy.env` 缺失或未渲染），或命令没带 `--profile logs`                                                                      |
-| Alloy 反复重启     | `logs alloy` 看 `sys.env` 报错：`env/alloy.env` 缺变量或权限不可读（渲染后应为 600，容器内需可读）                                                           |
-| 日志里 401/403     | token 不是 `logs:write`，或 `GRAFANA_LOGS_USER` 填成了账号名而不是实例 ID                                                                                    |
-| 日志里 404         | URL 少了 `/loki/api/v1/push`                                                                                                                                 |
-| 日志里 429         | 超出速率/额度：看 Usage，按 §8 收紧；先确认不是某服务日志风暴                                                                                                |
-| 首启出现旧日志/400 | 容器历史缓冲被重放，超过 Loki 接受窗口的批次按 4xx 丢弃（不重试），之后新日志正常；要彻底静音可在 `stage.timestamp` 后加 `stage.drop { older_than = "24h" }` |
-| Explore 查不到     | 先只写 `{cluster="tencent-seoul"}` 并放大时间范围；确认数据源选的是 logs 实例                                                                                |
-| 时间戳乱序         | 宿主机时钟漂移（`timedatectl` 必须 `synchronized: yes`）；或应用输出了非 ISO8601 的 `timestamp`                                                              |
-| `level=""` 的条目  | uvicorn 启动/崩溃行的纯文本，非 JSON；属预期                                                                                                                 |
-| 采集断流但容器正常 | Alloy UI 看 `loki.write` 队列；常见为出网 443 被拦、DNS、或 Grafana Cloud 维护                                                                               |
-| 内存占用高         | Alloy 限 128m；看 UI 的组件内存，批量/队列参数可调小                                                                                                         |
+| 现象                  | 原因 / 处理                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ps` 里没有 alloy     | `env/alloy.env` 不存在（`env.enc/alloy.env` 缺失或未渲染），或命令没带 `--profile logs`                                                                      |
+| Alloy 反复重启        | `logs alloy` 看 `sys.env` 报错：`env/alloy.env` 缺变量或权限不可读（渲染后应为 600，容器内需可读）                                                           |
+| 日志里 401/403        | token 不是 `logs:write`，或 `GRAFANA_LOGS_USER` 填成了账号名而不是实例 ID                                                                                    |
+| 日志里 404            | URL 少了 `/loki/api/v1/push`                                                                                                                                 |
+| 日志里 429            | 超出速率/额度：看 Usage，按 §8 收紧；先确认不是某服务日志风暴                                                                                                |
+| 首启出现旧日志/400    | 容器历史缓冲被重放，超过 Loki 接受窗口的批次按 4xx 丢弃（不重试），之后新日志正常；要彻底静音可在 `stage.timestamp` 后加 `stage.drop { older_than = "24h" }` |
+| Explore 查不到        | 先只写 `{cluster="tencent-seoul"}` 并放大时间范围；确认数据源选的是 logs 实例                                                                                |
+| 时间戳乱序            | 宿主机时钟漂移（`timedatectl` 必须 `synchronized: yes`）；或应用输出了非 ISO8601 的 `timestamp`                                                              |
+| `level=""` 的条目     | uvicorn 启动/崩溃行的纯文本，非 JSON；属预期                                                                                                                 |
+| 整行彩色文本/无 level | 服务的 `ENV` 没生效（只认 `<PREFIX>__ENV`），日志走的是 Console 渲染器；见 [cd-env-management.md](./cd-env-management.md) §3.1，改完重渲染 `env/` 并重启服务 |
+| 采集断流但容器正常    | Alloy UI 看 `loki.write` 队列；常见为出网 443 被拦、DNS、或 Grafana Cloud 维护                                                                               |
+| 内存占用高            | Alloy 限 128m；看 UI 的组件内存，批量/队列参数可调小                                                                                                         |
 
 ## 12. 验收清单
 

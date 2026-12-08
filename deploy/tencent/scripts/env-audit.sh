@@ -47,6 +47,7 @@ if [ ! -s "$tmp/keys.all" ]; then
 fi
 
 # 归属：前缀变量必须在清单里；deploy/alias/common/alloy 直接放行；其余只告警。
+# 注意：无前缀 common 键只在平铺模板（.env / .env.example）里合法；服务层文件见下一段。
 while read -r key; do
   [ -n "$key" ] || continue
   case "$key" in
@@ -65,6 +66,24 @@ while read -r key; do
       ;;
   esac
 done <"$tmp/keys.all"
+
+# 服务层禁止出现无前缀的共享键：服务的 pydantic-settings 设了 env_prefix="<PREFIX>__"，
+# 无前缀写法会被静默忽略（生产曾因此一直取默认 ENV=dev，日志退化成 Console 文本）。
+for f in "$@"; do
+  case "$f" in
+    */services/*.env) ;;
+    *) continue ;;
+  esac
+  while read -r key; do
+    [ -n "$key" ] || continue
+    case "$key" in
+      *__*) continue ;;
+    esac
+    if grep -qx "$key" "$tmp/common"; then
+      fail "$f: 共享键 $key 必须写成 <PREFIX>__${key}（无前缀写法服务读不到）"
+    fi
+  done < <(awk -F= '/^[[:space:]]*#/ {next} /^[[:space:]]*$/ {next} {k=$1; gsub(/[[:space:]]/, "", k); if (k != "") print k}' "$f")
+done
 
 # 必填：require <service> <FIELD> → <PREFIX>__<FIELD>
 while read -r svc field; do

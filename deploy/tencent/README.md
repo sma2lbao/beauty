@@ -154,9 +154,12 @@ bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不
 
 ### 5.2 环境变量（P1 分层已启用）
 
-- 运行时只读 `env/` 分层：`platform.env`（`ENV`/`API_HOST`）、`services/<svc>.env`（仅该服务）、`hosts/node.env`（节点覆盖）、
+- 运行时只读 `env/` 分层：`platform.env`（`API_HOST`，compose 自用）、`services/<svc>.env`（仅该服务：`<PREFIX>__*` 与按前缀展开的共享字段）、`hosts/node.env`（节点覆盖）、
   `migrate.env`（迁移专用：只有 8 个库的 URL 与版本表）、`alloy.env`（可选：日志外送凭据，仅 Alloy 注入）。
   compose 每个服务显式 `env_file`，不再全量注入；`.env` 已不是运行时配置。
+- 共享字段（manifest 的 `common`：`ENV`/`LOG_LEVEL`/`LOG_JSON`/`SENTRY_*`/`LANGFUSE_*` 等）**按服务前缀下发**
+  （`ACCOUNT__ENV=prod`，不是 `ENV=prod`）：服务的 pydantic-settings 设了 `env_prefix`，无前缀写法会被静默忽略；
+  服务层文件里出现无前缀共享键时 `env-audit` 直接判红。
 - 分层由 `scripts/split-deploy-env.sh` 从平铺 `.env` 生成（别名 `SANDBOXD_URL` → `WORKSPACE__SANDBOX_SANDBOXD_URL`），
   生成后自动跑 `env-audit`，通过才落盘；旧目录备份为 `env.bak.<ts>`。
 - `release.sh` 发布前用同一个 audit 校验 `env/`（失败 exit 2，不碰线上）；CI 用 `.env.example` 跑 splitter + `compose config`。
