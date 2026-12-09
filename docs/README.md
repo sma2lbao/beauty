@@ -44,7 +44,7 @@
 | 账号与计费   | [byok.md](./contracts/byok.md)、[cost-attribution.md](./contracts/cost-attribution.md)、[usage-delivery.md](./contracts/usage-delivery.md)、[admin-plane.md](./contracts/admin-plane.md)                                             |
 | 交互与通知   | [interaction-closure.md](./contracts/interaction-closure.md)、[notifications.md](./contracts/notifications.md)                                                                                                                       |
 | 评测         | [agent-eval-platform.md](./contracts/agent-eval-platform.md)、[eval-and-cost-dashboard.md](./contracts/eval-and-cost-dashboard.md)                                                                                                   |
-| 知识库       | [knowledge-and-memory-upgrade.md](./contracts/knowledge-and-memory-upgrade.md)                                                                                                                                                       |
+| 知识库       | [knowledge.md](./contracts/knowledge.md)                                                                                                                                                                                             |
 | 博客         | [blog.md](./contracts/blog.md)                                                                                                                                                                                                       |
 
 ## 运维（`operations/`）

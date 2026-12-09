@@ -7,7 +7,7 @@
 
 - **接入形态（CLI / SDK / headless）**：目前只有 Web 控制台与桌面本地模式；无 CLI、无 SDK/Webhook、无 headless 入口。恢复条件=有外部集成需求。
 - **桌面端体验补齐**：md/diff/审批渲染与 `shell.run` UI 未接（`apps/desktop`）；恢复条件=桌面端进入日常使用。
-- **知识库设计真源缺位**：`docs/contracts/knowledge-and-memory-upgrade.md` 承诺迁出 `design/knowledge.md` 但至今不存在；K3 结构化分块/解析与 K5–K9 未做。
+- **记忆检索升级（M1–M3）**：现状候选集固定取最近 200 条、后台巩固只有词面软删（0.92）、压缩摘要是自由文本。验收=向量/BM25 候选生成（三个月前的相关记忆可召回，2000 条下 recall@5 ≥0.95）、同 kind+作用域的语义合并（默认仍词面，开关打开才走低成本模型）、摘要产出「目标/约束/决策/待办」结构化字段且 token 预算不升。落点=`agent-orchestrator` 的记忆仓储与 `memory_sweeper`、`compaction`；机制见 [memory.md](contracts/memory.md)。
 - **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
 - **沙箱出网与计量**（2026-12-07 更新：策略/审计/计量已落地，执行面仍待 sandboxd）：
   - ✅ `deny | allowlist | public` 策略模型、规则校验与持久化（`sandboxes.egress_policy`）、sandboxd 下发、fail-closed 能力门禁（未声明支持的 provider 直接 400，不退化成 public）、内部判定端点 `/internal/egress/check` 与 `sandbox.egress` 审计已落地，契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
@@ -22,7 +22,14 @@
 
 - **P0-1 浏览器/电脑操作**：现状只有 `fetch` / `web_search` / `exec` / `run_code`，没有浏览器依赖，登录态站点与需要点击/填表的流程都做不了。验收=在沙箱内完成「打开 → 读取 → 点按/填表 → 提交 → 下载」全链路，截图与下载登记为 artifact，DANGER 动作走确认闸；orchestrator 与 tool-service 进程内不启动 Chromium。落点=`tool-service` 新增 browser executor、sandboxd 侧 Chromium 镜像、`workspace-service` live-view 通道、Web 接管 UI；契约见 [browser-tool.md](contracts/browser-tool.md)。
 - **P0-2 定时/触发/主动任务**：现状无 automations 表与调度器，run 只能手动发起。验收=cron/单次/事件三类触发、occurrence 幂等、每次触发带预算上限与失败退避、完成/失败进通知。落点=`agent-orchestrator` 新增 automations 表与调度 worker（复用 jobs 表）、`/v1/automations`、Web `/automations` 页。
-- **P0-3 知识库文档链路**：现状只收 `title + content` 纯文本，默认 local 哈希嵌入不是语义嵌入，rerank 默认关，K3/K5–K9 未做。验收=md/html/txt/pdf/docx 可直接入库，标题/表格感知分块，语义嵌入与 rerank 可配置开启，检索有 recall@5/MRR 基线。落点=`knowledge-service` 解析与分块、`llm-gateway` 嵌入/重排、`evalkit` 检索评测。
+- **P0-3 知识库文档链路**：现状是纯文本同步入库 + 定长分块 + 可选重排，契约与边界见 [knowledge.md](contracts/knowledge.md)。缺口与验收：
+  - **解析与结构化分块（K3）**：md/html/txt/pdf/docx 直接入库，标题/表格感知分块，子块带标题路径/页码/字符区间；落点 `knowledge-service` 的 parsing 与 chunking。
+  - **增量与重嵌入（K5）**：`content_hash` 去重、同文档重建、整库 reembed；验收=同文档重入不产生重复块、换嵌入模型可重建。
+  - **异步入库（K6）**：大文档先返回 `processing` 再轮询；验收=100 页 PDF 请求 <200ms 返回。
+  - **引用溯源（K7）**：命中带标题路径/页码/字符区间，前端可跳到原文位置。
+  - **检索评测（K8）**：30 条 golden + recall@5/MRR/延迟基线进 CI；先有尺子再调算法与参数。
+  - **配额与集合（K9）**：账号级文档数/字节配额与集合分组，超限 429/400 语义明确。
+  - **语义化默认值**：生产默认走 `gateway` 嵌入，rerank 可配置开启；落点 `llm-gateway` 嵌入/重排、`evalkit` 检索评测。
 - **P0-4 产物生成/预览/打包**：现状只有单交付物下载，无 docx/xlsx/pptx/pdf 生成，无服务端预览与多文件打包。验收=四类文档可生成，PDF/Office 可预览，多产物可 zip 下载，artifact 带 MIME 与来源。落点=`tool-service` 文档工具、沙箱内 LibreOffice、`workspace-service` 预览/打包端点、Web `/changes`。
 - **P0-5 无人值守安全边界**：策略/规则校验/审计/`sandboxMs` 已落地（见上方「沙箱出网与计量」）；仍缺 sandboxd 侧 egress proxy 的实际拦截、凭据代理（真实 secret 不进沙箱，只发短时 opaque token）、工具/MCP 输出提示注入过滤。验收=allowlist 模式下默认拒绝、被拒连接可审计、沙箱内读不到明文凭据。落点=`workspace-service` sandboxd provider 与策略表、`tool-service` 输出过滤；契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
 - **P1-6 账号闭环**：现状无密码重置、无邮箱验证、无计费扣费（只有配额准入）。验收=邮箱验证 + 重置密码全流程；额度包/订阅与扣费口径明确。落点=`account-service` 认证与 usage ledger、`api-gateway` 回调、Web 登录/设置页。

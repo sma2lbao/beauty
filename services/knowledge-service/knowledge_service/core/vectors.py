@@ -3,7 +3,7 @@
 维度是**代码常量而不是环境变量**:改维度必须同时做列类型迁移 + 全量重嵌入,
 把它做成 env 只会让"配置改了、库里还是旧维度"这种错误在运行时才炸。
 换模型(维度不同)的正确姿势是新迁移 + 重嵌入,
-见 docs/contracts/knowledge-and-memory-upgrade.md 的 K5。
+契约见 docs/contracts/knowledge.md,排期见 docs/roadmap.md 的 K5。
 """
 
 from __future__ import annotations

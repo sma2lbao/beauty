@@ -1,8 +1,8 @@
 # 记忆模块设计（短期压缩 + 长期记忆）
 
 > 状态：**已落地**（P1、P2、阶段 A 加固、阶段 B 纠正/时效/复核/预算/安全、阶段 C/C+ 语义检索/MMR/导入导出均已落地） · 2026-11-15
-> 关联：[architecture.md](../architecture.md) §3 服务与职责、§6 数据与存储;需求来自 P1-1(长期记忆)与 P1-9(通知)。[tool-service.md](tool-service.md)（工具装配与审批口径）
-> 定位：本文是「记忆」模块的单一真源；架构层面的服务边界仍以 [architecture.md](../architecture.md) 为准，未完成排期以 [roadmap.md](../roadmap.md) 与 gap 册为准。
+> 关联：[architecture.md](../architecture.md) §3 服务与职责、§6 数据与存储;需求来自 P1-1(长期记忆)与 P1-9(通知)。[tool-service.md](tool-service.md)（工具装配与审批口径）、[knowledge.md](knowledge.md)（文档知识库，与记忆的分工见 D1）
+> 定位：本文是「记忆」模块的单一真源；架构层面的服务边界仍以 [architecture.md](../architecture.md) 为准，未完成排期以 [roadmap.md](../roadmap.md) 为准（M1–M3 见「记忆检索升级」）。
 
 路径约定：下文 `services/*.py`、`graph/*.py`、`core/*.py`、`models/*.py`、`api/v1/*.py`、`schemas/*.py`、`repositories.py` 均相对 `services/agent-orchestrator/agent_orchestrator/`；迁移相对 `services/agent-orchestrator/migrations/`；测试相对 `services/agent-orchestrator/tests/`。文中 `file.py:line` 为 2026-11-15 工作区快照，代码演进后以符号名检索为准。
 

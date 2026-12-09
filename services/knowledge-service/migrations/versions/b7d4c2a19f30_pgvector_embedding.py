@@ -1,6 +1,6 @@
 """分块向量改存 pgvector + HNSW / pg_trgm 索引
 
-K1(见 docs/contracts/knowledge-and-memory-upgrade.md §5.1):改造前
+K1(契约见 docs/contracts/knowledge.md):改造前
 `document_chunks.embedding` 是 JSON 列,检索把本账号全部块搬回进程内算余弦,
 语料一大就线性变慢。这里换成 `vector(1024)` 并建 HNSW 索引;关键词侧加
 `pg_trgm` 的 GIN 索引,给混合检索的字面粗筛用。
@@ -8,8 +8,8 @@ K1(见 docs/contracts/knowledge-and-memory-upgrade.md §5.1):改造前
 维度变化:本地哈希提供方从 256 维改成 1024 维(与默认网关模型 bge-m3 对齐,
 否则 local/gateway 切换时列类型要跟着变)。旧向量无法复用,迁移把维度不等于
 1024 的向量置 NULL 并**保留正文**:这些块检索时被跳过,需要重新入库
-(或等 K5 的 `/knowledge/reembed`)才能恢复向量检索;维度正好是 1024 的历史数据
-(此前用 gateway 嵌入的)直接转换。
+(或等 docs/roadmap.md 里 K5 的 `/knowledge/reembed`)才能恢复向量检索;
+维度正好是 1024 的历史数据(此前用 gateway 嵌入的)直接转换。
 
 SQLite(测试/离线覆盖库)没有 vector/pg_trgm:直接跳过。测试库由
 `create_all` 建表,列类型本来就是模型声明的同一个自定义类型,不需要额外动作。
