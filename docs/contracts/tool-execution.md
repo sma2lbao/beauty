@@ -30,7 +30,7 @@
 | 沙箱隔离     | 内核级隔离默认(microsandbox microVM;可选 e2b、sandboxd gVisor + Docker),`sandbox_network=deny`,exec 默认 60s、256KB 输出上限 | `services/workspace-service/workspace_service/services/sandbox_provider/`                             |
 | 结果上限     | 超过 25,000 字符直接回 `tool.too_large`(模型拿不到更大结果)                                                                  | `services/tool-service/tool_service/constants.py`                                                     |
 
-D13 原文(需修订的决策)在 `docs/contracts/tool-service.md` §决策表:「不引入任意命令执行、不开沙箱联网」。当时的理由是没有可用的隔离执行面;**当前沙箱已经具备**(microVM + 网络 deny + 输出/超时上限),因此改为「默认关闭、按部署开启、逐次确认」。
+D13 原文(需修订的决策)在 `docs/contracts/tool-service.md` §1.1 决策表:「不引入任意命令执行、不开沙箱联网」。当时的理由是没有可用的隔离执行面;**当前沙箱已经具备**(microVM + 网络 deny + 输出/超时上限),因此改为「默认关闭、按部署开启、逐次确认」。
 
 ## 3. 目标与非目标
 

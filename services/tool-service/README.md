@@ -114,7 +114,7 @@
 ## 交互工具(P2)
 
 - `ask_question` 已启用(`kind=interaction`、`executor=none`):本服务只做 schema 校验与字段归一(默认补 `allow_custom=true`、每题 `multi_select=false`),返回 `{"ok":true,"kind":"interaction","interaction":{"type":"question"},"normalized":{...}}`。
-- 挂起/回答/恢复由 orchestrator 的 run 中断机制处理(见 `docs/contracts/tool-service.md` §7.7/§8.3);本服务不写 run 事件、不做审批决策。
+- 挂起/回答/恢复由 orchestrator 的 run 中断机制处理(见 `docs/contracts/tool-service.md` §6/§8.3);本服务不写 run 事件、不做审批决策。
 
 ## 受控写(P1)
 

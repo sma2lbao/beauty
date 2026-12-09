@@ -17,7 +17,7 @@ class RunStatus(StrEnum):
     AWAITING_APPROVAL = "awaiting_approval"
     RUNNING = "running"
     AWAITING_CONFIRMATION = "awaiting_confirmation"
-    # 交互提问(docs/contracts/tool-service.md §10.2):模型已提问、run 停在 ask_gate
+    # 交互提问(docs/contracts/tool-service.md §6.2):模型已提问、run 停在 ask_gate
     # 等用户回答;只能 answer(取消亦可),DB 列 String(32) 无需迁移。
     AWAITING_INPUT = "awaiting_input"
     # 异步子代理(L2):父 run 已把子代理排进队列并挂起,子 run 到终态后
