@@ -25,13 +25,13 @@ Alloy（本机容器，logs profile）
   discovery.docker → relabel(service/env/cluster) → loki.process(JSON)
         │  HTTPS 443 + Basic Auth(logs:write token)
         ▼
-Grafana Cloud Loki（新加坡区）→ Explore / Logs Drilldown / Alerting / 14 天
+Grafana Cloud Loki（首尔区 aws-ap-northeast-2）→ Explore / Logs Drilldown / Alerting / 14 天
 ```
 
 ## 2. 前置：Grafana Cloud 侧（一次性）
 
-1. 在 grafana.com 创建 **Free** Stack，区域选**新加坡**（`prod-ap-southeast-1`，以下拉列表为准；
-   首尔到新加坡约 70ms，跨境延迟对日志外送不敏感）。
+1. 在 grafana.com 创建 **Free** Stack，区域选**首尔**（`aws-ap-northeast-2`，与部署机同区、无跨境跳数；
+   本 stack 的 Loki 实例页显示 `South Korea - aws-ap-northeast-2-0 - loki-prod-052`）。
 2. 创建写入凭证，二选一：
    - **Stack → Send Logs → Loki**：页面直接给出 URL / User / Token；
    - **Administration → Cloud access policies**：scope 只勾 `logs:write` → Create token。
@@ -162,6 +162,9 @@ Explore → 数据源 `grafanacloud-<org>-logs`：
 
 结构化元数据直接以 `| key="value"` 过滤，不需要先 `| json`；`run_id`、`job_id` 等业务字段仍在
 JSON 行里，用 `| json | run_id="..."`。
+
+> 低流量时段（刚重启、无人访问）按 `event=` 过滤可能返回空：那是没有请求，不是管道坏了。
+> 先用 `{cluster="tencent-seoul"}` 或 `{cluster="tencent-seoul", level=~".+"}` 确认采集仍在写入。
 
 ### 5.4 额度
 
@@ -307,7 +310,7 @@ loki.process "caddy" {
 
 ## 12. 验收清单
 
-- [ ] Grafana Cloud Free Stack 已建（新加坡区），`logs:write` token 已保存
+- [ ] Grafana Cloud Free Stack 已建（首尔区 `aws-ap-northeast-2`），`logs:write` token 已保存
 - [ ] `.sops.yaml` 的 `alloy.env` 规则已生效，`env.enc/alloy.env` 已提交（`git log -- env.enc/alloy.env` 有记录）
 - [ ] 服务器 `env-bootstrap.sh --provider sops` 能渲染出 `env/alloy.env`（600），三行凭证正确
 - [ ] §5.1 curl 冒烟返回 204
