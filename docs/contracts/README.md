@@ -35,7 +35,7 @@
 | [notifications.md](./notifications.md)                                 | 站内通知：投影表、sweeper、游标分页、SSE 回放                               |
 | [agent-eval-platform.md](./agent-eval-platform.md)                     | 统一评测平台：数据集、adapter/grader、基线门禁、报告                        |
 | [eval-and-cost-dashboard.md](./eval-and-cost-dashboard.md)             | AO 单服务 eval harness + 平台成本看板                                       |
-| [knowledge-and-memory-upgrade.md](./knowledge-and-memory-upgrade.md)   | 知识库与记忆的对标与改造清单（部分未落地，未完成项见 roadmap）              |
+| [knowledge.md](./knowledge.md)                                         | 文档知识库：入库/分块/嵌入、三种检索模式、RRF 与重排降级                    |
 | [blog.md](./blog.md)                                                   | 学习博客：SSR/ISR、blog-service、网关代理与博客 MCP                         |
 
 ## 写作要求
