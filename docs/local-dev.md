@@ -198,7 +198,7 @@ curl -s http://127.0.0.1:8002/mcp \
   `skill_tools` 快照里的旧名不再解析。
 - 公开 MCP Server 按 catalog 的「`kind=function` 且 `risk=read`」生成只读白名单，不暴露 `ask_question` 与写工具。
 - Skills 的 `coding.repo-readonly-review` 已改绑新名 `glob`/`read`/`grep`。
-- 设计与验收见 [design/tool-service.md](contracts/tool-service.md)；端口 8008 见 §2 端口表与 `scripts/dev.sh`。
+- 设计与验收见 [contracts/tool-service.md](contracts/tool-service.md)；端口 8008 见 §2 端口表与 `scripts/dev.sh`。
 
 ## 3.9 附件解析与上下文注入
 

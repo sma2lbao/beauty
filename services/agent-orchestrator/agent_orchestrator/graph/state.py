@@ -61,7 +61,7 @@ class RunGraphState(TypedDict, total=False):
     subagent_notices: list[dict[str, Any]]  # 最近一次唤醒带回的子代理回执
     writes_approved: bool  # 确认闸的判定结果
     confirm_cycles: Annotated[int, add]  # 确认轮次(上限见 nodes.MAX_CONFIRM_CYCLES)
-    # 交互提问(docs/contracts/tool-service.md §10.2):execute 遇到 interaction 工具
+    # 交互提问(docs/contracts/tool-service.md §6.2):execute 遇到 interaction 工具
     # 调用后置待答问题,ask_gate 是唯一 interrupt 点;全部用 .get 读以兼容旧
     # checkpoint(发布说明要求 drain 在途 run,这里是兜底)。
     pending_question: dict[str, Any]
