@@ -30,6 +30,7 @@ from llm_gateway.schemas.completions import (
     CompletionResponse,
     FallbackHop,
     StreamError,
+    ToolProgress,
     UsageOut,
     image_urls,
 )
@@ -214,6 +215,16 @@ async def _complete(
     )
 
 
+#: 工具参数进度帧的转发阈值(字符):每多生成这么多参数才报一帧
+_TOOL_PROGRESS_CHARS = 512
+
+
+def _should_report_progress(reported: dict[int, int], index: int, total: int) -> bool:
+    """是否该为这个工具调用报一帧进度:首个片段必报,之后跨过阈值才报。"""
+    last = reported.get(index)
+    return last is None or total - last >= _TOOL_PROGRESS_CHARS
+
+
 async def stream(
     settings: Settings,
     data: CompletionRequest,
@@ -299,6 +310,8 @@ async def _stream(
     parts: list[str] = []
     reasoning_chars = 0
     tool_calls_in = _ToolCallAssembler()
+    #: 每个工具调用上一次报进度时的参数字符数(index → chars)
+    progress_reported: dict[int, int] = {}
     usage_out: UsageOut | None = None
     resolved_model = str(getattr(resp, "model", None) or chosen)
     provider = _provider(chosen)
@@ -306,7 +319,21 @@ async def _stream(
         async for chunk in resp:
             resolved_model = str(_get(chunk, "model") or resolved_model)
             usage_out = _usage(_get(chunk, "usage")) or usage_out
-            tool_calls_in.add(chunk)
+            for fragment in tool_calls_in.add(chunk):
+                total = tool_calls_in.total_chars(fragment.index)
+                if not _should_report_progress(
+                    progress_reported, fragment.index, total
+                ):
+                    continue
+                progress_reported[fragment.index] = total
+                # 参数还在生成:只报"写到了多少字",不吐半截调用
+                yield CompletionChunk(
+                    tool_progress=ToolProgress(
+                        index=fragment.index,
+                        name=fragment.name,
+                        chars=total,
+                    )
+                )
             # 推理模型的思考内容单独成片:离开静默期,但不计入正文
             reasoning = _delta_reasoning(chunk)
             if reasoning:
