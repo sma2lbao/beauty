@@ -316,6 +316,10 @@ class GatewayClient:
                                 started = True
                                 chunks.append(delta)
                                 yield LLMStreamEvent(text=delta)
+                            # 推理增量:不算正文,单独事件交给调用方展示
+                            reasoning = data.get("reasoning")
+                            if isinstance(reasoning, str) and reasoning:
+                                yield LLMStreamEvent(reasoning=reasoning)
             except httpx.TransportError as exc:
                 if started or attempt >= self.retry_attempts:
                     raise _upstream_error(

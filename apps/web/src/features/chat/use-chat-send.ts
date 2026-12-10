@@ -104,6 +104,7 @@ export function useChatSend({
     let opened = false;
     /** 增量合帧:流收尾/报错/中断时必须 flush,否则最后一段会丢。 */
     let deltaBuffer: DeltaBuffer | null = null;
+    let thinkingBufferRef: DeltaBuffer | null = null;
     try {
       if (!conversationId) {
         const created = await conversationsApi.create({
@@ -125,7 +126,16 @@ export function useChatSend({
             : previous,
         );
       });
+      // 思考增量与正文同一套合帧策略:两路内容各自成缓冲,互不串行
+      const thinkingBuffer = createDeltaBuffer((increment) => {
+        setPending((previous) =>
+          previous && previous.conversationId === targetConversationId
+            ? { ...previous, thinking: previous.thinking + increment }
+            : previous,
+        );
+      });
       deltaBuffer = buffer;
+      thinkingBufferRef = thinkingBuffer;
       // 新会话的附件暂存在本地:会话建好后才会上传,再把 id 随首条消息发出去
       selectedAttachments =
         await attachments.uploadStaged(targetConversationId);
@@ -135,6 +145,7 @@ export function useChatSend({
         conversationId: targetConversationId,
         user: text,
         reply: '',
+        thinking: '',
         attachments: selectedAttachments,
         contextRefs,
         connectors: selectedConnectors.map((id) => ({
@@ -152,14 +163,17 @@ export function useChatSend({
         queryClient,
         onRun: setManualRun,
         onDelta: (delta) => buffer.push(delta),
+        onThinking: (chunk) => thinkingBuffer.push(chunk),
         onTool: (call) => appendToolEvent(targetConversationId, call),
         onDone: () => {
           // 收尾前把缓冲区里最后一段交给 UI,再交给 settle 重拉落库消息
           buffer.flush();
+          thinkingBuffer.flush();
           void settle(targetConversationId);
         },
         onError: (failure) => {
           buffer.flush();
+          thinkingBuffer.flush();
           setStreamError({
             conversationId: targetConversationId,
             error: new Error(failure.message),
@@ -239,6 +253,7 @@ export function useChatSend({
     } finally {
       // 中断/异常路径兜底:缓冲区里没来得及渲染的增量先落地,再撤临时气泡
       deltaBuffer?.flush();
+      thinkingBufferRef?.flush();
       setSending(false);
       abortRef.current = null;
     }

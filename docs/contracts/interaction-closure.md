@@ -22,7 +22,8 @@ Web 对话区（A 的前端 + B）、`@beauty/design` 与 Web 壳（C + D）。
 `POST /api/v1/conversations/{conversation_id}/messages/{message_id}/rewrite`：
 
 - 响应 `text/event-stream`，帧与 `POST /api/v1/conversations/{conversation_id}/messages/stream`
-  **完全一致**（`meta` / `delta` / `tool` / `done` / `error`），SSE 头沿用 `SSE_HEADERS`。
+  **完全一致**（`meta` / `thinking` / `delta` / `tool` / `done` / `error`），SSE 头沿用 `SSE_HEADERS`。
+  `thinking` 是推理模型的思考增量（`reasoning_content`）：不计入正文、不落库，旧客户端忽略即可。
 - 请求体 `RewriteMessage { content: str | null }`（`max_length=2000`）：
   - 目标 `message.role == "user"`：`content` 必填（1..2000）→ 否则 422 `conversation.content_required`。
   - 目标 `message.role == "assistant"`：`content` 必须省略/为 null → 否则 422 `conversation.content_not_allowed`。

@@ -25,6 +25,7 @@ class FakeLLM:
         fail_on_call: int | None = None,
         *,
         chunks: dict[int, list[str]] | None = None,
+        reasoning: dict[int, list[str]] | None = None,
         fallbacks: list[dict[str, Any]] | None = None,
     ):
         self.responses = list(responses)
@@ -38,6 +39,8 @@ class FakeLLM:
         self.fallbacks = list(fallbacks or [])
         # 调用序号(1 起)→ 正文块;指定后流式按这些多字符块吐出(验证不重切)
         self.chunks = dict(chunks or {})
+        # 调用序号(1 起)→ 思考块(推理模型):先于正文下发,不进 LLMReply
+        self.reasoning = dict(reasoning or {})
 
     async def complete(
         self,
@@ -81,6 +84,9 @@ class FakeLLM:
             response_format=response_format,
         )
         chunks = self.chunks.get(len(self.calls))
+        # 推理模型的思考块先于正文(与网关帧序一致)
+        for piece in self.reasoning.get(len(self.calls), []):
+            yield LLMStreamEvent(reasoning=piece)
         for piece in chunks if chunks is not None else list(reply.content):
             yield LLMStreamEvent(text=piece)
         if reply.tool_calls:

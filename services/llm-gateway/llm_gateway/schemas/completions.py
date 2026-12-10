@@ -124,9 +124,14 @@ class CompletionChunk(BaseModel):
     错误以单独一片(error 非空)送达——流一旦开始,状态码就改不了了。
     tool_calls / fallbacks 只在收尾片整体带出(中途不吐半截数据);没有时
     为 None,SSE 序列化按 exclude_none 省略该键。
+
+    reasoning 是推理模型的增量思考内容(DeepSeek reasoner 的
+    ``reasoning_content``):它**不算正文**,单独成片下发,调用方自行决定
+    是否展示;正文契约(delta/content/done)保持不变。
     """
 
     delta: str = ""
+    reasoning: str | None = None
     done: bool = False
     content: str | None = None
     model: str | None = None

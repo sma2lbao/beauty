@@ -85,6 +85,7 @@ export function useChatRewrite({
       conversationId,
       user: userText,
       reply: '',
+      thinking: '',
       attachments: [],
       // 重写的引用来自原消息,由历史气泡展示;临时气泡不重复渲染引用芯片
       contextRefs: [],
@@ -108,6 +109,14 @@ export function useChatRewrite({
           : previous,
       );
     });
+    // 思考增量单独成缓冲,与正文互不串行
+    const thinkingBuffer = createDeltaBuffer((increment) => {
+      setPending((previous) =>
+        previous && previous.conversationId === conversationId
+          ? { ...previous, thinking: previous.thinking + increment }
+          : previous,
+      );
+    });
     try {
       await rewriteMessage(
         conversationId,
@@ -118,15 +127,18 @@ export function useChatRewrite({
             queryClient,
             onRun: setManualRun,
             onDelta: (delta) => buffer.push(delta),
+            onThinking: (chunk) => thinkingBuffer.push(chunk),
             onTool: (call) => appendToolEvent(conversationId, call),
             onDone: () => {
               buffer.flush();
+              thinkingBuffer.flush();
               void settle(conversationId);
               void refreshRun(previousRunId);
             },
             onError: (failure) => {
               // 流内 error 帧:带上 code 走同一套中文映射
               buffer.flush();
+              thinkingBuffer.flush();
               fail(new ApiError(0, failure.code, failure.message));
               void settle(conversationId);
             },
@@ -140,6 +152,7 @@ export function useChatRewrite({
       void settle(conversationId);
     } finally {
       buffer.flush();
+      thinkingBuffer.flush();
       setSending(false);
       abortRef.current = null;
     }

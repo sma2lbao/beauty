@@ -318,6 +318,11 @@ export type StreamMessageHandlers = {
   }) => void;
   onDelta?: (text: string) => void;
   /**
+   * 推理模型的思考增量(reasoning_content):不算正文、不落库,
+   * 界面据此在静默期展示"正在思考"或思考过程。
+   */
+  onThinking?: (text: string) => void;
+  /**
    * 会话内只读工具调用(后端已执行完,事件仅为展示过程);
    * P1 起可能附带 risk/decision/error_code/duration_ms 等富字段,全部可缺省。
    */

@@ -102,6 +102,32 @@ describe('streamTurn', () => {
     expect(onDelta).toHaveBeenCalledWith('写到一半');
   });
 
+  it('thinking 帧只进 onThinking,不混入正文', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          streamResponse([
+            'event: meta\ndata: {"mode":"chat"}\n\n',
+            'event: thinking\ndata: {"text":"先看题目…"}\n\n',
+            'event: delta\ndata: {"text":"答案"}\n\n',
+            'event: done\ndata: {"mode":"chat","reply":null}\n\n',
+          ]),
+        ),
+    );
+    const onThinking = vi.fn();
+    const onDelta = vi.fn();
+
+    await expect(
+      streamTurn('/x', '{}', { onThinking, onDelta }, fallback),
+    ).resolves.toBeUndefined();
+    expect(onThinking).toHaveBeenCalledWith('先看题目…');
+    // 思考内容不进正文:正文回调只收到真正的 delta
+    expect(onDelta).toHaveBeenCalledTimes(1);
+    expect(onDelta).toHaveBeenCalledWith('答案');
+  });
+
   it('error 帧是终态:连接随后结束不误报中断', async () => {
     vi.stubGlobal(
       'fetch',

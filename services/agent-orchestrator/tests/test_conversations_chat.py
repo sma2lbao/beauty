@@ -1,5 +1,6 @@
 """conversation 意图分流(chat/task)、多轮上下文与 SSE 流式端点。"""
 
+from agent_orchestrator.services.llm import LLMStreamEvent
 from common.errors import UpstreamError
 from fastapi.testclient import TestClient
 
@@ -184,6 +185,28 @@ def test_stream_chat_streams_deltas_and_persists_reply(tmp_path) -> None:
         )
 
 
+def test_stream_chat_emits_thinking_before_reply(tmp_path) -> None:
+    """推理模型的思考增量单独成 thinking 帧:不进正文,也不落库。"""
+    fake = FakeLLM(
+        ['{"mode": "chat"}', "答案是 5。"],
+        reasoning={2: ["先算", "括号"]},
+    )
+    with _client(tmp_path, fake) as client:
+        conversation_id = _create_conversation(client)
+
+        _, events = _stream_message(client, conversation_id, "(2+3)*1 等于几")
+
+        names = [name for name, _ in events]
+        assert "thinking" in names and "delta" in names
+        # 思考在正文之前
+        assert names.index("thinking") < names.index("delta")
+        assert "".join(p["text"] for n, p in events if n == "thinking") == "先算括号"
+        # 正文与落库内容都不含思考
+        assert "".join(p["text"] for n, p in events if n == "delta") == "答案是 5。"
+        assert events[-1][1]["reply"]["content"] == "答案是 5。"
+        assert _messages(client, conversation_id)[-1]["content"] == "答案是 5。"
+
+
 def test_stream_task_sends_meta_without_deltas(tmp_path) -> None:
     fake = FakeLLM(['{"mode": "task"}', "# 执行计划\n- [ ] 汇总"])
     with _client(tmp_path, fake) as client:
@@ -205,14 +228,14 @@ def test_stream_chat_midway_failure_keeps_partial_reply(tmp_path) -> None:
     class _HalfThenBoom:
         """先吐一段再失败:验证已产出的增量照样落库。"""
 
-        async def stream(self, messages, *, model=None, tools=None):
-            yield "前半段"
+        async def stream_events(self, messages, *, model=None, tools=None):
+            yield LLMStreamEvent(text="前半段")
             raise UpstreamError("llm.upstream_error", "上游断了")
 
     with _client(tmp_path, _HalfThenBoom()) as client:
         conversation_id = _create_conversation(client)
 
-        # mode=chat 跳过分流,所以这个假客户端只需要 stream
+        # mode=chat 跳过分流,所以这个假客户端只需要流式接口
         _, events = _stream_message(client, conversation_id, "你好", mode="chat")
 
         assert [name for name, _ in events] == ["meta", "delta", "error"]
