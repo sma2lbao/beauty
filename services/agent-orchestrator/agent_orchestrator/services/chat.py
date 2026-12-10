@@ -238,9 +238,14 @@ async def _execute_calls(
             elif risk == "write":
                 if explicit_auto:
                     # 账号策略/会话授权显式放行(§4):按已授权执行,不落卡片。
+                    # 与确认分支同一口径带上 tool_call_id:tool-service 按它去重,
+                    # 审计行也能对回这次模型调用。
                     started = time.perf_counter()
                     output = await toolkit.execute(
-                        call.name, call.arguments, approved=True
+                        call.name,
+                        call.arguments,
+                        approved=True,
+                        tool_call_id=call.id or None,
                     )
                     executed = True
                     duration_ms = int((time.perf_counter() - started) * 1000)

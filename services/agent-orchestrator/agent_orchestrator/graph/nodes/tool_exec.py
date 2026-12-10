@@ -61,11 +61,15 @@ def make_tool_exec_node(
     *,
     offloader: OffloadPort | None = None,
 ):
-    """执行已确认的危险操作:结果回喂同一消息流,交回 execute 继续(§6.2)。"""
+    """执行已确认的危险操作:一次超步一条,结果回喂同一消息流(§6.2)。"""
 
     async def tool_exec_node(state: RunGraphState, config=None) -> dict:
         runtime = runtime_from_config(config)
-        pending = state.get("pending_writes") or []
+        pending = list(state.get("pending_writes") or [])
+        # 一个超步只执行一条已确认的写:节点输出会被 checkpoint,后面某条写
+        # 失败或进程在节点中途崩溃时,恢复点只会重放还没执行的那几条,已经
+        # 产生副作用的不再随整个节点重跑(routing 见 builder.route_after_tool_exec)。
+        remaining = pending[1:]
         base = _execute_messages(state)
         messages = base + list(state.get("tool_history") or [])
         toolkit = await _load_toolkit(
@@ -79,7 +83,7 @@ def make_tool_exec_node(
         # L2:同回合 execute 已入队的子代理回执(写确认之前就 spawn 的那批),
         # 确认完成后连同本节点新产生的回执一起交给 subagent_wait 等待。
         pending_subagents = list(state.get(PENDING_KEY) or [])
-        for call in pending:
+        for call in pending[:1]:
             name = str(call.get("name") or "")
             arguments = str(call.get("arguments") or "{}")
             call_id = str(call.get("id") or "") or None
@@ -209,10 +213,12 @@ def make_tool_exec_node(
             messages.append(_tool_message(str(call.get("id") or ""), output))
         return {
             "tool_history": messages[len(base) :],
-            "pending_writes": [],
-            "writes_approved": False,
+            # 还有待执行项:保持放行状态,路由回到本节点再跑下一条;跑完才交回 execute。
+            "pending_writes": remaining,
+            "writes_approved": bool(remaining),
             "tool_calls": records,
-            "confirm_cycles": 1,
+            # 一轮人工确认只记一次,不按写操作条数累计(router 每写一个超步)。
+            "confirm_cycles": 0 if remaining else 1,
             PENDING_KEY: pending_subagents,
             **_todos_state(latest_todos),
         }
