@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from functools import partial
 from typing import Any
 
-from agent_orchestrator.graph import items
+from agent_orchestrator.graph import items, tool_events
 from agent_orchestrator.graph.cancellation import (
     RunCancelled,
     guarded,
@@ -80,6 +80,12 @@ def make_tool_exec_node(
             toolkit = toolkit.restricted(allowed)
         records: list[dict[str, Any]] = []
         latest_todos: list[dict[str, str]] | None = None
+
+        async def keep_record(record: dict[str, Any]) -> None:
+            """记录并立即上报:人工确认后的写操作也逐条出现工具卡。"""
+            records.append(record)
+            await runtime.tools.record(record)
+
         # L2:同回合 execute 已入队的子代理回执(写确认之前就 spawn 的那批),
         # 确认完成后连同本节点新产生的回执一起交给 subagent_wait 等待。
         pending_subagents = list(state.get(PENDING_KEY) or [])
@@ -112,13 +118,21 @@ def make_tool_exec_node(
                     risk=str(risk),
                     decision=DECISION_HOOK_DENIED,
                 )
-                records.append(record)
+                await keep_record(record)
                 _tool_item_denied(runtime, name, arguments, record, node="tool_exec")
                 messages.append(_tool_message(str(call.get("id") or ""), output))
                 continue
             # S3:每次写操作前问一次取消——已取消的 run 不再发起新的副作用,
             # 已开始的这一次让它跑完(边界内不劈半)
             await raise_if_cancelled(runtime)
+            # 执行中进度:人工确认后的写操作同样要有"正在调用 X"可看
+            await runtime.tools.progress(
+                {
+                    "name": name,
+                    "phase": tool_events.PHASE_RUNNING,
+                    "tool_call_id": call_id,
+                }
+            )
             started = time.perf_counter()
             offload_record: Mapping[str, Any] | None = None
             if toolkit is None:
@@ -133,7 +147,7 @@ def make_tool_exec_node(
                     decision=DECISION_APPROVED,
                     duration_ms=_elapsed_ms(started),
                 )
-                records.append(record)
+                await keep_record(record)
                 _tool_item_denied(runtime, name, arguments, record, node="tool_exec")
             else:
                 item_kind = items.classify_tool_kind(name)
@@ -186,7 +200,7 @@ def make_tool_exec_node(
                     duration_ms=_elapsed_ms(started),
                     offload=offload_record,
                 )
-                records.append(record)
+                await keep_record(record)
                 _tool_item_finish(
                     runtime, item_kind, name, arguments, item_span, record
                 )

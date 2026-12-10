@@ -23,6 +23,7 @@ from agent_orchestrator.services.llm_models import (
     LLMReply,
     LLMStreamEvent,
     ToolCall,
+    ToolCallProgress,
     current_model,
     notify_fallbacks,
 )
@@ -65,6 +66,19 @@ def _parse_tool_calls(payload: list[dict[str, Any]] | None) -> tuple[ToolCall, .
             )
         )
     return tuple(calls)
+
+
+def _parse_tool_progress(payload: Any) -> ToolCallProgress | None:
+    """网关的工具参数进度帧 → ToolCallProgress;形状不对直接忽略。"""
+    if not isinstance(payload, dict):
+        return None
+    index = payload.get("index")
+    chars = payload.get("chars")
+    return ToolCallProgress(
+        index=index if isinstance(index, int) else 0,
+        name=str(payload.get("name") or ""),
+        chars=chars if isinstance(chars, int) and chars >= 0 else 0,
+    )
 
 
 def _parse_usage(raw: Any, model: str | None) -> usage_service.UsageSample | None:
@@ -311,6 +325,10 @@ class GatewayClient:
                                         data.get("usage"), data.get("model") or chosen
                                     )
                                 calls = _parse_tool_calls(data.get("tool_calls"))
+                            progress = _parse_tool_progress(data.get("tool_progress"))
+                            if progress is not None:
+                                # 参数还在生成:只用于展示,不算"已吐出正文"
+                                yield LLMStreamEvent(tool_progress=progress)
                             delta = data.get("delta")
                             if isinstance(delta, str) and delta:
                                 started = True

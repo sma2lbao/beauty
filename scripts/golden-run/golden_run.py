@@ -102,6 +102,9 @@ EXPECTED_EVENTS = [
     "run.completed.v1",
 ]
 
+#: 展示面事件:过程项与工具进度,只改前端展示,不进生命周期主链断言。
+_DISPLAY_ONLY_EVENTS = frozenset({"run.item.v1", "run.tool.progress.v1"})
+
 
 # ---------------------------------------------------------------------------
 # 零网络守卫
@@ -615,12 +618,23 @@ def main(argv: list[str] | None = None) -> int:
             f"/api/v1/runs/{ctx.run_id}/events", headers=ACCOUNT
         ).json()
         ctx.events = events
-        # P1-D 起同一事件流里还写 run.item.v1(过程项),它不参与关键生命周期
-        # 序列断言;只校验「创建→计划→审批→工具→交付→完成」这条主链。
-        types = [event["type"] for event in events if event["type"] != "run.item.v1"]
+        # P1-D 起同一事件流里还写 run.item.v1(过程项);工具执行期间另有
+        # run.tool.progress.v1(展示面进度,见 services/run_tool_events.py)。
+        # 两者都不参与关键生命周期序列断言;只校验「创建→计划→审批→工具→
+        # 交付→完成」这条主链。
+        types = [
+            event["type"]
+            for event in events
+            if event["type"] not in _DISPLAY_ONLY_EVENTS
+        ]
         check(
             types == ctx.expected_events,
             f"事件序列不符\n  期望 {ctx.expected_events}\n  实际 {types}",
+        )
+        # 展示面事件本身也要真的产出了,否则前端的状态行没有数据源
+        check(
+            any(item["type"] == "run.tool.progress.v1" for item in events),
+            "缺少工具进度事件(run.tool.progress.v1)",
         )
         # 事件回放不含 run.step.v1(步骤时间线走 GET /runs/{id}/steps,见
         # services/run_events.py 的 list_events 注释),因此 seq 在过滤后的列表里
@@ -665,9 +679,9 @@ def main(argv: list[str] | None = None) -> int:
             raw = b"".join(response.iter_raw()).decode()
         frames = parse_sse(raw)
         names = [name for _, name, _ in frames]
-        # 与 phase_events 一致:run.item.v1 是过程项,不参与主链序列断言
-        # (但下面的 SSE id/seq 对齐仍用完整帧,保证重放不丢事件)。
-        replayed = [name for name in names if name != "run.item.v1"]
+        # 与 phase_events 一致:过程项与工具进度是展示面事件,不参与主链序列
+        # 断言(但下面的 SSE id/seq 对齐仍用完整帧,保证重放不丢事件)。
+        replayed = [name for name in names if name not in _DISPLAY_ONLY_EVENTS]
         check(
             replayed == [*ctx.expected_events, "stream.end"],
             f"SSE 重放事件序列不符:{names}",
@@ -740,11 +754,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             # run.step.v1 是步骤视图(S1)的底层记录,不进用户事件回放(见
-            # services/run_events.py 的 list_events);run.item.v1 是 P1-D 过程项。
-            # 两者都先剔除,再与主链序列对齐。
-            event_types = [
-                row[0] for row in rows if row[0] not in ("run.step.v1", "run.item.v1")
-            ]
+            # services/run_events.py 的 list_events);run.item.v1 与
+            # run.tool.progress.v1 是展示面事件。先剔除,再与主链序列对齐。
+            skipped = _DISPLAY_ONLY_EVENTS | {"run.step.v1"}
+            event_types = [row[0] for row in rows if row[0] not in skipped]
             check(event_types == ctx.expected_events, f"DB 事件序列不符:{event_types}")
             step_count = sum(1 for row in rows if row[0] == "run.step.v1")
             check(step_count >= 1, "run.step.v1 步骤事件未落库")

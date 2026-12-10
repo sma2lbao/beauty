@@ -37,6 +37,10 @@ class Settings(ServiceSettings):
     run_delta_streaming: bool = True
     run_delta_flush_chars: int = 240
     run_delta_flush_seconds: float = 0.25
+    # 工具事件增量落库:每个工具完成即写 run.tool.called.v1(不再等图调用返回),
+    # 进度帧(参数生成中/执行中)按时间节流写 run.tool.progress.v1。
+    run_tool_events_streaming: bool = True
+    run_tool_progress_min_interval_seconds: float = 0.4
     # 通知流(P1-9b):按账号轮询 run 状态变化并推送;扫描间隔与单次查询上限
     notifications_poll_interval_seconds: float = 2.0
     notifications_lookback_seconds: int = 120  # 只看最近 N 秒内有状态变更的 run

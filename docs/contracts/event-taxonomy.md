@@ -218,8 +218,10 @@ AG-UI 适配层留到后续(见 §9)。
 | 计划 `plan`  | 只在 `run.planned.v1`/`run.plan.edited.v1` 时失效重取 | 打开时取一次 + 事件失效 |
 | run 状态     | `lastStatusEventSeq` 变化即失效重取(过滤噪声事件)     | `GET /runs/{id}` 2s     |
 
-- 噪声事件(`run.step.v1`/`run.item.v1`/`run.tool.called.v1`/`token.delta.v1`/usage、score、
-  todo、context、compaction、fallback 等)不触发 run 失效,避免每帧都重拉;
+- 噪声事件(`run.step.v1`/`run.item.v1`/`run.tool.called.v1`/`run.tool.progress.v1`/
+  `token.delta.v1`/usage、score、todo、context、compaction、fallback 等)不触发 run 失效,
+  避免每帧都重拉;`run.tool.called.v1` 随每个工具完成即时落库,`run.tool.progress.v1`
+  在模型生成工具参数/工具执行期间按时间节流落库(展示面,不进 outbox);
 - SSE 正常收尾(`ended`)时统一刷新一次 run、消息列表与会话列表;
 - **断线必须回落轮询**:`connected === false` 才启用读模型查询,否则断网后界面就是死的。
 

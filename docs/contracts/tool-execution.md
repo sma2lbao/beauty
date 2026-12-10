@@ -187,7 +187,7 @@ P1-A policy 引擎落地后,exec 可以按「命令前缀 allowlist」(如 `pyte
 ## 8. 审计与事件
 
 - **审计行**:`tool_calls` 记录 `tool_name=exec`、`risk=destructive`、`decision=approved`、`arguments`(命令行,截 2000 字符)、`duration_ms`、`result_chars`、`sandbox_id`、`ok/error_code`、`truncated`。`exit_code` 在结果里,不新增数据库列(不改迁移)。
-- **事件**:`run.tool.called.v1` 由 orchestrator 从审计行增量生成,`_tool_event_payload` 白名单会带 arguments/output 截断;offload 字段沿用 P1-F。
+- **事件**:`run.tool.called.v1` 由 orchestrator 从审计行生成,`_tool_event_payload` 白名单会带 arguments/output 截断;offload 字段沿用 P1-F。**每个工具完成即落库并提交**(不再等图调用返回),图边界按已落库条数补写去重——否则一个 30s 的 `execute` 节点会让前端先空档、再一次性冒出全部工具卡。进行中的进度另发 `run.tool.progress.v1`(`{name, phase: generating|running, chars?, tool_call_id?}`,展示面事件、不进 outbox、按时间节流),前端据此显示「正在生成工具参数 / 正在执行」。`RUN_TOOL_EVENTS_STREAMING=false` 可退回旧的边界批量行为。
 - **可观测**:前端 `/runs` 详情抽屉已有工具调用列表,命令行直接在 arguments 里可见,不需要新 UI。
 
 ## 9. 配置

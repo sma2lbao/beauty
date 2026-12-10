@@ -21,6 +21,7 @@
             "run.item.v1",
             "run.planned.v1",
             "run.tool.called.v1",
+            "run.tool.progress.v1",
             "run.usage.v1"
           ],
           "tool_calls": ["external_publish"]
@@ -38,6 +39,7 @@
             "run.item.v1",
             "run.planned.v1",
             "run.tool.called.v1",
+            "run.tool.progress.v1",
             "run.usage.v1"
           ],
           "tool_calls": ["external_publish", "search_knowledge"]

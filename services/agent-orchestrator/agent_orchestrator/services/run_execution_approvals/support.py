@@ -13,6 +13,7 @@ from agent_orchestrator.graph.items import ItemProjector
 from agent_orchestrator.graph.ports import ApprovalDecision, GraphPorts
 from agent_orchestrator.graph.runtime import GRAPH_RUNTIME_KEY, GraphRuntime
 from agent_orchestrator.graph.steps import StepProjector
+from agent_orchestrator.graph.tool_events import ToolEventProjector
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.schemas.runs import RunStatus
 from agent_orchestrator.services import approval as approval_service
@@ -101,10 +102,11 @@ def _config(
     projector: delta.DeltaProjector | None = None,
     step_projector: StepProjector | None = None,
     item_projector: ItemProjector | None = None,
+    tool_projector: ToolEventProjector | None = None,
     *,
     session: AsyncSession | None = None,
 ) -> dict[str, Any]:
-    """graph 线程标识 + 本次调用的运行期依赖(端口/增量/步骤/过程项投影器显式注入)。
+    """graph 线程标识 + 本次调用的运行期依赖(端口/增量/步骤/过程项/工具事件)。
 
     同一 run 的每次 blocked→resume 周期一个新线程;运行期依赖随调用传递,
     节点不再读进程级上下文变量。给了执行会话(S3)就同时装上取消探针与
@@ -128,6 +130,7 @@ def _config(
                 delta=projector or delta.DeltaProjector(),
                 steps=step_projector or StepProjector(),
                 items=item_projector or ItemProjector(),
+                tools=tool_projector or ToolEventProjector(),
             ),
         },
     }

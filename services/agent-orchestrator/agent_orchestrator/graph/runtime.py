@@ -16,6 +16,7 @@ from agent_orchestrator.graph.delta import DeltaProjector
 from agent_orchestrator.graph.items import ItemProjector
 from agent_orchestrator.graph.ports import GraphPorts
 from agent_orchestrator.graph.steps import StepProjector
+from agent_orchestrator.graph.tool_events import ToolEventProjector
 
 #: LangGraph config 的 ``configurable`` 里存放 GraphRuntime 的键。
 GRAPH_RUNTIME_KEY = "agent_orchestrator.graph_runtime"
@@ -29,6 +30,7 @@ class GraphRuntime:
     delta: DeltaProjector = field(default_factory=DeltaProjector)
     steps: StepProjector = field(default_factory=StepProjector)
     items: ItemProjector = field(default_factory=ItemProjector)
+    tools: ToolEventProjector = field(default_factory=ToolEventProjector)
 
 
 #: 未注入时的默认运行期:无预算限制、无增量、按风险默认审批。

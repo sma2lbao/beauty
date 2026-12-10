@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
-from agent_orchestrator.graph import delta
+from agent_orchestrator.graph import delta, tool_events
 from agent_orchestrator.graph.cancellation import guarded
 from agent_orchestrator.graph.ports import (
     LLMPort,
+    ToolCallPort,
+    ToolReplyPort,
 )
 from agent_orchestrator.graph.runtime import GraphRuntime, runtime_from_config
 from agent_orchestrator.graph.state import RunGraphState
@@ -47,6 +50,70 @@ async def _text_reply(
         parts.append(piece)
         await runtime.delta.emit_text(piece, phase)
     return "".join(parts)
+
+
+@dataclass(frozen=True)
+class StreamedReply:
+    """流式取回的回复:正文 + (可选)工具调用(满足 ToolReplyPort)。"""
+
+    content: str
+    tool_calls: tuple[ToolCallPort, ...] = ()
+
+
+async def _tool_reply(
+    llm: LLMPort,
+    messages: list[dict[str, Any]],
+    *,
+    tools: list[dict[str, Any]],
+    phase: str,
+    runtime: GraphRuntime,
+) -> tuple[ToolReplyPort, bool]:
+    """取一轮"可能带工具调用"的回复:正文边流边报,工具调用在收尾片整包返回。
+
+    与 :func:`_text_reply` 的差别是工具轮也要有可见进度:
+
+    - 模型边写正文边发的 ``tool_progress`` 转成工具进度事件(参数生成中);
+    - 正文增量随即报给前端,execute 阶段不再是"整段黑屏";
+    - 工具调用只在收尾片出现,这里原样收下交给节点执行。
+
+    第二个返回值表示"正文已经作为增量上报过",调用方据此避免整段重复补报。
+    注入实现(测试假客户端)没有 ``stream_events`` 时退回 ``complete``。
+    """
+
+    runtime.ports.usage.check_budget()
+    stream_events = getattr(llm, "stream_events", None)
+    if not runtime.delta.active() or not callable(stream_events):
+        reply = await guarded(runtime, lambda: llm.complete(messages, tools=tools))
+        return reply, False
+    # "等下一段"本身也可能卡住(首 token / 参数生成中),每段都过一次 guard
+    iterator = stream_events(messages, tools=tools).__aiter__()
+    parts: list[str] = []
+    calls: tuple[ToolCallPort, ...] = ()
+    streamed = False
+    while True:
+        try:
+            event = await guarded(runtime, lambda: anext(iterator))
+        except StopAsyncIteration:
+            break
+        progress = getattr(event, "tool_progress", None)
+        if progress is not None:
+            await runtime.tools.progress(
+                {
+                    "name": getattr(progress, "name", "") or "",
+                    "phase": tool_events.PHASE_GENERATING,
+                    "chars": getattr(progress, "chars", 0) or 0,
+                    "index": getattr(progress, "index", 0) or 0,
+                }
+            )
+        text = getattr(event, "text", "") or ""
+        if text:
+            streamed = True
+            parts.append(text)
+            await runtime.delta.emit_text(text, phase)
+        event_calls = getattr(event, "tool_calls", ()) or ()
+        if event_calls:
+            calls = tuple(event_calls)
+    return StreamedReply(content="".join(parts), tool_calls=calls), streamed
 
 
 def _skill_block(state: RunGraphState) -> str:
