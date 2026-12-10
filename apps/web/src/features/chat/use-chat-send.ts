@@ -123,6 +123,7 @@ export function useChatSend({
         conversationId: targetConversationId,
         user: text,
         reply: '',
+        thinking: '',
         attachments: selectedAttachments,
         contextRefs,
         connectors: selectedConnectors.map((id) => ({
@@ -143,6 +144,12 @@ export function useChatSend({
           setPending((previous) =>
             previous && previous.conversationId === targetConversationId
               ? { ...previous, reply: previous.reply + delta }
+              : previous,
+          ),
+        onThinking: (chunk) =>
+          setPending((previous) =>
+            previous && previous.conversationId === targetConversationId
+              ? { ...previous, thinking: previous.thinking + chunk }
               : previous,
           ),
         onTool: (call) => appendToolEvent(targetConversationId, call),

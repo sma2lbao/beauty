@@ -13,7 +13,7 @@ import httpx
 import pytest
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import quota, usage
-from agent_orchestrator.services.llm import LLMReply
+from agent_orchestrator.services.llm import LLMReply, LLMStreamEvent
 from agent_orchestrator.services.llm_gateway import _parse_usage
 from fastapi.testclient import TestClient
 
@@ -42,20 +42,20 @@ class UsageLLM:
         self._record()
         return reply
 
-    async def stream(
+    async def stream_events(
         self,
         messages: list[dict[str, Any]],
         *,
         model: str | None = None,
         tools: list[dict[str, Any]] | None = None,
         response_format: dict[str, Any] | None = None,
-    ) -> AsyncIterator[str]:
+    ) -> AsyncIterator[LLMStreamEvent]:
         reply = await self.inner.complete(
             messages, model=model, tools=tools, response_format=response_format
         )
         self._record()
         for char in reply.content:
-            yield char
+            yield LLMStreamEvent(text=char)
 
     def _record(self) -> None:
         usage.record(

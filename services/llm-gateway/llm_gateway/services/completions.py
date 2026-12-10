@@ -50,6 +50,7 @@ from llm_gateway.services.completion_request import (
 )
 from llm_gateway.services.completion_response import (
     _bill,
+    _delta_reasoning,
     _delta_text,
     _normalize_tool_calls,
     _record_usage,
@@ -81,6 +82,7 @@ __all__ = [
     "_clip_short",
     "_content_preview",
     "_delta_text",
+    "_delta_reasoning",
     "_extra",
     "_failure_details",
     "_get",
@@ -238,7 +240,7 @@ async def stream(
                 api_key=api_key,
                 billing_source=billing_source,
             ):
-                if chunk.delta and not started_first_delta:
+                if (chunk.delta or chunk.reasoning) and not started_first_delta:
                     generation_trace.mark_completion_start(span)
                     started_first_delta = True
                 if chunk.error is not None:
@@ -295,6 +297,7 @@ async def _stream(
         chosen = candidate
         break
     parts: list[str] = []
+    reasoning_chars = 0
     tool_calls_in = _ToolCallAssembler()
     usage_out: UsageOut | None = None
     resolved_model = str(getattr(resp, "model", None) or chosen)
@@ -304,6 +307,11 @@ async def _stream(
             resolved_model = str(_get(chunk, "model") or resolved_model)
             usage_out = _usage(_get(chunk, "usage")) or usage_out
             tool_calls_in.add(chunk)
+            # 推理模型的思考内容单独成片:离开静默期,但不计入正文
+            reasoning = _delta_reasoning(chunk)
+            if reasoning:
+                reasoning_chars += len(reasoning)
+                yield CompletionChunk(reasoning=reasoning)
             delta = _delta_text(chunk)
             if delta:
                 parts.append(delta)
@@ -334,6 +342,7 @@ async def _stream(
         tool_calls=len(tool_calls or []),
         fallback_count=len(fallbacks),
         chars=len(content),
+        reasoning_chars=reasoning_chars,
         duration_ms=round(duration_seconds * 1000, 1),
     )
     _log_content(settings, log, "response", _clip(content))

@@ -52,6 +52,9 @@ function dispatchFrame(handlers: StreamMessageHandlers, raw: string): boolean {
     );
   } else if (name === 'delta') {
     handlers.onDelta?.(typeof data.text === 'string' ? data.text : '');
+  } else if (name === 'thinking') {
+    // 推理模型的思考增量:与正文分开,不进 assistant 消息
+    handlers.onThinking?.(typeof data.text === 'string' ? data.text : '');
   } else if (name === 'tool') {
     if (typeof data.name === 'string') {
       handlers.onTool?.({

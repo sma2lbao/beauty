@@ -88,6 +88,20 @@ def _delta_text(chunk: Any) -> str:
     return str(_get(delta, "content") or "")
 
 
+def _delta_reasoning(chunk: Any) -> str:
+    """流片里的增量推理内容(不计入正文)。
+
+    litellm 把 DeepSeek 的 ``reasoning_content`` 归一到
+    ``delta.reasoning_content``;OpenAI 兼容端点有的只给 ``reasoning``,
+    两个键都兼容。推理内容单独成片下发,由调用方决定是否展示。
+    """
+    choices = _get(chunk, "choices") or []
+    if not choices:
+        return ""
+    delta = _get(choices[0], "delta")
+    return str(_get(delta, "reasoning_content") or _get(delta, "reasoning") or "")
+
+
 class _ToolCallAssembler:
     """流式 tool_calls 装配:litellm 按 index 分片下发,这里合并成完整调用。
 

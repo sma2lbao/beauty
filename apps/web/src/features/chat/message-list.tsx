@@ -94,7 +94,8 @@ export function ChatMessageList({
     eventLinesCount: eventLines.length,
     toolCallsCount: toolCalls.length,
     liveRunTextLength: liveRun?.text.length,
-    pendingReplyLength: pending?.reply.length,
+    pendingReplyLength:
+      (pending?.reply.length ?? 0) + (pending?.thinking.length ?? 0),
     questionPhase: question?.phase,
     questionId: question?.question.question_id,
     confirmationsCount: confirmations.length,

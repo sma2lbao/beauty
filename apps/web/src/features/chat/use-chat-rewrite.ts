@@ -84,6 +84,7 @@ export function useChatRewrite({
       conversationId,
       user: userText,
       reply: '',
+      thinking: '',
       attachments: [],
       // 重写的引用来自原消息,由历史气泡展示;临时气泡不重复渲染引用芯片
       contextRefs: [],
@@ -112,6 +113,12 @@ export function useChatRewrite({
               setPending((previous) =>
                 previous && previous.conversationId === conversationId
                   ? { ...previous, reply: previous.reply + delta }
+                  : previous,
+              ),
+            onThinking: (chunk) =>
+              setPending((previous) =>
+                previous && previous.conversationId === conversationId
+                  ? { ...previous, thinking: previous.thinking + chunk }
                   : previous,
               ),
             onTool: (call) => appendToolEvent(conversationId, call),

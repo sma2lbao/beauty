@@ -341,6 +341,9 @@ async def run_tool_loop(
         if stream:
             text, calls = "", ()
             async for event in llm.stream_events(messages, tools=schemas):
+                if event.reasoning:
+                    # 推理模型的思考内容:单独转发,让界面在静默期有反馈
+                    yield "thinking", {"text": event.reasoning}
                 if event.text:
                     text += event.text
                     yield "delta", {"text": event.text}
@@ -370,6 +373,8 @@ async def run_tool_loop(
     # 轮次用尽仍在要工具:补一次不带工具的收束,让已执行的结果落到正文里
     if stream:
         async for event in llm.stream_events(messages):
+            if event.reasoning:
+                yield "thinking", {"text": event.reasoning}
             if event.text:
                 yield "delta", {"text": event.text}
         return

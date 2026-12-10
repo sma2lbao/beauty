@@ -54,6 +54,7 @@ async def _stream_turn(
     """流式产出本轮增量(不占事务);发消息与重写共用第二段。
 
     - delta:正文增量(仅 chat;工具轮也是真流式,逐段原样转发);
+    - thinking:推理模型的思考增量(不算正文、不落库,仅供界面在静默期反馈);
     - tool:chat 内只读工具调用(对话内 function-calling,§6.8);
     - done:收尾(chat 带落库后的 assistant 回复);
     - error:失败(流已按 200 开头,只能用帧报错)。
@@ -100,10 +101,14 @@ async def _stream_turn(
                 toolkit_factory, extras_factory, account_id, chat=True
             )
             if toolkit is None or len(toolkit) == 0:
-                # 无工具:保持原路径——真正的流式增量(边产出边显示)
-                async for delta in llm.stream(prompt):
-                    parts.append(delta)
-                    yield "delta", {"text": delta}
+                # 无工具:真正的流式增量(边产出边显示);推理模型的思考内容
+                # 单独成 thinking 事件,不进正文(也不落库)
+                async for event in llm.stream_events(prompt):
+                    if event.reasoning:
+                        yield "thinking", {"text": event.reasoning}
+                    if event.text:
+                        parts.append(event.text)
+                        yield "delta", {"text": event.text}
             else:
                 # 对话内 function-calling:每轮正文真流式下发、工具事件实时转发;
                 # 中间轮(模型过渡说明)的正文也下发并落库,不再只保留最后一轮。
@@ -135,6 +140,8 @@ async def _stream_turn(
                         delta = str(payload["text"])
                         parts.append(delta)
                         yield "delta", {"text": delta}
+                    elif kind == "thinking":
+                        yield "thinking", payload
                     elif kind == "tool":
                         yield "tool", payload
     except UpstreamError as exc:

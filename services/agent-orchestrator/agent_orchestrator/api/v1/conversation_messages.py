@@ -183,6 +183,9 @@ def _message_frames(
                 }
             elif name == "delta":
                 data = {"text": payload["text"]}
+            elif name == "thinking":
+                # 推理模型的思考增量:不进正文、不落库,旧客户端忽略即可
+                data = {"text": payload["text"]}
             elif name == "tool":
                 data = {
                     "name": payload["name"],

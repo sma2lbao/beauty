@@ -22,6 +22,8 @@ export type ChatStreamHandlerOptions = {
   onRun: (run: { conversationId: string; runId: string }) => void;
   /** delta 帧:追加流式正文。 */
   onDelta: (delta: string) => void;
+  /** thinking 帧:追加推理模型的思考增量(仅展示,不进正文)。 */
+  onThinking: (text: string) => void;
   /** tool 帧:只读工具流水 / 待确认写工具。 */
   onTool: (call: ChatToolEvent) => void;
   onDone: () => void;
@@ -50,6 +52,7 @@ export function createChatStreamHandlers({
       });
     },
     onDelta: (delta) => events.onDelta(delta),
+    onThinking: (text) => events.onThinking(text),
     onTool: (call) => events.onTool(call),
     onDone: () => events.onDone(),
     onError: (error) => events.onError(error),

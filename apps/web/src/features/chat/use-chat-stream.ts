@@ -29,6 +29,11 @@ export type ChatPending = {
   conversationId: string;
   user: string;
   reply: string;
+  /**
+   * 推理模型的思考增量(reasoning_content):只在本轮临时气泡里展示,
+   * 不落库、不并入 reply——正文与思考是两条独立内容流。
+   */
+  thinking: string;
   attachments: Attachment[];
   /** 本次发送显式引用的内容资料(展示 chip 用;不选为空数组) */
   contextRefs: ChatContextRef[];

@@ -111,13 +111,16 @@ class LLMReply:
 
 @dataclass(frozen=True)
 class LLMStreamEvent:
-    """流式事件:正文增量,或收尾片里的工具调用(二者不同时出现)。
+    """流式事件:正文增量、推理增量,或收尾片里的工具调用。
 
-    网关契约:正文 delta 帧只带 delta;工具调用只出现在收尾 done 帧,
-    所以工具调用一定在所有正文增量之后才作为一个事件出现。
+    网关契约:正文 delta 帧只带 ``delta``;推理模型的思考内容走独立的
+    ``reasoning`` 帧(不算正文);工具调用只出现在收尾 done 帧,所以工具调用
+    一定在所有增量之后才作为一个事件出现。
     """
 
     text: str = ""
+    #: 推理增量(reasoning_content):只用于展示"正在思考",不并入正文
+    reasoning: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
 
 
