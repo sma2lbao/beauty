@@ -36,6 +36,8 @@ const STATUS_NEUTRAL_EVENTS = new Set([
   'run.step.v1',
   'run.item.v1',
   'run.tool.called.v1',
+  // 工具进度(参数生成中/执行中):纯展示,不改变 run 状态
+  'run.tool.progress.v1',
   'run.todo.updated.v1',
   'token.delta.v1',
   'run.usage.v1',

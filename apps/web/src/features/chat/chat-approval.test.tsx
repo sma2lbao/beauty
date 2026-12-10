@@ -159,8 +159,10 @@ describe('ChatPage 消息、审批与交付物', () => {
   it('规划进入待审批时重新拉取计划:卡片带出正文而不是空壳', async () => {
     vi.mocked(runsApi.get).mockResolvedValue(makeRun({ status: 'planning' }));
     const { queryClient } = renderPage('/?conversation=c1');
-    // 规划期接口返回空计划(此时还没有计划卡)
-    expect(await screen.findByText('实时输出')).toBeTruthy();
+    // 规划期没有正文增量:状态行(秒表 + 正在执行…)常驻,替代固定占位气泡
+    expect(
+      await screen.findByRole('status', { name: '任务实时输出' }),
+    ).toBeTruthy();
 
     vi.mocked(runsApi.getPlan).mockResolvedValue({
       run_id: 'run-1',

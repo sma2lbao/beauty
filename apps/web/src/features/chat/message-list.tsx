@@ -16,6 +16,7 @@ import { ChatEmptyState } from './chat-empty-state';
 import { describeSendError } from './composer/send-errors';
 import { ChatPendingBlock } from './chat-pending-block';
 import { AgentBlock } from './message-bubbles';
+import { LiveRunStatus } from './live-run-status';
 import { MessageHistory } from './message-history';
 import { QuestionCard } from './question-card';
 import type { ChatActions } from './use-chat-actions';
@@ -68,6 +69,8 @@ export function ChatMessageList({
     plan,
     liveRun,
     runPaused,
+    toolProgress,
+    lastEventAt,
     question,
     pendingWrites,
     eventLines,
@@ -158,25 +161,33 @@ export function ChatMessageList({
           </div>
         ) : null}
 
-        {/* 任务执行期的实时正文气泡:phase 变一段、run 终态(inFlight 变 false)
-            就整块消失,此时落库的 assistant 消息已通过 invalidate 出现,避免正文重复。 */}
+        {/* 任务执行期:状态行常驻(秒表 + 当前在做什么),有正文再叠气泡。
+            run 终态(inFlight 变 false)整块消失,此时落库的 assistant 消息
+            已通过 invalidate 出现,避免正文重复。 */}
         {inFlight && run && !runPaused ? (
           <div
             role="status"
             aria-label="任务实时输出"
             className="flex flex-col gap-3"
           >
-            <AgentBlock
-              meta="实时输出"
-              live
-              badge={
-                <ToneBadge tone="info">
-                  {RUN_PHASE_LABELS[liveRun?.phase ?? ''] ?? '执行中'}
-                </ToneBadge>
-              }
-            >
-              {liveRun?.text || '正在执行…'}
-            </AgentBlock>
+            <LiveRunStatus
+              startedAt={run.started_at ?? run.created_at}
+              lastEventAt={lastEventAt}
+              progress={toolProgress}
+            />
+            {liveRun?.text ? (
+              <AgentBlock
+                meta="实时输出"
+                live
+                badge={
+                  <ToneBadge tone="info">
+                    {RUN_PHASE_LABELS[liveRun.phase] ?? '执行中'}
+                  </ToneBadge>
+                }
+              >
+                {liveRun.text}
+              </AgentBlock>
+            ) : null}
           </div>
         ) : null}
 
