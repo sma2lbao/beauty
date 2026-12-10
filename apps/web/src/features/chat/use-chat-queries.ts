@@ -1,18 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useRunEvents } from '@/features/runs/use-run-events';
 import { useChatCapabilities } from './use-chat-capabilities';
-import type { Attachment, ChatMessage } from '@/lib/conversations-api';
+import { groupAttachmentsByMessage, statusItemsFor } from './chat-view';
+import type { ChatMessage } from '@/lib/conversations-api';
 import { conversationsApi } from '@/lib/conversations-api';
 import { modelsApi } from '@/lib/models-api';
 import type { Plan, Run, RunStatus } from '@/lib/runs-api';
 import { runsApi } from '@/lib/runs-api';
 import { skillsApi } from '@/lib/skills-api';
-import type { Tone } from '@/lib/presentation';
 import {
-  RUN_STATUS_LABELS,
   eventLine,
   isRunTerminal,
   lastPlanEventSeq,
@@ -20,7 +19,6 @@ import {
   liveRunText,
   pendingWritesFrom,
   questionStateFrom,
-  runStatusTone,
   stepsFrom,
   todosFrom,
   toolCallsFrom,
@@ -91,20 +89,23 @@ export function useChatQueries(activeConversationId: string | null) {
     queryFn: () => conversationsApi.messages(activeConversationId as string),
     enabled: Boolean(activeConversationId),
   });
-  const messages: ChatMessage[] = messagesQuery.data ?? [];
+  // 空态兜底也要稳定引用:messages 是历史消息列表的渲染边界 props
+  const messages = useMemo<ChatMessage[]>(
+    () => messagesQuery.data ?? [],
+    [messagesQuery.data],
+  );
 
   const attachmentsQuery = useQuery({
     queryKey: queryKeys.conversationAttachments(activeConversationId as string),
     queryFn: () => conversationsApi.attachments(activeConversationId as string),
     enabled: Boolean(activeConversationId),
   });
-  const attachmentsByMessage = new Map<string, Attachment[]>();
-  for (const attachment of attachmentsQuery.data ?? []) {
-    if (!attachment.message_id) continue;
-    const list = attachmentsByMessage.get(attachment.message_id) ?? [];
-    list.push(attachment);
-    attachmentsByMessage.set(attachment.message_id, list);
-  }
+  // 附件表按消息 id 分组:引用稳定(值不随流式重渲染变化),
+  // 否则每次增量都会换掉 MessageHistory 的 props,把历史消息全部重渲染。
+  const attachmentsByMessage = useMemo(
+    () => groupAttachmentsByMessage(attachmentsQuery.data ?? []),
+    [attachmentsQuery.data],
+  );
 
   const manualRunId =
     manualRun && manualRun.conversationId === activeConversationId
@@ -118,9 +119,10 @@ export function useChatQueries(activeConversationId: string | null) {
     includeSteps: true,
   });
   // 事件即投影:步骤与清单本来就是 run 事件的读模型,连上 SSE 后不必再拉端点。
-  const eventSteps = stepsFrom(events);
-  const eventTodos = todosFrom(events);
-  const toolCalls = toolCallsFrom(events);
+  // 投影按事件数组记忆化:流式增量只改 pending,不该反复全量扫事件。
+  const eventSteps = useMemo(() => stepsFrom(events), [events]);
+  const eventTodos = useMemo(() => todosFrom(events), [events]);
+  const toolCalls = useMemo(() => toolCallsFrom(events), [events]);
 
   const runQuery = useQuery({
     queryKey: queryKeys.run(activeRunId as string),
@@ -198,14 +200,18 @@ export function useChatQueries(activeConversationId: string | null) {
     '新会话';
   const inFlight =
     Boolean(activeRunId) && run !== undefined && !isRunTerminal(status);
-  const eventLines = events.flatMap((event) => {
-    const line = eventLine(event);
-    if (!line || line.tone === 'neutral') return [];
-    return [{ event, line }];
-  });
+  const eventLines = useMemo(
+    () =>
+      events.flatMap((event) => {
+        const line = eventLine(event);
+        if (!line || line.tone === 'neutral') return [];
+        return [{ event, line }];
+      }),
+    [events],
+  );
   // 任务执行期的实时正文:正文增量只在 run 事件流里(token.delta.v1),
   // 不能依赖 pending——任务模式收到 done 帧时 pending 就被清掉了。
-  const liveRun = liveRunText(events);
+  const liveRun = useMemo(() => liveRunText(events), [events]);
   // 等审批/等工具确认/blocked 时 run 并没有在跑,实时正文要收起来交给下面的审批卡片;
   // 执行期 run 状态一直是 pending(不在终态里),所以判据是「排除等待态」而不是 running。
   const runPaused =
@@ -214,32 +220,25 @@ export function useChatQueries(activeConversationId: string | null) {
     status === 'awaiting_input' ||
     status === 'blocked';
   // ask_question 的挂起提问(§10.4):从 run 事件流推导,不新增后端读面。
-  const question = questionStateFrom(events, run?.status);
+  const question = useMemo(
+    () => questionStateFrom(events, run?.status),
+    [events, run?.status],
+  );
   // 危险确认的待办操作明细同样只存在于事件流(run 上不落这份数据)。
-  const pendingWrites = pendingWritesFrom(events);
+  const pendingWrites = useMemo(() => pendingWritesFrom(events), [events]);
 
   // 底部状态栏条目(页面外壳直接消费的视图派生)
-  const statusTone = runStatusTone(status);
-  const statusItems: { label: string; tone?: Tone }[] = [
-    { label: `事件 ${events.length}` },
-    {
-      label: connected
-        ? 'SSE 已连接'
-        : reconnecting
-          ? 'SSE 重连中'
-          : 'SSE 未连接',
-      tone: connected ? 'success' : reconnecting ? 'warning' : undefined,
-    },
-  ];
-  if (activeRunId) {
-    statusItems.push(
-      { label: `运行 #${activeRunId.slice(0, 8)}` },
-      {
-        label: RUN_STATUS_LABELS[status],
-        tone: statusTone === 'neutral' ? undefined : statusTone,
-      },
-    );
-  }
+  const statusItems = useMemo(
+    () =>
+      statusItemsFor({
+        eventCount: events.length,
+        connected,
+        reconnecting,
+        activeRunId,
+        status,
+      }),
+    [events.length, connected, reconnecting, activeRunId, status],
+  );
 
   const settleConversation = async (conversationId: string) => {
     await queryClient.invalidateQueries({
