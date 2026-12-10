@@ -15,6 +15,7 @@
   - ⏳ 仍缺：sandboxd 侧 egress proxy（真实流量拦截）、凭据代理/surrogate token、出网体量计量。
   - 恢复条件=sandboxd 升级并启用 `WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true`；对外多租户开放前必须完成。
 - **step 级 token 成本**（2026-12-02 承接）：`run.step.v1` 的 payload 只有 node/phase/时间/状态，无 tokens 与 `checkpoint_id`，成本只能到 run 粒度；恢复条件=需要按节点看成本或按 checkpoint 归因时。
+- **编排器内写工具的幂等台账**（2026-12-10）：`ToolRegistry.execute` 会丢掉 `idempotency_key`，MCP / `skill_run` / 记忆工具的写仍没有结果级幂等；已用「一条写一个超步」把重放窗口从整个 `tool_exec` 节点缩到单次调用，但语义仍是至少一次。验收=按 `(account_id, idempotency_key)` 落执行台账（claim + 结果快照 + 租约），同键重放回原结果；落点=`agent-orchestrator` 新表与 `ToolRegistry` 包装，契约同步 [recovery.md](contracts/recovery.md) §10。对话直答的 auto 写已补 `tool_call_id`，但客户端重发整条消息仍会重新生成 id（缺消息级幂等）。
 
 ### 通用 Agent 能力对标（2026-12-07 评估，待排期）
 

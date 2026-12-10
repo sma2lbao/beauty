@@ -229,7 +229,7 @@ tool-service 不缓存 sandbox id：每次调用先 `POST /v1/sandboxes:ensure`�
 
 - run 状态新增 `AWAITING_INPUT`（DB 列是 `String(32)`，无需迁移）。
 - `TRANSITIONS` 新增动作 `answer`：仅允许从 `AWAITING_INPUT`；`cancel` 的允许集合增加 `AWAITING_INPUT`。
-- 图：`execute` 之后路由为 `pending_writes → confirm_gate`、`pending_question → ask_gate`、否则 `verify`。
+- 图：`execute` 之后路由为 `pending_writes → confirm_gate`、`pending_question → ask_gate`、否则 `verify`。确认后 `tool_exec` **一条写一个超步**（还有 `pending_writes` 就回自身），每条写的结果单独进 checkpoint，避免整节点重放把已发生的写再跑一遍。
 - 图状态 `pending_question`（`dict | None`）、`question_answers`（add reducer）、`ask_cycles`（add reducer），全部用 `.get` 读取以兼容旧 checkpoint。
 
 ### 6.3 执行流程

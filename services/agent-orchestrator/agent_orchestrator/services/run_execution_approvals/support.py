@@ -25,6 +25,11 @@ from agent_orchestrator.services.tools import ToolRegistry, ToolRisk
 
 #: 日志器名称:包内各模块共用,保持拆分前的 logger 名不变。
 LOGGER_NAME = "agent_orchestrator.services.run_execution_approvals"
+#: 图单次调用的最大超步数。确认后的写一条一个超步,一次确认里 pending_writes
+#: 可能有多条(模型一回合可以发多个调用),LangGraph 默认 25 不够;真正的
+#: 防跑飞仍由 MAX_CONFIRM_CYCLES / MAX_REWORK_ROUNDS / MAX_ASK_CYCLES 约束。
+GRAPH_RECURSION_LIMIT = 200
+
 _TERMINAL_OR_CANCELLED = frozenset(
     {
         RunStatus.COMPLETED.value,
@@ -114,6 +119,8 @@ def _config(
             boundary=SessionBoundary(session),
         )
     return {
+        # 一条写一个超步,单次确认的多条 pending 会连续占用多个超步。
+        "recursion_limit": GRAPH_RECURSION_LIMIT,
         "configurable": {
             "thread_id": _thread_id(run),
             GRAPH_RUNTIME_KEY: GraphRuntime(
@@ -122,7 +129,7 @@ def _config(
                 steps=step_projector or StepProjector(),
                 items=item_projector or ItemProjector(),
             ),
-        }
+        },
     }
 
 
