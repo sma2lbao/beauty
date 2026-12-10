@@ -118,6 +118,60 @@ def test_write_tool_waits_for_confirmation_then_executes(tmp_path) -> None:
         assert events[read_index]["payload"]["tool_call_id"] == "call_read"
 
 
+def _two_writes_call() -> LLMReply:
+    """一回合两条待确认写:确认后应一条一个超步各执行一次。"""
+    return LLMReply(
+        content="",
+        tool_calls=(
+            ToolCall(
+                id="call_w1",
+                name="external_publish",
+                arguments='{"title": "第一篇"}',
+            ),
+            ToolCall(
+                id="call_w2",
+                name="external_publish",
+                arguments='{"title": "第二篇"}',
+            ),
+        ),
+    )
+
+
+def test_two_confirmed_writes_execute_once_each(tmp_path) -> None:
+    """一次确认里的多条写:每条只执行一次,且各自一条 tool 事件(超步回环)。"""
+    verify_pass = '{"summary": "已发布", "verdicts": {"日程已整理": true}}'
+    fake = FakeLLM(
+        ["# 计划", _two_writes_call(), "已发布两篇", verify_pass, "# 交付物"]
+    )
+    knowledge = FakeKnowledge()
+    danger = FakeDangerTool()
+    with _tool_client(tmp_path, fake, knowledge, extras=(danger.spec(),)) as client:
+        run_id = _create_run(client)
+        client.post(f"/api/v1/runs/{run_id}/plan", headers=ACCOUNT)
+        run = client.post(f"/api/v1/runs/{run_id}/approve", headers=ACCOUNT).json()
+        assert run["status"] == "awaiting_confirmation"
+        assert danger.sent == []
+
+        run = client.post(
+            f"/api/v1/runs/{run_id}/confirm",
+            json={"action": "approve"},
+            headers=ACCOUNT,
+        ).json()
+        assert run["status"] == "completed"
+        # 两条都执行且各只执行一次(顺序与技术实现无关,按内容断言)
+        assert danger.sent == [{"title": "第一篇"}, {"title": "第二篇"}]
+
+        events = client.get(f"/api/v1/runs/{run_id}/events", headers=ACCOUNT).json()
+        writes = [
+            e["payload"]
+            for e in events
+            if e["type"] == "run.tool.called.v1"
+            and e["payload"]["name"] == "external_publish"
+        ]
+        assert [item["tool_call_id"] for item in writes] == ["call_w1", "call_w2"]
+        assert {item["decision"] for item in writes} == {"approved"}
+
+
 def test_write_tool_rejected_skips_execution(tmp_path) -> None:
     """拒绝写操作 → 不执行;拒绝原因进 results 并由交付物如实呈现。"""
     verify_pass = '{"summary": "未发布", "verdicts": {"日程已整理": true}}'

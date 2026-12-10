@@ -10,6 +10,7 @@ import {
 import { ApiError } from '@/lib/http';
 import { queryKeys } from '@/lib/query-keys';
 
+import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer';
 import {
   createChatStreamHandlers,
   type ChatToolEvent,
@@ -101,6 +102,9 @@ export function useChatSend({
     let conversationId = activeConversationId;
     // meta 到达即代表用户消息已落库:中断收口据此判断"该重拉"而非"该还草稿"
     let opened = false;
+    /** 增量合帧:流收尾/报错/中断时必须 flush,否则最后一段会丢。 */
+    let deltaBuffer: DeltaBuffer | null = null;
+    let thinkingBufferRef: DeltaBuffer | null = null;
     try {
       if (!conversationId) {
         const created = await conversationsApi.create({
@@ -114,6 +118,24 @@ export function useChatSend({
         setFreshConversationId(created.id);
       }
       const targetConversationId = conversationId;
+      // 逐 token 的增量先合帧再落 state:否则每个 token 都整树重渲染 + 全量重解析 Markdown
+      const buffer = createDeltaBuffer((increment) => {
+        setPending((previous) =>
+          previous && previous.conversationId === targetConversationId
+            ? { ...previous, reply: previous.reply + increment }
+            : previous,
+        );
+      });
+      // 思考增量与正文同一套合帧策略:两路内容各自成缓冲,互不串行
+      const thinkingBuffer = createDeltaBuffer((increment) => {
+        setPending((previous) =>
+          previous && previous.conversationId === targetConversationId
+            ? { ...previous, thinking: previous.thinking + increment }
+            : previous,
+        );
+      });
+      deltaBuffer = buffer;
+      thinkingBufferRef = thinkingBuffer;
       // 新会话的附件暂存在本地:会话建好后才会上传,再把 id 随首条消息发出去
       selectedAttachments =
         await attachments.uploadStaged(targetConversationId);
@@ -140,21 +162,18 @@ export function useChatSend({
         conversationId: targetConversationId,
         queryClient,
         onRun: setManualRun,
-        onDelta: (delta) =>
-          setPending((previous) =>
-            previous && previous.conversationId === targetConversationId
-              ? { ...previous, reply: previous.reply + delta }
-              : previous,
-          ),
-        onThinking: (chunk) =>
-          setPending((previous) =>
-            previous && previous.conversationId === targetConversationId
-              ? { ...previous, thinking: previous.thinking + chunk }
-              : previous,
-          ),
+        onDelta: (delta) => buffer.push(delta),
+        onThinking: (chunk) => thinkingBuffer.push(chunk),
         onTool: (call) => appendToolEvent(targetConversationId, call),
-        onDone: () => void settle(targetConversationId),
+        onDone: () => {
+          // 收尾前把缓冲区里最后一段交给 UI,再交给 settle 重拉落库消息
+          buffer.flush();
+          thinkingBuffer.flush();
+          void settle(targetConversationId);
+        },
         onError: (failure) => {
+          buffer.flush();
+          thinkingBuffer.flush();
           setStreamError({
             conversationId: targetConversationId,
             error: new Error(failure.message),
@@ -232,6 +251,9 @@ export function useChatSend({
         attachments.restore(selectedAttachments);
       }
     } finally {
+      // 中断/异常路径兜底:缓冲区里没来得及渲染的增量先落地,再撤临时气泡
+      deltaBuffer?.flush();
+      thinkingBufferRef?.flush();
       setSending(false);
       abortRef.current = null;
     }

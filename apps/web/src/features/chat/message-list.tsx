@@ -1,4 +1,5 @@
 import { FileText } from 'lucide-react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { RunArtifacts } from '@/features/runs/run-artifacts';
@@ -14,7 +15,8 @@ import { DangerConfirmCard, PlanApprovalCard } from './approval-block';
 import { ChatEmptyState } from './chat-empty-state';
 import { describeSendError } from './composer/send-errors';
 import { ChatPendingBlock } from './chat-pending-block';
-import { AgentBlock, MessageBlock } from './message-bubbles';
+import { AgentBlock } from './message-bubbles';
+import { MessageHistory } from './message-history';
 import { QuestionCard } from './question-card';
 import type { ChatActions } from './use-chat-actions';
 import type { ChatQueries } from './use-chat-queries';
@@ -74,22 +76,23 @@ export function ChatMessageList({
     changeNewSessionWorkspace,
   } = queries;
 
-  // 交互闭环(§2.2)只开放最后一轮:最后一条 user 可编辑重发,最后一条
-  // assistant 可重新生成;其余历史消息不挂操作行。
-  const lastMessageIndex = messages.length - 1;
-  let lastUserIndex = -1;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (messages[index].role === 'user') {
-      lastUserIndex = index;
-      break;
-    }
-  }
-  const rewriteErrorFor = (messageId: string): string | null =>
-    stream.visibleRewriteError?.messageId === messageId
-      ? stream.visibleRewriteError.text
-      : null;
+  // 交互闭环(§2.2)的编辑重发/重新生成:走 ref 转发,回调本身保持稳定,
+  // 否则每次增量都会换掉 MessageHistory 的 props、把历史消息全部重渲染一遍。
+  const streamRef = useRef(stream);
+  useEffect(() => {
+    streamRef.current = stream;
+  });
+  const onEdit = useCallback((messageId: string, content: string) => {
+    void streamRef.current.rewrite(messageId, content, content);
+  }, []);
+  const onRegenerate = useCallback((messageId: string, userText: string) => {
+    void streamRef.current.rewrite(messageId, userText);
+  }, []);
 
-  const bottomRef = useMessageListScroll({
+  const { scrollRef, onScroll } = useMessageListScroll({
+    resetKey: activeConversationId,
+    // 上滑读历史时自己发消息仍要跳到底部看新气泡
+    followOnSend: stream.sending,
     messagesCount: messages.length,
     eventLinesCount: eventLines.length,
     toolCallsCount: toolCalls.length,
@@ -102,7 +105,11 @@ export function ChatMessageList({
   });
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-7 sm:px-8 lg:px-12">
+    <div
+      ref={scrollRef}
+      onScroll={onScroll}
+      className="min-h-0 flex-1 overflow-y-auto px-4 py-7 sm:px-8 lg:px-12"
+    >
       <div className="mx-auto flex w-full max-w-[820px] flex-col gap-6">
         <ChatEmptyState
           hasNoWorkspaces={hasNoWorkspaces}
@@ -115,49 +122,19 @@ export function ChatMessageList({
           onSuggestion={(suggestion) => void stream.sendStreaming(suggestion)}
         />
 
-        {messages.map((message, index) => {
-          const error = rewriteErrorFor(message.id);
-          const lastUserText = messages[lastUserIndex]?.content ?? '';
-          const rewrite =
-            index === lastUserIndex && lastUserIndex >= 0
-              ? {
-                  busy: stream.sending,
-                  error,
-                  onEdit: (content: string) =>
-                    void stream.rewrite(message.id, content, content),
-                }
-              : index === lastMessageIndex && message.role === 'assistant'
-                ? {
-                    busy: stream.sending,
-                    error,
-                    onRegenerate: () =>
-                      void stream.rewrite(
-                        message.id,
-                        lastUserText || message.content,
-                      ),
-                  }
-                : undefined;
-          return (
-            <MessageBlock
-              key={message.id}
-              message={message}
-              attachments={attachmentsByMessage.get(message.id)}
-              run={
-                message.run_id && message.run_id === activeRunId
-                  ? run
-                  : undefined
-              }
-              steps={
-                message.run_id && message.run_id === activeRunId
-                  ? toolCalls.length
-                  : 0
-              }
-              mcpCatalog={mcpCatalog}
-              connectorName={connectorName}
-              rewrite={rewrite}
-            />
-          );
-        })}
+        <MessageHistory
+          messages={messages}
+          attachmentsByMessage={attachmentsByMessage}
+          activeRunId={activeRunId}
+          run={run}
+          toolCallsCount={toolCalls.length}
+          mcpCatalog={mcpCatalog}
+          connectorName={connectorName}
+          busy={stream.sending}
+          rewriteError={stream.visibleRewriteError}
+          onEdit={onEdit}
+          onRegenerate={onRegenerate}
+        />
 
         {pending ? <ChatPendingBlock pending={pending} /> : null}
 
@@ -330,8 +307,6 @@ export function ChatMessageList({
             再开始会话。
           </p>
         ) : null}
-
-        <div ref={bottomRef} />
       </div>
     </div>
   );

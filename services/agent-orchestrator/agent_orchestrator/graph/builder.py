@@ -78,11 +78,15 @@ def route_after_confirm(state: RunGraphState) -> str:
 
 
 def route_after_tool_exec(state: RunGraphState) -> str:
-    """确认后的写操作跑完 → 有待等子代理就去等,否则回工具循环(L2)。
+    """一条写跑完:还有待执行的就回本节点,否则转等待/工具循环(L2)。
 
-    待等子代理可能来自两处:execute 同回合已入队的那批(回执随状态带过来),
-    或刚被人工确认执行的写操作本身就是 spawn_subagent。
+    `tool_exec` 一次超步只执行一条已确认的写(见 make_tool_exec_node):中间
+    每条写完都会 checkpoint,后段失败/崩溃只重放没执行的那几条。待等子代理
+    可能来自两处:execute 同回合已入队的那批(回执随状态带过来),或刚被
+    人工确认执行的写操作本身就是 spawn_subagent(回执在最后一条时带出)。
     """
+    if state.get("pending_writes"):
+        return "tool_exec"
     return "subagent_wait" if state.get("pending_subagents") else "execute"
 
 
@@ -184,7 +188,12 @@ def build_run_graph(
     builder.add_conditional_edges(
         "tool_exec",
         route_after_tool_exec,
-        {"subagent_wait": "subagent_wait", "execute": "execute"},
+        # 自环:一次超步只执行一条写,还有待执行项就继续跑下一条。
+        {
+            "tool_exec": "tool_exec",
+            "subagent_wait": "subagent_wait",
+            "execute": "execute",
+        },
     )
     builder.add_conditional_edges(
         "verify",
