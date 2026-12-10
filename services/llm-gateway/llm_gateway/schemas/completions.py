@@ -118,6 +118,18 @@ class StreamError(BaseModel):
     message: str
 
 
+class ToolProgress(BaseModel):
+    """工具调用参数的生成进度(仅展示用,不承载调用语义)。
+
+    模型逐片吐出 ``arguments``;这里按 index 累计已生成的字数,网关只在
+    跨过阈值时转发一帧,避免把 token 级分片全量放大到事件流。
+    """
+
+    index: int = 0
+    name: str = ""
+    chars: int = 0
+
+
 class CompletionChunk(BaseModel):
     """流式分片:增量文本进 delta;最后一片 done=true 带全文(便于调用方对账)。
 
@@ -127,7 +139,8 @@ class CompletionChunk(BaseModel):
 
     reasoning 是推理模型的增量思考内容(DeepSeek reasoner 的
     ``reasoning_content``):它**不算正文**,单独成片下发,调用方自行决定
-    是否展示;正文契约(delta/content/done)保持不变。
+    是否展示;正文契约(delta/content/done)保持不变。tool_progress 只用于
+    展示"模型正在生成工具参数",同样不承载调用语义。
     """
 
     delta: str = ""
@@ -139,6 +152,7 @@ class CompletionChunk(BaseModel):
     tool_calls: list[ToolCall] | None = None
     fallbacks: list[FallbackHop] | None = None
     error: StreamError | None = None
+    tool_progress: ToolProgress | None = None
 
 
 def text_chars(message: Message) -> int:

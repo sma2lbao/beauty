@@ -53,6 +53,19 @@ class DeltaSink(Protocol):
     async def push(self, text: str, phase: str) -> None: ...
 
 
+class ToolEventSink(Protocol):
+    """工具事件接收方(services 层实现):完成即落库,进度按节流落库。
+
+    ``record`` 是审计行 → ``run.tool.called.v1``;``progress`` 是展示进度
+    (参数生成中/执行中)→ ``run.tool.progress.v1``,只用于"别看起来卡死"。
+    两者都由节流/去重口径约束在 services 层,节点不关心。
+    """
+
+    async def record(self, record: Mapping[str, Any]) -> None: ...
+
+    async def progress(self, progress: Mapping[str, Any]) -> None: ...
+
+
 class ToolCallPort(Protocol):
     """模型请求的一次工具调用(arguments 为 JSON 字符串原文)。"""
 

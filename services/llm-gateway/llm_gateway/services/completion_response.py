@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from llm_gateway import metrics
@@ -102,29 +103,40 @@ def _delta_reasoning(chunk: Any) -> str:
     return str(_get(delta, "reasoning_content") or _get(delta, "reasoning") or "")
 
 
+@dataclass(frozen=True)
+class ToolFragment:
+    """一片流式响应里新增的工具调参数片段(供进度帧使用)。"""
+
+    index: int
+    name: str
+    chars: int
+
+
 class _ToolCallAssembler:
     """流式 tool_calls 装配:litellm 按 index 分片下发,这里合并成完整调用。
 
     分片规则(OpenAI 兼容):``id``/``name`` 通常只在首片出现,``arguments`` 是字符串
     片段、按到达顺序拼接;对象式与 dict 式分片都要兼容。半截调用不单独下发——
-    完整列表只随收尾 done 片整包带出,中途失败时不会有半截 JSON 漏给调用方。
+    完整列表只随收尾 done 片整包带出,中途失败时不会有半截 JSON 漏给调用方;
+    ``add`` 返回的片段只用于"正在生成参数"的展示进度,不承载调用语义。
     """
 
     def __init__(self) -> None:
         self._parts: dict[int, dict[str, str]] = {}
 
-    def add(self, chunk: Any) -> None:
-        """吸收一片流式响应里的 tool_calls 分片(该片没有则跳过)。"""
+    def add(self, chunk: Any) -> list[ToolFragment]:
+        """吸收一片流式响应里的 tool_calls 分片,返回本片新增的片段信息。"""
         choices = _get(chunk, "choices") or []
         if not choices:
-            return
+            return []
+        fragments: list[ToolFragment] = []
         delta = _get(choices[0], "delta")
         for raw in _get(delta, "tool_calls") or []:
             index = _get(raw, "index")
             # index 缺省(部分提供商单调用不分片标号)按 0 处理
+            resolved = index if isinstance(index, int) else 0
             slot = self._parts.setdefault(
-                index if isinstance(index, int) else 0,
-                {"id": "", "name": "", "arguments": ""},
+                resolved, {"id": "", "name": "", "arguments": ""}
             )
             call_id = _get(raw, "id")
             if call_id:
@@ -134,8 +146,20 @@ class _ToolCallAssembler:
             if name:
                 slot["name"] = str(name)
             arguments = _get(function, "arguments")
+            added = 0
             if arguments:
-                slot["arguments"] += str(arguments)
+                text = str(arguments)
+                slot["arguments"] += text
+                added = len(text)
+            fragments.append(
+                ToolFragment(index=resolved, name=slot["name"], chars=added)
+            )
+        return fragments
+
+    def total_chars(self, index: int) -> int:
+        """某个调用已累计的参数字符数(进度帧用)。"""
+        slot = self._parts.get(index)
+        return len(slot["arguments"]) if slot else 0
 
     def calls(self) -> list[ToolCall] | None:
         """装配结果:按 index 排序;没有任何分片时返回 None(调用方据 None 省键)。"""

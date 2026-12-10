@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatPage } from '@/pages/chat';
@@ -8,6 +8,7 @@ import { runsApi } from '@/lib/runs-api';
 import {
   createRenderPage,
   event,
+  makeRun,
   setRunEvents,
   setRunStreamConnected,
   setupChatTest,
@@ -92,5 +93,36 @@ describe('读模型来源:事件优先、断线回落(A/B)', () => {
 
     await vi.waitFor(() => expect(runsApi.steps).toHaveBeenCalledWith('run-1'));
     expect(runsApi.todos).toHaveBeenCalledWith('run-1');
+  });
+
+  it('工具进度事件驱动状态行:参数生成中显示,工具完成后让位给工具卡', async () => {
+    vi.mocked(runsApi.get).mockResolvedValue(makeRun({ status: 'running' }));
+    const progress = event(3, 'run.tool.progress.v1', {
+      name: 'write',
+      phase: 'generating',
+      chars: 1536,
+    });
+    setRunEvents([progress]);
+    const { queryClient } = renderPage('/?conversation=c1');
+
+    expect(
+      await screen.findByText(/正在生成 write 参数\(1\.5KB\)/),
+    ).toBeTruthy();
+
+    // 同一工具完成事件到达(seq 更大):进度行隐藏,由工具卡接管
+    setRunEvents([
+      progress,
+      event(4, 'run.tool.called.v1', {
+        name: 'write',
+        arguments: '{}',
+        ok: true,
+      }),
+    ]);
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['run', 'run-1'] });
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/正在生成 write 参数/)).toBeNull(),
+    );
   });
 });

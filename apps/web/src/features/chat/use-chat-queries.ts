@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useRunEvents } from '@/features/runs/use-run-events';
+import { groupAttachmentsByMessage } from './chat-view';
 import { useChatCapabilities } from './use-chat-capabilities';
-import { groupAttachmentsByMessage, statusItemsFor } from './chat-view';
+import { useChatRunView } from './use-chat-run-view';
 import type { ChatMessage } from '@/lib/conversations-api';
 import { conversationsApi } from '@/lib/conversations-api';
 import { modelsApi } from '@/lib/models-api';
@@ -12,16 +13,9 @@ import type { Plan, Run, RunStatus } from '@/lib/runs-api';
 import { runsApi } from '@/lib/runs-api';
 import { skillsApi } from '@/lib/skills-api';
 import {
-  eventLine,
   isRunTerminal,
   lastPlanEventSeq,
   lastStatusEventSeq,
-  liveRunText,
-  pendingWritesFrom,
-  questionStateFrom,
-  stepsFrom,
-  todosFrom,
-  toolCallsFrom,
 } from '@/lib/presentation';
 import { queryKeys } from '@/lib/query-keys';
 import { useWorkspaceSelection } from '@/lib/workspace-selection';
@@ -118,11 +112,6 @@ export function useChatQueries(activeConversationId: string | null) {
   const { events, connected, reconnecting, ended } = useRunEvents(activeRunId, {
     includeSteps: true,
   });
-  // 事件即投影:步骤与清单本来就是 run 事件的读模型,连上 SSE 后不必再拉端点。
-  // 投影按事件数组记忆化:流式增量只改 pending,不该反复全量扫事件。
-  const eventSteps = useMemo(() => stepsFrom(events), [events]);
-  const eventTodos = useMemo(() => todosFrom(events), [events]);
-  const toolCalls = useMemo(() => toolCallsFrom(events), [events]);
 
   const runQuery = useQuery({
     queryKey: queryKeys.run(activeRunId as string),
@@ -170,6 +159,29 @@ export function useChatQueries(activeConversationId: string | null) {
         ? 1500
         : false,
   });
+  // 事件即投影:步骤与清单本来就是 run 事件的读模型,连上 SSE 后不必再拉端点。
+  // 投影按事件数组记忆化(见 useChatRunView),流式增量不该反复全量扫事件。
+  const run = runQuery.data;
+  const status: RunStatus = run?.status ?? 'pending';
+  const {
+    eventSteps,
+    eventTodos,
+    toolCalls,
+    eventLines,
+    liveRun,
+    question,
+    pendingWrites,
+    toolProgress,
+    lastEventAt,
+    statusItems,
+  } = useChatRunView({
+    events,
+    connected,
+    reconnecting,
+    activeRunId,
+    status,
+    runStatus: run?.status,
+  });
   // 事件里有投影就以事件为准;连上但投影为空(还没产生步骤/清单)时保留兜底快照
   // ——步骤只增不减,旧快照是它的前缀。
   const steps =
@@ -180,8 +192,6 @@ export function useChatQueries(activeConversationId: string | null) {
     connected && eventTodos.revision > 0
       ? eventTodos.todos
       : (fallbackTodosQuery.data?.todos ?? eventTodos.todos);
-  const run = runQuery.data;
-  const status: RunStatus = run?.status ?? 'pending';
 
   // 在等哪些子代理(L2 异步子代理 §2 第 26 条):只在父 run 停在 awaiting_subagent
   // 时取——子 run 有 conversation_id=None,会话里看不到它们,不主动拉就是四个字
@@ -200,18 +210,6 @@ export function useChatQueries(activeConversationId: string | null) {
     '新会话';
   const inFlight =
     Boolean(activeRunId) && run !== undefined && !isRunTerminal(status);
-  const eventLines = useMemo(
-    () =>
-      events.flatMap((event) => {
-        const line = eventLine(event);
-        if (!line || line.tone === 'neutral') return [];
-        return [{ event, line }];
-      }),
-    [events],
-  );
-  // 任务执行期的实时正文:正文增量只在 run 事件流里(token.delta.v1),
-  // 不能依赖 pending——任务模式收到 done 帧时 pending 就被清掉了。
-  const liveRun = useMemo(() => liveRunText(events), [events]);
   // 等审批/等工具确认/blocked 时 run 并没有在跑,实时正文要收起来交给下面的审批卡片;
   // 执行期 run 状态一直是 pending(不在终态里),所以判据是「排除等待态」而不是 running。
   const runPaused =
@@ -219,26 +217,6 @@ export function useChatQueries(activeConversationId: string | null) {
     status === 'awaiting_confirmation' ||
     status === 'awaiting_input' ||
     status === 'blocked';
-  // ask_question 的挂起提问(§10.4):从 run 事件流推导,不新增后端读面。
-  const question = useMemo(
-    () => questionStateFrom(events, run?.status),
-    [events, run?.status],
-  );
-  // 危险确认的待办操作明细同样只存在于事件流(run 上不落这份数据)。
-  const pendingWrites = useMemo(() => pendingWritesFrom(events), [events]);
-
-  // 底部状态栏条目(页面外壳直接消费的视图派生)
-  const statusItems = useMemo(
-    () =>
-      statusItemsFor({
-        eventCount: events.length,
-        connected,
-        reconnecting,
-        activeRunId,
-        status,
-      }),
-    [events.length, connected, reconnecting, activeRunId, status],
-  );
 
   const settleConversation = async (conversationId: string) => {
     await queryClient.invalidateQueries({
@@ -375,6 +353,8 @@ export function useChatQueries(activeConversationId: string | null) {
     plan: planQuery.data,
     liveRun,
     runPaused,
+    toolProgress,
+    lastEventAt,
     question,
     pendingWrites,
     eventLines,

@@ -315,6 +315,13 @@ def test_completion_stream_assembles_single_tool_call(
     )
     frames = _sse_frames(client.post("/v1/completions/stream", json=BODY).text)
 
+    # 参数生成中有一帧进度(仅元信息),正文帧与 done 帧不受影响
+    progress = [frame["tool_progress"] for frame in frames if "tool_progress" in frame]
+    assert len(progress) == 1
+    assert progress[0]["name"] == "search_knowledge"
+    assert progress[0]["chars"] == len('{"query":')
+    frames = [frame for frame in frames if "tool_progress" not in frame]
+
     assert [frame.get("delta") for frame in frames[:-1]] == ["查一下"]
     assert all("tool_calls" not in frame for frame in frames[:-1])  # 半截不外泄
     assert frames[-1]["done"] is True
@@ -374,6 +381,7 @@ def test_completion_stream_content_and_tool_calls(
         ),
     )
     frames = _sse_frames(client.post("/v1/completions/stream", json=BODY).text)
+    frames = [frame for frame in frames if "tool_progress" not in frame]
 
     assert [frame.get("delta") for frame in frames[:-1]] == ["正在查", "…"]
     assert all("tool_calls" not in frame for frame in frames[:-1])

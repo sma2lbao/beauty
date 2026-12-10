@@ -110,18 +110,33 @@ class LLMReply:
 
 
 @dataclass(frozen=True)
+class ToolCallProgress:
+    """流式工具调用的参数生成进度(只用于展示,不承载语义)。
+
+    模型在收尾片之前逐片吐出 tool_calls 的 ``arguments`` 片段;网关把这部分
+    节流后转发,orchestrator 据此显示"正在生成 write 参数(12KB)…"。
+    """
+
+    index: int
+    name: str = ""
+    chars: int = 0
+
+
+@dataclass(frozen=True)
 class LLMStreamEvent:
-    """流式事件:正文增量、推理增量,或收尾片里的工具调用。
+    """流式事件:正文增量、推理增量、工具参数进度,或收尾片里的工具调用。
 
     网关契约:正文 delta 帧只带 ``delta``;推理模型的思考内容走独立的
-    ``reasoning`` 帧(不算正文);工具调用只出现在收尾 done 帧,所以工具调用
-    一定在所有增量之后才作为一个事件出现。
+    ``reasoning`` 帧(不算正文);工具参数生成期间按字数节流转发
+    ``tool_progress``;工具调用只出现在收尾 done 帧,所以工具调用一定在
+    所有增量之后才作为一个事件出现。
     """
 
     text: str = ""
     #: 推理增量(reasoning_content):只用于展示"正在思考",不并入正文
     reasoning: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
+    tool_progress: ToolCallProgress | None = None
 
 
 class LLMClient(Protocol):

@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from agent_orchestrator.graph import delta, items
+from agent_orchestrator.graph import delta, items, tool_events
 from agent_orchestrator.graph.cancellation import (
     RunCancelled,
     guarded,
@@ -46,7 +46,7 @@ from agent_orchestrator.graph.nodes.subagent_wait import (
     pending_spawn_ack,
 )
 from agent_orchestrator.graph.nodes.toolkit import _load_toolkit
-from agent_orchestrator.graph.plan_nodes import _text_reply
+from agent_orchestrator.graph.plan_nodes import _text_reply, _tool_reply
 from agent_orchestrator.graph.ports import (
     HOOK_EVENT_POST_TOOL_USE,
     HOOK_EVENT_PRE_TOOL_USE,
@@ -119,19 +119,37 @@ def make_execute_node(
 
         schemas = toolkit.schemas()
         records: list[dict[str, Any]] = []
+
+        async def keep_record(record: dict[str, Any]) -> None:
+            """记录一次工具调用并立即上报:工具卡按完成顺序逐条出现。
+
+            以往事件只在 ``graph.ainvoke`` 返回后由 services 层统一落库,前端
+            表现为"长时间空档 → 一堆工具卡同时冒出";这里改成完成即上报,
+            真正的写库/提交在 services 层的 sink(可 no-op)里。
+            """
+            records.append(record)
+            await runtime.tools.record(record)
+
         reply: ToolReplyPort | None = None
         latest_todos: list[dict[str, str]] | None = None
         # L2:本回合入队(未内联等待)的子代理,交给 subagent_wait 节点挂起等待
         pending_subagents: list[dict[str, Any]] = []
         exhausted = True
+        #: 最后一轮正文是否已经作为增量上报过(有则不再整段补报,避免重复)
+        final_streamed = False
         for _ in range(MAX_TOOL_ROUNDS):
             # S3:每轮开工前问一次取消——模型调用是多秒级阻塞,不在这里问就会
             # 让已取消的 run 多跑完一整轮工具
             await raise_if_cancelled(runtime)
             runtime.ports.usage.check_budget()
-            # S6:模型补全可能跑几十秒,执行期也轮询取消探针,已取消就放弃等待
-            reply = await guarded(
-                runtime, lambda: llm.complete(messages, tools=schemas)
+            # S6:模型补全可能跑几十秒,执行期也轮询取消探针,已取消就放弃等待。
+            # 有增量通道时边流正文边报(工具轮也是),工具参数生成进度一并透传。
+            reply, final_streamed = await _tool_reply(
+                llm,
+                messages,
+                tools=schemas,
+                phase=delta.PHASE_EXECUTE,
+                runtime=runtime,
             )
             if not reply.tool_calls:
                 exhausted = False
@@ -181,7 +199,7 @@ def make_execute_node(
                         risk=str(toolkit.risk(other.name)),
                         decision=DECISION_DENIED,
                     )
-                    records.append(record)
+                    await keep_record(record)
                     _tool_item_denied(
                         runtime, other.name, other.arguments, record, node="execute"
                     )
@@ -194,7 +212,7 @@ def make_execute_node(
                     risk=str(toolkit.risk(ask_call.name)),
                     decision=DECISION_AUTO,
                 )
-                records.append(record)
+                await keep_record(record)
                 _tool_item_denied(
                     runtime, ask_call.name, ask_call.arguments, record, node="execute"
                 )
@@ -215,7 +233,7 @@ def make_execute_node(
                     risk=str(toolkit.risk(ask_call.name)),
                     decision=DECISION_DENIED,
                 )
-                records.append(record)
+                await keep_record(record)
                 _tool_item_denied(
                     runtime, ask_call.name, ask_call.arguments, record, node="execute"
                 )
@@ -249,7 +267,7 @@ def make_execute_node(
                         risk=risk,
                         decision=DECISION_HOOK_DENIED,
                     )
-                    records.append(record)
+                    await keep_record(record)
                     _tool_item_denied(
                         runtime, call.name, call.arguments, record, node="execute"
                     )
@@ -271,7 +289,7 @@ def make_execute_node(
                         risk=risk,
                         decision=DECISION_DENIED,
                     )
-                    records.append(record)
+                    await keep_record(record)
                     _tool_item_denied(
                         runtime, call.name, call.arguments, record, node="execute"
                     )
@@ -289,7 +307,7 @@ def make_execute_node(
                             risk=risk,
                             decision=DECISION_DENIED,
                         )
-                        records.append(record)
+                        await keep_record(record)
                         _tool_item_denied(
                             runtime, call.name, call.arguments, record, node="execute"
                         )
@@ -314,6 +332,14 @@ def make_execute_node(
                 # S3:工具执行前再问一次——写操作一旦开始就让它跑完(边界内不劈半),
                 # 但已取消的 run 不该再发起新的副作用
                 await raise_if_cancelled(runtime)
+                # 执行中进度:长工具(exec/大文件写)期间前端有"正在调用 X"可看
+                await runtime.tools.progress(
+                    {
+                        "name": call.name,
+                        "phase": tool_events.PHASE_RUNNING,
+                        "tool_call_id": getattr(call, "id", None),
+                    }
+                )
                 started = time.perf_counter()
                 # S1:写操作的幂等键跨 attempt 稳定(不含会重新生成的 call id),
                 # 崩溃恢复后同一次副作用只发生一次。
@@ -364,7 +390,7 @@ def make_execute_node(
                     duration_ms=_elapsed_ms(started),
                     offload=offload_record,
                 )
-                records.append(record)
+                await keep_record(record)
                 _tool_item_finish(
                     runtime, item_kind, call.name, call.arguments, item_span, record
                 )
@@ -419,11 +445,10 @@ def make_execute_node(
             )
         else:
             content = strip_tool_markup(reply.content if reply is not None else "")
-            if content:
-                # function-calling 的收口走的是 complete,不是 _text_reply 的
-                # 流式调用;这里补报一次最终正文(§6.3),让"有工具"的 run
-                # 在 execute 阶段也有 token.delta.v1。只报这一处:轮次用尽
-                # 回退 _text_reply 的分支已自行上报,不重复。
+            if content and not final_streamed:
+                # 没有增量通道(或本轮正文未流式)时补报一次最终正文(§6.3),
+                # 让"有工具"的 run 在 execute 阶段也有 token.delta.v1。
+                # 已经从 _tool_reply 流式上报过的正文不再重复。
                 await runtime.delta.emit_text(content, delta.PHASE_EXECUTE)
         text = content or f"(调用工具 {len(records)} 次后模型未给出结论)"
         return {

@@ -37,6 +37,7 @@ from agent_orchestrator.services.run_lifecycle import (
     require_transition,
 )
 from agent_orchestrator.services.run_quota import _usage_boundary
+from agent_orchestrator.services.run_tool_events import _tool_stream
 from agent_orchestrator.services.run_trace import run_trace
 from agent_orchestrator.services.workspace import Workspace
 
@@ -84,6 +85,7 @@ async def approve_run(
         with bind_run_llm(session, run), _tool_context(run):
             async with (
                 _delta_stream(session, run, settings) as projector,
+                _tool_stream(session, run, settings) as tool_projector,
                 _step_stream(session, run) as step_projector,
                 _item_stream(session, run, step_projector) as item_projector,
                 _usage_boundary(session, run),
@@ -101,6 +103,7 @@ async def approve_run(
                             projector,
                             step_projector,
                             item_projector,
+                            tool_projector,
                             session=session,
                         ),
                     )
@@ -220,6 +223,7 @@ async def confirm_run(
         with bind_run_llm(session, run), _tool_context(run):
             async with (
                 _delta_stream(session, run, settings) as projector,
+                _tool_stream(session, run, settings) as tool_projector,
                 _step_stream(session, run) as step_projector,
                 _item_stream(session, run, step_projector) as item_projector,
                 _usage_boundary(session, run),
@@ -238,6 +242,7 @@ async def confirm_run(
                             projector,
                             step_projector,
                             item_projector,
+                            tool_projector,
                             session=session,
                         ),
                     )
