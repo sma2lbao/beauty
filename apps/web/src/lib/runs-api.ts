@@ -236,13 +236,23 @@ export function parseEventFrame(frame: string): RunEvent | null {
   }
 }
 
-/** 按 seq 去重并升序合并(SSE 可能重放,断线重连会从游标续传)。 */
+/**
+ * 按 seq 去重并升序合并(SSE 可能重放,断线重连会从游标续传)。
+ *
+ * 正常顺序到达时直接 append——每一步都 copy+sort 整个数组会让长 run 变成
+ * O(n² log n),而且数组引用每次都变,下游派生/memo 全部失效。
+ * 只有重放导致的乱序才退回排序;重复事件原样返回旧数组(不触发重渲染)。
+ */
 export function mergeEvents(
   current: readonly RunEvent[],
   incoming: RunEvent,
 ): RunEvent[] {
+  const last = current[current.length - 1];
+  if (last !== undefined && incoming.seq > last.seq) {
+    return [...current, incoming];
+  }
   if (current.some((event) => event.seq === incoming.seq)) {
-    return [...current];
+    return current as RunEvent[];
   }
   return [...current, incoming].sort((left, right) => left.seq - right.seq);
 }

@@ -6,6 +6,7 @@ import { rewriteMessage } from '@/lib/conversations-api';
 import { ApiError } from '@/lib/http';
 import { queryKeys } from '@/lib/query-keys';
 
+import { createDeltaBuffer } from './delta-buffer';
 import { rewriteErrorMessage } from './rewrite-error';
 import {
   createChatStreamHandlers,
@@ -99,6 +100,14 @@ export function useChatRewrite({
         text: rewriteErrorMessage(failure),
       });
     };
+    // 与发送同一条合帧策略:逐 token 的增量不逐帧 setState
+    const buffer = createDeltaBuffer((increment) => {
+      setPending((previous) =>
+        previous && previous.conversationId === conversationId
+          ? { ...previous, reply: previous.reply + increment }
+          : previous,
+      );
+    });
     try {
       await rewriteMessage(
         conversationId,
@@ -108,19 +117,16 @@ export function useChatRewrite({
             conversationId,
             queryClient,
             onRun: setManualRun,
-            onDelta: (delta) =>
-              setPending((previous) =>
-                previous && previous.conversationId === conversationId
-                  ? { ...previous, reply: previous.reply + delta }
-                  : previous,
-              ),
+            onDelta: (delta) => buffer.push(delta),
             onTool: (call) => appendToolEvent(conversationId, call),
             onDone: () => {
+              buffer.flush();
               void settle(conversationId);
               void refreshRun(previousRunId);
             },
             onError: (failure) => {
               // 流内 error 帧:带上 code 走同一套中文映射
+              buffer.flush();
               fail(new ApiError(0, failure.code, failure.message));
               void settle(conversationId);
             },
@@ -133,6 +139,7 @@ export function useChatRewrite({
       fail(failure);
       void settle(conversationId);
     } finally {
+      buffer.flush();
       setSending(false);
       abortRef.current = null;
     }

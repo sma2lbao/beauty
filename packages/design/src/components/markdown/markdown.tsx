@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
@@ -41,6 +42,10 @@ function textOf(children: ReactNode): string {
   if (Array.isArray(children)) return children.map(textOf).join('');
   return '';
 }
+
+/** 插件数组提到模块级:渲染期新建会重建 unified processor。 */
+const REMARK_PLUGINS = [remarkGfm];
+const REHYPE_PLUGINS = [rehypeSanitize];
 
 const COMPONENTS: Components = {
   h1: ({ children }) => <h1 className="bd-markdown__h1">{children}</h1>,
@@ -142,6 +147,20 @@ export function Markdown({
   className,
   streaming = false,
 }: MarkdownProps) {
+  // 正文没变就复用同一个元素:react-markdown 的解析和 AST 构建都在渲染里,
+  // 若父组件因无关状态(如流式增量)重渲染,元素引用不变可让整棵子树直接跳过。
+  const body = useMemo(
+    () => (
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
+        components={COMPONENTS}
+      >
+        {content}
+      </ReactMarkdown>
+    ),
+    [content],
+  );
   if (!content.trim()) {
     return streaming ? (
       <span className="bd-markdown__placeholder">正在回答…</span>
@@ -149,13 +168,7 @@ export function Markdown({
   }
   return (
     <div data-slot="markdown" className={cn('bd-markdown', className)}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeSanitize]}
-        components={COMPONENTS}
-      >
-        {content}
-      </ReactMarkdown>
+      {body}
       {streaming ? (
         <span aria-hidden="true" className="bd-markdown__caret" />
       ) : null}
