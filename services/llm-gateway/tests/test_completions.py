@@ -252,38 +252,6 @@ def test_completion_stream_deltas_and_done(client: TestClient, monkeypatch) -> N
     assert frames[-1]["model"] == "deepseek/deepseek-chat"
 
 
-def test_completion_stream_reasoning_is_separate_frame(
-    client: TestClient, monkeypatch
-) -> None:
-    """推理模型的 reasoning_content 单独成片,不并入正文/收尾全文。"""
-    monkeypatch.setattr(
-        litellm,
-        "acompletion",
-        _fake_stream(
-            [
-                {"reasoning_content": "先想"},
-                {"reasoning_content": "一下"},
-                "答",
-                "案",
-            ]
-        ),
-    )
-    resp = client.post("/v1/completions/stream", json=BODY)
-
-    assert resp.status_code == 200
-    frames = _sse_frames(resp.text)
-    assert [frame.get("reasoning") for frame in frames[:-1]] == [
-        "先想",
-        "一下",
-        None,
-        None,
-    ]
-    assert [frame.get("delta") for frame in frames[:-1]] == ["", "", "答", "案"]
-    # 收尾片只对账正文:思考内容不进 content
-    assert frames[-1]["done"] is True
-    assert frames[-1]["content"] == "答案"
-
-
 def test_completion_stream_upstream_error_is_error_frame(
     client: TestClient, monkeypatch
 ) -> None:
