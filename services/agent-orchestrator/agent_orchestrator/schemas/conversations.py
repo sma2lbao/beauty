@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -146,6 +146,8 @@ class MessageRead(BaseModel):
     # 旧消息没有这两列快照时按空列表回显(迁移 server_default='[]')
     context_refs: list[ContextRefRead] = Field(default_factory=list)
     connector_providers: list[str] = Field(default_factory=list)
+    # 本轮工具调用的展示快照(与 run.tool.called.v1 的展示字段同形);旧消息为空
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
 
 

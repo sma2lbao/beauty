@@ -8,7 +8,7 @@
 - **接入形态（CLI / SDK / headless）**：目前只有 Web 控制台与桌面本地模式；无 CLI、无 SDK/Webhook、无 headless 入口。恢复条件=有外部集成需求。
 - **桌面端体验补齐**：md/diff/审批渲染与 `shell.run` UI 未接（`apps/desktop`）；恢复条件=桌面端进入日常使用。
 - **记忆检索升级（M1–M3）**：现状候选集固定取最近 200 条、后台巩固只有词面软删（0.92）、压缩摘要是自由文本。验收=向量/BM25 候选生成（三个月前的相关记忆可召回，2000 条下 recall@5 ≥0.95）、同 kind+作用域的语义合并（默认仍词面，开关打开才走低成本模型）、摘要产出「目标/约束/决策/待办」结构化字段且 token 预算不升。落点=`agent-orchestrator` 的记忆仓储与 `memory_sweeper`、`compaction`；机制见 [memory.md](contracts/memory.md)。
-- **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐。
+- **安全与发布加固**：PG/Redis 未启 TLS 且当前经公网 IP（见 [部署契约](operations/hybrid-deployment.md) §3.5）；`docs/operations/release.md` 的 nx release 目前只 bump JS 清单，Python 成员版本需手工对齐；`orjson` 3.12.0/3.13.0 的 4 条 PYSEC 无修复版本（langgraph/langsmith 运行时传递依赖），已按 `security/audit-allowlist.json` 临时豁免至 2026-12-31，上游发布修复后升级并删除豁免。
 - **沙箱出网与计量**（2026-12-07 更新：策略/审计/计量已落地，执行面仍待 sandboxd）：
   - ✅ `deny | allowlist | public` 策略模型、规则校验与持久化（`sandboxes.egress_policy`）、sandboxd 下发、fail-closed 能力门禁（未声明支持的 provider 直接 400，不退化成 public）、内部判定端点 `/internal/egress/check` 与 `sandbox.egress` 审计已落地，契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
   - ✅ `sandboxMs` 计量已落地：销毁/过期/回收/重建四条路径写 `sandbox_usage_events`，`GET /v1/sandbox-usage` 按账号/工作区/网络模式汇总。

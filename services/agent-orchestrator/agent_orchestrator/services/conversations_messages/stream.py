@@ -76,6 +76,7 @@ async def _stream_turn(
     collector = usage_service.UsageCollector()
     usage_token = usage_service.bind(collector)
     parts: list[str] = []
+    tool_calls: list[dict[str, Any]] = []
     failure: UpstreamError | None = None
     reply: ChatMessage | None = None
     try:
@@ -143,6 +144,8 @@ async def _stream_turn(
                     elif kind == "thinking":
                         yield "thinking", payload
                     elif kind == "tool":
+                        # 过程项快照随 assistant 消息落库(刷新后仍能回放)
+                        tool_calls.append(dict(payload))
                         yield "tool", payload
     except UpstreamError as exc:
         failure = exc
@@ -152,7 +155,7 @@ async def _stream_turn(
         usage_service.unbind(usage_token)
         text = "".join(parts)
         if text:
-            reply = await _persist_reply(factory, message, text)
+            reply = await _persist_reply(factory, message, text, tool_calls=tool_calls)
         await usage_service.report(
             account_id=account_id, run_id=None, samples=collector.samples
         )

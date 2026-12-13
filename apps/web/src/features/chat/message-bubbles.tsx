@@ -10,7 +10,12 @@ import type { ReactNode } from 'react';
 import { Markdown } from '@/components/console/markdown';
 import type { Attachment, ChatMessage } from '@/lib/conversations-api';
 import { conversationsApi } from '@/lib/conversations-api';
-import { clockTime, runMetaLine } from '@/lib/presentation';
+import {
+  clockTime,
+  runMetaLine,
+  toolCallsFromMessage,
+  type ToolCall,
+} from '@/lib/presentation';
 import type { Run } from '@/lib/runs-api';
 
 import {
@@ -18,6 +23,7 @@ import {
   CONTEXT_KIND_LABELS,
 } from './composer/context-kinds';
 import { EditMessageForm, MessageActionRow } from './message-actions';
+import { ToolCallCard } from './tool-call-card';
 
 /** 最后一轮消息才挂上的操作(编辑重发 / 重新生成),busy 时全部禁用。 */
 export type MessageRewriteActions = {
@@ -176,6 +182,9 @@ export function AgentBlock({
   live = false,
   badge,
   children,
+  toolCalls,
+  conversationId,
+  onOpenFile,
   actions,
 }: {
   meta: string;
@@ -183,6 +192,11 @@ export function AgentBlock({
   /** 头部附加标签(如任务阶段),与 meta 同行展示。 */
   badge?: ReactNode;
   children: string;
+  /** 本轮工具调用快照(对话历史回放);没有时不渲染过程区。 */
+  toolCalls?: ToolCall[];
+  /** 工具卡里的路径点击 / 写确认需要:所属会话与文件查看器回调。 */
+  conversationId?: string;
+  onOpenFile?: (path: string) => void;
   /** 仅最后一条 assistant 消息传入:复制 / 重新生成。 */
   actions?: {
     busy: boolean;
@@ -202,6 +216,18 @@ export function AgentBlock({
         <span className="font-mono text-[11px] text-ha-dim">{meta}</span>
         {badge}
       </header>
+      {toolCalls?.length ? (
+        <div className="flex flex-col gap-2">
+          {toolCalls.map((call) => (
+            <ToolCallCard
+              key={`${call.seq}-${call.name}`}
+              call={call}
+              conversationId={conversationId}
+              onOpenFile={onOpenFile}
+            />
+          ))}
+        </div>
+      ) : null}
       <Markdown content={children} streaming={live} />
       {actions ? (
         <MessageActionRow
@@ -222,6 +248,8 @@ export function MessageBlock({
   attachments,
   mcpCatalog = [],
   connectorName,
+  conversationId,
+  onOpenFile,
   rewrite,
 }: {
   message: ChatMessage;
@@ -231,6 +259,9 @@ export function MessageBlock({
   mcpCatalog?: { id: string; name: string }[];
   /** provider → 展示名;历史消息只存 provider key,取不到时退回 key。 */
   connectorName?: (provider: string) => string;
+  /** 工具卡确认/打开文件需要所属会话;其余场景可缺省。 */
+  conversationId?: string;
+  onOpenFile?: (path: string) => void;
   /** 最后一轮消息的操作(编辑重发/重新生成);其余消息不传。 */
   rewrite?: MessageRewriteActions;
 }) {
@@ -273,6 +304,9 @@ export function MessageBlock({
   return (
     <AgentBlock
       meta={meta}
+      toolCalls={toolCallsFromMessage(message.tool_calls)}
+      conversationId={conversationId}
+      onOpenFile={onOpenFile}
       actions={
         rewrite?.onRegenerate
           ? {

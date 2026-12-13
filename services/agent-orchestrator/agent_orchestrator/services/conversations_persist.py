@@ -98,19 +98,33 @@ async def _persist_user_message(
 
 
 async def _persist_assistant_message(
-    session: AsyncSession, message: ChatMessage, content: str
+    session: AsyncSession,
+    message: ChatMessage,
+    content: str,
+    *,
+    tool_calls: list[dict[str, Any]] | None = None,
 ) -> ChatMessage:
-    """落 assistant 回复(直接对话;run 的回复由 runs 服务在终态时投影)。"""
+    """落 assistant 回复(直接对话;run 的回复由 runs 服务在终态时投影)。
+
+    tool_calls 是本轮的过程项快照(可选):对话路径的执行过程因此能随消息
+    一起回放,而不是只活在 SSE 帧里。
+    """
     return await _persist_assistant_content(
         session,
         account_id=message.account_id,
         conversation_id=message.conversation_id,
         content=content,
+        tool_calls=tool_calls,
     )
 
 
 async def _persist_assistant_content(
-    session: AsyncSession, *, account_id: str, conversation_id: str, content: str
+    session: AsyncSession,
+    *,
+    account_id: str,
+    conversation_id: str,
+    content: str,
+    tool_calls: list[dict[str, Any]] | None = None,
 ) -> ChatMessage:
     """按账号+对话落一条 assistant 消息(确认链路没有源消息可复制时用)。
 
@@ -122,6 +136,7 @@ async def _persist_assistant_content(
         conversation_id=conversation_id,
         role="assistant",
         content=content,
+        tool_calls=list(tool_calls or []),
     )
     await MessageRepository(session).add(reply)
     return reply
@@ -296,8 +311,14 @@ def _chat_toolkit(toolkit: ToolkitPort | None) -> ToolkitPort | None:
 
 
 async def _persist_reply(
-    factory: async_sessionmaker[AsyncSession], message: ChatMessage, text: str
+    factory: async_sessionmaker[AsyncSession],
+    message: ChatMessage,
+    text: str,
+    *,
+    tool_calls: list[dict[str, Any]] | None = None,
 ) -> ChatMessage:
     """另一段短事务:落 assistant 回复(流式路径用)。"""
     async with session_scope(factory) as session:
-        return await _persist_assistant_message(session, message, text)
+        return await _persist_assistant_message(
+            session, message, text, tool_calls=tool_calls
+        )

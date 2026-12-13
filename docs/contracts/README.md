@@ -10,6 +10,7 @@
 | [tool-service.md](./tool-service.md)                                   | 内置工具服务：catalog 结构、执行面、审计、幂等预留                          |
 | [browser-tool.md](./browser-tool.md)                                   | 浏览器工具（草案）：工具面、快照、风险分级、live view、残余                 |
 | [tool-execution.md](./tool-execution.md)                               | `exec` 工具：契约、审批链、截断、与 `run_code` 的分工                       |
+| [turn-execution.md](./turn-execution.md)                               | 对话轮与任务执行内核：两档边界、判定/执行顺序、过程项快照                   |
 | [code-execution.md](./code-execution.md)                               | `run_code` 工具：stdin 直传语义、风险档、部署前提                           |
 | [tool-policy.md](./tool-policy.md)                                     | 参数级审批规则、once/session/always 三档授权                                |
 | [web-search.md](./web-search.md)                                       | `web_search`：结果信封、提供方适配、出口校验、错误码                        |

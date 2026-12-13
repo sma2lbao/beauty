@@ -2965,6 +2965,14 @@
               }
             ],
             "title": "Run Id"
+          },
+          "tool_calls": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tool Calls",
+            "type": "array"
           }
         },
         "required": [

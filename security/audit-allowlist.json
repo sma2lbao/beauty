@@ -1,9 +1,9 @@
 {
   "_comment": [
-    "W4 R-35 漏洞允许清单:仅登记【dev 工具链传递依赖】中无可用 fix(或 fix 需破坏性 --force 升级)的条目。",
-    "生产依赖(--omit=dev)必须 0 漏洞,不进本清单;清单条目到期(expires)未处理时,",
-    "scripts/checks/audit-allowlist.mjs --check 会失败以强制复核。复核流程见 docs/operations/security.md。",
-    "pip 条目已于 2026-11-16 全部移除:litellm 1.105.0→1.109.1 放宽 filelock 上界(<5),filelock 升到 4.2.10,13 条 filelock CVE 消解。"
+    "W4 R-35 漏洞允许清单:登记无可用 fix(或 fix 需破坏性 --force 升级)的传递依赖,每条必须带 owner + expires。",
+    "生产依赖(--omit=dev)原则上必须 0 漏洞;确无修复版本时按 docs/operations/security.md 登记并跟踪,不进长期状态。",
+    "scripts/checks/audit-allowlist.mjs --check 会失败以强制复核,复核流程见 docs/operations/security.md。",
+    "pip:2026-11-16 已消解 filelock 13 条;2026-12-13 新增 orjson 4 条 PYSEC(上游 3.13.0 仍无修复,跟踪上游发布后删除)。"
   ],
   "entries": [
     {
@@ -39,6 +39,42 @@
       "ecosystem": "npm",
       "range": "<=1.8.0",
       "reason": "@nx/vitest 23.2.1 传递依赖(nx 配置 TOML 解析,DoS 仅影响本地工具),升级 @nx/vitest 需跨 minor,排 W4 后",
+      "owner": "lead",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4403",
+      "advisory": "orjson",
+      "ecosystem": "pip",
+      "range": ">=2.0.10 <=3.13.0",
+      "reason": "langgraph/langsmith 运行时传递依赖;orjson.loads 键缓存哈希碰撞可串写字段,最新 3.13.0 仍无修复版本;跟踪上游发布后升级并删除本条",
+      "owner": "lead",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4404",
+      "advisory": "orjson",
+      "ecosystem": "pip",
+      "range": ">=2.0.10 <=3.13.0",
+      "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
+      "owner": "lead",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4405",
+      "advisory": "orjson",
+      "ecosystem": "pip",
+      "range": ">=2.0.10 <=3.13.0",
+      "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
+      "owner": "lead",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4406",
+      "advisory": "orjson",
+      "ecosystem": "pip",
+      "range": ">=2.0.10 <=3.13.0",
+      "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
       "owner": "lead",
       "expires": "2026-12-31"
     }

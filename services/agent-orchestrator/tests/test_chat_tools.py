@@ -244,3 +244,54 @@ def test_chat_tool_loop_streams_model_chunks_verbatim(tmp_path) -> None:
         # 按字重切的话这里会碎成多段;真流式必须原样是模型给的块
         assert deltas == ["先查一下知识库。", "第一段", "第二段"]
         assert events[-1][1]["reply"]["content"] == "先查一下知识库。第一段第二段"
+
+
+def test_streamed_tool_calls_are_persisted_with_reply(tmp_path) -> None:
+    """过程项不只在 SSE 帧里:随 assistant 消息落库,刷新后仍能回放。"""
+    knowledge = FakeKnowledge()
+    fake = FakeLLM(
+        [
+            _tool_call_reply("search_knowledge", '{"query": "本周日程"}'),
+            "本周日程在周四评审,共 1 条。",
+        ]
+    )
+    for client in _tool_client(tmp_path, fake, knowledge):
+        conversation_id = _create_conversation(client)
+
+        _stream(client, conversation_id, "我最近一条日程是什么?")
+
+        resp = client.get(
+            f"/api/v1/conversations/{conversation_id}/messages", headers=ACCOUNT
+        )
+        assert resp.status_code == 200
+        assistant = [item for item in resp.json() if item["role"] == "assistant"][-1]
+        calls = assistant["tool_calls"]
+        assert calls[0]["name"] == "search_knowledge"
+        assert calls[0]["ok"] is True
+        # 与 run.tool.called.v1 同形的展示字段:刷新后工具卡直接可用
+        assert calls[0]["detail"].startswith("{")
+        assert calls[0]["risk"] == "read"
+
+
+def test_non_stream_tool_calls_are_persisted_with_reply(tmp_path) -> None:
+    """非流式路径走 chat.answer,同样要把过程项随消息落库。"""
+    knowledge = FakeKnowledge()
+    fake = FakeLLM(
+        [
+            _tool_call_reply("search_knowledge", '{"query": "本周日程"}'),
+            "本周日程在周四评审,共 1 条。",
+        ]
+    )
+    for client in _tool_client(tmp_path, fake, knowledge):
+        conversation_id = _create_conversation(client)
+
+        resp = client.post(
+            f"/api/v1/conversations/{conversation_id}/messages",
+            json={"content": "我最近一条日程是什么?", "mode": "chat"},
+            headers=ACCOUNT,
+        )
+
+        assert resp.status_code == 201
+        reply = resp.json()["reply"]
+        assert reply["tool_calls"][0]["name"] == "search_knowledge"
+        assert reply["tool_calls"][0]["ok"] is True
