@@ -32,8 +32,12 @@ export type ChatPending = {
   /**
    * 推理模型的思考增量(reasoning_content):只在本轮临时气泡里展示,
    * 不落库、不并入 reply——正文与思考是两条独立内容流。
+   * 默认档位后端只发状态不发原文,因此通常为空。
    */
   thinking: string;
+  /** 思考状态(默认档位):true=正在思考;结束后保留 startedAt 用来算耗时。 */
+  thinkingActive: boolean;
+  thinkingStartedAt: number | null;
   attachments: Attachment[];
   /** 本次发送显式引用的内容资料(展示 chip 用;不选为空数组) */
   contextRefs: ChatContextRef[];

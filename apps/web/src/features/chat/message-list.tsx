@@ -68,6 +68,7 @@ export function ChatMessageList({
     toolCalls,
     plan,
     liveRun,
+    thinking,
     runPaused,
     toolProgress,
     lastEventAt,
@@ -101,7 +102,10 @@ export function ChatMessageList({
     toolCallsCount: toolCalls.length,
     liveRunTextLength: liveRun?.text.length,
     pendingReplyLength:
-      (pending?.reply.length ?? 0) + (pending?.thinking.length ?? 0),
+      (pending?.reply.length ?? 0) +
+      (pending?.thinking.length ?? 0) +
+      // 默认档位只有状态没有原文:思考开始/结束也要触发一次贴底
+      (pending?.thinkingActive || pending?.thinkingStartedAt ? 1 : 0),
     questionPhase: question?.phase,
     questionId: question?.question.question_id,
     confirmationsCount: confirmations.length,
@@ -176,6 +180,7 @@ export function ChatMessageList({
               startedAt={run.started_at ?? run.created_at}
               lastEventAt={lastEventAt}
               progress={toolProgress}
+              thinking={thinking}
             />
             {liveRun?.text ? (
               <AgentBlock

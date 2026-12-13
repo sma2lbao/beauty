@@ -184,8 +184,14 @@ def _message_frames(
             elif name == "delta":
                 data = {"text": payload["text"]}
             elif name == "thinking":
-                # 推理模型的思考增量:不进正文、不落库,旧客户端忽略即可
-                data = {"text": payload["text"]}
+                # 思考帧:默认只带状态(kind=status, active),原文仅 raw 档位;
+                # 旧客户端只读 text,status 帧的 text 为空因此天然无害。
+                data = {
+                    "kind": payload.get("kind", "raw"),
+                    "text": payload.get("text", ""),
+                }
+                if "active" in payload:
+                    data["active"] = bool(payload["active"])
             elif name == "tool":
                 data = {
                     "name": payload["name"],

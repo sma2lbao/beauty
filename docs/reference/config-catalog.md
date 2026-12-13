@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 10 个服务与 4 个共享库，共 **689** 个配置项。
+覆盖 10 个服务与 4 个共享库，共 **690** 个配置项。
 
 ## account-service
 
@@ -72,7 +72,7 @@
 
 ## agent-orchestrator
 
-环境变量前缀：`AGENT_ORCHESTRATOR__`，共 208 项。
+环境变量前缀：`AGENT_ORCHESTRATOR__`，共 209 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -111,6 +111,7 @@
 | `run_delta_flush_seconds` | float | `0.25` |
 | `run_tool_events_streaming` | bool | `True` |
 | `run_tool_progress_min_interval_seconds` | float | `0.4` |
+| `reasoning_display` | str | `status` |
 | `notifications_poll_interval_seconds` | float | `2.0` |
 | `notifications_lookback_seconds` | int | `120` |
 | `notifications_batch_limit` | int | `100` |

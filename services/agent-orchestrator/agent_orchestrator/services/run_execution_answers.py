@@ -52,7 +52,10 @@ from agent_orchestrator.services.run_lifecycle import (
     require_transition,
 )
 from agent_orchestrator.services.run_quota import _usage_boundary
-from agent_orchestrator.services.run_tool_events import _tool_stream
+from agent_orchestrator.services.run_tool_events import (
+    _thinking_stream,
+    _tool_stream,
+)
 from agent_orchestrator.services.run_trace import run_trace
 from agent_orchestrator.services.workspace import Workspace
 
@@ -197,6 +200,7 @@ async def answer_run(
             async with (
                 _delta_stream(session, run, settings) as projector,
                 _tool_stream(session, run, settings) as tool_projector,
+                _thinking_stream(session, run, settings) as reasoning_projector,
                 _step_stream(session, run) as step_projector,
                 _usage_boundary(session, run),
             ):
@@ -215,6 +219,7 @@ async def answer_run(
                             projector,
                             step_projector,
                             tool_projector=tool_projector,
+                            reasoning_projector=reasoning_projector,
                             session=session,
                         ),
                     )

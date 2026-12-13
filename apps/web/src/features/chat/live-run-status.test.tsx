@@ -38,6 +38,36 @@ describe('LiveRunStatus', () => {
     expect(screen.getByText('正在执行 grep')).toBeTruthy();
   });
 
+  it('思考中显示开始时间与秒表', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(START));
+    render(
+      <LiveRunStatus
+        progress={null}
+        thinking={{ active: true, startedAt: START, stoppedAt: null }}
+      />,
+    );
+    expect(screen.getByText(/正在思考… \(0s\)/)).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByText(/正在思考… \(3s\)/)).toBeTruthy();
+  });
+
+  it('思考结束显示已思考 N 秒', () => {
+    render(
+      <LiveRunStatus
+        progress={null}
+        thinking={{
+          active: false,
+          startedAt: START,
+          stoppedAt: '2026-12-10T15:32:23Z',
+        }}
+      />,
+    );
+    expect(screen.getByText('已思考 3s')).toBeTruthy();
+  });
+
   it('没有任何进度与时间时退回占位文案', () => {
     render(<LiveRunStatus progress={null} />);
     expect(screen.getByText('正在执行…')).toBeTruthy();

@@ -52,7 +52,10 @@ from agent_orchestrator.services.run_lifecycle import (
     require_transition,
 )
 from agent_orchestrator.services.run_quota import _usage_boundary
-from agent_orchestrator.services.run_tool_events import _tool_stream
+from agent_orchestrator.services.run_tool_events import (
+    _thinking_stream,
+    _tool_stream,
+)
 from agent_orchestrator.services.run_trace import run_trace
 from agent_orchestrator.services.subagents_report import _child_summary
 from agent_orchestrator.services.subagents_spec import _TERMINAL_STATUSES
@@ -121,6 +124,7 @@ async def resume_subagent(
             async with (
                 _delta_stream(session, run, settings) as projector,
                 _tool_stream(session, run, settings) as tool_projector,
+                _thinking_stream(session, run, settings) as reasoning_projector,
                 _step_stream(session, run, projector) as step_projector,
                 _item_stream(session, run, step_projector) as item_projector,
                 _usage_boundary(session, run),
@@ -134,6 +138,7 @@ async def resume_subagent(
                             step_projector,
                             item_projector,
                             tool_projector,
+                            reasoning_projector=reasoning_projector,
                             session=session,
                         ),
                     )

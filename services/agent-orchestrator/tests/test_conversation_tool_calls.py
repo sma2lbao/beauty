@@ -80,6 +80,26 @@ class FakeToolClient:
             )
         return self.payload
 
+    async def get_tool_call(
+        self,
+        account_id: str,
+        tool_call_id: str,
+        *,
+        include_patch: bool = True,
+    ) -> dict[str, Any]:
+        self.calls.append(
+            {
+                "account_id": account_id,
+                "tool_call_id": tool_call_id,
+                "include_patch": include_patch,
+            }
+        )
+        if self.fail:
+            raise UpstreamError(
+                "tool_service.unreachable", "tool-service 不可达: ConnectError"
+            )
+        return self.payload["items"][0] if self.payload.get("items") else _audit_item()
+
 
 def _app(tmp_path: Path, name: str, tool_client: Any = None) -> Any:
     """显式钉住 tool_service_enabled=False(.env 会被 Nx 注入 true)。"""
@@ -212,3 +232,58 @@ def test_degrades_when_audit_payload_is_invalid(tmp_path: Path) -> None:
     body = response.json()
     assert body["degraded"] is True
     assert body["items"] == []
+
+
+def _tool_call(client: TestClient, conversation_id: str, tool_call_id: str) -> Any:
+    return client.get(
+        f"/api/v1/conversations/{conversation_id}/tool-calls/{tool_call_id}",
+        headers=ACCOUNT,
+    )
+
+
+def test_returns_single_tool_call_with_patch(tmp_path: Path) -> None:
+    """工具卡"查看完整结果":单条审计带服务端补丁,且按会话校验归属。"""
+    fake = FakeToolClient(
+        {"items": [_audit_item()], "total": 1, "limit": 50, "offset": 0}
+    )
+    with TestClient(_app(tmp_path, "tool-call-single.db", fake)) as client:
+        conversation_id = _create_conversation(client)
+        # 审计行的会话必须等于请求的会话,端点才放行(归属校验)
+        fake.payload["items"][0]["conversation_id"] = conversation_id
+        response = _tool_call(client, conversation_id, "call-1")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["tool_call_id"] == "call-1"
+    assert body["patch"].startswith("--- a/a.txt")
+    assert fake.calls[-1]["tool_call_id"] == "call-1"
+    assert fake.calls[-1]["include_patch"] is True
+
+
+def test_single_tool_call_rejects_other_conversation(tmp_path: Path) -> None:
+    fake = FakeToolClient({"items": [_audit_item(conversation_id="c-other")]})
+    with TestClient(_app(tmp_path, "tool-call-other.db", fake)) as client:
+        conversation_id = _create_conversation(client)
+        response = _tool_call(client, conversation_id, "call-1")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "tool_call.not_found"
+
+
+def test_single_tool_call_404_when_unreachable(tmp_path: Path) -> None:
+    fake = FakeToolClient(fail=True)
+    with TestClient(_app(tmp_path, "tool-call-fail.db", fake)) as client:
+        conversation_id = _create_conversation(client)
+        response = _tool_call(client, conversation_id, "call-1")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "tool_call.not_found"
+
+
+def test_single_tool_call_404_without_tool_client(tmp_path: Path) -> None:
+    with TestClient(_app(tmp_path, "tool-call-disabled.db")) as client:
+        conversation_id = _create_conversation(client)
+        response = _tool_call(client, conversation_id, "call-1")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "tool_call.not_found"

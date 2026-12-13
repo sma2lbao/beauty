@@ -155,7 +155,7 @@ describe('ChatPage 发送与流式', () => {
     expect(screen.queryByText('待审批')).toBeNull();
   });
 
-  it('推理模型的思考增量在气泡里展示,不计入正文', async () => {
+  it('默认档位只展示思考状态,不展示推理原文', async () => {
     let release: (() => void) | null = null;
     vi.mocked(streamMessage).mockImplementation(
       (_conversationId, _request, handlers) =>
@@ -165,8 +165,9 @@ describe('ChatPage 发送与流式', () => {
             message: makeMessage({ id: 'm2', run_id: null, content: '算一下' }),
             run: null,
           });
-          handlers.onThinking?.('先算括号');
+          handlers.onThinkingStatus?.(true);
           release = () => {
+            handlers.onThinkingStatus?.(false);
             handlers.onDelta?.('答案是 5。');
             handlers.onDone?.({ mode: 'chat', reply: null });
             resolve();
@@ -192,18 +193,15 @@ describe('ChatPage 发送与流式', () => {
 
     typeAndSend('算一下');
 
-    // 思考阶段:气泡里能看到思考内容,占位文案切换成"正在思考"
-    expect(await screen.findByText('思考过程(进行中…)')).toBeTruthy();
-    expect(screen.getByText('先算括号')).toBeTruthy();
-    expect(screen.getByText('正在思考…')).toBeTruthy();
+    // 思考阶段:只显示状态与计时,不出现任何推理原文
+    expect(await screen.findByText('正在思考… (1s)')).toBeTruthy();
+    expect(screen.queryByText('先算括号')).toBeNull();
 
     act(() => release?.());
 
-    // 正文到达后有回答,思考块随临时气泡收尾消失
+    // 正文到达后思考状态随临时气泡收尾消失
     expect(await screen.findByText('答案是 5。')).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.queryByText('思考过程(进行中…)')).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText(/正在思考…/)).toBeNull());
   });
 
   it('发送方式选「直接回答」时按 chat 发送', async () => {

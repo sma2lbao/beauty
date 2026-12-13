@@ -55,6 +55,9 @@ _SETTINGS_DEFAULTS: dict[str, Any] = {
     # 正文增量流:默认关——既有用例断言的是事件类型序列,打开会多出
     # token.delta.v1;要覆盖流式路径的用例显式传 True(tests/test_run_delta.py)
     "run_delta_streaming": False,
+    # 思考展示档位:钉 status,避免 Nx 注入的 .env 把"默认只发状态"的用例
+    # 漂成 raw(要覆盖 raw 的用例显式传 reasoning_display="raw")
+    "reasoning_display": "status",
     # R-32 补钉:.env 会被 Nx 注入任务环境(AGENT_ORCHESTRATOR__* 前缀),
     # 这几项开着时 quota 用例的执行图会去连外部服务,被 pytest-socket 拦成
     # SocketBlockedError → run failed。默认钉 False,与直跑口径一致。
@@ -115,10 +118,13 @@ _SETTINGS_DEFAULTS: dict[str, Any] = {
 _settings = settings_factory(Settings, defaults=_SETTINGS_DEFAULTS)
 
 
-def _client(tmp_path: Path, fake: FakeLLM) -> TestClient:
-    """LLM 路径(无工具):plan/execute/verify/deliver 全走 fake。"""
+def _client(tmp_path: Path, fake: FakeLLM, **overrides) -> TestClient:
+    """LLM 路径(无工具):plan/execute/verify/deliver 全走 fake。
+
+    overrides 透传给 `_settings`,用于单测按需打开 reasoning_display 等开关。
+    """
     app = create_app(
-        _settings(tmp_path, "llm.db", llm_enabled=True),
+        _settings(tmp_path, "llm.db", llm_enabled=True, **overrides),
         llm_client=fake,
         token_verifier=_IDP.verifier(),
     )

@@ -17,6 +17,7 @@ import pytest
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.graph.nodes import make_execute_node, make_tool_exec_node
 from agent_orchestrator.graph.ports import GraphPorts
+from agent_orchestrator.graph.reasoning import ReasoningProjector
 from agent_orchestrator.graph.runtime import GRAPH_RUNTIME_KEY, GraphRuntime
 from agent_orchestrator.graph.state import RunGraphState
 from agent_orchestrator.graph.tool_events import ToolEventProjector
@@ -24,6 +25,8 @@ from agent_orchestrator.models.runs import Run, RunEvent
 from agent_orchestrator.services.llm import LLMReply, ToolCall
 from agent_orchestrator.services.run_tool_events import (
     PROGRESS_EVENT,
+    THINKING_EVENT,
+    _RunThinkingSink,
     _RunToolEventSink,
 )
 from database.base import Base
@@ -266,3 +269,70 @@ async def test_tool_progress_is_throttled_by_time(
         PROGRESS_EVENT,
     ]
     assert [event.payload.get("chars") for event in events[1:]] == [600, 1200]
+
+
+class _ThinkingSink:
+    """最小 ReasoningSink:记录状态帧。"""
+
+    def __init__(self) -> None:
+        self.frames: list[dict[str, Any]] = []
+
+    async def emit(self, frame: dict[str, Any]) -> None:  # type: ignore[override]
+        self.frames.append(dict(frame))
+
+
+async def test_reasoning_projector_reuses_status_frames() -> None:
+    """默认档位只发一次开始/结束;同一轮的重复 reasoning 不重复发帧。"""
+    sink = _ThinkingSink()
+    projector = ReasoningProjector(sink, mode="status")  # type: ignore[arg-type]
+    await projector.feed("先算")
+    await projector.feed("括号")
+    await projector.idle()
+    await projector.idle()
+    assert sink.frames == [
+        {"kind": "status", "active": True},
+        {"kind": "status", "active": False},
+    ]
+
+
+async def test_reasoning_projector_raw_is_opt_in() -> None:
+    """raw 档位原样下发原文,不发状态帧。"""
+    sink = _ThinkingSink()
+    projector = ReasoningProjector(sink, mode="raw")  # type: ignore[arg-type]
+    await projector.feed("先算")
+    await projector.idle()
+    assert sink.frames == [{"kind": "raw", "text": "先算"}]
+
+
+async def test_execute_node_reports_thinking_status() -> None:
+    """execute 的模型流里有 reasoning 时,状态帧按开始/结束上报,不落原文。"""
+    sink = _ThinkingSink()
+    fake = FakeLLM(["答案是 5。"], reasoning={1: ["先算", "括号"]})
+    runtime = GraphRuntime(
+        ports=GraphPorts(),
+        reasoning=ReasoningProjector(sink, mode="status"),  # type: ignore[arg-type]
+    )
+    node = make_execute_node(fake)
+
+    await node(_state(), {"configurable": {GRAPH_RUNTIME_KEY: runtime}})
+
+    assert sink.frames == [
+        {"kind": "status", "active": True},
+        {"kind": "status", "active": False},
+    ]
+
+
+async def test_thinking_sink_writes_run_event_immediately(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """思考状态帧立即写成 run.thinking.v1,不等图调用边界。"""
+    run_id = await _seed_run(factory)
+    async with session_scope(factory) as session:
+        run = await session.get(Run, run_id)
+        assert run is not None
+        sink = _RunThinkingSink(session, run)
+        await sink.emit({"kind": "status", "active": True})
+
+    events = await _events_of(factory, run_id)
+    assert [event.type for event in events] == [THINKING_EVENT]
+    assert events[0].payload == {"kind": "status", "active": True}

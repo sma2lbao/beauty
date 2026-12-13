@@ -65,12 +65,16 @@ from agent_orchestrator.services.run_lifecycle import (
     require_transition,
 )
 from agent_orchestrator.services.run_quota import _usage_boundary
+from agent_orchestrator.services.run_recovery_config import build_rewind_config
 from agent_orchestrator.services.run_side_effects import (
     SideEffect,
     require_acknowledged,
     side_effect_summary,
 )
-from agent_orchestrator.services.run_tool_events import _tool_stream
+from agent_orchestrator.services.run_tool_events import (
+    _thinking_stream,
+    _tool_stream,
+)
 from agent_orchestrator.services.run_trace import run_trace
 from agent_orchestrator.services.workspace import Workspace
 
@@ -95,30 +99,6 @@ def _checkpoint_conflict(run: Run, checkpoint_id: str) -> ConflictError:
         CHECKPOINT_NOT_FOUND_MESSAGE,
         details={"run_id": run.id, "checkpoint_id": checkpoint_id},
     )
-
-
-def _rewind_config(
-    run: Run,
-    checkpoint_id: str,
-    projector: object | None = None,
-    step_projector: object | None = None,
-    item_projector: object | None = None,
-    tool_projector: object | None = None,
-    *,
-    session: AsyncSession | None = None,
-) -> dict[str, object]:
-    """在图配置上钉住起点 checkpoint(其余 configurable 与常规执行一致)。"""
-    config = _config(  # type: ignore[arg-type]
-        run,
-        projector,
-        step_projector,
-        item_projector,
-        tool_projector,
-        session=session,
-    )
-    configurable = config.setdefault("configurable", {})
-    configurable["checkpoint_id"] = checkpoint_id
-    return config
 
 
 async def recover_run(
@@ -222,6 +202,7 @@ async def recover_run(
             async with (
                 _delta_stream(session, run, settings) as projector,
                 _tool_stream(session, run, settings) as tool_projector,
+                _thinking_stream(session, run, settings) as reasoning_projector,
                 _step_stream(session, run) as step_projector,
                 _item_stream(session, run, step_projector) as item_projector,
                 _usage_boundary(session, run),
@@ -235,6 +216,7 @@ async def recover_run(
                             step_projector,
                             item_projector,
                             tool_projector,
+                            reasoning_projector=reasoning_projector,
                             session=session,
                         ),
                     )
@@ -419,6 +401,7 @@ async def rewind_run(
             async with (
                 _delta_stream(session, run, settings) as projector,
                 _tool_stream(session, run, settings) as tool_projector,
+                _thinking_stream(session, run, settings) as reasoning_projector,
                 _step_stream(session, run) as step_projector,
                 _item_stream(session, run, step_projector) as item_projector,
                 _usage_boundary(session, run),
@@ -426,13 +409,14 @@ async def rewind_run(
                 with run_trace(run):
                     values = await graph.ainvoke(
                         None,
-                        config=_rewind_config(
+                        config=build_rewind_config(
                             run,
                             checkpoint_id,
                             projector,
                             step_projector,
                             item_projector,
                             tool_projector,
+                            reasoning_projector=reasoning_projector,
                             session=session,
                         ),
                     )

@@ -6045,6 +6045,88 @@
         "tags": ["conversations"]
       }
     },
+    "/api/v1/conversations/{conversation_id}/tool-calls/{tool_call_id}": {
+      "get": {
+        "description": "单条工具调用审计(工具卡\"查看完整结果\"):校验会话归属后回完整补丁。\n\ntool-service 未启用/不可达 → 404(前端只把按钮置灰或提示不可用);\n跨会话/跨账号一律 404,不泄漏存在性。",
+        "operationId": "get_conversation_tool_call_api_v1_conversations__conversation_id__tool_calls__tool_call_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_call_id",
+            "required": true,
+            "schema": {
+              "title": "Tool Call Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Account-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Account-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationToolCallRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Conversation Tool Call",
+        "tags": ["conversations"]
+      }
+    },
     "/api/v1/conversations/{conversation_id}/tool-confirmations/{confirmation_id}/cancel": {
       "post": {
         "description": "取消待确认的写调用(不执行工具、不落 assistant 消息)。",

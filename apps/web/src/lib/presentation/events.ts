@@ -32,6 +32,46 @@ export function liveRunText(
   return phase === null ? null : { phase, text };
 }
 
+/** 展示面事件:思考状态(与对话 SSE 的 thinking status 帧同形)。 */
+const THINKING_EVENT = 'run.thinking.v1';
+
+export type ThinkingState = {
+  active: boolean;
+  /** 本轮思考开始时间;没有状态事件时为 null。 */
+  startedAt: string | null;
+  /** 本轮思考结束时间;仍在思考时为 null。 */
+  stoppedAt: string | null;
+};
+
+/**
+ * run 事件流 → 当前思考状态。
+ *
+ * 后端只在默认档位发 `{kind:"status", active}`(原文仅 raw 档位),这里按
+ * 开始/结束事件取**最近一轮**的开始时间与结束时间;没有状态事件返回 null。
+ */
+export function thinkingStateFrom(
+  events: readonly RunEvent[],
+): ThinkingState | null {
+  let startedAt: string | null = null;
+  let stoppedAt: string | null = null;
+  let active = false;
+  for (const event of events) {
+    if (event.type !== THINKING_EVENT) continue;
+    if (event.payload.kind !== 'status') continue;
+    if (event.payload.active === true) {
+      if (!active) {
+        active = true;
+        startedAt = event.occurred_at ?? null;
+        stoppedAt = null;
+      }
+    } else if (active) {
+      active = false;
+      stoppedAt = event.occurred_at ?? null;
+    }
+  }
+  return startedAt === null ? null : { active, startedAt, stoppedAt };
+}
+
 /** 事件流 → 会话里的一行系统播报(只做展示映射,不改状态语义)。 */
 export function eventLine(
   event: RunEvent,
