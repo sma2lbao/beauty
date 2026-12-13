@@ -146,6 +146,8 @@ export function useChatSend({
         user: text,
         reply: '',
         thinking: '',
+        thinkingActive: false,
+        thinkingStartedAt: null,
         attachments: selectedAttachments,
         contextRefs,
         connectors: selectedConnectors.map((id) => ({
@@ -164,16 +166,35 @@ export function useChatSend({
         onRun: setManualRun,
         onDelta: (delta) => buffer.push(delta),
         onThinking: (chunk) => thinkingBuffer.push(chunk),
+        onThinkingStatus: (active) => {
+          setPending((previous) =>
+            previous && previous.conversationId === targetConversationId
+              ? {
+                  ...previous,
+                  thinkingActive: active,
+                  // 第一次开始思考时记起点;结束不清零,用来显示"已思考 N 秒"
+                  thinkingStartedAt:
+                    previous.thinkingStartedAt ?? (active ? Date.now() : null),
+                }
+              : previous,
+          );
+        },
         onTool: (call) => appendToolEvent(targetConversationId, call),
         onDone: () => {
           // 收尾前把缓冲区里最后一段交给 UI,再交给 settle 重拉落库消息
           buffer.flush();
           thinkingBuffer.flush();
+          setPending((previous) =>
+            previous ? { ...previous, thinkingActive: false } : previous,
+          );
           void settle(targetConversationId);
         },
         onError: (failure) => {
           buffer.flush();
           thinkingBuffer.flush();
+          setPending((previous) =>
+            previous ? { ...previous, thinkingActive: false } : previous,
+          );
           setStreamError({
             conversationId: targetConversationId,
             error: new Error(failure.message),

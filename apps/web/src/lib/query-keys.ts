@@ -66,6 +66,9 @@ export const queryKeys = {
     ['conversation-sandbox', conversationId] as const,
   conversationToolCalls: (conversationId: string) =>
     ['conversation-tool-calls', conversationId] as const,
+  /** 单条工具调用审计(工具卡"查看完整结果")。 */
+  conversationToolCall: (conversationId: string, toolCallId: string) =>
+    ['conversation-tool-call', conversationId, toolCallId] as const,
   sandboxTree: (sandboxId: string, path: string, depth: number) =>
     ['sandbox-tree', sandboxId, path, depth] as const,
   sandboxFile: (sandboxId: string, path: string) =>

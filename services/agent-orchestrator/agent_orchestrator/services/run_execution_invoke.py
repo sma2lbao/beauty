@@ -51,7 +51,10 @@ from agent_orchestrator.services.run_lifecycle import (
     mark_started,
 )
 from agent_orchestrator.services.run_quota import _usage_boundary
-from agent_orchestrator.services.run_tool_events import _tool_stream
+from agent_orchestrator.services.run_tool_events import (
+    _thinking_stream,
+    _tool_stream,
+)
 from agent_orchestrator.services.run_trace import run_trace
 from agent_orchestrator.services.tool_names import normalize_tool_names
 from agent_orchestrator.services.workspace import Workspace
@@ -192,6 +195,7 @@ async def _invoke_plan(
             async with (
                 _delta_stream(session, run, settings) as projector,
                 _tool_stream(session, run, settings) as tool_projector,
+                _thinking_stream(session, run, settings) as reasoning_projector,
                 _step_stream(session, run) as step_projector,
                 _item_stream(
                     session, run, step_projector, thread_id=plan_thread_id
@@ -207,6 +211,7 @@ async def _invoke_plan(
                             step_projector,
                             item_projector,
                             tool_projector,
+                            reasoning_projector=reasoning_projector,
                             session=session,
                         ),
                     )

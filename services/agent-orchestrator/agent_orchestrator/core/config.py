@@ -41,6 +41,12 @@ class Settings(ServiceSettings):
     # 进度帧(参数生成中/执行中)按时间节流写 run.tool.progress.v1。
     run_tool_events_streaming: bool = True
     run_tool_progress_min_interval_seconds: float = 0.4
+    # 推理模型的思考内容如何呈现给前端(见 docs/contracts/turn-execution.md):
+    # - off:不下发;
+    # - status:只发"开始/结束"状态,前端显示"正在思考/已思考 N 秒"(默认);
+    # - summary:厂商有摘要就发摘要,没有则退化为 status;
+    # - raw:发原文(仅调试/自托管;原文可能含系统提示、PII,不用于用户面)。
+    reasoning_display: str = "status"
     # 通知流(P1-9b):按账号轮询 run 状态变化并推送;扫描间隔与单次查询上限
     notifications_poll_interval_seconds: float = 2.0
     notifications_lookback_seconds: int = 120  # 只看最近 N 秒内有状态变更的 run

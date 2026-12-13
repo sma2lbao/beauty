@@ -15,6 +15,7 @@ from typing import Any
 from agent_orchestrator.graph.delta import DeltaProjector
 from agent_orchestrator.graph.items import ItemProjector
 from agent_orchestrator.graph.ports import GraphPorts
+from agent_orchestrator.graph.reasoning import ReasoningProjector
 from agent_orchestrator.graph.steps import StepProjector
 from agent_orchestrator.graph.tool_events import ToolEventProjector
 
@@ -31,6 +32,7 @@ class GraphRuntime:
     steps: StepProjector = field(default_factory=StepProjector)
     items: ItemProjector = field(default_factory=ItemProjector)
     tools: ToolEventProjector = field(default_factory=ToolEventProjector)
+    reasoning: ReasoningProjector = field(default_factory=ReasoningProjector)
 
 
 #: 未注入时的默认运行期:无预算限制、无增量、按风险默认审批。

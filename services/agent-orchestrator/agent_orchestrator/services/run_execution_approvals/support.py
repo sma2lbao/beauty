@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from agent_orchestrator.graph import delta
 from agent_orchestrator.graph.items import ItemProjector
 from agent_orchestrator.graph.ports import ApprovalDecision, GraphPorts
+from agent_orchestrator.graph.reasoning import ReasoningProjector
 from agent_orchestrator.graph.runtime import GRAPH_RUNTIME_KEY, GraphRuntime
 from agent_orchestrator.graph.steps import StepProjector
 from agent_orchestrator.graph.tool_events import ToolEventProjector
@@ -105,6 +106,7 @@ def _config(
     tool_projector: ToolEventProjector | None = None,
     *,
     session: AsyncSession | None = None,
+    reasoning_projector: ReasoningProjector | None = None,
 ) -> dict[str, Any]:
     """graph 线程标识 + 本次调用的运行期依赖(端口/增量/步骤/过程项/工具事件)。
 
@@ -131,6 +133,7 @@ def _config(
                 steps=step_projector or StepProjector(),
                 items=item_projector or ItemProjector(),
                 tools=tool_projector or ToolEventProjector(),
+                reasoning=reasoning_projector or ReasoningProjector(),
             ),
         },
     }

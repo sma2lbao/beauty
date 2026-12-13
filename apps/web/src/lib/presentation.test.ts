@@ -10,6 +10,7 @@ import {
   parseUnifiedDiff,
   sideBySide,
   taskCode,
+  thinkingStateFrom,
   toolCallsFrom,
   toolCallsFromMessage,
 } from './presentation';
@@ -112,6 +113,44 @@ describe('toolCallsFromMessage', () => {
 
   it('空快照返回空数组', () => {
     expect(toolCallsFromMessage(undefined)).toEqual([]);
+  });
+});
+
+describe('thinkingStateFrom', () => {
+  const at = (seq: number, active: boolean, occurredAt: string) => ({
+    seq,
+    type: 'run.thinking.v1',
+    payload: { kind: 'status', active },
+    occurred_at: occurredAt,
+  });
+
+  it('取最近一轮思考的开始与结束时间', () => {
+    const state = thinkingStateFrom([
+      at(1, true, '2026-12-10T15:32:20Z'),
+      at(2, false, '2026-12-10T15:32:23Z'),
+    ]);
+    expect(state).toEqual({
+      active: false,
+      startedAt: '2026-12-10T15:32:20Z',
+      stoppedAt: '2026-12-10T15:32:23Z',
+    });
+  });
+
+  it('多轮思考以最后一轮为准', () => {
+    const state = thinkingStateFrom([
+      at(1, true, '2026-12-10T15:32:20Z'),
+      at(2, false, '2026-12-10T15:32:23Z'),
+      at(3, true, '2026-12-10T15:32:30Z'),
+    ]);
+    expect(state).toEqual({
+      active: true,
+      startedAt: '2026-12-10T15:32:30Z',
+      stoppedAt: null,
+    });
+  });
+
+  it('没有状态事件返回 null', () => {
+    expect(thinkingStateFrom([])).toBeNull();
   });
 });
 

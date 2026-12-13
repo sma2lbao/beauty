@@ -9,6 +9,7 @@ from database.session import session_scope
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agent_orchestrator.core.config import Settings
+from agent_orchestrator.graph.reasoning import ReasoningFrames
 from agent_orchestrator.models.conversations import ChatMessage, Conversation
 from agent_orchestrator.models.runs import Run
 from agent_orchestrator.services import approval as approval_service
@@ -77,6 +78,7 @@ async def _stream_turn(
     usage_token = usage_service.bind(collector)
     parts: list[str] = []
     tool_calls: list[dict[str, Any]] = []
+    reasoning = ReasoningFrames(settings.reasoning_display if settings else None)
     failure: UpstreamError | None = None
     reply: ChatMessage | None = None
     try:
@@ -102,12 +104,15 @@ async def _stream_turn(
                 toolkit_factory, extras_factory, account_id, chat=True
             )
             if toolkit is None or len(toolkit) == 0:
-                # 无工具:真正的流式增量(边产出边显示);推理模型的思考内容
-                # 单独成 thinking 事件,不进正文(也不落库)
+                # 无工具:真正的流式增量(边产出边显示);推理内容按展示档位
+                # 折成状态/摘要/原文帧,不进正文(也不落库)
                 async for event in llm.stream_events(prompt):
                     if event.reasoning:
-                        yield "thinking", {"text": event.reasoning}
+                        for frame in reasoning.feed(event.reasoning):
+                            yield "thinking", frame
                     if event.text:
+                        for frame in reasoning.idle():
+                            yield "thinking", frame
                         parts.append(event.text)
                         yield "delta", {"text": event.text}
             else:
@@ -138,12 +143,17 @@ async def _stream_turn(
                     },
                 ):
                     if kind == "delta":
+                        for frame in reasoning.idle():
+                            yield "thinking", frame
                         delta = str(payload["text"])
                         parts.append(delta)
                         yield "delta", {"text": delta}
                     elif kind == "thinking":
-                        yield "thinking", payload
+                        for frame in reasoning.feed(str(payload["text"])):
+                            yield "thinking", frame
                     elif kind == "tool":
+                        for frame in reasoning.idle():
+                            yield "thinking", frame
                         # 过程项快照随 assistant 消息落库(刷新后仍能回放)
                         tool_calls.append(dict(payload))
                         yield "tool", payload
@@ -159,6 +169,9 @@ async def _stream_turn(
         await usage_service.report(
             account_id=account_id, run_id=None, samples=collector.samples
         )
+    # 收尾补一帧"思考结束":正常结束/上游失败都让前端停掉思考计时
+    for frame in reasoning.idle():
+        yield "thinking", frame
     if failure is not None:
         yield "error", {"code": failure.code, "message": failure.message}
         return

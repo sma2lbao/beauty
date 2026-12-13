@@ -324,8 +324,14 @@ export type StreamMessageHandlers = {
   /**
    * 推理模型的思考增量(reasoning_content):不算正文、不落库,
    * 界面据此在静默期展示"正在思考"或思考过程。
+   * 默认档位不再下发原文,只发 onThinkingStatus;raw 档位才走这里。
    */
   onThinking?: (text: string) => void;
+  /**
+   * 思考状态帧:true=开始思考,false=结束(正文/工具开始或本轮收尾)。
+   * 后端默认只发状态,不发原文;前端据此计时与展示。
+   */
+  onThinkingStatus?: (active: boolean) => void;
   /**
    * 会话内只读工具调用(后端已执行完,事件仅为展示过程);
    * P1 起可能附带 risk/decision/error_code/duration_ms 等富字段,全部可缺省。

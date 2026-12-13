@@ -185,8 +185,8 @@ def test_stream_chat_streams_deltas_and_persists_reply(tmp_path) -> None:
         )
 
 
-def test_stream_chat_emits_thinking_before_reply(tmp_path) -> None:
-    """推理模型的思考增量单独成 thinking 帧:不进正文,也不落库。"""
+def test_stream_chat_thinking_defaults_to_status_only(tmp_path) -> None:
+    """默认档位只发思考状态(开始/结束),不把 reasoning 原文透给前端。"""
     fake = FakeLLM(
         ['{"mode": "chat"}', "答案是 5。"],
         reasoning={2: ["先算", "括号"]},
@@ -196,11 +196,34 @@ def test_stream_chat_emits_thinking_before_reply(tmp_path) -> None:
 
         _, events = _stream_message(client, conversation_id, "(2+3)*1 等于几")
 
-        names = [name for name, _ in events]
-        assert "thinking" in names and "delta" in names
-        # 思考在正文之前
-        assert names.index("thinking") < names.index("delta")
-        assert "".join(p["text"] for n, p in events if n == "thinking") == "先算括号"
+        thinking = [payload for name, payload in events if name == "thinking"]
+        assert [item["kind"] for item in thinking] == ["status", "status"]
+        assert thinking[0]["active"] is True
+        assert thinking[1]["active"] is False
+        # 状态帧不带原文;旧客户端只读 text 也拿不到推理内容
+        assert all(item["text"] == "" for item in thinking)
+        assert "先算括号" not in "".join(
+            payload.get("text", "") for _, payload in events
+        )
+        # 正文与落库内容都不含思考
+        assert "".join(p["text"] for n, p in events if n == "delta") == "答案是 5。"
+        assert events[-1][1]["reply"]["content"] == "答案是 5。"
+
+
+def test_stream_chat_thinking_raw_is_opt_in(tmp_path) -> None:
+    """只有显式 raw 档位才下发 reasoning 原文(调试/自托管)。"""
+    fake = FakeLLM(
+        ['{"mode": "chat"}', "答案是 5。"],
+        reasoning={2: ["先算", "括号"]},
+    )
+    with _client(tmp_path, fake, reasoning_display="raw") as client:
+        conversation_id = _create_conversation(client)
+
+        _, events = _stream_message(client, conversation_id, "(2+3)*1 等于几")
+
+        thinking = [payload for name, payload in events if name == "thinking"]
+        assert [item["kind"] for item in thinking] == ["raw", "raw"]
+        assert "".join(item["text"] for item in thinking) == "先算括号"
         # 正文与落库内容都不含思考
         assert "".join(p["text"] for n, p in events if n == "delta") == "答案是 5。"
         assert events[-1][1]["reply"]["content"] == "答案是 5。"

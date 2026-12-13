@@ -244,6 +244,8 @@ async def _execute_calls(
         payload: dict[str, Any] = {
             "name": call.name,
             "arguments": call.arguments,
+            # 工具卡"查看完整结果"按这个 id 回查审计;旧客户端忽略即可
+            "tool_call_id": call.id or None,
             "ok": not is_tool_error(output),
             # 与 run.tool.called.v1 同形的展示字段:刷新后工具卡仍能显示结果摘要
             "detail": output[:200],

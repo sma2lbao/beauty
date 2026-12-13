@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 
 import { StatusDot } from '@/components/console/ui';
+import type { ThinkingState } from '@/lib/presentation';
 
 export type LiveToolProgress = {
   name: string;
@@ -50,6 +51,7 @@ export function LiveRunStatus({
   startedAt,
   lastEventAt,
   progress,
+  thinking = null,
 }: {
   /** run.started_at(没有时用 created_at)。 */
   startedAt?: string | null;
@@ -57,9 +59,25 @@ export function LiveRunStatus({
   lastEventAt?: string | null;
   /** 最近一条工具进度;下一条工具完成事件到达后由数据层置空。 */
   progress: LiveToolProgress | null;
+  /** 当前思考状态(run.thinking.v1):默认只显示状态与耗时,不展示原文。 */
+  thinking?: ThinkingState | null;
 }) {
   const now = useNow(1000);
   const parts: string[] = [];
+  if (thinking?.active) {
+    const seconds = secondsSince(thinking.startedAt, now) ?? 0;
+    parts.push(`正在思考… (${formatSeconds(seconds)})`);
+  } else if (thinking?.startedAt && thinking.stoppedAt) {
+    const start = Date.parse(thinking.startedAt);
+    const stop = Date.parse(thinking.stoppedAt);
+    if (!Number.isNaN(start) && !Number.isNaN(stop)) {
+      parts.push(
+        `已思考 ${formatSeconds(
+          Math.max(0, Math.round((stop - start) / 1000)),
+        )}`,
+      );
+    }
+  }
   if (progress) {
     parts.push(
       progress.phase === 'generating'

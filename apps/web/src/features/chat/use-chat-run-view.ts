@@ -14,6 +14,7 @@ import {
   pendingWritesFrom,
   questionStateFrom,
   stepsFrom,
+  thinkingStateFrom,
   todosFrom,
   toolCallsFrom,
 } from '@/lib/presentation';
@@ -56,6 +57,8 @@ export function useChatRunView({
   // 任务执行期的实时正文:正文增量只在 run 事件流里(token.delta.v1),
   // 不能依赖 pending——任务模式收到 done 帧时 pending 就被清掉了。
   const liveRun = useMemo(() => liveRunText(events), [events]);
+  // 思考状态:与对话 SSE 同一套 {kind:"status", active} 帧,只是走 run 事件流
+  const thinking = useMemo(() => thinkingStateFrom(events), [events]);
   // ask_question 的挂起提问(§10.4):从 run 事件流推导,不新增后端读面。
   const question = useMemo(
     () => questionStateFrom(events, runStatus),
@@ -107,6 +110,7 @@ export function useChatRunView({
     toolCalls,
     eventLines,
     liveRun,
+    thinking,
     question,
     pendingWrites,
     toolProgress,

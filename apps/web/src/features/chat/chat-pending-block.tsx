@@ -1,7 +1,9 @@
 /**
  * 流式发送期间的临时气泡:用户消息 + 会话内只读工具调用流水 +
- * 推理模型的思考过程 + Agent 正在产出的正文(还没有正文时给占位文案)。
+ * 推理模型的思考状态 + Agent 正在产出的正文(还没有正文时给占位文案)。
  */
+import { useEffect, useState } from 'react';
+
 import { StatusDot } from '@/components/console/ui';
 import { formatDuration } from '@/lib/presentation';
 
@@ -9,30 +11,57 @@ import type { ChatPending } from './use-chat-stream';
 import { AgentBlock, UserBlock } from './message-bubbles';
 
 /**
- * 思考过程块:推理模型(如 deepseek-reasoner)在正文之前的 reasoning_content。
+ * 思考状态块(对应契约里的 L0/L1 档位)。
  *
- * 思考还在进行(还没有正文)时展开并流式滚动,让静默期有反馈;正文一开始就
- * 收起成可点开的摘要,避免长思考把回答顶出视口。`open` 只在"仍在思考"时
- * 受控,之后交给用户自己展开(React 移除属性后再渲染不会覆盖用户状态)。
+ * 后端默认只发"开始/结束"状态,不发原文:这里显示"正在思考… (Ns)"与
+ * "已思考 N 秒",不渲染推理文本。只有显式开启 raw 档位时 `thinking` 才非空,
+ * 此时按折叠详情展示(仍不是默认用户面)。
  */
-function ThinkingBlock({
+function ThoughtBlock({
   thinking,
-  streaming,
+  active,
+  startedAt,
 }: {
   thinking: string;
-  streaming: boolean;
+  active: boolean;
+  startedAt: number | null;
 }) {
-  if (!thinking) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    // 只在思考进行中每秒刷新一次;初始 now 已足够算出第一秒
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+
+  if (!thinking && !startedAt) {
     return null;
   }
+  const seconds = startedAt
+    ? Math.max(1, Math.round((now - startedAt) / 1000))
+    : 0;
+  const label = active
+    ? `正在思考… (${seconds}s)`
+    : startedAt
+      ? `已思考 ${seconds} 秒`
+      : '思考过程';
+
+  // 默认档位:只有状态,没有原文
+  if (!thinking) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-ha-border bg-ha-panel/50 px-3 py-2 text-[12px] text-ha-dim">
+        <StatusDot tone="neutral" pulse={active} />
+        <span>{label}</span>
+      </div>
+    );
+  }
+  // raw 档位(调试/自托管):原文折叠展示,仍不默认展开
   return (
     <details
-      open={streaming || undefined}
+      open={active || undefined}
       className="rounded-lg border border-ha-border bg-ha-panel/50 px-3 py-2 text-[12px] text-ha-dim"
     >
-      <summary className="cursor-pointer select-none">
-        思考过程{streaming ? '(进行中…)' : ''}
-      </summary>
+      <summary className="cursor-pointer select-none">{label}</summary>
       <div className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed">
         {thinking}
       </div>
@@ -41,6 +70,7 @@ function ThinkingBlock({
 }
 
 export function ChatPendingBlock({ pending }: { pending: ChatPending }) {
+  const thinking = pending.thinkingActive || pending.thinking;
   return (
     <>
       <UserBlock
@@ -80,18 +110,22 @@ export function ChatPendingBlock({ pending }: { pending: ChatPending }) {
           })}
         </ol>
       ) : null}
-      <ThinkingBlock thinking={pending.thinking} streaming={!pending.reply} />
+      <ThoughtBlock
+        thinking={pending.thinking}
+        active={pending.thinkingActive}
+        startedAt={pending.thinkingStartedAt}
+      />
       <AgentBlock
         meta={
           pending.chatTools.length
             ? `查询了 ${pending.chatTools.length} 次`
-            : pending.thinking && !pending.reply
+            : thinking && !pending.reply
               ? '正在思考'
               : '正在回答'
         }
         live
       >
-        {pending.reply || (pending.thinking ? '正在思考…' : '正在回答…')}
+        {pending.reply || (thinking ? '正在思考…' : '正在回答…')}
       </AgentBlock>
     </>
   );

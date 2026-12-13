@@ -201,6 +201,32 @@ class ToolClient:
             raise UpstreamError(UPSTREAM_ERROR_CODE, "tool-service 审计响应 total 非法")
         return payload
 
+    async def get_tool_call(
+        self,
+        account_id: str,
+        tool_call_id: str,
+        *,
+        include_patch: bool = True,
+    ) -> dict[str, Any]:
+        """单条工具调用审计(工具卡"查看完整结果"用,含服务端补丁)。
+
+        404 由 tool-service 的仓储统一语义(跨账号也是 404),调用方据此回
+        not_found;这里只把传输层故障映射成 UpstreamError。
+        """
+
+        params = {"include_patch": "true" if include_patch else "false"}
+        try:
+            response = await self._client.get(
+                f"/v1/tool-calls/{quote(tool_call_id, safe='')}",
+                params=params,
+                headers=await self._auth_headers(account_id),
+            )
+        except httpx.HTTPError as exc:
+            raise UpstreamError(
+                UNREACHABLE_CODE, f"tool-service 不可达: {type(exc).__name__}"
+            ) from exc
+        return _decode_json(response, expected="工具调用审计")
+
     async def _auth_headers(self, account_id: str) -> dict[str, str]:
         """现取服务间 token 并拼 Bearer 头;换发失败按上游故障处理。
 

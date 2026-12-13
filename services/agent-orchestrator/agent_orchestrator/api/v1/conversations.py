@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from urllib.parse import quote
 
 from common.artifacts import ArtifactStore
-from common.errors import AppError, UpstreamError
+from common.errors import AppError, NotFoundError, UpstreamError
 from fastapi import (
     APIRouter,
     Depends,
@@ -236,6 +236,39 @@ async def list_conversation_tool_calls(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get(
+    "/{conversation_id}/tool-calls/{tool_call_id}",
+    response_model=ConversationToolCallRead,
+)
+async def get_conversation_tool_call(
+    conversation_id: str,
+    tool_call_id: str,
+    session: DBSession,
+    account_id: AccountId,
+    tool_client: ToolClientDep,
+) -> ConversationToolCallRead:
+    """单条工具调用审计(工具卡"查看完整结果"):校验会话归属后回完整补丁。
+
+    tool-service 未启用/不可达 → 404(前端只把按钮置灰或提示不可用);
+    跨会话/跨账号一律 404,不泄漏存在性。
+    """
+    await conversations_service.require_conversation(
+        session, account_id, conversation_id
+    )
+    if tool_client is None:
+        raise NotFoundError("tool_call.not_found", "工具调用审计不可用")
+    try:
+        payload = await tool_client.get_tool_call(
+            account_id, tool_call_id, include_patch=True
+        )
+        record = ConversationToolCallRead.model_validate(payload)
+    except (UpstreamError, ValueError):
+        raise NotFoundError("tool_call.not_found", "工具调用审计不可用") from None
+    if record.conversation_id != conversation_id:
+        raise NotFoundError("tool_call.not_found", "工具调用不存在")
+    return record
 
 
 @router.post(

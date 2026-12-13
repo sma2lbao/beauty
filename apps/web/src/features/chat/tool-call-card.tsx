@@ -22,6 +22,7 @@ import {
   type ToolDecision,
   type ToolRisk,
 } from '@/lib/presentation';
+import { useConversationToolCall } from '@/lib/tool-calls-api';
 import { cn } from '@/lib/utils';
 
 import { ConnectorRecoveryCard } from './connector-recovery-card';
@@ -79,8 +80,13 @@ export function ToolCallCard({
   const [override, setOverride] = useState<boolean | null>(null);
   const [confirmationStatus, setConfirmationStatus] =
     useState<ToolConfirmationStatus | null>(null);
+  // 工具结果分层:卡片内只带 200 字符摘要;完整补丁按需回查审计
+  const [showFull, setShowFull] = useState(false);
   const open = override ?? (defaultOpen || live);
   const rows = call.detail ? parseUnifiedDiff(call.detail) : null;
+  const canFetchFull = Boolean(
+    conversationId && call.toolCallId && call.decision,
+  );
   const pendingConfirmation = Boolean(
     call.errorCode === 'tool.confirmation_required' &&
     call.confirmationId &&
@@ -277,8 +283,89 @@ export function ToolCallCard({
               </pre>
             )
           ) : null}
+
+          {canFetchFull ? (
+            <div className="border-t border-ha-border px-3 py-2">
+              <button
+                type="button"
+                onClick={() => setShowFull((previous) => !previous)}
+                className="font-mono text-[11px] text-ha-accent-soft transition-colors hover:text-ha-text"
+              >
+                {showFull ? '收起完整结果' : '查看完整结果'}
+              </button>
+              {showFull && conversationId && call.toolCallId ? (
+                <FullToolResult
+                  conversationId={conversationId}
+                  toolCallId={call.toolCallId}
+                />
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * 工具结果全文(按需):只有用户点开"查看完整结果"时才挂载并发请求,
+ * 避免每张历史工具卡都打一次审计端点。补丁由 tool-service 生成,不在前端
+ * 从参数重建(事件参数最多 2000 字符)。
+ */
+function FullToolResult({
+  conversationId,
+  toolCallId,
+}: {
+  conversationId: string;
+  toolCallId: string;
+}) {
+  const fullResult = useConversationToolCall(conversationId, toolCallId);
+  if (fullResult.isLoading) {
+    return (
+      <p className="mt-2 font-mono text-[11px] text-ha-faint">加载完整结果…</p>
+    );
+  }
+  if (fullResult.isError) {
+    return (
+      <p className="mt-2 font-mono text-[11px] text-ha-danger">
+        完整结果不可用(审计服务未启用或记录已过期)
+      </p>
+    );
+  }
+  const record = fullResult.data;
+  if (!record) {
+    return null;
+  }
+  const patchRows = record.patch ? parseUnifiedDiff(record.patch) : null;
+  return (
+    <div className="mt-2 space-y-2">
+      {record.patch ? (
+        patchRows ? (
+          <DiffRows rows={patchRows} className="max-h-72 overflow-auto" />
+        ) : (
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-[20px] text-ha-muted">
+            {record.patch}
+          </pre>
+        )
+      ) : (
+        <p className="font-mono text-[11px] text-ha-faint">
+          该工具没有可展开的补丁;审计仅保留摘要与元数据。
+        </p>
+      )}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[11px] leading-[16px]">
+        <dt className="text-ha-faint">增删</dt>
+        <dd className="text-ha-muted">
+          {`+${record.linesAdded ?? 0} / -${record.linesRemoved ?? 0}`}
+        </dd>
+        <dt className="text-ha-faint">字符</dt>
+        <dd className="text-ha-muted">{record.resultChars ?? 0}</dd>
+        {record.truncated || record.patchTruncated ? (
+          <>
+            <dt className="text-ha-faint">截断</dt>
+            <dd className="text-ha-warning">已截断</dd>
+          </>
+        ) : null}
+      </dl>
     </div>
   );
 }

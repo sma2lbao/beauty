@@ -201,6 +201,22 @@ export async function listConversationToolCalls(
 }
 
 /**
+ * 单条工具调用审计(工具卡"查看完整结果")。
+ *
+ * 服务端按会话校验归属;tool-service 未启用/不可达时回 404,调用方把按钮
+ * 置灰或提示不可用,不把错误直接抛给用户。
+ */
+export async function getConversationToolCall(
+  conversationId: string,
+  toolCallId: string,
+): Promise<ConversationToolCall> {
+  const raw = await http.request<RawToolCall>(
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}/tool-calls/${encodeURIComponent(toolCallId)}`,
+  );
+  return toToolCall(raw);
+}
+
+/**
  * 两个沙箱路径是否指向同一文件:绝对路径直接比,相对路径夹到 /workspace 再比。
  * 兼容后端回 `/workspace/src/a.ts`、工具参数里写 `src/a.ts` 两种形态。
  */
@@ -296,5 +312,26 @@ export function useConversationToolCalls(
     enabled: Boolean(conversationId) && (options.enabled ?? true),
     staleTime: 10_000,
     refetchInterval: options.refetchInterval ?? false,
+  });
+}
+
+/**
+ * 单条工具调用审计查询:工具卡展开"查看完整结果"时才启用,失败不重试。
+ */
+export function useConversationToolCall(
+  conversationId?: string,
+  toolCallId?: string,
+  options: { enabled?: boolean } = {},
+): UseQueryResult<ConversationToolCall> {
+  return useQuery({
+    queryKey: queryKeys.conversationToolCall(
+      conversationId ?? '',
+      toolCallId ?? '',
+    ),
+    queryFn: () =>
+      getConversationToolCall(conversationId as string, toolCallId as string),
+    enabled: Boolean(conversationId && toolCallId) && (options.enabled ?? true),
+    staleTime: 30_000,
+    retry: false,
   });
 }

@@ -30,13 +30,34 @@ async def _text_reply(
     phase: str,
     runtime: GraphRuntime,
 ) -> str:
-    """取一段模型正文:有增量通道时边流边报(§6.3 token.delta.v1)。
+    """取一段模型正文:有增量/思考通道时边流边报(§6.3 token.delta.v1)。
 
     节点仍然只上报文本、不碰数据库——落库在 services 层的图调用边界。
-    注入实现(测试假客户端等)不一定支持 stream,没有就退回 complete,
-    行为与不流式时完全一致。调用前先过 token 预算闸(P0-3)。
+    注入实现(测试假客户端等)不一定支持 stream/stream_events,没有就退回
+    complete,行为与不流式时完全一致。调用前先过 token 预算闸(P0-3)。
     """
     runtime.ports.usage.check_budget()
+    stream_events = getattr(llm, "stream_events", None)
+    streaming = runtime.delta.active() or runtime.reasoning.active()
+    if streaming and callable(stream_events):
+        # 思考状态需要 reasoning 帧,``stream`` 只给正文,因此优先走事件流。
+        iterator = stream_events(messages).__aiter__()
+        parts: list[str] = []
+        while True:
+            try:
+                event = await guarded(runtime, lambda: anext(iterator))
+            except StopAsyncIteration:
+                break
+            reasoning = getattr(event, "reasoning", "") or ""
+            if reasoning:
+                await runtime.reasoning.feed(reasoning)
+            text = getattr(event, "text", "") or ""
+            if text:
+                await runtime.reasoning.idle()
+                parts.append(text)
+                await runtime.delta.emit_text(text, phase)
+        await runtime.reasoning.idle()
+        return "".join(parts)
     if not runtime.delta.active() or not hasattr(llm, "stream"):
         return (await guarded(runtime, lambda: llm.complete(messages))).content
     # 流式时"等下一段"本身也可能卡住(首 token 前),所以每段都过一次 guard
@@ -82,7 +103,9 @@ async def _tool_reply(
 
     runtime.ports.usage.check_budget()
     stream_events = getattr(llm, "stream_events", None)
-    if not runtime.delta.active() or not callable(stream_events):
+    if not (runtime.delta.active() or runtime.reasoning.active()) or not callable(
+        stream_events
+    ):
         reply = await guarded(runtime, lambda: llm.complete(messages, tools=tools))
         return reply, False
     # "等下一段"本身也可能卡住(首 token / 参数生成中),每段都过一次 guard
@@ -95,8 +118,12 @@ async def _tool_reply(
             event = await guarded(runtime, lambda: anext(iterator))
         except StopAsyncIteration:
             break
+        reasoning = getattr(event, "reasoning", "") or ""
+        if reasoning:
+            await runtime.reasoning.feed(reasoning)
         progress = getattr(event, "tool_progress", None)
         if progress is not None:
+            await runtime.reasoning.idle()
             await runtime.tools.progress(
                 {
                     "name": getattr(progress, "name", "") or "",
@@ -107,12 +134,15 @@ async def _tool_reply(
             )
         text = getattr(event, "text", "") or ""
         if text:
+            await runtime.reasoning.idle()
             streamed = True
             parts.append(text)
             await runtime.delta.emit_text(text, phase)
         event_calls = getattr(event, "tool_calls", ()) or ()
         if event_calls:
+            await runtime.reasoning.idle()
             calls = tuple(event_calls)
+    await runtime.reasoning.idle()
     return StreamedReply(content="".join(parts), tool_calls=calls), streamed
 
 
