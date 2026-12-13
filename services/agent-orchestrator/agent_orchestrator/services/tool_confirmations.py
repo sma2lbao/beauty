@@ -24,19 +24,20 @@ from common.errors import ConflictError, NotFoundError
 from database.session import session_scope
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_orchestrator.graph.ports import (
-    HOOK_EVENT_POST_TOOL_USE,
-    HOOK_EVENT_PRE_TOOL_USE,
-    HookDecision,
-    append_hook_note,
-    build_hook_payload,
-)
+from agent_orchestrator.graph.ports import HookDecision
 from agent_orchestrator.graph.tool_results import is_tool_error, parse_tool_error
 from agent_orchestrator.models.conversations import ChatMessage, ChatToolConfirmation
 from agent_orchestrator.repositories import ChatToolConfirmationRepository
 from agent_orchestrator.services import approval as approval_service
 from agent_orchestrator.services import hooks as hooks_service
 from agent_orchestrator.services.conversations_persist import _persist_assistant_content
+from agent_orchestrator.services.tool_runtime import (
+    DECISION_APPROVED,
+    HookBase,
+    HookRunner,
+    execute_tool_call,
+    run_pre_hook,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -316,16 +317,14 @@ async def confirm(
         )
     # P1-B:PreToolUse 在真正执行之前;deny 时确认保持 pending(不改状态)
     hooks = await hooks_service.load_hooks(session, account_id)
-    pre = await hooks_service.run_hooks(
-        hooks,
-        HOOK_EVENT_PRE_TOOL_USE,
-        build_hook_payload(
-            HOOK_EVENT_PRE_TOOL_USE,
-            account_id=account_id,
-            conversation_id=conversation_id,
-            tool=confirmation.tool_name,
-            arguments=confirmation.arguments,
-        ),
+    hook_port = HookRunner(hooks_service.run_hooks)
+    hook_base = HookBase(account_id=account_id, conversation_id=conversation_id)
+    pre = await run_pre_hook(
+        hooks=hook_port,
+        snapshot=hooks,
+        base=hook_base,
+        name=confirmation.tool_name,
+        arguments=confirmation.arguments,
     )
     if pre.decision is HookDecision.DENY:
         raise ConflictError(
@@ -333,26 +332,21 @@ async def confirm(
             "工具调用被 hook 拒绝",
             details={"tool": confirmation.tool_name, "reason": pre.reason},
         )
-    output = await toolkit.execute(
-        confirmation.tool_name,
-        confirmation.arguments,
-        approved=True,
+    # 执行与 PostHook 走共享内核:确认路径不复算策略(人工已经放行),
+    # 但仍按风险下限 approved=True 重放同一调用。
+    outcome = await execute_tool_call(
+        toolkit=toolkit,
+        name=confirmation.tool_name,
+        arguments=confirmation.arguments,
         tool_call_id=confirmation.tool_call_id,
+        risk=confirmation.risk,
+        decision=DECISION_APPROVED,
+        approved=True,
+        hooks=hook_port,
+        hook_snapshot=hooks,
+        hook_base=hook_base,
     )
-    # P1-B:PostToolUse 在执行之后,note 追加到落库/回填的结果正文
-    post = await hooks_service.run_hooks(
-        hooks,
-        HOOK_EVENT_POST_TOOL_USE,
-        build_hook_payload(
-            HOOK_EVENT_POST_TOOL_USE,
-            account_id=account_id,
-            conversation_id=conversation_id,
-            tool=confirmation.tool_name,
-            arguments=confirmation.arguments,
-            result=output,
-        ),
-    )
-    output = append_hook_note(output, post)
+    output = outcome.output
     message = await _persist_assistant_content(
         session,
         account_id=account_id,

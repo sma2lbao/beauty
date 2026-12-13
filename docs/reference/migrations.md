@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 扫各服务 `migrations/versions/` 生成，**不要手改**。
 > 每服务独立库、独立迁移链，head 由 `alembic heads` 决定；CI 的 `alembic-check` 会校验可升级。
 
-共 **80** 个迁移文件，分布在 10 个服务。
+共 **81** 个迁移文件，分布在 10 个服务。
 
 ## account-service
 
@@ -27,7 +27,7 @@
 
 ## agent-orchestrator
 
-共 35 个迁移。
+共 36 个迁移。
 
 | 迁移文件 |
 | --- |
@@ -44,6 +44,7 @@
 | `b41c7e9a2d10_conversations_chat_messages.py` |
 | `b6f1c8d92a47_multi_artifact_columns.py` |
 | `b7d1e9c3a5f2_memory_store.py` |
+| `b7e5c3d9a2f1_chat_messages_tool_calls.py` |
 | `b7f3d1c8e4a2_account_hooks.py` |
 | `b8d2f4a6c9e3_mcp_server_auth.py` |
 | `b9e4d1f7c2a8_run_todos.py` |

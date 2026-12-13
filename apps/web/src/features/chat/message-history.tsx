@@ -21,6 +21,9 @@ export type MessageHistoryProps = {
   toolCallsCount: number;
   mcpCatalog: { id: string; name: string }[];
   connectorName?: (provider: string) => string;
+  /** 工具卡确认 / 打开文件需要的会话与回调。 */
+  conversationId?: string;
+  onOpenFile?: (path: string) => void;
   /** 流式/重写进行中:最后一轮的操作行禁用。 */
   busy: boolean;
   /** 就地重写失败(按消息 id 归位)。 */
@@ -39,6 +42,8 @@ export const MessageHistory = memo(function MessageHistory({
   toolCallsCount,
   mcpCatalog,
   connectorName,
+  conversationId,
+  onOpenFile,
   busy,
   rewriteError,
   onEdit,
@@ -91,6 +96,8 @@ export const MessageHistory = memo(function MessageHistory({
             }
             mcpCatalog={mcpCatalog}
             connectorName={connectorName}
+            conversationId={conversationId}
+            onOpenFile={onOpenFile}
             rewrite={rewrite}
           />
         );

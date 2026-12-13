@@ -11,6 +11,7 @@ import {
   sideBySide,
   taskCode,
   toolCallsFrom,
+  toolCallsFromMessage,
 } from './presentation';
 
 const diff = [
@@ -71,6 +72,46 @@ describe('toolCallsFrom', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ seq: 2, name: 'read_file', ok: true });
     expect(calls[0].arguments).toContain('a.ts');
+  });
+});
+
+describe('toolCallsFromMessage', () => {
+  it('把落库的过程项还原成工具卡数据', () => {
+    const calls = toolCallsFromMessage([
+      {
+        name: 'search_knowledge',
+        arguments: '{"query":"日程"}',
+        ok: true,
+        detail: '{"items":[]}',
+        risk: 'read',
+        decision: 'auto',
+        duration_ms: 12,
+      },
+      {
+        name: 'external_publish',
+        arguments: '{}',
+        ok: false,
+        detail: '{"error":"被拒绝"}',
+        risk: 'danger',
+        decision: 'denied',
+      },
+    ]);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
+      seq: 0,
+      name: 'search_knowledge',
+      ok: true,
+      risk: 'read',
+      decision: 'auto',
+      durationMs: 12,
+    });
+    // denied/confirm 不是可执行的决策档位,展示层不冒充 auto/approved
+    expect(calls[1].decision).toBeUndefined();
+    expect(calls[1].ok).toBe(false);
+  });
+
+  it('空快照返回空数组', () => {
+    expect(toolCallsFromMessage(undefined)).toEqual([]);
   });
 });
 

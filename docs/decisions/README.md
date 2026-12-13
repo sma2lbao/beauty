@@ -19,6 +19,7 @@
 | 010 | Tool Registry + Skill + Workspace 类型                                                         | ✅ 采用                    | coding/办公共用运行时；工具目录见 [reference/tool-catalog.md](../reference/tool-catalog.md)                                 |
 | 011 | 内网/离线部署可启动                                                                            | ⏸ 暂缓                     | 当前只要求本地启动；方案见 [architecture.md §10.3](../architecture.md)，恢复时再实施                                        |
 | 012 | 部署主线：Vercel 静态层 + 腾讯云应用机（首尔）Compose + 同 VPC 基础设施机（PG/Redis/sandboxd） | ✅ 采用                    | 2026-11-11 定稿、2026-11-21 改双机；落地见 [hybrid-deployment.md](../operations/hybrid-deployment.md)；Cloud Run/Fly 为备选 |
+| 013 | 对话与任务共用工具执行内核，保留两种执行档                                                     | ✅ 采用                    | 单状态机暂不做；见 [013-chat-run-kernel.md](./013-chat-run-kernel.md)                                                       |
 
 ## 何时加一条 ADR
 

@@ -133,6 +133,8 @@ export function ChatMessageList({
           toolCallsCount={toolCalls.length}
           mcpCatalog={mcpCatalog}
           connectorName={connectorName}
+          conversationId={activeConversationId ?? undefined}
+          onOpenFile={onOpenFile}
           busy={stream.sending}
           rewriteError={stream.visibleRewriteError}
           onEdit={onEdit}

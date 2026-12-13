@@ -12,6 +12,28 @@ export type ToolRisk = 'read' | 'write' | 'danger';
 
 export type ToolDecision = 'auto' | 'approved';
 
+/**
+ * 对话历史里的一轮工具调用快照(后端 chat_messages.tool_calls)。
+ *
+ * 与 SSE tool 帧/run.tool.called.v1 的展示字段同形;旧消息没有该字段。
+ * decision 会带 confirm/denied/hook_denied,展示层只认 auto/approved。
+ */
+export type MessageToolCall = {
+  name: string;
+  arguments: string;
+  ok: boolean;
+  /** 结果摘要(后端截到 200 字符),刷新后工具卡直接展示。 */
+  detail?: string;
+  risk?: ToolRisk;
+  decision?: string;
+  error_code?: string | null;
+  duration_ms?: number;
+  result_chars?: number;
+  truncated?: boolean;
+  confirmation_id?: string;
+  expires_at?: string;
+};
+
 /** 前端展示用的富字段(全部可缺省)。 */
 export type ToolCallMeta = {
   toolCallId?: string;

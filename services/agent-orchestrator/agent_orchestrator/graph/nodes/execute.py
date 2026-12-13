@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import time
 from typing import Any
 
 from agent_orchestrator.graph import delta, items, tool_events
@@ -24,9 +23,6 @@ from agent_orchestrator.graph.nodes.ask import (
 from agent_orchestrator.graph.nodes.audit import (
     DECISION_AUTO,
     DECISION_DENIED,
-    DECISION_HOOK_DENIED,
-    _elapsed_ms,
-    _maybe_offload,
     _record,
     _tool_error,
     _tool_item_begin,
@@ -48,22 +44,24 @@ from agent_orchestrator.graph.nodes.subagent_wait import (
 from agent_orchestrator.graph.nodes.toolkit import _load_toolkit
 from agent_orchestrator.graph.plan_nodes import _text_reply, _tool_reply
 from agent_orchestrator.graph.ports import (
-    HOOK_EVENT_POST_TOOL_USE,
-    HOOK_EVENT_PRE_TOOL_USE,
     KIND_INTERACTION,
     ApprovalDecision,
-    HookDecision,
     LLMPort,
     OffloadPort,
     ToolExtrasFactory,
     ToolkitFactory,
     ToolReplyPort,
-    append_hook_note,
-    build_hook_payload,
 )
 from agent_orchestrator.graph.reply_clean import strip_tool_markup
 from agent_orchestrator.graph.runtime import runtime_from_config
 from agent_orchestrator.graph.state import RunGraphState
+from agent_orchestrator.services.tool_runtime import (
+    ConfirmationMode,
+    HookBase,
+    PlanAction,
+    ToolCallJudge,
+    execute_tool_call,
+)
 
 # execute 内 function-calling 轮次上限(读→查→写→自检→收束)。
 # 5 轮太紧:真实的"写文件"任务常在 read/list_dir/write/exec 自检之间就耗尽,
@@ -134,6 +132,23 @@ def make_execute_node(
         latest_todos: list[dict[str, str]] | None = None
         # L2:本回合入队(未内联等待)的子代理,交给 subagent_wait 节点挂起等待
         pending_subagents: list[dict[str, Any]] = []
+        hook_snapshot = state.get("hooks") or []
+        hook_base = HookBase(
+            account_id=str(state.get("account_id") or ""),
+            conversation_id=state.get("conversation_id"),
+            run_id=state.get("run_id"),
+        )
+        judge = ToolCallJudge(
+            hooks=runtime.ports.hooks, approval=runtime.ports.approval
+        )
+
+        def _capture_todos(name: str, text: str) -> None:
+            """todo 快照按 offload 前的原始结果解析(与旧顺序一致)。"""
+            nonlocal latest_todos
+            update = _todos_update(name, text)
+            if update is not None:
+                latest_todos = update
+
         exhausted = True
         #: 最后一轮正文是否已经作为增量上报过(有则不再整段补报,避免重复)
         final_streamed = False
@@ -243,29 +258,29 @@ def make_execute_node(
                 if str(getattr(call, "id", "")) in skip_ids:
                     continue
                 risk = str(toolkit.risk(call.name))
-                # P1-B:PreToolUse 在审批策略**之前**——hook deny 直接短路,
-                # 不进入 decide、不产生 pending;hook allow 不能绕过下面的策略
-                pre = await runtime.ports.hooks.run(
-                    state.get("hooks") or [],
-                    HOOK_EVENT_PRE_TOOL_USE,
-                    build_hook_payload(
-                        HOOK_EVENT_PRE_TOOL_USE,
-                        account_id=str(state.get("account_id") or ""),
-                        conversation_id=state.get("conversation_id"),
-                        run_id=state.get("run_id"),
-                        tool=call.name,
-                        arguments=call.arguments,
-                    ),
+                # 判定(PreHook → 策略 → 风险档位)与执行(offload/审计/PostHook)
+                # 都走共享内核;任务图在这里只把"确认"计划收进 pending_writes。
+                plan = await judge.judge(
+                    name=call.name,
+                    arguments=call.arguments,
+                    risk=risk,
+                    policies=policies,
+                    hooks=hook_snapshot,
+                    hook_base=hook_base,
+                    confirmation=ConfirmationMode.GATE,
+                    confirm_exhausted=state.get("confirm_cycles", 0)
+                    >= MAX_CONFIRM_CYCLES,
                 )
-                if pre.decision is HookDecision.DENY:
-                    output = _tool_error(f"hook denied: {pre.reason}")
+                if plan.action is PlanAction.REFUSE:
+                    # 策略禁用/hook 拒绝/确认次数耗尽:不执行,如实回喂模型
+                    output = plan.output or _tool_error("工具调用未执行")
                     record = _record(
                         call.name,
                         call.arguments,
                         output,
                         tool_call_id=getattr(call, "id", None),
                         risk=risk,
-                        decision=DECISION_HOOK_DENIED,
+                        decision=plan.decision,
                     )
                     await keep_record(record)
                     _tool_item_denied(
@@ -273,52 +288,11 @@ def make_execute_node(
                     )
                     messages.append(_tool_message(call.id, output))
                     continue
-                decision = runtime.ports.approval.decide(
-                    policies, call.name, risk, call.arguments
-                )
-                if decision is ApprovalDecision.DENY:
-                    # 策略禁用:不执行,如实回喂模型(它能据此换个做法)
-                    output = _tool_error(
-                        f"工具 {call.name} 被账号审批策略禁止使用,本次未执行"
-                    )
-                    record = _record(
-                        call.name,
-                        call.arguments,
-                        output,
-                        tool_call_id=getattr(call, "id", None),
-                        risk=risk,
-                        decision=DECISION_DENIED,
-                    )
-                    await keep_record(record)
-                    _tool_item_denied(
-                        runtime, call.name, call.arguments, record, node="execute"
-                    )
-                    messages.append(_tool_message(call.id, output))
-                    continue
-                if decision is ApprovalDecision.CONFIRM:
-                    if state.get("confirm_cycles", 0) >= MAX_CONFIRM_CYCLES:
-                        # 确认次数达上限:不再打断,如实告知模型未执行
-                        output = _tool_error("危险操作确认次数已达上限,本次未执行")
-                        record = _record(
-                            call.name,
-                            call.arguments,
-                            output,
-                            tool_call_id=getattr(call, "id", None),
-                            risk=risk,
-                            decision=DECISION_DENIED,
-                        )
-                        await keep_record(record)
-                        _tool_item_denied(
-                            runtime, call.name, call.arguments, record, node="execute"
-                        )
-                        messages.append(_tool_message(call.id, output))
-                        continue
+                if plan.action is PlanAction.CONFIRM:
                     pending.append(
                         {"id": call.id, "name": call.name, "arguments": call.arguments}
                     )
                     continue
-                # 策略 auto:审批流程已放行(不等于人工确认),照实执行并透传
-                # approved 作为服务端写操作的风险下限凭据。
                 item_kind = items.classify_tool_kind(call.name)
                 item_span: items.ItemSpan | None = None
                 if call.name not in items.REPORTED_BY_SERVICE_TOOLS:
@@ -340,7 +314,6 @@ def make_execute_node(
                         "tool_call_id": getattr(call, "id", None),
                     }
                 )
-                started = time.perf_counter()
                 # S1:写操作的幂等键跨 attempt 稳定(不含会重新生成的 call id),
                 # 崩溃恢复后同一次副作用只发生一次。
                 idempotency_key = tool_idempotency_key(
@@ -350,21 +323,45 @@ def make_execute_node(
                     arguments=call.arguments,
                     risk=risk,
                 )
+
+                async def _recorded(
+                    value: Any,
+                    *,
+                    _name: str = call.name,
+                    _arguments: str = call.arguments,
+                    _kind: str = item_kind,
+                    _span: items.ItemSpan | None = item_span,
+                ) -> None:
+                    # 先逐条上报(前端工具卡完成即出现),再收口过程项
+                    await keep_record(value.record)
+                    _tool_item_finish(
+                        runtime, _kind, _name, _arguments, _span, value.record
+                    )
+
+                def _on_output(text: str, *, _name: str = call.name) -> None:
+                    _capture_todos(_name, text)
+
                 try:
-                    # S6:工具执行期间同样轮询取消;tool-service 侧收到取消标记
-                    # 后会放弃等待(services/run_cancel.py 的通知),两边不必共用连接
-                    output = await guarded(
-                        runtime,
-                        # 绑定默认值:guard 可能在循环推进后才调用 start(B023)
-                        lambda call=call, idempotency_key=idempotency_key: (
-                            toolkit.execute(
-                                call.name,
-                                call.arguments,
-                                tool_call_id=getattr(call, "id", None),
-                                approved=True,
-                                idempotency_key=idempotency_key,
-                            )
-                        ),
+                    outcome = await execute_tool_call(
+                        toolkit=toolkit,
+                        name=call.name,
+                        arguments=call.arguments,
+                        tool_call_id=getattr(call, "id", None),
+                        risk=risk,
+                        decision=plan.decision,
+                        approved=plan.approved,
+                        idempotency_key=idempotency_key,
+                        # S6:工具执行期间同样轮询取消;tool-service 侧收到取消
+                        # 标记后会放弃等待(services/run_cancel.py 的通知)
+                        guard=lambda start: guarded(runtime, start),
+                        offloader=offloader,
+                        hooks=runtime.ports.hooks,
+                        hook_snapshot=hook_snapshot,
+                        hook_base=hook_base,
+                        # 过程项在 PostHook 之前收口:hook note 只进模型可见内容
+                        on_recorded=_recorded,
+                        # todo 快照按 offload 前的原始结果解析(与旧顺序一致)
+                        on_output=_on_output,
                     )
                 except RunCancelled:
                     # 取消不是工具失败:过程项不标 failed,收尾交给图的调用边界
@@ -372,48 +369,10 @@ def make_execute_node(
                 except Exception as exc:
                     _tool_item_fail(runtime, item_span, call.name, call.arguments, exc)
                     raise
-                update = _todos_update(call.name, output)
-                if update is not None:
-                    latest_todos = update
-                # 大结果 offload:回喂模型的 tool 消息与审计都记信封,
-                # result_chars 因此是信封长度(原始长度在 record 里)。
-                output, offload_record = await _maybe_offload(
-                    offloader, call.name, output
-                )
-                record = _record(
-                    call.name,
-                    call.arguments,
-                    output,
-                    tool_call_id=getattr(call, "id", None),
-                    risk=risk,
-                    decision=DECISION_AUTO,
-                    duration_ms=_elapsed_ms(started),
-                    offload=offload_record,
-                )
-                await keep_record(record)
-                _tool_item_finish(
-                    runtime, item_kind, call.name, call.arguments, item_span, record
-                )
-                # P1-B:PostToolUse 在 offload 与 _record 之后——note 只追加到
-                # 模型可见内容,审计记录与过程项保持不变
-                post = await runtime.ports.hooks.run(
-                    state.get("hooks") or [],
-                    HOOK_EVENT_POST_TOOL_USE,
-                    build_hook_payload(
-                        HOOK_EVENT_POST_TOOL_USE,
-                        account_id=str(state.get("account_id") or ""),
-                        conversation_id=state.get("conversation_id"),
-                        run_id=state.get("run_id"),
-                        tool=call.name,
-                        arguments=call.arguments,
-                        result=output,
-                    ),
-                )
-                output = append_hook_note(output, post)
-                ack = pending_spawn_ack(output)
+                ack = pending_spawn_ack(outcome.output)
                 if ack is not None:
                     pending_subagents.append(ack)
-                messages.append(_tool_message(call.id, output))
+                messages.append(_tool_message(call.id, outcome.output))
             if pending:
                 # 写操作确认优先(见 route_after_execute):本回合先把手上的写操作
                 # 问清楚。同回合已入队的子代理回执不能在这里丢——确认闸之后

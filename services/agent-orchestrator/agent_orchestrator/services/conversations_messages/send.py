@@ -196,6 +196,8 @@ async def post_message(
             # run_id 为空;triage/上下文准备不重复计)
             collector = usage_service.UsageCollector()
             usage_token = usage_service.bind(collector)
+            # 过程项快照:与流式路径同形,随 assistant 消息一起落库
+            tool_events: list[dict[str, Any]] = []
             try:
                 answer = await chat.answer(
                     session,
@@ -210,10 +212,13 @@ async def post_message(
                     confirmations=confirmations,
                     hooks=hooks,
                     hook_base=hook_base,
+                    tool_events=tool_events,
                 )
             finally:
                 usage_service.unbind(usage_token)
-        reply = await _persist_assistant_message(session, message, answer)
+        reply = await _persist_assistant_message(
+            session, message, answer, tool_calls=tool_events
+        )
         if not _schedule_usage_report(session, account_id, collector.samples):
             await usage_service.report(
                 account_id=account_id, run_id=None, samples=collector.samples

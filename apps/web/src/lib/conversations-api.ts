@@ -11,8 +11,10 @@ import { authHeaders } from '@/lib/auth';
 import { streamTurn } from '@/lib/conversation-stream';
 import { ApiError, createHttpClient } from '@/lib/http';
 import type { Run } from '@/lib/runs-api';
-import type { ToolCallMeta } from '@/lib/tool-meta';
+import type { MessageToolCall, ToolCallMeta } from '@/lib/tool-meta';
 import { runsBase as BASE } from '@/config/env';
+
+export type { MessageToolCall } from '@/lib/tool-meta';
 
 export type Conversation = {
   id: string;
@@ -85,6 +87,8 @@ export type ChatMessage = {
   context_refs?: ContextRefRead[];
   /** 显式引用的连接器 provider(旧消息缺省 = 不限制)。 */
   connector_providers?: string[];
+  /** 本轮工具调用快照(旧消息缺省 = 没有过程项)。 */
+  tool_calls?: MessageToolCall[];
 };
 
 /** 发送方式:auto = 服务端自动分流(默认);chat = 直接回答;task = 作为任务。 */

@@ -70,6 +70,9 @@ class ChatMessage(UUIDMixin, AccountMixin, TimestampMixin, Base):
     )
     role: Mapped[str] = mapped_column(String(16))  # user / assistant
     content: Mapped[str] = mapped_column(Text)
+    # 本轮工具调用的展示快照(与 run.tool.called.v1 同形):对话路径的过程项
+    # 不再只活在 SSE 帧里,刷新/回放时前端用同一张工具卡渲染。
+    tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     # 用户发消息时显式引用的 MCP server(§6.7):空列表 = 不限制(用全部已启用)
     mcp_server_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     # 显式引用的资料(P1):[{kind, id, title}];正文不落库,只有解析出的标题。
