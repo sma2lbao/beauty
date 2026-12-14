@@ -229,3 +229,18 @@ async def test_destroy_removes_dir_and_is_idempotent(
     # 运行时已不存在也静默成功(业务层回收/重启后重试都会走到这里)
     await provider.destroy(sandbox)
     await provider.destroy("bm-never-created")
+
+
+async def test_list_dir_skips_ignored_directories(
+    provider: LocalSandboxProvider, sandbox: str, local_root: Path
+) -> None:
+    workspace = _workspace_of(local_root)
+    (workspace / "a.txt").write_bytes(b"a")
+    (workspace / "node_modules").mkdir()
+    (workspace / "node_modules" / "pkg.js").write_bytes(b"x")
+
+    entries = await provider.list_dir(
+        sandbox, "/workspace", depth=3, ignore_dirs=frozenset({"node_modules"})
+    )
+
+    assert [entry.path for entry in entries] == ["/workspace/a.txt"]

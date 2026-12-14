@@ -19,6 +19,8 @@ class RunGraphState(TypedDict, total=False):
     title: str
     goal: str
     acceptance_criteria: list[str]
+    #: 计划声明的预期交付物:[{filename, kind, description, required}]
+    expected_deliverables: list[dict[str, Any]]
     plan_markdown: str
     auto_approved: bool  # 审批闸自动放行(工具面里没有 DANGER 级工具)
     results: Annotated[list[str], add]
@@ -71,5 +73,14 @@ class RunGraphState(TypedDict, total=False):
     final_text: str
     artifact: dict[str, Any]  # 用户要文件型成果时的交付物(title/kind/content)
     verified: dict[str, bool]
+    #: 验收明细(passed/checks/verdicts/summary 等,服务边界落 runs.verification)
+    verification: dict[str, Any]
+    #: prepare 阶段采样的工作区基线清单与可用标记
+    workspace_baseline: list[dict[str, Any]]
+    workspace_snapshot_available: bool
+    workspace_snapshot_error: str | None
+    workspace_snapshot_truncated: bool
+    #: collect 阶段算出的本轮工作区变更(list[dict];不可用时为 None)
+    workspace_changes: list[dict[str, Any]] | None
     final_status: str
     status_reason: str  # blocked/failed 的原因(由 status 决定含义)

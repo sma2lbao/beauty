@@ -34,6 +34,7 @@ from .utils import (
     _fs_entry_path,
     _fs_entry_size,
     _import_sdk,
+    _stopped_conflict,
     _truncate_text,
 )
 
@@ -256,8 +257,10 @@ class MicrosandboxProvider:
                 detached=True,
                 # 每个沙箱一份私有 /workspace:跨沙箱/跨账号不共享文件
                 volumes=self._workspace_volumes(sdk, spec.name),
-                # 双保险:绝对寿命与空闲寿命都由运行时兜底回收
-                max_duration=float(spec.ttl_seconds),
+                # 双保险:绝对寿命与空闲寿命都由运行时兜底回收。
+                # 绝对寿命取配置上限,空闲寿命取实例 TTL——否则 DB 滑动续期
+                # 永远续不到运行时的固定 max_duration,用满 TTL 后必然状态分裂。
+                max_duration=float(spec.max_ttl_seconds or spec.ttl_seconds),
                 idle_timeout=float(spec.ttl_seconds),
             )
         except (sdk.RuntimeNotInstalledError, sdk.RuntimeIncompleteError) as exc:
@@ -291,17 +294,34 @@ class MicrosandboxProvider:
             ) from exc
 
     async def _connect(self, name: str) -> Any:
-        """按名取回可执行句柄;不存在/连接失败统一 502。"""
+        """按名取回可执行句柄;不存在/连接失败统一 502,实例已停止映射 409。
+
+        运行时可能被外部回收而 DB 仍记 running;区分"已停止"让业务层能落库修正。
+        """
         sdk = _import_sdk()
         try:
             handle = await sdk.Sandbox.get(name)
-            return await handle.connect()
         except sdk.SandboxNotFoundError as exc:
             raise UpstreamError(
                 "sandbox.provider_error",
                 "沙箱运行时实例不存在(可能已被回收)",
                 details={"sandbox_name": name},
             ) from exc
+        except Exception as exc:
+            raise UpstreamError(
+                "sandbox.provider_error",
+                "连接沙箱运行时失败",
+                details=_error_details(name, exc),
+            ) from exc
+        status = getattr(handle, "status", None)
+        status_enum = getattr(sdk, "SandboxStatus", None)
+        running = status_enum.RUNNING if status_enum is not None else "running"
+        if status is not None and status != running:
+            raise _stopped_conflict(name, status)
+        try:
+            return await handle.connect()
+        except sdk.SandboxNotRunningError as exc:
+            raise _stopped_conflict(name) from exc
         except Exception as exc:
             raise UpstreamError(
                 "sandbox.provider_error",
@@ -449,12 +469,19 @@ class MicrosandboxProvider:
             ) from exc
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         sdk = _import_sdk()
         sandbox = await self._connect(name)
         try:
-            return await self._walk(sandbox, path, max(1, depth))
+            return await self._walk(
+                sandbox, path, max(1, depth), ignore_dirs=ignore_dirs
+            )
         except AppError:
             raise
         except sdk.PathNotFoundError as exc:
@@ -471,7 +498,13 @@ class MicrosandboxProvider:
             ) from exc
 
     async def _walk(
-        self, sandbox: Any, path: str, depth: int, out: list[FileEntry] | None = None
+        self,
+        sandbox: Any,
+        path: str,
+        depth: int,
+        out: list[FileEntry] | None = None,
+        *,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         """DFS 递归收集条目:同级按名字排序,目录项先于其子项。"""
         collected = [] if out is None else out
@@ -481,6 +514,8 @@ class MicrosandboxProvider:
             if not child or child == path:  # 无名/自指条目:跳过,避免自己套自己
                 continue
             kind = _fs_entry_kind(entry)
+            if kind == "dir" and child.rsplit("/", 1)[-1] in ignore_dirs:
+                continue
             collected.append(
                 FileEntry(
                     path=child,
@@ -490,7 +525,13 @@ class MicrosandboxProvider:
                 )
             )
             if kind == "dir" and depth > 1:
-                await self._walk(sandbox, child, depth - 1, collected)
+                await self._walk(
+                    sandbox,
+                    child,
+                    depth - 1,
+                    collected,
+                    ignore_dirs=ignore_dirs,
+                )
         return collected
 
     async def destroy(self, name: str) -> None:

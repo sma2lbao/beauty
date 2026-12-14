@@ -22,6 +22,7 @@ from workspace_service.core.config import Settings
 from workspace_service.core.storage import build_store
 from workspace_service.models import sandbox as sandbox_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import shell as shell_models  # noqa: F401  注册 ORM 元数据
+from workspace_service.models import snapshot as snapshot_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import usage as usage_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import workspace as workspace_models  # noqa: F401
 from workspace_service.services.sandbox import reap_expired

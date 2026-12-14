@@ -40,6 +40,18 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     sandbox_network: str = "deny"  # deny|public,请求可覆盖
     sandbox_exec_timeout_seconds: int = 60
     sandbox_max_output_bytes: int = 262_144  # 单条 stdout/stderr 截断上限
+    # 工作区清单(交付物回收/快照基线):默认跳过依赖与构建目录,避免大仓扫描
+    sandbox_manifest_ignore_dirs: str = (
+        ".git,node_modules,.venv,__pycache__,.cache,.mypy_cache,"
+        ".pytest_cache,dist,build,.next,target"
+    )
+    sandbox_manifest_max_depth: int = Field(default=8, ge=1, le=8)
+    sandbox_manifest_max_entries: int = Field(default=2000, ge=1, le=2000)
+    # 会话工作区快照:沙箱回收/重建后下次 ensure 自动恢复
+    sandbox_snapshot_enabled: bool = True
+    snapshot_max_entries: int = Field(default=2000, ge=1, le=5000)
+    snapshot_max_file_bytes: int = Field(default=5 * 1024 * 1024, ge=1)
+    snapshot_max_bytes: int = Field(default=50 * 1024 * 1024, ge=1)
     # 账号级沙箱配额:同时处于 creating/running 的沙箱数上限;0 = 不限制。
     # 超限时创建/ensure 新沙箱返回 429 sandbox.quota_exceeded。已过期但回收器
     # 还没处理的行仍计入,防"不断新建等过期"绕开配额。

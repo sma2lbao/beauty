@@ -330,6 +330,34 @@ ToolExtrasFactory = Callable[[str], Awaitable[list[Any]]]
 EmptyToolkitFactory = Callable[[], ToolkitPort]
 
 
+class WorkspaceSnapshotPort(Protocol):
+    """会话工作区清单/读取端口(prepare/collect/verify 节点用;未启用沙箱时返回 None)。"""
+
+    async def manifest(
+        self, account_id: str, scope_key: str
+    ) -> tuple[list[dict[str, Any]], bool] | None: ...
+
+    async def read_bytes(
+        self, account_id: str, scope_key: str, path: str
+    ) -> bytes | None: ...
+
+
+class _NullWorkspaceSnapshot:
+    """默认实现:无沙箱/单测路径,不参与工作区基线 diff。"""
+
+    async def manifest(
+        self, account_id: str, scope_key: str
+    ) -> tuple[list[dict[str, Any]], bool] | None:
+        del account_id, scope_key
+        return None
+
+    async def read_bytes(
+        self, account_id: str, scope_key: str, path: str
+    ) -> bytes | None:
+        del account_id, scope_key, path
+        return None
+
+
 class _NullUsage:
     """默认预算闸:不限制(只在未注入真实实现的单测路径生效)。"""
 
@@ -370,3 +398,5 @@ class GraphPorts:
     boundary: BoundaryPort = field(default_factory=_NullBoundary)
     #: 仅 extras、无基础工具时用来合并;None 表示装配方未提供(遇到即报错)。
     empty_toolkit: EmptyToolkitFactory | None = None
+    #: 工作区清单:prepare/collect 采集基线与 diff(默认关闭)
+    workspace: WorkspaceSnapshotPort = field(default_factory=_NullWorkspaceSnapshot)

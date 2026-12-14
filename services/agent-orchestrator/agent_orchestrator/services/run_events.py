@@ -449,6 +449,9 @@ async def _fail_run(
     """
     if await is_superseded(session, run.id):
         return
+    from agent_orchestrator.services import workspace_snapshot
+
+    await workspace_snapshot.checkpoint(run)
     run.status = RunStatus.FAILED.value
     run.status_reason = f"{type(exc).__name__}: {exc}"[:500]
     metrics.observe_run_outcome(status=RunStatus.FAILED.value)

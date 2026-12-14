@@ -79,6 +79,7 @@ from agent_orchestrator.services.run_lifecycle import (
     require_run,
     require_transition,
 )
+from agent_orchestrator.services.run_plan_meta import apply_plan_edit
 from agent_orchestrator.services.workspace import Workspace
 
 
@@ -124,8 +125,8 @@ async def update_plan(
 ) -> Run:
     run = await require_run(session, account_id, run_id)
     require_transition(run, "update_plan")
-    await graph.aupdate_state(_config(run), {"plan_markdown": markdown}, as_node="plan")
-    run.plan_markdown = markdown
+    plan_update = apply_plan_edit(run, markdown)
+    await graph.aupdate_state(_config(run), plan_update, as_node="plan")
     # 编辑落新版 plan item(supersedes 上一版),与生成共用同一版本序列。
     version, supersedes = await next_plan_version(session, run)
     content, chars, truncated = plan_content(markdown)
@@ -184,6 +185,7 @@ async def retry_run(
         goal=parent.goal,
         status=RunStatus.PENDING.value,
         acceptance_criteria=list(parent.acceptance_criteria or []),
+        expected_deliverables=list(parent.expected_deliverables or []),
         plan_markdown=parent.plan_markdown,
         parent_run_id=parent.id,
         parent_kind=PARENT_KIND_RETRY,

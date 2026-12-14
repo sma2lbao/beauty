@@ -156,18 +156,22 @@ dev 显式失败)。
 - 创建时**先落库** `status=creating` 再拉起运行时;失败保留
   `status=failed` + `last_error`(可追踪),对外统一 502;
 - 过期实例在 exec/文件操作前校验:先销毁运行时,再返回 409 `sandbox.expired`;
+- 运行时被外部回收(如运行时停机)导致 DB 仍记 running 时,provider 把
+  `SandboxNotRunningError`/非 running 状态映射为 409 `sandbox.stopped`,业务层
+  同步把记录落库为 stopped 并结束计量,避免反复按 running 复用死实例;
   后台 reaper(`sandbox_reaper_enabled`/`sandbox_reaper_interval_seconds`)
   周期回收 `expires_at` 已过的实例,单次失败只记录 `last_error`,不阻塞其他实例;
 - provider 异常统一收口(不再把 SDK 堆栈泄漏成 500):
 
-| 场景                           | 错误码                                            | HTTP |
-| ------------------------------ | ------------------------------------------------- | ---- |
-| 运行时未安装/未启用            | `sandbox.provider_unavailable`                    | 502  |
-| 运行时操作失败/超时            | `sandbox.provider_error` / `sandbox.exec_timeout` | 502  |
-| 沙箱过期                       | `sandbox.expired`                                 | 409  |
-| 沙箱不存在/跨账号              | `sandbox.not_found`                               | 404  |
-| 路径非法(非 /workspace、含 ..) | `sandbox.path_invalid`                            | 400  |
-| 沙箱内文件/目录不存在          | `sandbox.file_not_found`                          | 404  |
+| 场景                            | 错误码                                            | HTTP |
+| ------------------------------- | ------------------------------------------------- | ---- |
+| 运行时未安装/未启用             | `sandbox.provider_unavailable`                    | 502  |
+| 运行时操作失败/超时             | `sandbox.provider_error` / `sandbox.exec_timeout` | 502  |
+| 沙箱过期                        | `sandbox.expired`                                 | 409  |
+| 沙箱运行时已停止(DB 仍 running) | `sandbox.stopped`                                 | 409  |
+| 沙箱不存在/跨账号               | `sandbox.not_found`                               | 404  |
+| 路径非法(非 /workspace、含 ..)  | `sandbox.path_invalid`                            | 400  |
+| 沙箱内文件/目录不存在           | `sandbox.file_not_found`                          | 404  |
 
 配置(env 前缀 `WORKSPACE__`,括号内为默认值):
 

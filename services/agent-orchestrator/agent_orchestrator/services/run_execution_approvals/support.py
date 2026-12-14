@@ -20,6 +20,7 @@ from agent_orchestrator.schemas.runs import RunStatus
 from agent_orchestrator.services import approval as approval_service
 from agent_orchestrator.services import hooks as hooks_service
 from agent_orchestrator.services import usage as usage_service
+from agent_orchestrator.services import workspace_snapshot
 from agent_orchestrator.services.run_boundary import SessionBoundary
 from agent_orchestrator.services.run_cancellation import RunCancellationProbe
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
@@ -67,6 +68,7 @@ def _graph_ports() -> GraphPorts:
         approval=_ApprovalAdapter(),
         hooks=hooks_service.WebhookHookRunner(),
         empty_toolkit=lambda: ToolRegistry([]),
+        workspace=workspace_snapshot.port(),
     )
 
 

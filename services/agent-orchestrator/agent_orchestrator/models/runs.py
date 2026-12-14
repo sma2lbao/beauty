@@ -39,6 +39,13 @@ class Run(UUIDMixin, AccountMixin, TimestampMixin, Base):
     rounds: Mapped[int] = mapped_column(Integer, default=0)
     attempts: Mapped[int] = mapped_column(Integer, default=1)
     acceptance_criteria: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # 计划声明的预期交付物:[{filename, kind, description, required}];由 plan 节点
+    # 解析 Markdown 后落库,审批/重试/fork/验收/返工共用。
+    expected_deliverables: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list
+    )
+    # 最近一次验收明细(passed/checks/verdicts/summary 等);未验收过为空。
+    verification: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     plan_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 状态原因:blocked(拒绝计划/验收未通过)与 failed(异常收敛)共用一列;
     # 具体含义由 status 决定,故不叫 blocked_reason

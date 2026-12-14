@@ -53,6 +53,8 @@ class SandboxSpec:
     memory_mb: int
     network: str
     ttl_seconds: int
+    #: 运行时绝对寿命上限(空=等同 ttl_seconds);滑动续期不能超过它
+    max_ttl_seconds: int | None = None
     #: 仅 network=allowlist 时非空;具体是否执行由 provider 能力决定
     egress: EgressPolicySpec | None = None
 
@@ -144,11 +146,17 @@ class SandboxProvider(Protocol):
         ...
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         """列目录:返回扁平列表(含各级嵌套项);depth=1 只列直接子项。
 
         符号链接只标记 `kind=symlink`,**不递归进入**(避免环与越界)。
+        ``ignore_dirs`` 命中的目录名不返回也不递归(工作区清单跳过依赖目录)。
         """
         ...
 

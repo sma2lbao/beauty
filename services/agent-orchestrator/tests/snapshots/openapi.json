@@ -1013,6 +1013,39 @@
         "title": "ConversationUpdate",
         "type": "object"
       },
+      "ExpectedDeliverableRead": {
+        "description": "计划声明的预期交付物(plan 解析结果,驱动执行与验收)。",
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "kind": {
+            "default": "file",
+            "title": "Kind",
+            "type": "string"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "title": "ExpectedDeliverableRead",
+        "type": "object"
+      },
       "ForkRequest": {
         "description": "分叉(P1-C §7):新起一条 run 线程,可选择性种入父 checkpoint 的状态。",
         "properties": {
@@ -3738,6 +3771,13 @@
             "title": "Created At",
             "type": "string"
           },
+          "expected_deliverables": {
+            "items": {
+              "$ref": "#/components/schemas/ExpectedDeliverableRead"
+            },
+            "title": "Expected Deliverables",
+            "type": "array"
+          },
           "goal": {
             "title": "Goal",
             "type": "string"
@@ -3857,6 +3897,18 @@
               }
             ],
             "title": "Trace Id"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification"
           },
           "workspace_id": {
             "anyOf": [

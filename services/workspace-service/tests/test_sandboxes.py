@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from common.errors import ConflictError
 from database.session import session_scope
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -415,3 +416,46 @@ def test_reaper_task_starts_and_stops(
     )
     with TestClient(app) as test_client:
         assert test_client.get("/healthz").status_code == 200
+
+
+async def test_runtime_stopped_marks_record_and_returns_409(
+    client: TestClient, sandbox_provider: FakeSandboxProvider
+) -> None:
+    """DB 记 running 但运行时已停止:请求返回 409,并把记录落库为 stopped。"""
+    created = _create(client, kind="generic", ttl_seconds=600)
+    sandbox_provider.list_error = ConflictError(
+        "sandbox.stopped",
+        "沙箱运行时已停止,请重新创建",
+        details={"sandbox_name": created["name"]},
+    )
+
+    response = client.get(f"/v1/sandboxes/{created['id']}/tree", headers=ACCOUNT)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "sandbox.stopped"
+    fetched = client.get(f"/v1/sandboxes/{created['id']}", headers=ACCOUNT)
+    assert fetched.json()["status"] == "stopped"
+    assert "sandbox.stopped" in fetched.json()["last_error"]
+
+
+async def test_renew_caps_at_max_ttl(
+    client: TestClient, sandbox_provider: FakeSandboxProvider
+) -> None:
+    """滑动续期不能超过运行时绝对寿命(启动时间 + max_ttl)。"""
+    created = _create(client, kind="generic", ttl_seconds=600)
+    started = datetime.now(UTC) - timedelta(seconds=7100)
+    factory = client.app.state.session_factory
+    async with session_scope(factory) as session:
+        record = await session.get(SandboxInstance, created["id"])
+        assert record is not None
+        record.meta = {
+            **(record.meta or {}),
+            "runtime_started_at": started.isoformat(),
+        }
+
+    touched = client.post(f"/v1/sandboxes/{created['id']}/touch", headers=ACCOUNT)
+    assert touched.status_code == 200
+    expires = _parse_utc(touched.json()["expires_at"])
+    # 硬上限 = started + 7200s ≈ now + 100s,显著小于纯滑动的 now + 600s
+    assert expires <= started + timedelta(seconds=7200, microseconds=1)
+    assert expires <= datetime.now(UTC) + timedelta(seconds=100)

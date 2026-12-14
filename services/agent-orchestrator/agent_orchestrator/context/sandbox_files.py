@@ -95,7 +95,12 @@ class SandboxWorkspaceFiles:
     _ids: dict[tuple[str, str], str] = field(default_factory=dict)
 
     async def _sandbox_id(self, account_id: str, scope_key: str) -> str:
-        """取(或 ensure 出)当前作用域的沙箱 id。"""
+        """取(或 ensure 出)当前作用域的沙箱 id。
+
+        缓存可能过期(沙箱被回收/重建):写/读遇到运行时错误时调用方用
+        ``refresh=True`` 清掉缓存重新 ensure,从而触发 workspace-service 的
+        快照恢复。
+        """
 
         cache_key = (account_id, scope_key)
         cached = self._ids.get(cache_key)
@@ -110,16 +115,80 @@ class SandboxWorkspaceFiles:
         self._ids[cache_key] = info.id
         return info.id
 
+    async def ensure_workspace(
+        self, account_id: str, scope_key: str, *, refresh: bool = False
+    ) -> str:
+        """确保当前 scope 有可用沙箱;refresh=True 强制重新 ensure。"""
+        cache_key = (account_id, scope_key)
+        if refresh:
+            self._ids.pop(cache_key, None)
+        return await self._sandbox_id(account_id, scope_key)
+
+    async def manifest(
+        self, account_id: str, scope_key: str
+    ) -> tuple[list[dict[str, object]], bool] | None:
+        """读工作区文件清单(交付物 diff 用);失败降级 None。"""
+
+        cache_key = (account_id, scope_key)
+        for refresh in (False, True):
+            try:
+                sandbox_id = await self.ensure_workspace(
+                    account_id, scope_key, refresh=refresh
+                )
+                result = await self.sandbox.manifest(account_id, sandbox_id)
+                return (
+                    [
+                        {
+                            "path": entry.path,
+                            "kind": entry.kind,
+                            "size_bytes": entry.size_bytes,
+                            "modified": entry.modified,
+                        }
+                        for entry in result.entries
+                    ],
+                    result.truncated,
+                )
+            except Exception:  # noqa: BLE001 - 缓存过期重试一次,仍失败降级
+                self._ids.pop(cache_key, None)
+                continue
+        return None
+
+    async def checkpoint(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        run_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> dict[str, object] | None:
+        """触发会话工作区快照 checkpoint;失败降级 None。"""
+        try:
+            await self.ensure_workspace(account_id, scope_key)
+            return await self.sandbox.checkpoint(
+                account_id,
+                scope_key=scope_key,
+                run_id=run_id,
+                workspace_id=workspace_id,
+            )
+        except Exception:  # noqa: BLE001 - checkpoint 失败不阻塞 run
+            return None
+
     async def read_bytes(
         self, account_id: str, scope_key: str, path: str
     ) -> bytes | None:
         """读原始字节(交付阶段回收成品用);读失败一律 None,由调用方决定降级。"""
 
-        try:
-            sandbox_id = await self._sandbox_id(account_id, scope_key)
-            return await self.sandbox.read_file(account_id, sandbox_id, path)
-        except Exception:  # noqa: BLE001 - 读失败降级为"没有文件"
-            return None
+        cache_key = (account_id, scope_key)
+        for refresh in (False, True):
+            try:
+                sandbox_id = await self.ensure_workspace(
+                    account_id, scope_key, refresh=refresh
+                )
+                return await self.sandbox.read_file(account_id, sandbox_id, path)
+            except Exception:  # noqa: BLE001 - 读失败降级为"没有文件"
+                self._ids.pop(cache_key, None)
+                continue
+        return None
 
     async def read_text(self, account_id: str, scope_key: str, path: str) -> str | None:
         """读文本文件;不存在/不可读/解码失败一律返回 None(调用方降级)。"""
@@ -134,15 +203,25 @@ class SandboxWorkspaceFiles:
     ) -> None:
         """写文件;父目录不存在时先 `mkdir -p`,失败抛异常由调用方决定降级。"""
 
-        sandbox_id = await self._sandbox_id(account_id, scope_key)
+        cache_key = (account_id, scope_key)
         parent = posixpath.dirname(path)
-        if parent and parent != WORKSPACE_ROOT:
-            result = await self.sandbox.exec(
-                account_id, sandbox_id, ["mkdir", "-p", parent]
-            )
-            if result.exit_code != 0:
-                raise RuntimeError(f"创建沙箱目录失败: {parent}")
-        await self.sandbox.write_file(account_id, sandbox_id, path, data)
+        for refresh in (False, True):
+            try:
+                sandbox_id = await self.ensure_workspace(
+                    account_id, scope_key, refresh=refresh
+                )
+                if parent and parent != WORKSPACE_ROOT:
+                    result = await self.sandbox.exec(
+                        account_id, sandbox_id, ["mkdir", "-p", parent]
+                    )
+                    if result.exit_code != 0:
+                        raise RuntimeError(f"创建沙箱目录失败: {parent}")
+                await self.sandbox.write_file(account_id, sandbox_id, path, data)
+                return
+            except Exception:
+                self._ids.pop(cache_key, None)
+                if refresh:
+                    raise
 
     async def find(
         self,

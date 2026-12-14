@@ -50,6 +50,7 @@ from agent_orchestrator.services.run_lifecycle import (
     _conversation_history,
     mark_started,
 )
+from agent_orchestrator.services.run_plan_meta import apply_plan_state
 from agent_orchestrator.services.run_quota import _usage_boundary
 from agent_orchestrator.services.run_tool_events import (
     _thinking_stream,
@@ -124,6 +125,7 @@ async def _invoke_plan(
         "title": run.title,
         "goal": run.goal,
         "acceptance_criteria": list(run.acceptance_criteria or []),
+        "expected_deliverables": list(run.expected_deliverables or []),
     }
     if run.plan_markdown:
         state["plan_markdown"] = run.plan_markdown
@@ -236,7 +238,8 @@ async def _invoke_plan(
         )
         await _fail_run(session, run, exc, stage="plan")
         return
-    run.plan_markdown = values.get("plan_markdown", "") or ""
+    apply_plan_state(run, values)
+    run.plan_markdown = run.plan_markdown or ""
     plan_text, plan_chars, plan_truncated = plan_content(run.plan_markdown)
     await append_item_event(
         session,

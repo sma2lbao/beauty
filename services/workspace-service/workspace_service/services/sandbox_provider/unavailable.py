@@ -74,8 +74,14 @@ class UnavailableSandboxProvider:
         raise self._unavailable()
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
+        del ignore_dirs
         raise self._unavailable()
 
     async def destroy(self, name: str) -> None:

@@ -16,7 +16,12 @@ from agent_orchestrator.repositories import (
     RunEventRepository,
 )
 from agent_orchestrator.schemas.runs import RunStatus
-from agent_orchestrator.services import memory_extraction, run_scores, subagent_wake
+from agent_orchestrator.services import (
+    memory_extraction,
+    run_scores,
+    subagent_wake,
+    workspace_snapshot,
+)
 from agent_orchestrator.services.file_capture import FileDownloader
 from agent_orchestrator.services.run_artifacts import (
     _deliver_artifacts,
@@ -28,6 +33,7 @@ from agent_orchestrator.services.run_events import (
     is_superseded,
 )
 from agent_orchestrator.services.run_execution_tool_events import _tool_event_payload
+from agent_orchestrator.services.run_plan_meta import apply_plan_state
 from agent_orchestrator.services.workspace import Workspace
 
 from .support import _interrupt_payload
@@ -58,6 +64,10 @@ async def _apply_graph_result(
     if superseded is not None:
         run.status = superseded
         return run
+    # 计划/验收的结构化增量统一在此落库(审批中断与终态路径都会经过这里)
+    apply_plan_state(run, values)
+    # 工作区快照 checkpoint(best-effort:失败只告警,不影响 run 终态)
+    await workspace_snapshot.checkpoint(run)
     records = values.get("tool_calls") or []
     emitted = await RunEventRepository(session).count_of_type(run.id, TOOL_CALLED_EVENT)
     for record in records[emitted or 0 :]:
@@ -131,6 +141,9 @@ async def _apply_graph_result(
             downloader=downloader,
             max_files=max_download_files,
             reply=reply,
+            workspace_changes=values.get("workspace_changes"),
+            expected_deliverables=values.get("expected_deliverables") or [],
+            verification=values.get("verification"),
         )
     run.rounds = values.get("rounds", 0)
     if failed:

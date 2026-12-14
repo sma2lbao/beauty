@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 10 个服务，共 **296** 个端点。
+覆盖 10 个服务，共 **299** 个端点。
 
 ## account-service（:8001）
 
@@ -206,7 +206,7 @@
 
 ## workspace-service（:8005）
 
-共 33 个端点。
+共 36 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -229,6 +229,7 @@
 | POST | `/v1/sandboxes/{sandbox_id}/exec` |
 | GET | `/v1/sandboxes/{sandbox_id}/files` |
 | PUT | `/v1/sandboxes/{sandbox_id}/files` |
+| GET | `/v1/sandboxes/{sandbox_id}/manifest` |
 | POST | `/v1/sandboxes/{sandbox_id}/sessions` |
 | DELETE | `/v1/sandboxes/{sandbox_id}/sessions/{session_id}` |
 | POST | `/v1/sandboxes/{sandbox_id}/sessions/{session_id}/input` |
@@ -236,6 +237,8 @@
 | POST | `/v1/sandboxes/{sandbox_id}/touch` |
 | GET | `/v1/sandboxes/{sandbox_id}/tree` |
 | POST | `/v1/sandboxes:ensure` |
+| GET | `/v1/workspace-snapshots` |
+| POST | `/v1/workspace-snapshots:checkpoint` |
 | GET | `/v1/workspaces` |
 | POST | `/v1/workspaces` |
 | GET | `/v1/workspaces/default` |

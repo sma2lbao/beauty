@@ -12,12 +12,14 @@ from pathlib import PurePosixPath
 from time import perf_counter
 from typing import Annotated, Any
 
+from common.artifacts import ArtifactStore
 from common.errors import NotFoundError
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.api.deps import (
     get_account_id,
+    get_artifact_store,
     get_sandbox_provider,
     get_session,
     get_settings,
@@ -25,6 +27,8 @@ from workspace_service.api.deps import (
 )
 from workspace_service.core.config import Settings
 from workspace_service.schemas.sandbox import (
+    MAX_MANIFEST_DEPTH,
+    MAX_MANIFEST_ENTRIES,
     MAX_PATH_LENGTH,
     MAX_SCOPE_KEY_LENGTH,
     MAX_TREE_DEPTH,
@@ -38,11 +42,12 @@ from workspace_service.schemas.sandbox import (
     SandboxFileKind,
     SandboxFileRead,
     SandboxFileWrite,
+    SandboxManifestRead,
     SandboxRead,
     SandboxTreeRead,
 )
 from workspace_service.services import sandbox as sandbox_service
-from workspace_service.services import sandbox_audit
+from workspace_service.services import sandbox_audit, workspace_snapshots
 from workspace_service.services.sandbox_provider import SandboxProvider
 from workspace_service.services.shell_sessions import ShellSessionManager
 
@@ -52,6 +57,7 @@ DBSession = Annotated[AsyncSession, Depends(get_session)]
 AccountId = Annotated[str, Depends(get_account_id)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 ProviderDep = Annotated[SandboxProvider, Depends(get_sandbox_provider)]
+StoreDep = Annotated[ArtifactStore | None, Depends(get_artifact_store)]
 ShellSessionsDep = Annotated[ShellSessionManager, Depends(get_shell_sessions)]
 
 
@@ -159,6 +165,7 @@ async def ensure_sandbox(
     account_id: AccountId,
     settings: SettingsDep,
     provider: ProviderDep,
+    store: StoreDep,
     response: Response,
 ) -> SandboxEnsureRead:
     """幂等 get-or-create:同 (account_id, scope_key) 只有一个沙箱。
@@ -188,6 +195,17 @@ async def ensure_sandbox(
         )
         raise
     if created:
+        # 新建/重建 runtime:把该 scope 的最新工作区快照恢复到空 /workspace。
+        # 恢复失败只告警、不影响沙箱创建(沙箱仍可直接使用)。
+        warnings = await workspace_snapshots.restore_workspace_snapshot(
+            session,
+            account_id,
+            body.scope_key,
+            record,
+            provider=provider,
+            store=store,
+            settings=settings,
+        )
         await sandbox_audit.record(
             session,
             account_id=account_id,
@@ -195,7 +213,10 @@ async def ensure_sandbox(
             sandbox_id=record.id,
             workspace_id=record.workspace_id,
             run_id=record.run_id,
-            detail=sandbox_audit.create_detail(record, scope_key=body.scope_key),
+            detail={
+                **sandbox_audit.create_detail(record, scope_key=body.scope_key),
+                "restore_warnings": warnings[:20],
+            },
         )
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
     return SandboxEnsureRead(
@@ -332,6 +353,42 @@ async def list_sandbox_tree(
         session, account_id, sandbox_id, path, depth, provider
     )
     return SandboxTreeRead(
+        path=path,
+        entries=[
+            _entry_of(item.path, item.kind, item.size, item.modified)
+            for item in entries
+        ],
+        truncated=truncated,
+    )
+
+
+@router.get("/{sandbox_id}/manifest", response_model=SandboxManifestRead)
+async def manifest_sandbox_files(
+    sandbox_id: str,
+    session: DBSession,
+    account_id: AccountId,
+    settings: SettingsDep,
+    provider: ProviderDep,
+    path: Annotated[
+        str, Query(min_length=1, max_length=MAX_PATH_LENGTH)
+    ] = WORKSPACE_ROOT,
+    depth: Annotated[int, Query(ge=1, le=MAX_MANIFEST_DEPTH)] = MAX_MANIFEST_DEPTH,
+    max_entries: Annotated[
+        int, Query(ge=1, le=MAX_MANIFEST_ENTRIES)
+    ] = MAX_MANIFEST_ENTRIES,
+) -> SandboxManifestRead:
+    """工作区清单:跳过依赖/构建目录,供快照基线与交付物回收使用。"""
+    entries, truncated = await sandbox_service.manifest_sandbox(
+        session,
+        account_id,
+        sandbox_id,
+        path,
+        depth,
+        max_entries,
+        provider,
+        settings,
+    )
+    return SandboxManifestRead(
         path=path,
         entries=[
             _entry_of(item.path, item.kind, item.size, item.modified)

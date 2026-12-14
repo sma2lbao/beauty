@@ -69,6 +69,53 @@ from agent_orchestrator.services.tool_runtime import (
 # 模型提前收敛时循环照常 break,不多花 token。
 MAX_TOOL_ROUNDS = 12
 MAX_CONFIRM_CYCLES = 3  # 写操作人工确认轮次上限(防确认循环)
+#: 连续无进展(只读/todo)时的纠正次数上限;耗尽后交 verify 判失败
+MAX_PROGRESS_NUDGES = 2
+_PROGRESS_TOOLS = frozenset({"write", "edit", "exec", "run_code", "job_start"})
+
+
+def _schema_name(schema: Any) -> str:
+    if not isinstance(schema, dict):
+        return ""
+    if "name" in schema:
+        return str(schema.get("name") or "")
+    fn = schema.get("function")
+    return str(fn.get("name") or "") if isinstance(fn, dict) else ""
+
+
+def _progress_record(record: Any) -> bool:
+    """工具成功且产生工作区修改(todo_write/只读工具不算进展)。"""
+    if not isinstance(record, dict):
+        return False
+    if record.get("paths"):
+        return bool(record.get("ok", True))
+    name = str(record.get("name") or "")
+    if name in _PROGRESS_TOOLS:
+        return bool(record.get("ok", True))
+    return False
+
+
+def _required_deliverables(state: Any) -> list[dict[str, Any]]:
+    return [
+        item
+        for item in (state.get("expected_deliverables") or [])
+        if isinstance(item, dict) and bool(item.get("required", True))
+    ]
+
+
+def _nudge_message(expected: list[dict[str, Any]]) -> str:
+    lines = ["上一轮只更新了待办或只做了只读操作,没有修改工作区。"]
+    lines.append(
+        "不要继续调用 todo_write；请立即调用 write 写出以下文件(或用 exec 生成):"
+    )
+    for item in expected:
+        marker = "必选" if item.get("required", True) else "可选"
+        filename = item.get("filename") or "(未命名)"
+        kind = item.get("kind") or "file"
+        description = item.get("description") or ""
+        lines.append(f"- {filename} | {kind} | {marker} | {description}")
+    lines.append("无法完成时也要先在下一轮用工具产出文件,而不是只在结尾提问。")
+    return "\n".join(lines)
 
 
 def make_execute_node(
@@ -117,6 +164,11 @@ def make_execute_node(
 
         schemas = toolkit.schemas()
         records: list[dict[str, Any]] = []
+        required_deliverables = _required_deliverables(state)
+        can_progress = any(_schema_name(item) in _PROGRESS_TOOLS for item in schemas)
+        mutation_records = 0
+        nudges = 0
+        disable_todo_next = False
 
         async def keep_record(record: dict[str, Any]) -> None:
             """记录一次工具调用并立即上报:工具卡按完成顺序逐条出现。
@@ -159,14 +211,36 @@ def make_execute_node(
             runtime.ports.usage.check_budget()
             # S6:模型补全可能跑几十秒,执行期也轮询取消探针,已取消就放弃等待。
             # 有增量通道时边流正文边报(工具轮也是),工具参数生成进度一并透传。
+            round_tools = [
+                item
+                for item in schemas
+                if not (disable_todo_next and _schema_name(item) == "todo_write")
+            ]
+            disable_todo_next = False
+            round_record_start = len(records)
             reply, final_streamed = await _tool_reply(
                 llm,
                 messages,
-                tools=schemas,
+                tools=round_tools,
                 phase=delta.PHASE_EXECUTE,
                 runtime=runtime,
             )
             if not reply.tool_calls:
+                if (
+                    can_progress
+                    and required_deliverables
+                    and mutation_records == 0
+                    and nudges < MAX_PROGRESS_NUDGES
+                ):
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": _nudge_message(required_deliverables),
+                        }
+                    )
+                    nudges += 1
+                    disable_todo_next = True
+                    continue
                 exhausted = False
                 break
             messages.append(_assistant_tool_message(reply))
@@ -386,6 +460,22 @@ def make_execute_node(
                 if pending_subagents:
                     update[PENDING_KEY] = pending_subagents
                 return update
+            round_progress = any(
+                _progress_record(record) for record in records[round_record_start:]
+            )
+            if round_progress:
+                mutation_records += 1
+            elif (
+                can_progress
+                and required_deliverables
+                and not pending_subagents
+                and nudges < MAX_PROGRESS_NUDGES
+            ):
+                messages.append(
+                    {"role": "user", "content": _nudge_message(required_deliverables)}
+                )
+                nudges += 1
+                disable_todo_next = True
             if pending_subagents:
                 # L2:父 run 挂起等子代理终态,不占 worker(见 docs/contracts/subagents.md)
                 return {

@@ -36,6 +36,8 @@ ARTIFACT_REPORT_SOURCE = "report"
 ARTIFACT_SKILL_SOURCE = "skill"
 ARTIFACT_MCP_SOURCE = "mcp"
 ARTIFACT_SANDBOX_SOURCE = "sandbox"
+# 正文代码块兜底提取(source 用于观测模型不写文件的兜底次数)
+ARTIFACT_REPLY_SOURCE = "reply"
 
 _MAX_FILENAME = 200
 _MAX_TITLE = 200

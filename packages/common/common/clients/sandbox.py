@@ -101,6 +101,71 @@ class SandboxInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class SandboxManifestEntry:
+    """工作区清单条目(对齐 workspace-service 的 SandboxFileEntry)。"""
+
+    path: str
+    name: str
+    kind: str
+    size_bytes: int | None = None
+    modified: float | None = None
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> SandboxManifestEntry:
+        try:
+            path = str(payload["path"])
+            return cls(
+                path=path,
+                name=str(payload.get("name") or path.rsplit("/", 1)[-1]),
+                kind=str(payload.get("kind") or "other"),
+                size_bytes=(
+                    None
+                    if payload.get("size_bytes") is None
+                    else int(payload["size_bytes"])
+                ),
+                modified=(
+                    None
+                    if payload.get("modified") is None
+                    else float(payload["modified"])
+                ),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise UpstreamError(
+                UPSTREAM_ERROR_CODE,
+                "沙箱清单条目格式非法",
+                details={"body": str(payload)[:ERROR_BODY_LIMIT]},
+            ) from exc
+
+
+@dataclass(frozen=True, slots=True)
+class SandboxManifest:
+    """工作区清单(供快照基线与变更 diff)。"""
+
+    path: str
+    entries: tuple[SandboxManifestEntry, ...]
+    truncated: bool
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> SandboxManifest:
+        raw_entries = payload.get("entries")
+        if not isinstance(raw_entries, list):
+            raise UpstreamError(
+                UPSTREAM_ERROR_CODE,
+                "沙箱清单响应缺少 entries",
+                details={"body": str(payload)[:ERROR_BODY_LIMIT]},
+            )
+        return cls(
+            path=str(payload.get("path") or "/workspace"),
+            entries=tuple(
+                SandboxManifestEntry.from_payload(dict(entry))
+                for entry in raw_entries
+                if isinstance(entry, dict)
+            ),
+            truncated=bool(payload.get("truncated", False)),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class SandboxExecResult:
     """沙箱内一次命令执行的结果(字段对齐 SandboxExecRead)。"""
 
@@ -183,6 +248,25 @@ class Sandbox(Protocol):
     ) -> None: ...
 
     async def read_file(self, account_id: str, sandbox_id: str, path: str) -> bytes: ...
+
+    async def manifest(
+        self,
+        account_id: str,
+        sandbox_id: str,
+        *,
+        path: str = "/workspace",
+        depth: int = 8,
+        max_entries: int = 2000,
+    ) -> SandboxManifest: ...
+
+    async def checkpoint(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        run_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> dict[str, Any]: ...
 
     async def touch(self, account_id: str, sandbox_id: str) -> SandboxInfo: ...
 
@@ -372,6 +456,52 @@ class SandboxClient:
                 "沙箱文件响应不是合法 base64",
                 details={"path": path},
             ) from exc
+
+    async def manifest(
+        self,
+        account_id: str,
+        sandbox_id: str,
+        *,
+        path: str = "/workspace",
+        depth: int = 8,
+        max_entries: int = 2000,
+    ) -> SandboxManifest:
+        """读工作区清单:跳过依赖/构建目录,返回文件元数据与截断标记。"""
+        response = await self._request(
+            "GET",
+            f"/v1/sandboxes/{sandbox_id}/manifest",
+            account_id,
+            params={
+                "path": path,
+                "depth": str(depth),
+                "max_entries": str(max_entries),
+            },
+            expected=200,
+        )
+        return SandboxManifest.from_payload(self._decode(response))
+
+    async def checkpoint(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        run_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> dict[str, Any]:
+        """触发会话工作区快照 checkpoint,返回快照元数据。"""
+        payload: dict[str, Any] = {"scope_key": scope_key}
+        if run_id is not None:
+            payload["run_id"] = run_id
+        if workspace_id is not None:
+            payload["workspace_id"] = workspace_id
+        response = await self._request(
+            "POST",
+            "/v1/workspace-snapshots:checkpoint",
+            account_id,
+            json=payload,
+            expected=200,
+        )
+        return self._decode(response)
 
     async def touch(self, account_id: str, sandbox_id: str) -> SandboxInfo:
         """续期(滑动 TTL):返回更新后的沙箱描述。"""
