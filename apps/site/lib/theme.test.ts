@@ -44,6 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(window, 'matchMedia');
+  vi.unstubAllGlobals();
 });
 
 describe('theme', () => {
@@ -76,6 +77,22 @@ describe('theme', () => {
     stubMatchMedia(false);
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
     expect(getStoredTheme()).toBe('dark');
+  });
+
+  it('重复 initTheme 复用监听并在媒体对象变化时重新绑定', () => {
+    stubMatchMedia(false);
+    initTheme();
+    initTheme();
+    const { setMatches } = stubMatchMedia(true);
+    initTheme();
+    setMatches(false);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(getTheme()).toBe('light');
+  });
+
+  it('无 document 时 getTheme 回退暗色', () => {
+    vi.stubGlobal('document', undefined);
+    expect(getTheme()).toBe('dark');
   });
 
   it('applyTheme 切换 dark class 与 theme-color', () => {
