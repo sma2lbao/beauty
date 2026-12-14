@@ -16,6 +16,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -327,8 +328,9 @@ export function DesktopProvider({
   const [bootAttempt, setBootAttempt] = useState(0);
 
   // 回调里需要读最新状态,但又不想让回调身份随状态变化:用 ref 镜像。
+  // layout effect 在 DOM 提交后同步更新,避免首帧按钮已可见但回调仍读到旧 state。
   const stateRef = useRef(state);
-  useEffect(() => {
+  useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
 

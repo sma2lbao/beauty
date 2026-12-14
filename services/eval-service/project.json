@@ -49,10 +49,7 @@
         "{workspaceRoot}/coverage/{projectRoot}"
       ],
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run pytest tests/",
-        "env": {
-          "_UV_ROOT": "{projectRoot}/../.."
-        },
+        "command": "node ../../scripts/run-with-uv-env.mjs uv run pytest tests/",
         "cwd": "{projectRoot}"
       },
       "cache": true,
@@ -61,30 +58,21 @@
     "serve": {
       "executor": "@nxlv/python:run-commands",
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run uvicorn eval_service.main:app --port 8009 --no-access-log",
-        "env": {
-          "_UV_ROOT": "{projectRoot}/../.."
-        },
+        "command": "node ../../scripts/run-with-uv-env.mjs uv run uvicorn eval_service.main:app --port 8009 --no-access-log",
         "cwd": "{projectRoot}"
       }
     },
     "retention": {
       "executor": "@nxlv/python:run-commands",
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run python -m eval_service.maintenance purge",
-        "env": {
-          "_UV_ROOT": "{projectRoot}/../.."
-        },
+        "command": "node ../../scripts/run-with-uv-env.mjs uv run python -m eval_service.maintenance purge",
         "cwd": "{projectRoot}"
       }
     },
     "maintenance": {
       "executor": "@nxlv/python:run-commands",
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run python -m eval_service.maintenance",
-        "env": {
-          "_UV_ROOT": "{projectRoot}/../.."
-        },
+        "command": "node ../../scripts/run-with-uv-env.mjs uv run python -m eval_service.maintenance",
         "cwd": "{projectRoot}"
       }
     }

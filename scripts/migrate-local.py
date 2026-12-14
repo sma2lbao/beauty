@@ -408,7 +408,7 @@ def main() -> int:
     except ImportError:
         log(
             "❌ 当前 Python 缺少 alembic;请用共享 venv 运行:"
-            "bash scripts/migrate-local.sh(或先 npx nx run agent-orchestrator:sync)"
+            "npm run dev:migrate(或先 npx nx run agent-orchestrator:sync)"
         )
         return 1
 

@@ -9,6 +9,8 @@
 #
 # 之前该逻辑在 dev/eval/platform/golden-run/refactor-gate 与 project.json 里
 # 复制了多份,默认路径不一致时本地与 CI 行为会漂移。
+# 跨平台(Node)对应物是 scripts/run-with-uv-env.mjs:Nx project.json 与根 npm
+# 脚本都走它,本文件只给仍保留的 POSIX 脚本(golden-run/eval/refactor-gate)用。
 
 _uv_root="${1:-${ROOT:-$PWD}}"
 if [ -z "${UV_CACHE_DIR:-}" ]; then

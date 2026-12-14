@@ -50,6 +50,8 @@ COPY nx.json ./
 # 两者缺一都会让 nx build 在容器里退出 1,而本机因为有这两个文件看不出来。
 COPY vitest.config.mts ./
 COPY tsconfig.json ./
+# 根 package.json 的 prepare 会执行该脚本(跨平台安装 git hooks);npm ci 前必须存在。
+COPY scripts/install-hooks.mjs ./scripts/install-hooks.mjs
 
 # 防御性清理:本地 apps/*/.env* 会被 Vite 读入并覆盖构建期 VITE_* 值(且可能带
 # 本机联调配置),导致镜像与 CI 构建不一致。容器里只认 build args。
