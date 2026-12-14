@@ -24,6 +24,13 @@ npm install
 各 Python 服务的 .env 由启动脚本自动从 .env.example 复制;需要自定义时再手动编辑
 (services/\*/.env 已被 gitignore)。
 
+Windows 原生(PowerShell/CMD)可直接执行 `npm install` 与 `npm run dev` / `dev:*` /
+`lint` / `format` / `docs:gen`:启动编排、迁移/重置/seed 与 uv 缓存包装都是 Node 脚本
+(`scripts/*.mjs`),会自动识别 `.venv/Scripts/python.exe` 并用 `taskkill /T` 清理进程树;
+`scripts/*.sh` 仅保留为 POSIX 兼容入口。CI 门禁类脚本(`bash scripts/refactor-gate.sh`、
+`bash scripts/golden-run/golden-run.sh`、`bash scripts/eval/eval.sh`)仍依赖 bash,
+Windows 上需要 Git Bash 或 WSL。
+
 ## 2. 一键启动
 
 ```sh
@@ -37,7 +44,7 @@ npm run dev:migrate    # 只把本地数据库(默认 Postgres)迁移到 alembic
 脚本行为:
 
 - 启动顺序并行;已有端口被占用则跳过并提示(不会杀已有进程);
-- 脚本只记得**本次运行**拉起的进程:上次异常退出(终端被杀、手动 `nohup` 起的服务)会留下占端口的孤儿,之后每次启动都只能「跳过」,页面看着正常、跑的却是旧代码;`--force` 会按 `lsof` 的 cwd/可执行文件路径确认归属,只回收 cwd 在本仓库内的 `uvicorn`/`vite`,别的项目或 IDE 起的进程一律不动;
+- 脚本只记得**本次运行**拉起的进程:上次异常退出(终端被杀、手动 `nohup` 起的服务)会留下占端口的孤儿,之后每次启动都只能「跳过」,页面看着正常、跑的却是旧代码;`--force` 会按进程的 cwd/可执行文件路径/命令行确认归属(POSIX 用 `lsof`,Windows 用 PowerShell 查 `Win32_Process`),只回收落在本仓库内的 `uvicorn`/`vite`/`node`,别的项目或 IDE 起的进程一律不动;
 - 缺 .env 自动创建;
 - 启动前把 8 个带 alembic 迁移的服务的库(默认 compose Postgres)推到 head(见 §7.1),失败则中止启动;
 - 服务日志在 .cache/dev/\*.log;
@@ -294,36 +301,37 @@ npm run dev:reset -- --yes # 不确认
 - services/\*/.artifacts(本地产物)
 - .cache/dev(日志)
 
-保留 .env 与源码。服务运行中会拒绝重置;先 Ctrl+C 停 dev.sh,或加 --force。
+保留 .env 与源码。服务运行中会拒绝重置;先 Ctrl+C 停 npm run dev,或加 --force。
 Postgres 未启动/未装 asyncpg 时跳过库重置,只清文件。
 重置后重新 npm run dev,启动前会自动按 alembic 迁移建表(create_all 仍是兜底)。
 
 ## 7. 日志与排障
 
-| 现象                   | 处理                                                                                                                                                                                                                                                                         |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 端口被占用             | scripts/dev.sh 会跳过;确认是否已有旧进程,必要时手动 kill                                                                                                                                                                                                                     |
-| 前端 401/502           | 检查 API 网关 :8007 是否启动;npm run dev:status                                                                                                                                                                                                                              |
-| 日志大量 502           | 服务间调用全走 127.0.0.1,本机开着系统代理(macOS 上 Clash 等的 HTTP 代理)时,Python httpx 会继承系统代理且不认「绕过代理」列表,请求被代理转发后返回 502(日志报 auth.jwks_unavailable);npm run dev 已自动设置 NO_PROXY,手动启动服务时先 export NO_PROXY=127.0.0.1,localhost,::1 |
-| 登录后页面空           | 检查 account-service :8001 与 API 网关日志                                                                                                                                                                                                                                   |
-| 会话接口 404/旧结构    | 重启 agent-orchestrator,确认它跑的是当前代码                                                                                                                                                                                                                                 |
-| 官网打不开             | 单独 npm run dev:site(SPA 里「官网」跳 :3000)                                                                                                                                                                                                                                |
-| 数据库表结构不对       | 启动时已自动迁移;仍报 no such column/迁移提示结构漂移时先 npm run dev:migrate 看原因,确实无法对齐再 npm run dev:reset                                                                                                                                                        |
-| 连不上 Postgres        | 迁移报 connection refused/连不上 localhost:5432 时先起库:`docker compose -f deploy/docker-compose.yml up -d postgres`;不想用 Docker 可把 `.env` 里的 DATABASE_URL 换回 SQLite                                                                                                |
-| 启动报缺 `aiosqlite`   | 共享 venv 的服务 dev 依赖被根 `uv sync` 或单项目 `uv run` 剪掉了;`npx nx run agent-orchestrator:sync --args="--all-packages --all-groups"` 补齐(`npm run dev` 启动前会自动检测并同步)                                                                                        |
-| 想用真实模型           | 配 LLM_GATEWAY\_\_API_KEY(+可选 API_BASE)后重启 llm-gateway                                                                                                                                                                                                                  |
-| BYOK 不生效/烧平台 key | 三处 internal_secret 必须同一值（account/gateway/knowledge）；容器内 `ACCOUNT_BASE_URL` 要指向 `http://account-service:8001`；看 `llm_byok_lookups_total{status}` 与 `byok_lookup_failed` 日志                                                                               |
-| 附件上传失败           | 检查大小 ≤10MB、类型(文本/Markdown/CSV/JSON/PDF/图片)与 orchestrator 是否最新                                                                                                                                                                                                |
-| 要串一条请求链路       | 浏览器 Network 看响应头 `X-Request-ID`,再在服务日志里筛 `request_id="..."`;规则见 `docs/operations/observability.md` §5                                                                                                                                                      |
-| 想强开 JSON 日志       | `<SERVICE>__LOG_JSON=true`(dev 默认人读格式);关访问日志用 `<SERVICE>__ACCESS_LOG_ENABLED=false`,慢请求阈值 `<SERVICE>__SLOW_REQUEST_MS`                                                                                                                                      |
-| 想看指标               | 抓 `GET /internal/metrics`(Prometheus 文本,只在服务进程内,不经 API 网关);关掉用 `<SERVICE>__METRICS_ENABLED=false`,要令牌用 `<SERVICE>__METRICS_TOKEN`                                                                                                                       |
-| 想接 Sentry            | 配 `<SERVICE>__SENTRY_DSN`(+可选 `SERVICE__SENTRY_RELEASE`);不配则完全不初始化,内网形态零副作用                                                                                                                                                                              |
-| 想看链路追踪           | 配 `<SERVICE>__OTLP_ENDPOINT`(完整 `…/v1/traces`,OTLP/HTTP)才会导出;不配则 span 只在进程内,日志里用 `trace_id`/`span_id` 串联。采样 `<SERVICE>__TRACE_SAMPLE_RATIO`(默认 0.1),关掉 `<SERVICE>__TRACING_ENABLED=false`                                                        |
-| 想看模型请求/正文      | 网关日志里 `llm_request`/`llm_response` 带 provider、model、token 用量与耗时；要看 prompt/响应正文置 `LLM_GATEWAY__LOG_CONTENT=true`（各截断 2KB，含用户数据，仅本地开）                                                                                                     |
+| 现象                     | 处理                                                                                                                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 端口被占用               | `npm run dev` 会跳过;确认是否已有旧进程,必要时手动 kill(本仓库旧实例用 `npm run dev -- --force` 回收)                                                                                                                                                                        |
+| 前端 401/502             | 检查 API 网关 :8007 是否启动;npm run dev:status                                                                                                                                                                                                                              |
+| 日志大量 502             | 服务间调用全走 127.0.0.1,本机开着系统代理(macOS 上 Clash 等的 HTTP 代理)时,Python httpx 会继承系统代理且不认「绕过代理」列表,请求被代理转发后返回 502(日志报 auth.jwks_unavailable);npm run dev 已自动设置 NO_PROXY,手动启动服务时先 export NO_PROXY=127.0.0.1,localhost,::1 |
+| 启动报 Using SOCKS proxy | 系统代理设置了 SOCKS(如 Clash 的 `all_proxy=socks5://...`);`common` 已声明 `socksio` 依赖,重跑 `npm run dev` 会自动同步共享 venv(或手动 `npx nx run agent-orchestrator:sync --args="--all-packages --all-groups"`),也可临时清掉 `ALL_PROXY`/`all_proxy`                      |
+| 登录后页面空             | 检查 account-service :8001 与 API 网关日志                                                                                                                                                                                                                                   |
+| 会话接口 404/旧结构      | 重启 agent-orchestrator,确认它跑的是当前代码                                                                                                                                                                                                                                 |
+| 官网打不开               | 单独 npm run dev:site(SPA 里「官网」跳 :3000)                                                                                                                                                                                                                                |
+| 数据库表结构不对         | 启动时已自动迁移;仍报 no such column/迁移提示结构漂移时先 npm run dev:migrate 看原因,确实无法对齐再 npm run dev:reset                                                                                                                                                        |
+| 连不上 Postgres          | 迁移报 connection refused/连不上 localhost:5432 时先起库:`docker compose -f deploy/docker-compose.yml up -d postgres`;不想用 Docker 可把 `.env` 里的 DATABASE_URL 换回 SQLite                                                                                                |
+| 启动报缺 `aiosqlite`     | 共享 venv 的服务 dev 依赖被根 `uv sync` 或单项目 `uv run` 剪掉了;`npx nx run agent-orchestrator:sync --args="--all-packages --all-groups"` 补齐(`npm run dev` 启动前会自动检测并同步)                                                                                        |
+| 想用真实模型             | 配 LLM_GATEWAY\_\_API_KEY(+可选 API_BASE)后重启 llm-gateway                                                                                                                                                                                                                  |
+| BYOK 不生效/烧平台 key   | 三处 internal_secret 必须同一值（account/gateway/knowledge）；容器内 `ACCOUNT_BASE_URL` 要指向 `http://account-service:8001`；看 `llm_byok_lookups_total{status}` 与 `byok_lookup_failed` 日志                                                                               |
+| 附件上传失败             | 检查大小 ≤10MB、类型(文本/Markdown/CSV/JSON/PDF/图片)与 orchestrator 是否最新                                                                                                                                                                                                |
+| 要串一条请求链路         | 浏览器 Network 看响应头 `X-Request-ID`,再在服务日志里筛 `request_id="..."`;规则见 `docs/operations/observability.md` §5                                                                                                                                                      |
+| 想强开 JSON 日志         | `<SERVICE>__LOG_JSON=true`(dev 默认人读格式);关访问日志用 `<SERVICE>__ACCESS_LOG_ENABLED=false`,慢请求阈值 `<SERVICE>__SLOW_REQUEST_MS`                                                                                                                                      |
+| 想看指标                 | 抓 `GET /internal/metrics`(Prometheus 文本,只在服务进程内,不经 API 网关);关掉用 `<SERVICE>__METRICS_ENABLED=false`,要令牌用 `<SERVICE>__METRICS_TOKEN`                                                                                                                       |
+| 想接 Sentry              | 配 `<SERVICE>__SENTRY_DSN`(+可选 `SERVICE__SENTRY_RELEASE`);不配则完全不初始化,内网形态零副作用                                                                                                                                                                              |
+| 想看链路追踪             | 配 `<SERVICE>__OTLP_ENDPOINT`(完整 `…/v1/traces`,OTLP/HTTP)才会导出;不配则 span 只在进程内,日志里用 `trace_id`/`span_id` 串联。采样 `<SERVICE>__TRACE_SAMPLE_RATIO`(默认 0.1),关掉 `<SERVICE>__TRACING_ENABLED=false`                                                        |
+| 想看模型请求/正文        | 网关日志里 `llm_request`/`llm_response` 带 provider、model、token 用量与耗时；要看 prompt/响应正文置 `LLM_GATEWAY__LOG_CONTENT=true`（各截断 2KB，含用户数据，仅本地开）                                                                                                     |
 
 ### 7.1 本地数据库迁移(自动)
 
-npm run dev 启动前会调用 scripts/migrate-local.sh(也可单独执行 npm run dev:migrate),把 8 个带 alembic 迁移的服务的库推到 head,失败则中止启动。
+npm run dev 启动前会调用 scripts/migrate-local.mjs(也可单独执行 npm run dev:migrate),把 8 个带 alembic 迁移的服务的库推到 head,失败则中止启动。
 
 默认库是本机 compose Postgres(每服务一个独立库:`beauty_account`/`beauty_agent`/`beauty_connector`/`beauty_knowledge`/`beauty_workspace`/`beauty_tool`/`beauty_eval`/`beauty_blog`,见 `deploy/postgres/initdb/01-create-databases.sql`):
 

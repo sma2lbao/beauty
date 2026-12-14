@@ -16,6 +16,8 @@ import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { venvPython } from '../lib/venv.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..');
 process.chdir(root);
@@ -29,6 +31,8 @@ function run(label, command, args, options = {}) {
   const result = spawnSync(command, args, {
     stdio: 'inherit',
     env: { ...process.env, ...(options.env ?? {}) },
+    // Windows 上 npx 是 npx.cmd,需要经 cmd 解析;其它命令(process.execPath / venv python)直接执行。
+    shell: process.platform === 'win32' && command === 'npx',
   });
   if (result.status === 0) {
     console.log('[PASS] ' + label);
@@ -44,7 +48,7 @@ run('prettier 格式检查', 'npx', ['prettier', '--check', 'docs/**/*.md'], {
 run('相对链接与锚点检查', process.execPath, [join(here, 'docs-links.cjs')]);
 run('文档漂移检查', process.execPath, [join(here, 'docs-drift.cjs')]);
 
-const python = join(root, '.venv', 'bin', 'python');
+const python = venvPython(root);
 if (existsSync(python)) {
   run('生成物新鲜度检查', python, [
     join(root, 'scripts', 'gen-docs.py'),

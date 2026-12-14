@@ -61,10 +61,7 @@
         "{workspaceRoot}/coverage/{projectRoot}"
       ],
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run pytest tests/",
-        "env": {
-          "_UV_ROOT": "{projectRoot}/../.."
-        },
+        "command": "node ../../scripts/run-with-uv-env.mjs uv run pytest tests/",
         "cwd": "{projectRoot}"
       },
       "cache": true
@@ -73,10 +70,7 @@
       "executor": "@nxlv/python:run-commands",
       "outputs": ["{workspaceRoot}/reports/eval"],
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run python -m evalkit run --config evals/evalkit.toml",
-        "env": {
-          "_UV_ROOT": "{workspaceRoot}"
-        },
+        "command": "node scripts/run-with-uv-env.mjs uv run python -m evalkit run --config evals/evalkit.toml",
         "cwd": "{workspaceRoot}"
       },
       "cache": false
@@ -84,10 +78,7 @@
     "eval-baseline": {
       "executor": "@nxlv/python:run-commands",
       "options": {
-        "command": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${_UV_ROOT}/.uv-cache}\" UV_PYTHON_INSTALL_DIR=\"${UV_PYTHON_INSTALL_DIR:-${_UV_ROOT}/.uv-python}\" && uv run python -m evalkit run --config evals/evalkit.toml --update-baseline",
-        "env": {
-          "_UV_ROOT": "{workspaceRoot}"
-        },
+        "command": "node scripts/run-with-uv-env.mjs uv run python -m evalkit run --config evals/evalkit.toml --update-baseline",
         "cwd": "{workspaceRoot}"
       },
       "cache": false

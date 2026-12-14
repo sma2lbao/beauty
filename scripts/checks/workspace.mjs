@@ -132,9 +132,15 @@ if (!existsSync('labs')) {
   const dir = mkdtempSync(join(tmpdir(), 'nx-graph-labs-'));
   const graphFile = join(dir, 'graph.json');
   try {
-    execFileSync('npx', ['nx', 'graph', '--file=' + graphFile], {
-      stdio: 'ignore',
-    });
+    execFileSync(
+      process.execPath,
+      [
+        join(root, 'node_modules', 'nx', 'dist', 'bin', 'nx.js'),
+        'graph',
+        '--file=' + graphFile,
+      ],
+      { stdio: 'ignore' },
+    );
     const graph = JSON.parse(readFileSync(graphFile, 'utf8')).graph ?? {
       nodes: {},
     };
