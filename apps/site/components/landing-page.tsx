@@ -6,6 +6,7 @@ import { Link, ECOSYSTEM_LINKS } from '@/components/link';
 import { BrandLockup } from '@/components/brand/logo';
 import { GithubLink } from '@/components/github-link';
 import { consoleButtonClass } from '@/components/console/button-class';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 
 import { CapabilityVisual } from './landing-capability-visual';
@@ -112,6 +113,7 @@ export function LandingPage() {
             ))}
           </nav>
           <div className="flex items-center gap-3 sm:gap-4">
+            <ThemeToggle className="h-[34px] w-[34px]" />
             <GithubLink className="h-[34px] w-[34px]" />
             <Link
               to="/login"

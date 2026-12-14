@@ -6,6 +6,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
 import { BrandLockup } from '@/components/brand/logo';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@beauty/design';
 import { oauth21Api } from '@/lib/oauth21-api';
 import { queryKeys } from '@/lib/query-keys';
@@ -66,6 +67,9 @@ export function OAuthAuthorizePage() {
 
   return (
     <div className="grid min-h-svh place-items-center bg-ha-bg px-4 text-ha-text-body">
+      <div className="fixed right-4 top-4 z-10">
+        <ThemeToggle />
+      </div>
       <main className="w-full max-w-[460px] rounded-xl border border-ha-border-strong bg-ha-panel p-6">
         <BrandLockup size={28} />
         <h1 className="mt-5 text-[18px] font-semibold text-ha-text">

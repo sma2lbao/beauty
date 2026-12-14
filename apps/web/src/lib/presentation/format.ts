@@ -46,7 +46,7 @@ export function toneClasses(tone: Tone): ToneClasses {
       };
     case 'info':
       return {
-        solid: 'bg-ha-info text-[#04121c]',
+        solid: 'bg-ha-info text-ha-info-on',
         soft: 'bg-ha-info-bg text-ha-info',
         outline: 'border-ha-info-border bg-ha-info-bg',
         text: 'text-ha-info',
@@ -54,7 +54,7 @@ export function toneClasses(tone: Tone): ToneClasses {
       };
     case 'success':
       return {
-        solid: 'bg-ha-success text-[#04140f]',
+        solid: 'bg-ha-success text-ha-success-on',
         soft: 'bg-ha-success-bg text-ha-success',
         outline: 'border-ha-success-border bg-ha-success-bg',
         text: 'text-ha-success',
@@ -62,7 +62,7 @@ export function toneClasses(tone: Tone): ToneClasses {
       };
     case 'warning':
       return {
-        solid: 'bg-ha-warning text-[#1a1103]',
+        solid: 'bg-ha-warning text-ha-warning-on',
         soft: 'bg-ha-warning-bg text-ha-warning',
         outline: 'border-ha-warning-border bg-ha-warning-bg',
         text: 'text-ha-warning',
@@ -70,7 +70,7 @@ export function toneClasses(tone: Tone): ToneClasses {
       };
     case 'danger':
       return {
-        solid: 'bg-ha-danger text-[#1a070c]',
+        solid: 'bg-ha-danger text-ha-danger-on',
         soft: 'bg-ha-danger-bg text-ha-danger',
         outline: 'border-ha-danger-border bg-ha-danger-bg',
         text: 'text-ha-danger',

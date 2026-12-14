@@ -38,6 +38,10 @@
   --color-ha-faint: var(--ha-faint);
   --color-ha-ghost: var(--ha-ghost);
   --color-ha-accent: var(--ha-accent);
+  --color-ha-accent-hover: var(--ha-accent-hover);
+  --color-ha-accent-bg: var(--ha-accent-bg);
+  --color-ha-active: var(--ha-active);
+  --color-ha-avatar-bg: var(--ha-avatar-bg);
   --color-ha-accent-soft: var(--ha-accent-soft);
   --color-ha-info: var(--ha-info);
   --color-ha-success: var(--ha-success);
@@ -45,6 +49,7 @@
   --color-ha-danger: var(--ha-danger);
   --color-ha-info-bg: var(--ha-info-bg);
   --color-ha-info-border: var(--ha-info-border);
+  --color-ha-info-track: var(--ha-info-track);
   --color-ha-success-bg: var(--ha-success-bg);
   --color-ha-success-border: var(--ha-success-border);
   --color-ha-warning-bg: var(--ha-warning-bg);
@@ -59,17 +64,19 @@
 
 /*
   品牌变量(logo 用):官方 mark 允许单色场景把月面改成当前主题色平涂——
-  暗色下取官方月光米 #FFEFC6;控制台标识牌里再局部改白(见 BrandTile)。
+  亮色取品牌暖玫瑰(米色在浅底对比不足),暗色取官方月光米 #FFEFC6;
+  控制台标识牌里再局部改白(见 BrandTile)。
   字标里的月相圆盘与标识共用该色,形成呼应。
 */
 :root {
-  --logo-moon: #ffefc6;
-
-  /* R-20:品牌组件单一来源迁到 @beauty/design 后,把它的品牌令牌映射到本站在用的值,
-     避免令牌默认值(亮色主题)落到暗色官网上 */
+  --logo-moon: #b76e79;
   --bd-logo-moon: var(--logo-moon);
   --bd-logo-tile: var(--ha-accent);
   --bd-logo-text: var(--ha-text);
+}
+
+.dark {
+  --logo-moon: #ffefc6;
 }
 
 @layer base {
@@ -91,7 +98,7 @@
 
   ::selection {
     background: color-mix(in srgb, var(--ha-accent) 45%, transparent);
-    color: #ffffff;
+    color: var(--ha-selection-fg);
   }
 
   ::-webkit-scrollbar {

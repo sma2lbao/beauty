@@ -159,7 +159,7 @@ export function WorkspaceManagerRow({
                   type="button"
                   onClick={() => void submitDelete()}
                   disabled={remove.isPending}
-                  className="inline-flex h-7 items-center rounded-md bg-ha-danger px-2.5 text-[11px] font-medium text-[#14080b] transition-colors hover:brightness-110 disabled:opacity-50"
+                  className="inline-flex h-7 items-center rounded-md bg-ha-danger px-2.5 text-[11px] font-medium text-ha-danger-on transition-colors hover:brightness-110 disabled:opacity-50"
                 >
                   {remove.isPending ? '删除中…' : '删除'}
                 </button>

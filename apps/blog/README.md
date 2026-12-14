@@ -53,6 +53,10 @@ npx nx run @beauty/blog:typecheck
 - `/feed.xml`:转发 blog-service 生成的 RSS;`/sitemap.xml`、`/robots.txt`;
 - `/api/revalidate`:发布回调(需密钥)。
 
+## 主题
+
+亮/暗双主题(未保存偏好时跟随系统 `prefers-color-scheme`),页头主题按钮切换,显式偏好写入 localStorage(`beauty-theme`),layout 内联脚本首帧前套用;代码高亮用 shiki 双主题(`github-light-default` / `github-dark-default`),按 `html.dark` 切换。
+
 ## 写一篇笔记
 
 内容写入 blog-service(管理 API 需 `X-Internal-Secret` + `X-Account-Id`),不再直接改 `content/`:

@@ -41,7 +41,7 @@ export function ProductPreview() {
   return (
     <div
       aria-hidden="true"
-      className="relative mx-auto mt-14 w-full max-w-[1120px] overflow-hidden rounded-2xl border border-white/10 bg-ha-sidebar shadow-[0_40px_120px_rgba(0,0,0,0.65)]"
+      className="relative mx-auto mt-14 w-full max-w-[1120px] overflow-hidden rounded-2xl border border-ha-border bg-ha-sidebar shadow-[var(--ha-shadow-preview)]"
     >
       <div className="flex h-[420px] sm:h-[520px]">
         <div className="hidden w-[172px] shrink-0 flex-col gap-4 border-r border-ha-border p-3 md:flex">
@@ -67,7 +67,7 @@ export function ProductPreview() {
                 key={item.label}
                 className={cn(
                   'flex h-6 items-center gap-2 rounded-md px-2 text-[10px]',
-                  item.active ? 'bg-[#1c1d1f] text-ha-text' : 'text-ha-text-3',
+                  item.active ? 'bg-ha-active text-ha-text' : 'text-ha-text-3',
                 )}
               >
                 <item.icon className="h-3 w-3" />
@@ -100,7 +100,7 @@ export function ProductPreview() {
                 key={item.title}
                 className={cn(
                   'flex items-start gap-1.5 rounded-md px-1.5 py-1.5',
-                  item.title === '把本周文档整理成周报' && 'bg-[#1c1d1f]',
+                  item.title === '把本周文档整理成周报' && 'bg-ha-active',
                 )}
               >
                 <span
@@ -155,7 +155,7 @@ export function ProductPreview() {
             </div>
             <div className="flex flex-col gap-2">
               <span className="flex items-center gap-1.5">
-                <span className="grid h-3.5 w-3.5 place-items-center rounded-[4px] bg-[#1f2333]">
+                <span className="grid h-3.5 w-3.5 place-items-center rounded-[4px] bg-ha-accent-bg">
                   <Sparkles className="h-2 w-2 text-ha-accent-soft" />
                 </span>
                 <span className="text-[9px] font-semibold text-ha-text">
@@ -194,7 +194,7 @@ export function ProductPreview() {
                     运行中 · 2.1s
                   </span>
                 </div>
-                <div className="mt-1.5 h-[2px] overflow-hidden rounded-full bg-[#0b1b26]">
+                <div className="mt-1.5 h-[2px] overflow-hidden rounded-full bg-ha-info-track">
                   <div className="h-full w-1/2 rounded-full bg-ha-info" />
                 </div>
               </div>
@@ -218,7 +218,7 @@ export function ProductPreview() {
 
         <div className="hidden w-[190px] shrink-0 flex-col border-l border-ha-border lg:flex">
           <div className="flex h-9 items-center gap-1.5 border-b border-ha-border px-2">
-            <span className="rounded bg-[#1c1d1f] px-1.5 py-0.5 text-[9px] font-semibold text-ha-text">
+            <span className="rounded bg-ha-active px-1.5 py-0.5 text-[9px] font-semibold text-ha-text">
               执行步骤
             </span>
             <span className="px-1 text-[9px] text-ha-muted">变更</span>

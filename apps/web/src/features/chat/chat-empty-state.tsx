@@ -60,7 +60,7 @@ export function ChatEmptyState({
   }
   return (
     <div className="flex flex-col items-center gap-4 py-12 text-center">
-      <span className="grid h-11 w-11 place-items-center rounded-xl border border-ha-border bg-[#1f2333]">
+      <span className="grid h-11 w-11 place-items-center rounded-xl border border-ha-border bg-ha-accent-bg">
         <Sparkles className="h-5 w-5 text-ha-accent-soft" />
       </span>
       <div>

@@ -13,6 +13,7 @@ import { NotificationCenter } from '@/features/notifications/notification-center
 import { ToastViewport } from '@/features/notifications/toast-viewport';
 import { ConsoleNavLink } from '@/components/console/ui';
 import { ConsoleSidebar } from '@/components/console/sidebar';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { CommandPalette } from '@/features/command-palette/command-palette';
 import { useCommandPaletteShortcut } from '@/features/command-palette/use-command-palette-shortcut';
 import { useAccountRole } from '@/features/auth/use-account-role';
@@ -66,6 +67,7 @@ export function ConsoleLayout() {
               <ConsoleNavLink key={item.to} {...item} compact />
             ))}
           </nav>
+          <ThemeToggle className="ml-1 h-7 w-7" />
           {/* 移动端没有 ⌘K:给命令面板一个可见入口(与桌面侧栏的放大镜一致) */}
           <button
             type="button"

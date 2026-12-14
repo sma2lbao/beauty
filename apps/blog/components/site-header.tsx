@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { BrandTile } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { blogConfig } from '@/blog.config';
 
 export function SiteHeader() {
@@ -36,6 +37,7 @@ export function SiteHeader() {
           >
             官网 <span aria-hidden>↗</span>
           </a>
+          <ThemeToggle />
         </nav>
       </div>
     </header>

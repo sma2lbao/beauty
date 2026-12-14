@@ -144,7 +144,7 @@ export function EvalRunPage() {
                     className={cn(
                       'h-7 rounded-md px-2.5 text-[11px] transition-colors',
                       model.status === filter.value
-                        ? 'bg-[#1c1d1f] font-semibold text-ha-text'
+                        ? 'bg-ha-active font-semibold text-ha-text'
                         : 'text-ha-muted hover:text-ha-text-2',
                     )}
                   >

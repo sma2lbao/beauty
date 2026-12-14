@@ -15,6 +15,7 @@ import { NavLink } from 'react-router';
 import { Button, StatusBadge, StatusPill } from '@beauty/design';
 
 import { EmptyPanel } from '@/components/console/empty-panel';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 import type {
   ConsoleButtonSize,
@@ -147,9 +148,11 @@ export function PageHeader({
           <p className="mt-1 font-mono text-[11px] text-ha-dim">{subtitle}</p>
         ) : null}
       </div>
-      {actions ? (
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-2">
+        {actions}
+        {/* 移动端顶栏已有主题按钮,页头只在桌面端补一个,避免同屏重复 */}
+        <ThemeToggle className="hidden lg:inline-flex" />
+      </div>
     </header>
   );
 }
@@ -181,7 +184,7 @@ export function ConsoleTabs<T extends string>({
             className={cn(
               'inline-flex h-7 items-center rounded-md px-2.5 text-[12px] transition-colors',
               selected
-                ? 'bg-[#1c1d1f] font-semibold text-ha-text'
+                ? 'bg-ha-active font-semibold text-ha-text'
                 : 'text-ha-muted hover:text-ha-text-2',
             )}
           >
@@ -236,7 +239,7 @@ export function ConsoleNavLink({
           'flex items-center rounded-md transition-colors',
           compact ? 'h-8 w-8 justify-center' : 'h-8 gap-2.5 px-2.5',
           isActive
-            ? 'bg-[#1c1d1f] text-ha-text'
+            ? 'bg-ha-active text-ha-text'
             : 'text-ha-text-3 hover:bg-ha-panel-2/70 hover:text-ha-text-2',
         )
       }

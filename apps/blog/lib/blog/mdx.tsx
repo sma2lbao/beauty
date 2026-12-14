@@ -36,7 +36,12 @@ export async function renderMdx(source: string) {
           [
             rehypePrettyCode,
             {
-              theme: 'github-dark-default',
+              // 双主题:shiki 为每个 token 同时输出 --shiki-light / --shiki-dark,
+              // 由 globals.css 按 html.dark 选择,SSR 内容无需感知客户端主题。
+              theme: {
+                light: 'github-light-default',
+                dark: 'github-dark-default',
+              },
               keepBackground: false,
               defaultLang: { block: 'text', inline: 'text' },
             },

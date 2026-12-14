@@ -53,7 +53,7 @@ export function SessionRow({
       className={cn(
         // 固定行高:侧栏虚拟列表按 52px 定位,这里保持一致
         'group relative flex h-[52px] items-center gap-[9px] rounded-md px-2.5 transition-colors',
-        selected ? 'bg-[#1c1d1f]' : 'hover:bg-ha-panel-2/60',
+        selected ? 'bg-ha-active' : 'hover:bg-ha-panel-2/60',
       )}
     >
       <StatusDot tone={tone} pulse={run?.status === 'running'} />
@@ -125,7 +125,7 @@ export function SessionRow({
       </button>
 
       {menuFor === conversation.id ? (
-        <div className="absolute right-1 top-7 z-20 w-32 rounded-md border border-ha-border bg-ha-sidebar p-1 shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+        <div className="absolute right-1 top-7 z-20 w-32 rounded-md border border-ha-border bg-ha-sidebar p-1 shadow-[var(--ha-shadow-float)]">
           <button
             type="button"
             onClick={() => {

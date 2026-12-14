@@ -17,6 +17,7 @@ import { siteUrl } from '@/lib/site-links';
 
 import { consoleButtonClass } from '@/components/console/button-class';
 import { Avatar, RunStatusPill } from '@/components/console/ui';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { accountLabel } from '@/lib/auth';
 import { modelsApi } from '@/lib/models-api';
 import { useUiStore } from '@/stores/ui-store';
@@ -146,6 +147,8 @@ export function ConsoleTopbar({
             空闲
           </span>
         )}
+
+        <ThemeToggle />
 
         <button
           type="button"

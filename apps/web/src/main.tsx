@@ -5,11 +5,14 @@ import { BrowserRouter } from 'react-router';
 
 import { App } from '@/app';
 import { initTelemetry } from '@/lib/telemetry';
+import { initTheme } from '@/lib/theme';
 
 import '@/index.css';
 
-// 先接观测再渲染:首屏错误也能被 Sentry 捕获;无 VITE_SENTRY_DSN 时是 no-op。
+// 先接观测与主题再渲染:首屏错误也能被 Sentry 捕获;主题偏好在内联脚本之后
+// 再套一次,防止脚本被环境拦掉时退化到默认暗色。
 initTelemetry();
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

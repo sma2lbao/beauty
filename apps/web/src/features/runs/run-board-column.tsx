@@ -103,7 +103,7 @@ export function RunBoardColumn({
               </span>
 
               {running ? (
-                <span className="mt-2.5 block h-[3px] overflow-hidden rounded-full bg-[#0b1b26]">
+                <span className="mt-2.5 block h-[3px] overflow-hidden rounded-full bg-ha-info-track">
                   <span className="block h-full w-2/5 animate-pulse rounded-full bg-ha-info" />
                 </span>
               ) : null}

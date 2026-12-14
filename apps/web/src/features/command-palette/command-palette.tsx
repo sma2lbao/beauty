@@ -174,7 +174,7 @@ function CommandPaletteOption({
         'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors',
         item.disabled ? 'cursor-not-allowed text-ha-faint' : 'cursor-pointer',
         !item.disabled && selected
-          ? 'bg-[#1c1d1f] text-ha-text'
+          ? 'bg-ha-active text-ha-text'
           : !item.disabled &&
               'text-ha-text-3 hover:bg-ha-panel-2/70 hover:text-ha-text-2',
       )}

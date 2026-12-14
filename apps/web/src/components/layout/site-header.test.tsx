@@ -37,19 +37,19 @@ describe('SiteHeader', () => {
       'href',
       '/login',
     );
-    // 设计稿是纯暗色控制台,不再提供深浅色切换
+    // 公开页也提供亮/暗主题切换入口
     expect(
-      screen.queryByRole('button', { name: /深色模式|浅色模式/ }),
-    ).toBeNull();
+      screen.getByRole('button', { name: /切换到(浅色|深色)主题/ }),
+    ).toBeInTheDocument();
   });
 
   it('当前路由的导航项带激活底色', () => {
     renderHeader('/about');
     expect(screen.getByRole('link', { name: '关于' })).toHaveClass(
-      'bg-[#1c1d1f]',
+      'bg-ha-active',
     );
     expect(screen.getByRole('link', { name: '产品官网' })).not.toHaveClass(
-      'bg-[#1c1d1f]',
+      'bg-ha-active',
     );
   });
 });

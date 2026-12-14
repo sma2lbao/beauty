@@ -1,24 +1,110 @@
 /*
-  Harness 风格控制台主题（暗色）——web / site / desktop 的单一来源。
+  Harness 风格控制台主题（亮/暗双主题）——web / site / desktop 的单一来源。
 
   来源：ardot 设计稿《Harness Agent Web 控制台》四个页面。设计稿的视觉规则：
-  - 近黑分层：页面 #08090A、侧栏/顶栏 #0B0C0E、卡片 #101113、控件 #16181C、
-    代码块 #0D0F12，分隔线 #1C1C1F / #26292E；
-  - 文字四级：#FAFAFA（标题）/ #E8E8EC（正文）/ #C8C8CF（次级）/ #8B8B95 / #6E6E78 / #55555F；
-  - 唯一强调色是靛蓝 #5E6AD2（按钮、选中态）与 #7C8CF5（链接、图标），
-    状态色只在标签/状态点小面积出现：信息 #2EA7FF、成功 #13DDC4、
-    警告 #FFB454、危险 #FF6B81；
+  - 分层表面：亮色页面/侧栏/卡片/控件/代码块用白到浅灰的层次，
+    暗色沿用近黑分层（页面 #08090A、侧栏/顶栏 #0B0C0E、卡片 #101113、
+    控件 #16181C、代码块 #0D0F12），分隔线保持极轻；
+  - 文字四级：标题 / 正文 / 次级 / 提示，亮暗各一套灰阶；
+  - 唯一强调色是靛蓝 #5E6AD2（按钮、选中态）与其衍生色（链接、图标），
+    暗色取亮一档、亮色取深一档保证对比；状态色只在标签/状态点小面积出现：
+    信息、成功、警告、危险各一；
   - 字体：Inter（界面）+ JetBrains Mono（元信息、编号、代码）。
 
   这些值以 --ha-* 命名，映射成 Tailwind 颜色（bg-ha-panel 等），避免与
   @beauty/design 的 --bd-* 令牌混名；同时把 --bd-* 覆盖到控制台的灰阶 + 靛蓝主色，
-  让 @beauty/design 组件自动落到暗色主题。
+  让 @beauty/design 组件自动落到当前主题。
+
+  主题切换约定与组件库一致：:root 是亮色，.dark 显式启用暗色。
+  宿主在 <html> 上切换 dark class（持久化偏好由各应用负责）。
 
   宿主用法（必须排在 @import '@beauty/design/tailwind.css' 之后）：
     @import '@beauty/design/console-theme.css';
   然后自行提供 @theme inline 的 --color-ha-* 映射与页面布局。
 */
 :root {
+  color-scheme: light;
+
+  --ha-bg: #ffffff;
+  --ha-sidebar: #fafafa;
+  --ha-panel: #ffffff;
+  --ha-panel-2: #f4f4f6;
+  --ha-panel-3: #f7f7f9;
+  --ha-code: #f7f7f8;
+  --ha-border: #e6e7eb;
+  --ha-border-strong: #d4d6dd;
+  --ha-text: #111114;
+  --ha-text-body: #24242a;
+  --ha-text-2: #3f3f47;
+  --ha-text-3: #55555f;
+  --ha-muted: #666670;
+  --ha-dim: #7b7b86;
+  --ha-faint: #94949e;
+  --ha-ghost: #c2c2cc;
+  --ha-accent: #5e6ad2;
+  --ha-accent-hover: #4f5ac4;
+  --ha-accent-bg: #eef0fb;
+  --ha-active: #eceef4;
+  --ha-accent-soft: #4b56c8;
+  --ha-info: #0060d1;
+  --ha-success: #0b7350;
+  --ha-warning: #955d0a;
+  --ha-danger: #c81e1e;
+  --ha-info-bg: #eef6ff;
+  --ha-info-border: #b3d6f4;
+  --ha-info-track: #dbeafb;
+  --ha-success-bg: #eef9f4;
+  --ha-success-border: #a9decb;
+  --ha-warning-bg: #fff8ec;
+  --ha-warning-border: #edd3a0;
+  --ha-danger-bg: #fef2f2;
+  --ha-danger-border: #f2bcbc;
+  --ha-diff-add-bg: #eef9f4;
+  --ha-diff-add-text: #0b7350;
+  --ha-diff-del-bg: #fef2f2;
+  --ha-diff-del-text: #b4232c;
+  --ha-info-on: #ffffff;
+  --ha-success-on: #ffffff;
+  --ha-warning-on: #ffffff;
+  --ha-danger-on: #ffffff;
+  --ha-avatar-bg: #e8eaef;
+  --ha-selection-fg: #111114;
+  --ha-shadow-float: 0 16px 40px rgb(15 23 42 / 0.12);
+  --ha-shadow-card: 0 24px 80px rgb(15 23 42 / 0.12);
+  --ha-shadow-preview: 0 40px 120px rgb(15 23 42 / 0.16);
+
+  /* 组件库令牌覆盖：按钮=靛蓝、卡片=侧栏色、边框/输入=控制台灰阶 */
+  --bd-radius: 10px;
+  --bd-background: var(--ha-bg);
+  --bd-foreground: var(--ha-text-body);
+  --bd-card: var(--ha-sidebar);
+  --bd-card-foreground: var(--ha-text);
+  --bd-popover: var(--ha-panel);
+  --bd-popover-foreground: var(--ha-text);
+  --bd-primary: var(--ha-accent);
+  --bd-primary-foreground: #ffffff;
+  --bd-secondary: var(--ha-panel-2);
+  --bd-secondary-foreground: var(--ha-text-body);
+  --bd-muted: var(--ha-panel-2);
+  --bd-muted-foreground: var(--ha-muted);
+  --bd-accent: var(--ha-active);
+  --bd-accent-foreground: var(--ha-text);
+  --bd-destructive: var(--ha-danger);
+  --bd-destructive-foreground: #ffffff;
+  --bd-border: var(--ha-border);
+  --bd-input: var(--ha-border-strong);
+  --bd-ring: var(--ha-accent);
+  --bd-success: var(--ha-success);
+  --bd-warning: var(--ha-warning);
+  --bd-info: var(--ha-info);
+  --bd-avatar-bg: var(--ha-avatar-bg);
+  --bd-font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, 'PingFang SC',
+    'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* 暗色：沿用设计稿原值（显式挂 .dark 的子树也会整体落到暗色） */
+.dark {
   color-scheme: dark;
 
   --ha-bg: #08090a;
@@ -38,6 +124,9 @@
   --ha-faint: #55555f;
   --ha-ghost: #3a3a42;
   --ha-accent: #5e6ad2;
+  --ha-accent-hover: #6b77e2;
+  --ha-accent-bg: #1f2333;
+  --ha-active: #1c1d1f;
   --ha-accent-soft: #7c8cf5;
   --ha-info: #2ea7ff;
   --ha-success: #13ddc4;
@@ -45,6 +134,7 @@
   --ha-danger: #ff6b81;
   --ha-info-bg: #101c26;
   --ha-info-border: #1f6699;
+  --ha-info-track: #0b1b26;
   --ha-success-bg: #0f241f;
   --ha-success-border: #1d4f42;
   --ha-warning-bg: #211a0e;
@@ -55,8 +145,16 @@
   --ha-diff-add-text: #7ee0c8;
   --ha-diff-del-bg: #241216;
   --ha-diff-del-text: #f8a0a8;
+  --ha-info-on: #04121c;
+  --ha-success-on: #04140f;
+  --ha-warning-on: #1a1103;
+  --ha-danger-on: #1a070c;
+  --ha-avatar-bg: #2a2d35;
+  --ha-selection-fg: #ffffff;
+  --ha-shadow-float: 0 16px 40px rgb(0 0 0 / 0.5);
+  --ha-shadow-card: 0 24px 80px rgb(0 0 0 / 0.45);
+  --ha-shadow-preview: 0 40px 120px rgb(0 0 0 / 0.65);
 
-  /* 组件库令牌覆盖：按钮=靛蓝、卡片=侧栏色、边框/输入=控制台灰阶 */
   --bd-radius: 10px;
   --bd-background: var(--ha-bg);
   --bd-foreground: var(--ha-text-body);
@@ -70,7 +168,7 @@
   --bd-secondary-foreground: var(--ha-text-body);
   --bd-muted: var(--ha-panel-2);
   --bd-muted-foreground: var(--ha-muted);
-  --bd-accent: #1c1d1f;
+  --bd-accent: var(--ha-active);
   --bd-accent-foreground: var(--ha-text);
   --bd-destructive: var(--ha-danger);
   --bd-destructive-foreground: #14080b;
@@ -80,29 +178,8 @@
   --bd-success: var(--ha-success);
   --bd-warning: var(--ha-warning);
   --bd-info: var(--ha-info);
+  --bd-avatar-bg: var(--ha-avatar-bg);
   --bd-font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, 'PingFang SC',
     'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
-}
-
-/* 显式挂 .dark 时保持同一套值（宿主可能在 html 上切换类） */
-.dark {
-  color-scheme: dark;
-  --bd-background: var(--ha-bg);
-  --bd-foreground: var(--ha-text-body);
-  --bd-card: var(--ha-sidebar);
-  --bd-card-foreground: var(--ha-text);
-  --bd-popover: var(--ha-panel);
-  --bd-popover-foreground: var(--ha-text);
-  --bd-primary: var(--ha-accent);
-  --bd-primary-foreground: #ffffff;
-  --bd-secondary: var(--ha-panel-2);
-  --bd-secondary-foreground: var(--ha-text-body);
-  --bd-muted: var(--ha-panel-2);
-  --bd-muted-foreground: var(--ha-muted);
-  --bd-accent: #1c1d1f;
-  --bd-accent-foreground: var(--ha-text);
-  --bd-border: var(--ha-border);
-  --bd-input: var(--ha-border-strong);
-  --bd-ring: var(--ha-accent);
 }

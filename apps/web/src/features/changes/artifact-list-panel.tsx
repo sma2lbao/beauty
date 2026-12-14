@@ -37,7 +37,7 @@ export function ArtifactListPanel({ model }: { model: ChangesModel }) {
               aria-pressed={active}
               className={cn(
                 'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors',
-                active ? 'bg-[#1c1d1f]' : 'hover:bg-ha-panel-2/60',
+                active ? 'bg-ha-active' : 'hover:bg-ha-panel-2/60',
               )}
             >
               <FileCode2

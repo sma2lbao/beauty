@@ -54,7 +54,7 @@ export function RunFilterMenu({ model }: { model: RunsModel }) {
               className={cn(
                 'h-7 justify-between',
                 filter === item.key
-                  ? 'bg-[#1c1d1f] text-ha-text'
+                  ? 'bg-ha-active text-ha-text'
                   : 'text-ha-muted hover:bg-ha-panel-2 hover:text-ha-text-2',
               )}
             >

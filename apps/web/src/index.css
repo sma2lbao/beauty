@@ -5,110 +5,18 @@
   - 本应用自带 Tailwind v4,引 @beauty/design/tailwind.css:
     该入口带来令牌(亮色 :root / 暗色 .dark)、组件自带的普通 CSS 与 @theme inline 映射,
     因此本应用可以直接用 bg-primary / text-muted-foreground / rounded-md 等工具类
+  - 控制台 --ha-* 令牌的单一来源是 @beauty/design/console-theme.css(亮暗双主题),
+    本文件只补应用的 @theme 映射与基础层
   - 不用 Tailwind 的宿主则改引 @beauty/design/styles.css(见组件库 README)
 */
 @import '@beauty/design/tailwind.css';
+@import '@beauty/design/console-theme.css';
 
-/*
-  ── Harness 风格控制台主题(暗色) ─────────────────────────────────────────
-  来源:ardot 设计稿《Harness Agent Web 控制台》四个页面(会话工作台 / 任务编排 /
-  变更与产物 / 官网落地页)。设计稿的视觉规则(具体色值只在下方语义令牌里出现一次,
-  此处不再复述):
-  - 近黑分层:页面/侧栏/卡片/控件/代码块五档,靠极轻的分隔线区分层次;
-  - 文字从标题到提示共六级灰阶;
-  - 唯一强调色是靛蓝(按钮、选中态)与其亮一档的衍生色(链接、图标),
-    状态色只在标签/状态点小面积出现:信息、成功、警告、危险各一;
-  - 字体:Inter(界面)+ JetBrains Mono(元信息、编号、代码)。
-
-  ── 令牌单一来源 ──
-  色值只在这一条规则里定义一次:
-  1) 语义令牌 --bd-* = 控制台暗色取值,既是 @beauty/design 组件的唯一真源
-     (Button/Input/Dialog… 自动落到这套暗色 + 靛蓝主色),也是下面别名的唯一来源;
-  2) --ha-* = 纯别名(var(--bd-*)),只用来保留页面既有工具类(bg-ha-panel 等),
-     不再重复写色值;
-  3) design 语义里没有对应项的「控制台自有令牌」保留字面值,单独成组并注释清单。
-  选择器写成 `:root, .dark`:显式挂 .dark 的子树(登录页/说明页可能被外部加类)
-  也保持同一套值;与组件库 .dark 同特异性,本文件在其后加载,故不会被打回默认暗色,
-  而声明只写一遍。
-
-  —— 仍保留字面值的控制台自有令牌(design 语义无对应项)——
-  panel-3 / code、text-2 / text-3 / dim / faint / ghost、accent-soft、
-  info|success|warning|danger 的 -bg / -border、diff-add|del 的 -bg / -text。
-*/
 :root,
 .dark {
-  color-scheme: dark;
-
-  /* 1) 语义令牌:主题色值的唯一定义处 */
-  --bd-radius: 10px;
-  --bd-background: #08090a;
-  --bd-foreground: #e8e8ec;
-  --bd-card: #0b0c0e;
-  --bd-card-foreground: #fafafa;
-  --bd-popover: #101113;
-  --bd-popover-foreground: var(--bd-card-foreground);
-  --bd-secondary: #16181c;
-  --bd-secondary-foreground: var(--bd-foreground);
-  --bd-muted: var(--bd-secondary);
-  --bd-muted-foreground: #8b8b95;
-  --bd-primary: #5e6ad2;
-  --bd-primary-foreground: #ffffff;
-  --bd-accent: #1c1d1f;
-  --bd-accent-foreground: var(--bd-card-foreground);
-  --bd-destructive: #ff6b81;
-  --bd-destructive-foreground: #14080b;
-  --bd-border: #1c1c1f;
-  --bd-input: #26292e;
-  --bd-ring: var(--bd-primary);
-  --bd-success: #13ddc4;
-  --bd-warning: #ffb454;
-  --bd-info: #2ea7ff;
-  /* 头像底色:比 --bd-muted 再亮一档,否则在面板上看不出圆形轮廓 */
-  --bd-avatar-bg: #2a2d35;
-  /* 品牌资产:月面沿用 @beauty/design 的暗色令牌(品牌月光米),产品名墨色跟随控制台标题色 */
+  /* 品牌资产:月面沿用 @beauty/design 的亮/暗令牌(暖玫瑰 / 月光米),
+     产品名墨色跟随控制台标题色;design 默认值已按主题切换,这里只补映射 */
   --bd-logo-text: var(--bd-card-foreground);
-  --bd-font-sans:
-    Inter, ui-sans-serif, system-ui, -apple-system, 'PingFang SC',
-    'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
-
-  /* 2) 控制台自有令牌(无 --bd-* 对应值,全仓库仅此处定义一次) */
-  --ha-panel-3: #12141a;
-  --ha-code: #0d0f12;
-  --ha-text-2: #c8c8cf;
-  --ha-text-3: #a1a1aa;
-  --ha-dim: #6e6e78;
-  --ha-faint: #55555f;
-  --ha-ghost: #3a3a42;
-  --ha-accent-soft: #7c8cf5;
-  --ha-info-bg: #101c26;
-  --ha-info-border: #1f6699;
-  --ha-success-bg: #0f241f;
-  --ha-success-border: #1d4f42;
-  --ha-warning-bg: #211a0e;
-  --ha-warning-border: #6b4f1f;
-  --ha-danger-bg: #241216;
-  --ha-danger-border: #5c2430;
-  /* diff 底色复用状态底色,避免同一色值写两遍 */
-  --ha-diff-add-bg: var(--ha-success-bg);
-  --ha-diff-add-text: #7ee0c8;
-  --ha-diff-del-bg: var(--ha-danger-bg);
-  --ha-diff-del-text: #f8a0a8;
-
-  /* 3) --ha-* 别名:值全部来自上面的语义令牌,供页面工具类消费 */
-  --ha-bg: var(--bd-background);
-  --ha-sidebar: var(--bd-card);
-  --ha-panel: var(--bd-popover);
-  --ha-panel-2: var(--bd-secondary);
-  --ha-border: var(--bd-border);
-  --ha-border-strong: var(--bd-input);
-  --ha-text: var(--bd-card-foreground);
-  --ha-text-body: var(--bd-foreground);
-  --ha-muted: var(--bd-muted-foreground);
-  --ha-accent: var(--bd-primary);
-  --ha-info: var(--bd-info);
-  --ha-success: var(--bd-success);
-  --ha-warning: var(--bd-warning);
-  --ha-danger: var(--bd-destructive);
 }
 
 @theme inline {
@@ -137,13 +45,22 @@
   --color-ha-faint: var(--ha-faint);
   --color-ha-ghost: var(--ha-ghost);
   --color-ha-accent: var(--ha-accent);
+  --color-ha-accent-hover: var(--ha-accent-hover);
+  --color-ha-accent-bg: var(--ha-accent-bg);
+  --color-ha-active: var(--ha-active);
+  --color-ha-avatar-bg: var(--ha-avatar-bg);
   --color-ha-accent-soft: var(--ha-accent-soft);
   --color-ha-info: var(--ha-info);
   --color-ha-success: var(--ha-success);
   --color-ha-warning: var(--ha-warning);
   --color-ha-danger: var(--ha-danger);
+  --color-ha-info-on: var(--ha-info-on);
+  --color-ha-success-on: var(--ha-success-on);
+  --color-ha-warning-on: var(--ha-warning-on);
+  --color-ha-danger-on: var(--ha-danger-on);
   --color-ha-info-bg: var(--ha-info-bg);
   --color-ha-info-border: var(--ha-info-border);
+  --color-ha-info-track: var(--ha-info-track);
   --color-ha-success-bg: var(--ha-success-bg);
   --color-ha-success-border: var(--ha-success-border);
   --color-ha-warning-bg: var(--ha-warning-bg);
@@ -175,7 +92,7 @@
 
   ::selection {
     background: color-mix(in srgb, var(--ha-accent) 45%, transparent);
-    color: var(--bd-primary-foreground);
+    color: var(--ha-selection-fg);
   }
 
   ::-webkit-scrollbar {
