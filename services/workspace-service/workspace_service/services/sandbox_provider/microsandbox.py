@@ -16,6 +16,7 @@ from typing import Any
 
 from common.errors import AppError, NotFoundError, UpstreamError
 
+from .microsandbox_walk import walk_entries
 from .protocols import (
     _SHELL_CANDIDATES,
     DEFAULT_EXEC_TIMEOUT_SECONDS,
@@ -29,10 +30,6 @@ from .protocols import (
 )
 from .utils import (
     _error_details,
-    _fs_entry_kind,
-    _fs_entry_modified,
-    _fs_entry_path,
-    _fs_entry_size,
     _import_sdk,
     _stopped_conflict,
     _truncate_text,
@@ -479,7 +476,7 @@ class MicrosandboxProvider:
         sdk = _import_sdk()
         sandbox = await self._connect(name)
         try:
-            return await self._walk(
+            return await walk_entries(
                 sandbox, path, max(1, depth), ignore_dirs=ignore_dirs
             )
         except AppError:
@@ -496,43 +493,6 @@ class MicrosandboxProvider:
                 "列举沙箱目录失败",
                 details=_error_details(name, exc),
             ) from exc
-
-    async def _walk(
-        self,
-        sandbox: Any,
-        path: str,
-        depth: int,
-        out: list[FileEntry] | None = None,
-        *,
-        ignore_dirs: frozenset[str] = frozenset(),
-    ) -> list[FileEntry]:
-        """DFS 递归收集条目:同级按名字排序,目录项先于其子项。"""
-        collected = [] if out is None else out
-        entries = await sandbox.fs.list(path)
-        derived = [(entry, _fs_entry_path(entry, path)) for entry in entries]
-        for entry, child in sorted(derived, key=lambda pair: pair[1]):
-            if not child or child == path:  # 无名/自指条目:跳过,避免自己套自己
-                continue
-            kind = _fs_entry_kind(entry)
-            if kind == "dir" and child.rsplit("/", 1)[-1] in ignore_dirs:
-                continue
-            collected.append(
-                FileEntry(
-                    path=child,
-                    kind=kind,
-                    size=0 if kind == "dir" else _fs_entry_size(entry),
-                    modified=_fs_entry_modified(entry),
-                )
-            )
-            if kind == "dir" and depth > 1:
-                await self._walk(
-                    sandbox,
-                    child,
-                    depth - 1,
-                    collected,
-                    ignore_dirs=ignore_dirs,
-                )
-        return collected
 
     async def destroy(self, name: str) -> None:
         sdk = _import_sdk()

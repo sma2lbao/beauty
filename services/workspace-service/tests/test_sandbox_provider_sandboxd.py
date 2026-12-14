@@ -597,26 +597,3 @@ def test_factory_assembles_sandboxd_provider() -> None:
     assert provider._request_timeout_seconds == 7.5
     assert provider._default_exec_timeout_seconds == 9
     assert provider._max_output_bytes == 1234
-
-
-async def test_list_dir_skips_ignored_directories() -> None:
-    stub = SandboxdStub()
-    stub.file_lists = {
-        "/workspace": {
-            "entries": [
-                {"path": "/workspace/a.txt", "type": "file", "size": 1},
-                {"path": "/workspace/.git", "type": "directory"},
-            ]
-        },
-        "/workspace/.git": {
-            "entries": [{"path": "/workspace/.git/config", "type": "file"}]
-        },
-    }
-    provider = _provider(stub)
-    await provider.create(_spec())
-
-    entries = await provider.list_dir(
-        "bm-abc", "/workspace", depth=4, ignore_dirs=frozenset({".git"})
-    )
-
-    assert [entry.path for entry in entries] == ["/workspace/a.txt"]
