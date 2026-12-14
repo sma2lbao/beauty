@@ -385,7 +385,12 @@ class E2bSandboxProvider:
         return bytes(data)
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         sdk = _import_e2b()
         sandbox = await self._resolve(name)
@@ -406,9 +411,13 @@ class E2bSandboxProvider:
                 details=_error_details(name, exc),
             ) from exc
         collected: list[FileEntry] = []
+        base = path.rstrip("/")
         for entry in entries:
             child = _entry_path(entry, path)
             if not child or child == path:
+                continue
+            relative = child[len(base) :].lstrip("/") if base else child.lstrip("/")
+            if ignore_dirs and any(part in ignore_dirs for part in relative.split("/")):
                 continue
             kind = _entry_kind(entry)
             collected.append(

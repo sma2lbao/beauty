@@ -12,6 +12,7 @@ from database.base import Base
 from workspace_service.core.config import Settings
 from workspace_service.models import sandbox as sandbox_models  # noqa: F401  注册 ORM
 from workspace_service.models import shell as shell_models  # noqa: F401  注册 ORM
+from workspace_service.models import snapshot as snapshot_models  # noqa: F401  注册 ORM
 from workspace_service.models import workspace as workspace_models  # noqa: F401  注册 ORM
 
 config = context.config

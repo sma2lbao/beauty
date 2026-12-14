@@ -31,6 +31,28 @@ EXECUTE_SYSTEM_PROMPT = (
 )
 
 
+def _expected_deliverables_block(state: RunGraphState) -> str:
+    items = state.get("expected_deliverables") or []
+    if not items:
+        return ""
+    lines = ["\n\n预期交付物(必须写进工作区):"]
+    for item in items:
+        marker = "必选" if item.get("required", True) else "可选"
+        filename = item.get("filename") or "(未命名)"
+        kind = item.get("kind") or "file"
+        description = item.get("description") or ""
+        lines.append(f"- [{marker}] {filename} | {kind} | {description}")
+    return "\n".join(lines)
+
+
+def _verify_feedback_block(state: RunGraphState) -> str:
+    feedback = state.get("verify_feedback") or []
+    if not feedback:
+        return ""
+    lines = "\n".join(f"- {item}" for item in feedback)
+    return f"\n\n上一轮未通过的验收项(必须修复):\n{lines}"
+
+
 def _execute_messages(state: RunGraphState) -> list[dict[str, Any]]:
     done = "\n".join(state.get("results") or []) or "(尚无)"
     return [
@@ -46,6 +68,8 @@ def _execute_messages(state: RunGraphState) -> list[dict[str, Any]]:
                 f"目标:{state.get('goal', '')}\n\n"
                 f"计划:\n{state.get('plan_markdown', '')}\n\n"
                 f"已完成的结果:\n{done}\n\n请执行下一步并输出结果小结。"
+                f"{_expected_deliverables_block(state)}"
+                f"{_verify_feedback_block(state)}"
                 f"{_instructions_block(state)}"
             ),
         },

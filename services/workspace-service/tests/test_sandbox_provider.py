@@ -6,12 +6,14 @@ import os
 from pathlib import Path
 
 import pytest
-from common.errors import UpstreamError
+from common.errors import ConflictError, UpstreamError
 from workspace_service.services.sandbox_provider import MicrosandboxProvider
 
 from tests.support.sandbox_provider import (
     ExecTimeoutError,
     FakeNetworkProfile,
+    SandboxNotRunningError,
+    SandboxStatus,
     _spec,
     _use_fake_sdk,
 )
@@ -195,3 +197,46 @@ async def test_exec_other_error_maps_to_provider_error(
 
     assert exc_info.value.code == "sandbox.provider_error"
     assert "RuntimeError" in exc_info.value.details["error"]
+
+
+async def test_connect_maps_stopped_runtime_to_conflict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """运行时实例已停止:409 sandbox.stopped,不能吞成 502 provider_error。"""
+    sdk = _use_fake_sdk(monkeypatch)
+    sdk.handle_status = SandboxStatus.STOPPED
+    provider = MicrosandboxProvider()
+
+    with pytest.raises(ConflictError) as exc_info:
+        await provider.exec("bm-abc", ["true"])
+
+    assert exc_info.value.code == "sandbox.stopped"
+    assert exc_info.value.details["runtime_status"] == "stopped"
+    assert sdk.connect_calls == []
+
+
+async def test_connect_maps_not_running_error_to_conflict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """status 看起来正常但 connect 时实例已停:同样映射 409 sandbox.stopped。"""
+    sdk = _use_fake_sdk(monkeypatch)
+    sdk.connect_error = SandboxNotRunningError("not running")
+    provider = MicrosandboxProvider()
+
+    with pytest.raises(ConflictError) as exc_info:
+        await provider.exec("bm-abc", ["true"])
+
+    assert exc_info.value.code == "sandbox.stopped"
+
+
+async def test_create_uses_max_ttl_as_absolute_duration(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """max_duration 取配置上限,idle_timeout 取实例 TTL,避免滑动续期失配。"""
+    sdk = _use_fake_sdk(monkeypatch)
+    provider = MicrosandboxProvider(workspace_root=str(tmp_path))
+
+    await provider.create(_spec(ttl_seconds=900, max_ttl_seconds=7200))
+
+    assert sdk.created[0]["max_duration"] == 7200.0
+    assert sdk.created[0]["idle_timeout"] == 900.0

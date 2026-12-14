@@ -430,7 +430,12 @@ class LocalSandboxProvider:
         return await asyncio.to_thread(_read)
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         self._require_sandbox(name)
         target = self._host_path(name, path)
@@ -444,6 +449,9 @@ class LocalSandboxProvider:
                     key=lambda item: item[0].path,
                 )
             for entry, host_path in children:
+                dir_name = entry.path.rsplit("/", 1)[-1]
+                if entry.kind == "dir" and dir_name in ignore_dirs:
+                    continue
                 collected.append(entry)
                 # 只递归真实目录:符号链接由 kind 标记,不进入(防环/防越界)
                 if entry.kind == "dir" and remaining > 1:

@@ -64,6 +64,7 @@ from agent_orchestrator.services.run_lifecycle import (
     require_run,
     require_transition,
 )
+from agent_orchestrator.services.run_plan_meta import apply_plan_state
 from agent_orchestrator.services.run_quota import _usage_boundary
 from agent_orchestrator.services.run_recovery_config import build_rewind_config
 from agent_orchestrator.services.run_side_effects import (
@@ -298,6 +299,7 @@ async def _settle_recovered_run(
     """续跑结果的收尾:计划闸中断与普通终态各走既有语义。"""
     interrupt = _interrupt_payload(values)
     if interrupt.get("kind") == "plan":
+        apply_plan_state(run, values)
         run.plan_markdown = values.get("plan_markdown") or run.plan_markdown or ""
         run.status = RunStatus.AWAITING_APPROVAL.value
         await append_event(
@@ -429,6 +431,7 @@ async def rewind_run(
     # 这条分支与 _invoke_plan 的"计划完成待审批"语义一致,不能落到确认闸分支。
     interrupt = _interrupt_payload(values)
     if interrupt.get("kind") == "plan":
+        apply_plan_state(run, values)
         run.plan_markdown = values.get("plan_markdown") or run.plan_markdown or ""
         run.status = RunStatus.AWAITING_APPROVAL.value
         await append_event(
@@ -462,6 +465,7 @@ def _fork_child(parent: Run, title: str) -> Run:
         goal=parent.goal,
         status=RunStatus.PENDING.value,
         acceptance_criteria=list(parent.acceptance_criteria or []),
+        expected_deliverables=list(parent.expected_deliverables or []),
         plan_markdown=parent.plan_markdown,
         conversation_id=parent.conversation_id,
         workspace_id=parent.workspace_id,

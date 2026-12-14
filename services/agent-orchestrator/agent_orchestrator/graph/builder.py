@@ -30,6 +30,10 @@ from agent_orchestrator.graph.nodes import (
     make_tool_exec_node,
     make_verify_node,
 )
+from agent_orchestrator.graph.nodes.workspace import (
+    make_collect_node,
+    make_prepare_node,
+)
 from agent_orchestrator.graph.ports import (
     LLMPort,
     OffloadPort,
@@ -43,10 +47,10 @@ MAX_REWORK_ROUNDS = 3
 
 
 def route_after_gate(state: RunGraphState) -> str:
-    """拒绝 → 图终结(blocked);放行 → 执行。"""
+    """拒绝 → 图终结(blocked);放行 → 先采工作区基线再执行。"""
     if state.get("final_status") == "blocked":
         return END
-    return "execute"
+    return "prepare"
 
 
 def route_after_execute(state: RunGraphState) -> str:
@@ -67,14 +71,14 @@ def route_after_execute(state: RunGraphState) -> str:
         return "confirm_gate"
     if state.get("pending_subagents"):
         return "subagent_wait"
-    return "verify"
+    return "collect"
 
 
 def route_after_confirm(state: RunGraphState) -> str:
-    """放行 → 执行写操作;拒绝 → 验收,但已入队的子代理仍要等待(§6.2/L2)。"""
+    """放行 → 执行写操作;拒绝 → 收变更再验收,已入队子代理仍要等待(§6.2/L2)。"""
     if state.get("writes_approved"):
         return "tool_exec"
-    return "subagent_wait" if state.get("pending_subagents") else "verify"
+    return "subagent_wait" if state.get("pending_subagents") else "collect"
 
 
 def route_after_tool_exec(state: RunGraphState) -> str:
@@ -92,9 +96,13 @@ def route_after_tool_exec(state: RunGraphState) -> str:
 
 def route_after_verify(state: RunGraphState) -> str:
     """验收全过 → deliver;有未过且未达返工上限 → execute;耗尽 → fail(§6.1)。"""
-    verified = state.get("verified") or {}
+    if "verification_passed" in state:
+        passed = bool(state.get("verification_passed"))
+    else:
+        verified = state.get("verified") or {}
+        passed = not verified or all(verified.values())
     rounds = state.get("rounds", 0)
-    if not verified or all(verified.values()):
+    if passed:
         return "deliver"
     if rounds < MAX_REWORK_ROUNDS:
         return "execute"
@@ -134,6 +142,8 @@ def build_run_graph(
             ),
         ),
     )
+    builder.add_node("prepare", make_prepare_node())
+    builder.add_node("collect", make_collect_node())
     builder.add_node("ask_gate", make_ask_gate_node())
     # 异步子代理(L2):父 run 在这里 interrupt 等子代理终态,不占 worker
     builder.add_node("subagent_wait", make_subagent_wait_node())
@@ -159,8 +169,9 @@ def build_run_graph(
     builder.add_edge(START, "plan")
     builder.add_edge("plan", "approval_gate")
     builder.add_conditional_edges(
-        "approval_gate", route_after_gate, {"execute": "execute", END: END}
+        "approval_gate", route_after_gate, {"prepare": "prepare", END: END}
     )
+    builder.add_edge("prepare", "execute")
     builder.add_conditional_edges(
         "execute",
         route_after_execute,
@@ -168,9 +179,10 @@ def build_run_graph(
             "ask_gate": "ask_gate",
             "confirm_gate": "confirm_gate",
             "subagent_wait": "subagent_wait",
-            "verify": "verify",
+            "collect": "collect",
         },
     )
+    builder.add_edge("collect", "verify")
     # 提问闸恢复后回 execute:答案已作为 tool-role 消息写进 tool_history,
     # 模型下一轮自然看到(而不是重新执行工具或重发提问)。
     builder.add_edge("ask_gate", "execute")
@@ -182,7 +194,7 @@ def build_run_graph(
         {
             "tool_exec": "tool_exec",
             "subagent_wait": "subagent_wait",
-            "verify": "verify",
+            "collect": "collect",
         },
     )
     builder.add_conditional_edges(

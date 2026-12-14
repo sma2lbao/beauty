@@ -749,7 +749,12 @@ class SandboxdProvider:
         return response.content
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         sandbox_id = await self._require_id(name)
         depth = max(1, depth)
@@ -778,6 +783,8 @@ class SandboxdProvider:
                 if level > depth:
                     continue
                 kind = _entry_kind(item, child)
+                if kind == "dir" and child.rsplit("/", 1)[-1] in ignore_dirs:
+                    continue
                 collected.setdefault(
                     child,
                     FileEntry(

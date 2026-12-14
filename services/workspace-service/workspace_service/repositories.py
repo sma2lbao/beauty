@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.models.audit import SandboxAuditEvent
 from workspace_service.models.sandbox import SandboxInstance
+from workspace_service.models.snapshot import WorkspaceSnapshot
 from workspace_service.models.usage import SandboxUsageEvent
 from workspace_service.models.workspace import Workspace, WorkspaceArtifact
 
@@ -66,6 +67,19 @@ class ArtifactRepository(AccountRepository[WorkspaceArtifact]):
     not_found_code = "artifact.not_found"
     not_found_message = "交付物不存在"
     id_detail_key = "artifact_id"
+
+
+class WorkspaceSnapshotRepository(AccountRepository[WorkspaceSnapshot]):
+    model = WorkspaceSnapshot
+    not_found_code = "snapshot.not_found"
+    not_found_message = "工作区快照不存在"
+    id_detail_key = "scope_key"
+
+    async def find_by_scope(
+        self, account_id: str, scope_key: str
+    ) -> WorkspaceSnapshot | None:
+        statement = self.scoped(account_id, WorkspaceSnapshot.scope_key == scope_key)
+        return await self.session.scalar(statement)
 
 
 class SandboxRepository(AccountRepository[SandboxInstance]):

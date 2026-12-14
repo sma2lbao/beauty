@@ -84,5 +84,8 @@ async def settle_cancelled(session: AsyncSession, run: Run, *, stage: str) -> Ru
     会被 is_superseded 挡掉(那是兜底),显式分支让日志和调用方都读得懂。
     """
     logger.info("run cancelled at node boundary", run_id=run.id, stage=stage)
+    from agent_orchestrator.services import workspace_snapshot
+
+    await workspace_snapshot.checkpoint(run)
     await session.refresh(run)
     return run

@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from agent_orchestrator.graph import delta
+from agent_orchestrator.graph.nodes.workspace import _scope_key
 from agent_orchestrator.graph.plan_nodes import (
     _context_block,
     _criteria_block,
@@ -19,6 +20,10 @@ from agent_orchestrator.graph.ports import (
 )
 from agent_orchestrator.graph.runtime import runtime_from_config
 from agent_orchestrator.graph.state import RunGraphState
+from agent_orchestrator.graph.workspace_changes import (
+    match_expected_deliverables,
+    validate_file_content,
+)
 
 VERIFY_SYSTEM_PROMPT = (
     "你是验收助手。依据目标、计划与执行结果,逐条判定每项验收标准是否通过。"
@@ -62,6 +67,104 @@ def wants_file_deliverable(state: RunGraphState) -> bool:
     return _FILE_DELIVERABLE_PATTERN.search(haystack) is not None
 
 
+def _workspace_block(state: RunGraphState) -> str:
+    """验收/交付提示里的工作区变更与预期交付物摘要(空则返回空串)。"""
+    changes = state.get("workspace_changes")
+    expected = state.get("expected_deliverables") or []
+    lines: list[str] = []
+    if expected:
+        lines.append("预期交付物:")
+        for item in expected:
+            marker = "必选" if item.get("required", True) else "可选"
+            filename = item.get("filename") or "(未命名)"
+            kind = item.get("kind") or "file"
+            description = item.get("description") or ""
+            lines.append(f"- [{marker}] {filename} | {kind} | {description}")
+    if changes is not None:
+        lines.append("本轮工作区变更:")
+        if not changes:
+            lines.append("- (无新增或修改文件)")
+        for item in changes:
+            lines.append(
+                f"- {item.get('change')} {item.get('path')} "
+                f"({item.get('kind')}, {item.get('size_bytes')} bytes)"
+            )
+    elif state.get("workspace_snapshot_error"):
+        lines.append(f"工作区快照不可用:{state.get('workspace_snapshot_error')}")
+    return ("\n\n" + "\n".join(lines)) if lines else ""
+
+
+def _deliverable_label(item: dict[str, Any]) -> str:
+    return str(
+        item.get("filename")
+        or item.get("description")
+        or item.get("kind")
+        or "预期交付物"
+    )
+
+
+async def _deterministic_checks(
+    state: RunGraphState, runtime: Any
+) -> list[dict[str, Any]]:
+    """确定性验收检查:预期交付物存在性 + 文件基础格式。"""
+    checks: list[dict[str, Any]] = []
+    expected = state.get("expected_deliverables") or []
+    changes = state.get("workspace_changes")
+    if changes is None:
+        return checks
+    satisfied, missing = match_expected_deliverables(expected, changes)
+    satisfied_ids = {id(item) for item in satisfied}
+    for item in expected:
+        label = _deliverable_label(item)
+        ok = id(item) in satisfied_ids
+        checks.append(
+            {
+                "name": f"deliverable:{label}",
+                "passed": ok,
+                "detail": "已生成" if ok else "本轮工作区未检测到该交付物",
+            }
+        )
+    del missing  # 缺失项已逐条写进 checks
+    account_id = str(state.get("account_id") or "")
+    scope_key = _scope_key(state)
+    validated = 0
+    for change in changes:
+        if change.get("change") == "deleted" or validated >= 10:
+            continue
+        size = change.get("size_bytes")
+        if isinstance(size, int) and size > 5 * 1024 * 1024:
+            continue
+        path = str(change.get("path") or "")
+        filename = str(change.get("filename") or path)
+        content_type = change.get("content_type")
+        if not content_type and not change.get("expected"):
+            continue
+        try:
+            data = await runtime.ports.workspace.read_bytes(account_id, scope_key, path)
+        except Exception:  # noqa: BLE001 - 读取失败由后续检查记录
+            data = None
+        if data is None:
+            checks.append(
+                {
+                    "name": f"file:{filename}",
+                    "passed": False,
+                    "detail": "读取文件内容失败",
+                }
+            )
+            continue
+        validated += 1
+        errors = validate_file_content(filename, content_type, data)
+        if errors:
+            checks.append(
+                {
+                    "name": f"file:{filename}",
+                    "passed": False,
+                    "detail": "; ".join(errors),
+                }
+            )
+    return checks
+
+
 def _parse_verdicts(text: str, criteria: list[str]) -> tuple[dict[str, bool], str]:
     """解析 LLM 验收 JSON:宽容截取首个 {...};解析失败抛错(边界转 failed)。
 
@@ -86,39 +189,81 @@ def make_verify_node(llm: LLMPort | None):
 
     async def verify_node(state: RunGraphState, config=None) -> dict:
         runtime = runtime_from_config(config)
-        criteria = state.get("acceptance_criteria") or []
-        if llm is None or not criteria:
-            return {"verified": {c: True for c in criteria}}
-        done = "\n".join(state.get("results") or []) or "(尚无)"
-        verdict_text = await _text_reply(
-            llm,
-            [
-                {
-                    "role": "system",
-                    "content": (
-                        VERIFY_SYSTEM_PROMPT
-                        + _context_block(state)
-                        + _todo_block(state)
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": (
-                        f"目标:{state.get('goal', '')}\n\n"
-                        f"计划:\n{state.get('plan_markdown', '')}\n\n"
-                        f"执行结果:\n{done}\n\n"
-                        f"验收标准:\n{_criteria_block(criteria)}"
-                        f"{_instructions_block(state)}"
-                    ),
-                },
-            ],
-            phase=delta.PHASE_VERIFY,
-            runtime=runtime,
-        )
-        verdicts, summary = _parse_verdicts(verdict_text, criteria)
-        update: dict = {"verified": verdicts}
+        criteria = list(state.get("acceptance_criteria") or [])
+        checks = await _deterministic_checks(state, runtime)
+        expected = state.get("expected_deliverables") or []
+        feedback = [
+            f"{check['name']}: {check['detail']}"
+            for check in checks
+            if not check["passed"]
+        ]
+        verdicts: dict[str, bool] = {}
+        summary = ""
+        use_llm = bool(criteria) and llm is not None
+        if use_llm:
+            done = "\n".join(state.get("results") or []) or "(尚无)"
+            verdict_text = await _text_reply(
+                llm,
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            VERIFY_SYSTEM_PROMPT
+                            + _context_block(state)
+                            + _todo_block(state)
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"目标:{state.get('goal', '')}\n\n"
+                            f"计划:\n{state.get('plan_markdown', '')}\n\n"
+                            f"执行结果:\n{done}\n\n"
+                            f"验收标准:\n{_criteria_block(criteria)}"
+                            f"{_workspace_block(state)}"
+                            f"{_instructions_block(state)}"
+                        ),
+                    },
+                ],
+                phase=delta.PHASE_VERIFY,
+                runtime=runtime,
+            )
+            verdicts, summary = _parse_verdicts(verdict_text, criteria)
+        elif criteria:
+            # 桩路径:标准全过,但确定性检查仍可判失败
+            verdicts = {item: True for item in criteria}
+        elif expected:
+            # 没有显式验收标准时,用预期交付物生成合成标准并确定性判定
+            for check in checks:
+                if check["name"].startswith("deliverable:"):
+                    verdicts[f"预期交付物:{check['name'][len('deliverable:') :]}"] = (
+                        bool(check["passed"])
+                    )
+            if checks:
+                summary = "预期交付物检查完成"
+        verified: dict[str, bool] = dict(verdicts)
+        for check in checks:
+            if not check["passed"]:
+                verified[check["name"]] = False
+        passed = all(verdicts.values()) and all(check["passed"] for check in checks)
+        verification = {
+            "passed": passed,
+            "checks": checks,
+            "verdicts": verdicts,
+            "summary": summary,
+            "round": state.get("rounds", 0),
+        }
+        update: dict = {
+            "verified": verified,
+            "verification": verification,
+            "verification_passed": passed,
+        }
+        if feedback:
+            update["verify_feedback"] = feedback
         if summary:
             update["results"] = [f"验收小结:{summary}"]
+        elif feedback:
+            update["results"] = ["验收检查未通过:" + "; ".join(feedback)]
         return update
 
     return verify_node
@@ -128,6 +273,10 @@ def fail_node(state: RunGraphState) -> dict:
     """返工耗尽仍未验收:诚实终结为 failed(§6.1/§6.2),不伪装 completed。"""
     verified = state.get("verified") or {}
     failed_items = [c for c, ok in verified.items() if not ok]
+    feedback = list(state.get("verify_feedback") or [])
+    for item in feedback:
+        if item not in failed_items:
+            failed_items.append(item)
     reason = f"验收未通过(已返工 {state.get('rounds', 0)} 轮): " + "; ".join(
         failed_items
     )
@@ -196,6 +345,7 @@ def make_deliver_node(llm: LLMPort | None):
                         f"执行结果:\n{results}\n\n"
                         f"验收标准:\n"
                         f"{_criteria_block(state.get('acceptance_criteria') or [])}"
+                        f"{_workspace_block(state)}"
                         f"{_instructions_block(state)}"
                     ),
                 },

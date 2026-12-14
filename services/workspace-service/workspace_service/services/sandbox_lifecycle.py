@@ -63,11 +63,44 @@ def _ttl_seconds(record: SandboxInstance, settings: Settings) -> int:
     return max(1, min(ttl, settings.sandbox_max_ttl_seconds))
 
 
+def _runtime_started(record: SandboxInstance) -> datetime:
+    """运行时拉起时间(重建后会刷新);旧行回退 created_at。"""
+    raw = (record.meta or {}).get("runtime_started_at")
+    if isinstance(raw, str):
+        try:
+            return _as_utc(datetime.fromisoformat(raw))
+        except ValueError:
+            pass
+    return _as_utc(record.created_at)
+
+
 def _renew(record: SandboxInstance, settings: Settings) -> None:
-    """滑动 TTL:重置 last_used_at,expires_at = now + min(ttl, max_ttl)。"""
+    """滑动 TTL:不晚于运行时绝对寿命上限(启动时间 + max_ttl)。
+
+    运行时侧的 max_duration 在创建时固定,无法随续期延后;数据库的
+    expires_at 若超过它,就会出现"DB 还 running、运行时已停止"的分裂。
+    """
     now = _now()
     record.last_used_at = now
-    record.expires_at = now + timedelta(seconds=_ttl_seconds(record, settings))
+    soft = now + timedelta(seconds=_ttl_seconds(record, settings))
+    hard = _runtime_started(record) + timedelta(
+        seconds=settings.sandbox_max_ttl_seconds
+    )
+    record.expires_at = min(soft, hard)
+
+
+async def _handle_runtime_stopped(
+    session: AsyncSession, record: SandboxInstance, exc: AppError
+) -> None:
+    """provider 报运行时已停止:落库 stopped 并结束计量(请求会抛 409 回滚事务)。"""
+    if exc.code != "sandbox.stopped":
+        return
+    record.status = "stopped"
+    record.last_error = _error_text(exc)
+    await sandbox_usage.record_usage(
+        session, record, ended_at=_now(), reason="runtime_stopped"
+    )
+    await session.commit()
 
 
 async def _destroy_quietly(provider: SandboxProvider, name: str) -> None:
@@ -184,6 +217,7 @@ def _spec_from(record: SandboxInstance, settings: Settings) -> SandboxSpec:
         memory_mb=record.memory_mb,
         network=record.network,
         ttl_seconds=_ttl_seconds(record, settings),
+        max_ttl_seconds=settings.sandbox_max_ttl_seconds,
         egress=egress_service.policy_spec_from_payload(record.egress_policy),
     )
 

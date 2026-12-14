@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from agent_orchestrator.context.sandbox_files import scope_key_for
 from agent_orchestrator.models.runs import Run, RunArtifact
 from agent_orchestrator.repositories import ArtifactRepository
-from agent_orchestrator.services import artifacts, sandbox_artifacts
+from agent_orchestrator.services import artifacts, reply_artifacts, sandbox_artifacts
 from agent_orchestrator.services.file_capture import FileDownloader, extract_file_urls
 from agent_orchestrator.services.run_events import append_event
 from agent_orchestrator.services.workspace import Workspace
@@ -162,6 +162,75 @@ async def _capture_sandbox_files(
     return rows, errors
 
 
+async def _capture_workspace_changes(
+    session: AsyncSession,
+    run: Run,
+    changes: list[dict[str, Any]],
+    store: ArtifactStore | None,
+    *,
+    max_files: int,
+    max_bytes: int = sandbox_artifacts.MAX_BYTES,
+) -> tuple[list[RunArtifact], list[dict[str, str]]]:
+    """把本轮工作区变更(collect 节点的 diff 结果)回收为交付物。"""
+    targets = [
+        item
+        for item in changes
+        if isinstance(item, dict) and item.get("change") != "deleted"
+    ][:max_files]
+    if not targets:
+        return [], []
+    reader = sandbox_artifacts.current()
+    if reader is None:
+        return [], [
+            {
+                "path": str(item.get("path") or ""),
+                "error": "沙箱未启用或不可用,工作区变更未回收",
+            }
+            for item in targets
+        ]
+    scope_key = scope_key_for(
+        run.account_id,
+        conversation_id=run.conversation_id,
+        run_id=run.id,
+    )
+    repo = ArtifactRepository(session)
+    rows: list[RunArtifact] = []
+    errors: list[dict[str, str]] = []
+    for item in targets:
+        path = str(item.get("path") or "")
+        filename = str(item.get("filename") or posixpath.basename(path))
+        if not path:
+            continue
+        if await repo.find_by_source_url(run.account_id, run.id, path) is not None:
+            continue
+        data = await reader.read_bytes(run.account_id, scope_key, path)
+        if data is None:
+            errors.append({"path": path, "error": "沙箱内读取失败"})
+            continue
+        if len(data) > max_bytes:
+            errors.append({"path": path, "error": f"超过单件上限 {max_bytes} 字节"})
+            continue
+        content_type = item.get("content_type") or (
+            sandbox_artifacts.content_type_for(filename) or "application/octet-stream"
+        )
+        kind = str(item.get("kind") or "file")
+        rows.append(
+            await artifacts.persist_file_artifact(
+                session,
+                run,
+                filename=filename,
+                content_type=content_type,
+                kind=kind,
+                data=data,
+                store=store,
+                title=posixpath.splitext(filename)[0] or filename,
+                source=artifacts.ARTIFACT_SANDBOX_SOURCE,
+                source_url=path,
+            )
+        )
+    return rows, errors
+
+
 def _artifact_meta(row: RunArtifact) -> dict[str, Any]:
     """交付物元数据(事件 payload 与前端列表共用口径,不含正文)。"""
     return {
@@ -247,6 +316,9 @@ async def _deliver_artifacts(
     downloader: FileDownloader | None,
     max_files: int,
     reply: str | None = None,
+    workspace_changes: list[dict[str, Any]] | None = None,
+    expected_deliverables: list[dict[str, Any]] | None = None,
+    verification: dict[str, Any] | None = None,
 ) -> RunArtifact | None:
     """交付阶段:落报告(可选) → 抓外链 → 回收沙箱成品 → 镜像工作区 → 一条事件。
 
@@ -267,10 +339,34 @@ async def _deliver_artifacts(
     tool_files, download_errors = await _capture_tool_files(
         session, run, records, store, downloader, max_files=max_files
     )
-    sandbox_files, sandbox_errors = await _capture_sandbox_files(
-        session, run, records, store, max_files=max_files
-    )
+    if workspace_changes is not None:
+        sandbox_files, sandbox_errors = await _capture_workspace_changes(
+            session, run, workspace_changes, store, max_files=max_files
+        )
+    else:
+        sandbox_files, sandbox_errors = await _capture_sandbox_files(
+            session, run, records, store, max_files=max_files
+        )
     rows = [*([report] if report is not None else []), *tool_files, *sandbox_files]
+    if not rows and reply and expected_deliverables:
+        extracted = reply_artifacts.extract_reply_artifact(
+            reply, expected_deliverables=expected_deliverables
+        )
+        if extracted is not None:
+            rows.append(
+                await artifacts.persist_file_artifact(
+                    session,
+                    run,
+                    filename=extracted.filename,
+                    content_type=extracted.content_type,
+                    kind=extracted.kind,
+                    data=extracted.data,
+                    store=store,
+                    title=extracted.title,
+                    source=artifacts.ARTIFACT_REPLY_SOURCE,
+                    source_url=reply_artifacts.reply_source_url(extracted.data),
+                )
+            )
     if not rows:
         # 没有文件件:交付形态就是会话正文。事件照发——outbox 侧记忆抽取靠它
         # 触发;artifacts 为空让前端知道"本次没有文件",不去弹「已交付《…》」。
@@ -284,6 +380,10 @@ async def _deliver_artifacts(
         }
         if sandbox_errors:
             text_payload["sandbox_errors"] = sandbox_errors
+        if workspace_changes is not None:
+            text_payload["workspace_changes"] = workspace_changes[:20]
+        if verification is not None:
+            text_payload["verification"] = verification
         await append_event(session, run, "run.delivered.v1", text_payload)
         return None
     primary = report or rows[0]
@@ -308,6 +408,10 @@ async def _deliver_artifacts(
         payload["workspace_errors"] = mirror_errors
     if sandbox_errors:
         payload["sandbox_errors"] = sandbox_errors
+    if workspace_changes is not None:
+        payload["workspace_changes"] = workspace_changes[:20]
+    if verification is not None:
+        payload["verification"] = verification
     await append_event(session, run, "run.delivered.v1", payload)
     return primary
 

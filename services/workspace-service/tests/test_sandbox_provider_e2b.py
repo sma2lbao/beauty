@@ -331,3 +331,23 @@ async def test_destroy_kills_and_is_idempotent(
     fake.AsyncSandbox.infos = []  # 控制面已无该沙箱
     await provider.destroy("bm-abc")  # 幂等:不抛
     assert fake.AsyncSandbox.kill_calls == ["e2b-1"]
+
+
+async def test_list_dir_skips_ignored_directories(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _use_fake_e2b(monkeypatch)
+    provider = _provider()
+    await provider.create(_spec())
+    files = fake.AsyncSandbox.sandboxes["e2b-1"].files
+    files.entries = [
+        FakeEntry("/workspace/a.py", type="file", size=1),
+        FakeEntry("/workspace/node_modules", type="dir"),
+        FakeEntry("/workspace/node_modules/pkg.js", type="file", size=2),
+    ]
+
+    entries = await provider.list_dir(
+        "bm-abc", "/workspace", depth=4, ignore_dirs=frozenset({"node_modules"})
+    )
+
+    assert [entry.path for entry in entries] == ["/workspace/a.py"]

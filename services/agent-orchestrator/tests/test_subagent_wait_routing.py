@@ -215,7 +215,7 @@ def test_route_after_confirm_keeps_waiting_on_reject() -> None:
         )
         == "subagent_wait"
     )
-    assert route_after_confirm({"writes_approved": False}) == "verify"
+    assert route_after_confirm({"writes_approved": False}) == "collect"
 
 
 class _RoutingLLM(FakeLLM):

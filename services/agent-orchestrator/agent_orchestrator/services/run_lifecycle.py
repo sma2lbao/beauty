@@ -138,6 +138,7 @@ async def create_run(
         goal=data.goal,
         status=RunStatus.PENDING.value,
         acceptance_criteria=data.acceptance_criteria,
+        expected_deliverables=[],
         conversation_id=data.conversation_id,
         workspace_id=workspace_id,
         skill_id=manifest.id if manifest else data.skill_id,

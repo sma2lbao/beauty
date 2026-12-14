@@ -385,3 +385,25 @@ def test_empty_msb_home_leaves_env_untouched(
     monkeypatch.delenv("MSB_HOME", raising=False)
 
     MicrosandboxProvider()
+
+
+async def test_list_dir_skips_ignored_directories(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sdk = _use_fake_sdk(monkeypatch)
+    sdk.add_entries(
+        "/workspace",
+        FsEntry("/workspace/a.txt", FsEntryKind.FILE),
+        FsEntry("/workspace/node_modules", FsEntryKind.DIRECTORY),
+    )
+    sdk.add_entries(
+        "/workspace/node_modules",
+        FsEntry("/workspace/node_modules/pkg.js", FsEntryKind.FILE),
+    )
+
+    entries = await MicrosandboxProvider().list_dir(
+        "bm-abc", "/workspace", depth=4, ignore_dirs=frozenset({"node_modules"})
+    )
+
+    assert [entry.path for entry in entries] == ["/workspace/a.txt"]
+    assert sdk.list_calls == ["/workspace"]

@@ -54,6 +54,15 @@ class RunCreate(BaseModel):
     priority: int = Field(default=0, ge=-100, le=100)
 
 
+class ExpectedDeliverableRead(BaseModel):
+    """计划声明的预期交付物(plan 解析结果,驱动执行与验收)。"""
+
+    filename: str | None = None
+    kind: str = "file"
+    description: str = ""
+    required: bool = True
+
+
 class RunRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,6 +73,8 @@ class RunRead(BaseModel):
     rounds: int
     attempts: int
     acceptance_criteria: list[str]
+    expected_deliverables: list[ExpectedDeliverableRead] = Field(default_factory=list)
+    verification: dict[str, Any] | None = None
     status_reason: str | None
     parent_run_id: str | None = None
     # 子 run 血缘(P1-E):"retry" / "subagent" / 空(顶层);agent_name 仅子代理有

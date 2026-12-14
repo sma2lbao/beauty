@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 from types import ModuleType
 from typing import Any
 
-from common.errors import UpstreamError
+from common.errors import ConflictError, UpstreamError
 
 from .protocols import MAX_ERROR_DETAIL_CHARS
 
@@ -29,6 +29,16 @@ def _error_details(name: str, exc: BaseException) -> dict[str, Any]:
         "sandbox_name": name,
         "error": f"{type(exc).__name__}: {str(exc)[:MAX_ERROR_DETAIL_CHARS]}",
     }
+
+
+def _stopped_conflict(name: str, status: Any = None) -> ConflictError:
+    """运行时实例已停止:统一映射为 409 sandbox.stopped(不再是 502)。"""
+    details: dict[str, Any] = {"sandbox_name": name}
+    if status is not None:
+        details["runtime_status"] = str(getattr(status, "value", status))
+    return ConflictError(
+        "sandbox.stopped", "沙箱运行时已停止,请重新创建", details=details
+    )
 
 
 def _truncate_text(text: str, limit: int) -> tuple[str, bool]:

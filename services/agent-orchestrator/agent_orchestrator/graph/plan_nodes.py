@@ -7,6 +7,11 @@ from typing import Any
 
 from agent_orchestrator.graph import delta, tool_events
 from agent_orchestrator.graph.cancellation import guarded
+from agent_orchestrator.graph.plan_parse import (
+    merge_acceptance_criteria,
+    parse_plan_markdown,
+    sanitize_expected_deliverables,
+)
 from agent_orchestrator.graph.ports import (
     LLMPort,
     ToolCallPort,
@@ -19,7 +24,11 @@ from agent_orchestrator.graph.todos import render_todo_block
 PLAN_SYSTEM_PROMPT = (
     "你是任务规划助手。依据目标与验收标准产出 Markdown 执行计划:"
     "以「# 执行计划」开头,含「## 步骤」编号列表,每步是一个可执行动作;"
-    "末尾「## 验收标准」用「- [ ] 」清单逐条列出。不要输出计划之外的任何文字。"
+    "末尾「## 验收标准」用「- [ ] 」清单逐条列出;"
+    "若任务需要产出文件成品(网页、脚本、文档、图片等),追加「## 预期交付物」段,"
+    "每行格式为「- [必选] 文件名 | 类型 | 说明」或「- [可选] ...」,"
+    "类型取 html/image/pdf/markdown/document/code/file;"
+    "不需要文件成品时省略该段。不要输出计划之外的任何文字。"
 )
 
 
@@ -241,13 +250,28 @@ def _conversation_block(state: RunGraphState) -> str:
 
 
 def _stub_plan(state: RunGraphState) -> dict:
-    criteria = state.get("acceptance_criteria") or []
+    criteria = merge_acceptance_criteria(
+        list(state.get("acceptance_criteria") or []), []
+    )
     checklist = "\n".join(f"- [ ] {c}" for c in criteria) or "- [ ] (无显式验收标准)"
     instructions = state.get("extra_instructions") or []
     extra = ""
     if instructions:
         lines = "\n".join(f"- {item}" for item in instructions)
         extra = f"\n## 用户追加指令\n\n{lines}\n"
+    deliverables = sanitize_expected_deliverables(
+        state.get("expected_deliverables") or []
+    )
+    deliverable_block = ""
+    if deliverables:
+        rows = []
+        for item in deliverables:
+            marker = "必选" if item.get("required", True) else "可选"
+            filename = item.get("filename") or "(未命名)"
+            kind = item.get("kind") or "file"
+            description = item.get("description") or ""
+            rows.append(f"- [{marker}] {filename} | {kind} | {description}")
+        deliverable_block = "\n## 预期交付物\n\n" + "\n".join(rows) + "\n"
     plan = f"""# 执行计划:{state["title"]}
 
 ## 目标
@@ -264,8 +288,12 @@ def _stub_plan(state: RunGraphState) -> dict:
 ## 验收标准
 
 {checklist}
-{extra}"""
-    return {"plan_markdown": plan}
+{deliverable_block}{extra}"""
+    return {
+        "plan_markdown": plan,
+        "acceptance_criteria": criteria,
+        "expected_deliverables": deliverables,
+    }
 
 
 def make_plan_node(llm: LLMPort | None):
@@ -279,10 +307,23 @@ def make_plan_node(llm: LLMPort | None):
         # 直跑节点的单测可只传 state,此时回退默认运行期。
         runtime = runtime_from_config(config)
         if state.get("plan_markdown"):
-            return {}
+            # 已有计划(恢复/重试/fork):不覆盖;缺结构化字段时从正文补齐。
+            update: dict[str, Any] = {}
+            parsed_criteria, parsed_deliverables = parse_plan_markdown(
+                str(state.get("plan_markdown") or "")
+            )
+            if not state.get("acceptance_criteria") and parsed_criteria:
+                update["acceptance_criteria"] = parsed_criteria
+            if not state.get("expected_deliverables") and parsed_deliverables:
+                update["expected_deliverables"] = [
+                    item.as_dict() for item in parsed_deliverables
+                ]
+            return update
         if llm is None:
             return _stub_plan(state)
-        criteria = state.get("acceptance_criteria") or []
+        criteria = merge_acceptance_criteria(
+            list(state.get("acceptance_criteria") or []), []
+        )
         plan_markdown = await _text_reply(
             llm,
             [
@@ -304,6 +345,11 @@ def make_plan_node(llm: LLMPort | None):
             phase=delta.PHASE_PLAN,
             runtime=runtime,
         )
-        return {"plan_markdown": plan_markdown}
+        parsed_criteria, parsed_deliverables = parse_plan_markdown(plan_markdown)
+        return {
+            "plan_markdown": plan_markdown,
+            "acceptance_criteria": merge_acceptance_criteria(criteria, parsed_criteria),
+            "expected_deliverables": [item.as_dict() for item in parsed_deliverables],
+        }
 
     return plan_node

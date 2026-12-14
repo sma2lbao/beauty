@@ -22,6 +22,19 @@ import { useBlobUrl } from '@/lib/use-blob-url';
 import { cn } from '@/lib/utils';
 import { queryKeys } from '@/lib/query-keys';
 
+const SOURCE_LABELS: Record<string, string> = {
+  sandbox: '沙箱产物',
+  reply: '正文提取',
+  report: '报告',
+  mcp: '外链文件',
+  skill: '技能产物',
+};
+
+function artifactSourceLabel(source: string | undefined): string | null {
+  if (!source) return null;
+  return SOURCE_LABELS[source] ?? source;
+}
+
 export function RunArtifacts({
   runId,
   className,
@@ -176,6 +189,9 @@ function ArtifactRow({
             {artifactContentType(artifact)}
             {typeof artifact.size_bytes === 'number'
               ? ' · ' + formatBytes(artifact.size_bytes)
+              : null}
+            {artifactSourceLabel(artifact.source)
+              ? ' · ' + artifactSourceLabel(artifact.source)
               : null}
             {artifact.title && artifact.title !== fileName
               ? ' · ' + artifact.title

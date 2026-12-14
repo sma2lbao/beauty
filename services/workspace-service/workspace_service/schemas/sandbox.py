@@ -28,6 +28,9 @@ MAX_BASE64_CHARS = 16_000_000
 # 文件树列举:深度与条目数硬上限(服务层按这两个值再截断一次)
 MAX_TREE_DEPTH = 4
 MAX_TREE_ENTRIES = 500
+# 工作区清单(交付物回收/快照基线用):比交互式文件树更深、条目更多
+MAX_MANIFEST_DEPTH = 8
+MAX_MANIFEST_ENTRIES = 2000
 # ensure 幂等键(设计 §11.2):conversation:<conversation_id> / run:<run_id>,最长 96
 MAX_SCOPE_KEY_LENGTH = 96
 SCOPE_KEY_PATTERN = r"^[a-z0-9:_-]+$"
@@ -239,6 +242,14 @@ class SandboxFileEntry(BaseModel):
 
 class SandboxTreeRead(BaseModel):
     """列目录响应:entries 是扁平列表(含各级嵌套项),超上限时 truncated=true。"""
+
+    path: str
+    entries: list[SandboxFileEntry]
+    truncated: bool
+
+
+class SandboxManifestRead(BaseModel):
+    """工作区清单响应:供 orchestrator 做快照基线与变更 diff。"""
 
     path: str
     entries: list[SandboxFileEntry]

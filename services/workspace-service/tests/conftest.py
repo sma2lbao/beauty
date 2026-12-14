@@ -233,7 +233,12 @@ class FakeSandboxProvider:
         )
 
     async def list_dir(
-        self, name: str, path: str, *, depth: int = 1
+        self,
+        name: str,
+        path: str,
+        *,
+        depth: int = 1,
+        ignore_dirs: frozenset[str] = frozenset(),
     ) -> list[FileEntry]:
         if self.list_error is not None:
             raise self.list_error
@@ -242,12 +247,16 @@ class FakeSandboxProvider:
         self.list_calls.append((name, path, depth))
         base = path.rstrip("/")
         prefix = f"{base}/"
-        picked = [
-            entry
-            for entry in self.tree.get(name, [])
-            if entry.path.startswith(prefix)
-            and entry.path[len(prefix) :].count("/") < depth
-        ]
+        picked: list[FileEntry] = []
+        for entry in self.tree.get(name, []):
+            if not entry.path.startswith(prefix):
+                continue
+            relative = entry.path[len(prefix) :]
+            if relative.count("/") >= depth:
+                continue
+            if ignore_dirs and any(part in ignore_dirs for part in relative.split("/")):
+                continue
+            picked.append(entry)
         return sorted(picked, key=lambda entry: entry.path)
 
     async def destroy(self, name: str) -> None:

@@ -7,9 +7,7 @@
   `session_scope` 回滚,痕迹就丢了(本层唯一的提交例外);
 - provider 异常统一收口成 `UpstreamError`,不把 SDK 堆栈泄漏给 API。
 
-W5 行数治理:内部生命周期辅助函数移到 `workspace_service.services.sandbox_lifecycle`,
-本模块仍是唯一公开门面并重导出全部原有名字(含下划线开头的模块级工具),
-`from workspace_service.services.sandbox import X` 与 `sandbox_service.xxx` 的用法不变。
+内部实现见 `sandbox_lifecycle` / `sandbox_manifest`;本模块仍是公开门面。
 """
 
 from __future__ import annotations
@@ -47,6 +45,7 @@ from workspace_service.services.sandbox_lifecycle import (
     _ensure_usable,
     _error_text,
     _find_by_scope,
+    _handle_runtime_stopped,
     _insert_ensured,
     _mark_failed,
     _new_name,
@@ -58,6 +57,9 @@ from workspace_service.services.sandbox_lifecycle import (
     _ttl_seconds,
     _write_back_reaped,
     validate_egress_support,
+)
+from workspace_service.services.sandbox_manifest import (
+    manifest_sandbox as manifest_sandbox,
 )
 from workspace_service.services.sandbox_provider import (
     ExecResult,
@@ -81,6 +83,7 @@ __all__ = [
     "exec_sandbox",
     "list_sandboxes",
     "list_tree",
+    "manifest_sandbox",
     "read_file",
     "reap_expired",
     "renew_sandbox",
@@ -319,7 +322,8 @@ async def exec_sandbox(
             stdin=data.stdin,
             timeout_seconds=timeout,
         )
-    except AppError:
+    except AppError as exc:
+        await _handle_runtime_stopped(session, record, exc)
         raise
     except Exception as exc:
         raise UpstreamError(
@@ -350,7 +354,8 @@ async def write_file(
         ) from exc
     try:
         await provider.write_file(record.external_name, path, payload)
-    except AppError:
+    except AppError as exc:
+        await _handle_runtime_stopped(session, record, exc)
         raise
     except Exception as exc:
         raise UpstreamError(
@@ -373,7 +378,8 @@ async def read_file(
     safe_path = ensure_workspace_path(path)
     try:
         return await provider.read_file(record.external_name, safe_path)
-    except AppError:
+    except AppError as exc:
+        await _handle_runtime_stopped(session, record, exc)
         raise
     except Exception as exc:
         raise UpstreamError(
@@ -403,7 +409,8 @@ async def list_tree(
         entries = await provider.list_dir(
             record.external_name, safe_path, depth=bounded
         )
-    except AppError:
+    except AppError as exc:
+        await _handle_runtime_stopped(session, record, exc)
         raise
     except Exception as exc:
         raise UpstreamError(

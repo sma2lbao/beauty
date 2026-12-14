@@ -37,6 +37,14 @@ from agent_orchestrator.graph.nodes.messages import (
     _todos_update,
     _tool_message,
 )
+from agent_orchestrator.graph.nodes.progress_guard import (
+    _PROGRESS_TOOLS,
+    MAX_PROGRESS_NUDGES,
+    _nudge_message,
+    _progress_record,
+    _required_deliverables,
+    _schema_name,
+)
 from agent_orchestrator.graph.nodes.subagent_wait import (
     PENDING_KEY,
     pending_spawn_ack,
@@ -117,6 +125,11 @@ def make_execute_node(
 
         schemas = toolkit.schemas()
         records: list[dict[str, Any]] = []
+        required_deliverables = _required_deliverables(state)
+        can_progress = any(_schema_name(item) in _PROGRESS_TOOLS for item in schemas)
+        mutation_records = 0
+        nudges = 0
+        disable_todo_next = False
 
         async def keep_record(record: dict[str, Any]) -> None:
             """记录一次工具调用并立即上报:工具卡按完成顺序逐条出现。
@@ -159,14 +172,36 @@ def make_execute_node(
             runtime.ports.usage.check_budget()
             # S6:模型补全可能跑几十秒,执行期也轮询取消探针,已取消就放弃等待。
             # 有增量通道时边流正文边报(工具轮也是),工具参数生成进度一并透传。
+            round_tools = [
+                item
+                for item in schemas
+                if not (disable_todo_next and _schema_name(item) == "todo_write")
+            ]
+            disable_todo_next = False
+            round_record_start = len(records)
             reply, final_streamed = await _tool_reply(
                 llm,
                 messages,
-                tools=schemas,
+                tools=round_tools,
                 phase=delta.PHASE_EXECUTE,
                 runtime=runtime,
             )
             if not reply.tool_calls:
+                if (
+                    can_progress
+                    and required_deliverables
+                    and mutation_records == 0
+                    and nudges < MAX_PROGRESS_NUDGES
+                ):
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": _nudge_message(required_deliverables),
+                        }
+                    )
+                    nudges += 1
+                    disable_todo_next = True
+                    continue
                 exhausted = False
                 break
             messages.append(_assistant_tool_message(reply))
@@ -386,6 +421,22 @@ def make_execute_node(
                 if pending_subagents:
                     update[PENDING_KEY] = pending_subagents
                 return update
+            round_progress = any(
+                _progress_record(record) for record in records[round_record_start:]
+            )
+            if round_progress:
+                mutation_records += 1
+            elif (
+                can_progress
+                and required_deliverables
+                and not pending_subagents
+                and nudges < MAX_PROGRESS_NUDGES
+            ):
+                messages.append(
+                    {"role": "user", "content": _nudge_message(required_deliverables)}
+                )
+                nudges += 1
+                disable_todo_next = True
             if pending_subagents:
                 # L2:父 run 挂起等子代理终态,不占 worker(见 docs/contracts/subagents.md)
                 return {

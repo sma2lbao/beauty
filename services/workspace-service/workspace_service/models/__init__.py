@@ -4,6 +4,7 @@ from workspace_service.models import (  # noqa: F401
     audit,
     sandbox,
     shell,
+    snapshot,
     usage,
     workspace,
 )

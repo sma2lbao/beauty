@@ -23,6 +23,15 @@ class SandboxNotFoundError(FakeSdkError):
     pass
 
 
+class SandboxNotRunningError(FakeSdkError):
+    pass
+
+
+class SandboxStatus(Enum):
+    RUNNING = "running"
+    STOPPED = "stopped"
+
+
 class PathNotFoundError(FakeSdkError):
     pass
 
@@ -275,8 +284,12 @@ class FakeHandle:
     def __init__(self, sdk: FakeSdk, name: str) -> None:
         self._sdk = sdk
         self._name = name
+        self.status = sdk.handle_status
 
     async def connect(self) -> FakeSandbox:
+        self._sdk.connect_calls.append(self._name)
+        if self._sdk.connect_error is not None:
+            raise self._sdk.connect_error
         return FakeSandbox(self._sdk, self._name)
 
     async def destroy(self, *, force: bool = False) -> None:
@@ -351,6 +364,8 @@ class FakeSdk:
     """最小假 SDK:只实现 provider 用到的属性,记录所有调用。"""
 
     SandboxNotFoundError = SandboxNotFoundError
+    SandboxNotRunningError = SandboxNotRunningError
+    SandboxStatus = SandboxStatus
     PathNotFoundError = PathNotFoundError
     RuntimeNotInstalledError = RuntimeNotInstalledError
     RuntimeIncompleteError = RuntimeIncompleteError
@@ -370,6 +385,9 @@ class FakeSdk:
         self.created: list[dict[str, Any]] = []
         self.exec_calls: list[dict[str, Any]] = []
         self.get_calls: list[str] = []
+        self.connect_calls: list[str] = []
+        self.handle_status = SandboxStatus.RUNNING
+        self.connect_error: BaseException | None = None
         self.detach_calls: list[str] = []
         self.stop_calls: list[str] = []
         self.destroy_calls: list[tuple[str, bool]] = []
