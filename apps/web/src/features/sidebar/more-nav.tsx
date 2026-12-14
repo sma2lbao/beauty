@@ -55,8 +55,8 @@ export function MoreNav() {
             className={cn(
               'group flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors',
               active
-                ? 'data-[state=open]:bg-[#1c1d1f] data-[state=open]:text-ha-text'
-                : 'text-ha-text-3 hover:bg-ha-panel-2/70 hover:text-ha-text-2 data-[state=open]:bg-[#1c1d1f] data-[state=open]:text-ha-text',
+                ? 'data-[state=open]:bg-ha-active data-[state=open]:text-ha-text'
+                : 'text-ha-text-3 hover:bg-ha-panel-2/70 hover:text-ha-text-2 data-[state=open]:bg-ha-active data-[state=open]:text-ha-text',
             )}
           >
             <span

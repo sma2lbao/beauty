@@ -337,7 +337,7 @@ export function ChatComposer({
               aria-label="发送"
               title={`发送(发送方式:${SEND_MODE_LABELS[sendMode]})`}
               disabled={!canSend}
-              className="grid h-7 w-7 place-items-center rounded-md bg-ha-accent text-white transition-colors hover:bg-[#6b77e2] disabled:opacity-40"
+              className="grid h-7 w-7 place-items-center rounded-md bg-ha-accent text-white transition-colors hover:bg-ha-accent-hover disabled:opacity-40"
             >
               <ArrowUp className="h-4 w-4" />
             </button>

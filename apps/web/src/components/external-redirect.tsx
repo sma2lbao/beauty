@@ -18,7 +18,7 @@ export function ExternalRedirect({ to }: { to: string }) {
       <p className="font-mono text-[12px] text-ha-dim">正在前往官网…</p>
       <a
         href={to}
-        className="inline-flex h-9 items-center rounded-md bg-ha-accent px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#6b77e2]"
+        className="inline-flex h-9 items-center rounded-md bg-ha-accent px-4 text-[13px] font-medium text-white transition-colors hover:bg-ha-accent-hover"
       >
         继续前往官网
       </a>

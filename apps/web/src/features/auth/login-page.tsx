@@ -16,6 +16,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button, Field, Input, Tabs } from '@beauty/design';
 
 import { BrandLockup } from '@/components/brand/logo';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { accountApi } from '@/lib/account-api';
 import { siteUrl } from '@/lib/site-links';
 import {
@@ -166,6 +167,9 @@ export function LoginPage() {
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center bg-ha-bg px-6 py-12 text-ha-text-body">
+      <div className="fixed right-4 top-4 z-10">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
           <a href={siteUrl('/')} aria-label="beauty moon 官网首页">
@@ -177,7 +181,7 @@ export function LoginPage() {
         </div>
 
         <div
-          className="rounded-xl border border-ha-border bg-ha-sidebar shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
+          className="rounded-xl border border-ha-border bg-ha-sidebar shadow-[var(--ha-shadow-card)]"
           data-testid="login-card"
         >
           <div className="p-6">

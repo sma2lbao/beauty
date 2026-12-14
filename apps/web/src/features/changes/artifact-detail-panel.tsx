@@ -70,7 +70,7 @@ export function ArtifactDetailPanel({ model }: { model: ChangesModel }) {
                 className={cn(
                   'inline-flex h-[22px] items-center rounded-[4px] px-2.5 text-[11px] transition-colors',
                   view === item.key
-                    ? 'bg-[#1c1d1f] font-medium text-ha-text'
+                    ? 'bg-ha-active font-medium text-ha-text'
                     : 'text-ha-muted hover:text-ha-text-2',
                 )}
               >

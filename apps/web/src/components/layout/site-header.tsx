@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router';
 
 import { BrandLockup } from '@/components/brand/logo';
 import { consoleButtonClass } from '@/components/console/button-class';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { siteUrl } from '@/lib/site-links';
 import { cn } from '@/lib/utils';
 
@@ -38,7 +39,7 @@ export function SiteHeader() {
                 cn(
                   'rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
                   isActive
-                    ? 'bg-[#1c1d1f] text-ha-text'
+                    ? 'bg-ha-active text-ha-text'
                     : 'text-ha-text-3 hover:text-ha-text',
                 )
               }
@@ -46,6 +47,7 @@ export function SiteHeader() {
               {item.label}
             </NavLink>
           ))}
+          <ThemeToggle className="h-8 w-8" />
           <Link
             to="/login"
             className={cn(

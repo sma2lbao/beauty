@@ -7,6 +7,50 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#08090A" />
+    <script>
+      // 首帧前套用主题偏好(与 src/lib/theme.ts 共用 key 与语义):
+      // 已保存偏好优先,否则跟随系统 prefers-color-scheme,并在未保存时监听系统切换
+      (function () {
+        try {
+          var key = 'beauty-theme';
+          var media =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)');
+          var root = document.documentElement;
+          function apply(theme) {
+            root.classList.toggle('dark', theme === 'dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) {
+              meta.setAttribute(
+                'content',
+                theme === 'dark' ? '#08090A' : '#FFFFFF',
+              );
+            }
+          }
+          function stored() {
+            try {
+              var value = localStorage.getItem(key);
+              return value === 'light' || value === 'dark' ? value : null;
+            } catch (error) {
+              return null;
+            }
+          }
+          function current() {
+            return (
+              stored() || (media ? (media.matches ? 'dark' : 'light') : 'dark')
+            );
+          }
+          apply(current());
+          if (media && media.addEventListener) {
+            media.addEventListener('change', function () {
+              if (!stored()) apply(current());
+            });
+          }
+        } catch (error) {
+          // 隐私模式等禁用存储的场景:保留 html 上预置的 dark class
+        }
+      })();
+    </script>
     <meta
       name="description"
       content="beauty moon —— 把 AI Agent 真正接进工作流:任务编排、过程观测、变更评审在同一个工作台完成"

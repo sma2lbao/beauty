@@ -1,13 +1,14 @@
 /**
- * W2 R-21:layout metadata 契约。
- * RootLayout 组件本身引 globals.css,测试只断言导出的 metadata 对象,
- * 不 render(渲染断言归端到端)。用 vi.mock 拦掉 CSS 副作用。
+ * W2 R-21:layout metadata 契约 + 主题初始化脚本的存在性。
+ * 用 vi.mock 拦掉 globals.css 副作用;RootLayout 用 renderToStaticMarkup
+ * 断言首帧 HTML 带 dark class 与防闪烁脚本。
  */
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./globals.css', () => ({}));
 
-const { metadata } =
+const { metadata, default: RootLayout } =
   await vi.importActual<typeof import('./layout')>('./layout');
 
 describe('site layout metadata', () => {
@@ -39,5 +40,12 @@ describe('site layout metadata', () => {
     // Twitter 是联合类型,card 只在带卡片类型的成员上;钉住 summary 形态。
     const twitter = metadata.twitter as { card?: string } | undefined;
     expect(twitter?.card).toBe('summary');
+  });
+
+  it('RootLayout 首帧带 dark class 与主题初始化脚本', () => {
+    const html = renderToStaticMarkup(RootLayout({ children: '正文' }));
+    expect(html).toContain('<html lang="zh-CN" class="dark"');
+    expect(html).toContain('beauty-theme');
+    expect(html).toContain('正文');
   });
 });

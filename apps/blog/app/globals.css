@@ -3,12 +3,39 @@
   博客复用主仓的设计令牌:
   - @beauty/design/tailwind.css 带来 --bd-* 令牌与组件自带的普通 CSS,
     博客只借它的字体/间距基准,视觉规则仍写在下面;
-  - --ha-* 是控制台/官网同一套暗色分层与靛蓝强调色,这里只取博客需要的子集,
-    避免把控制台的密集灰阶带进阅读场景。
+  - --ha-* 是控制台/官网同一套分层与靛蓝强调色的阅读子集,
+    避免把控制台的密集灰阶带进阅读场景;
+  - 主题约定同组件库::root 亮色、.dark 暗色(由 <html> 上的 class 切换)。
 */
 @import '@beauty/design/tailwind.css';
 
 :root {
+  color-scheme: light;
+
+  --ha-bg: #ffffff;
+  --ha-panel: #fafafa;
+  --ha-panel-2: #f4f4f6;
+  --ha-code: #f7f7f8;
+  --ha-border: #e6e6eb;
+  --ha-border-strong: #d2d2da;
+  --ha-text: #141417;
+  --ha-text-body: #27272d;
+  --ha-text-2: #3d3d45;
+  --ha-muted: #5e5e69;
+  --ha-dim: #74747f;
+  --ha-faint: #94949e;
+  --ha-ghost: #c4c4cc;
+  --ha-accent: #5e6ad2;
+  --ha-accent-soft: #4b56c8;
+  --ha-accent-soft-hover: #333da0;
+  --ha-accent-dim: #c9cdf2;
+  --ha-code-text: #343b8c;
+  --ha-selection-fg: #141417;
+  --ha-glow-1: rgb(94 106 210 / 0.07);
+  --ha-glow-2: rgb(124 140 245 / 0.04);
+}
+
+.dark {
   color-scheme: dark;
 
   --ha-bg: #08090a;
@@ -23,9 +50,15 @@
   --ha-muted: #94949e;
   --ha-dim: #71717a;
   --ha-faint: #55555f;
+  --ha-ghost: #3a3a42;
   --ha-accent: #5e6ad2;
   --ha-accent-soft: #8d97f5;
+  --ha-accent-soft-hover: #c2c8ff;
   --ha-accent-dim: #3f478f;
+  --ha-code-text: #d8dcff;
+  --ha-selection-fg: #ffffff;
+  --ha-glow-1: rgb(94 106 210 / 0.13);
+  --ha-glow-2: rgb(124 140 245 / 0.05);
 }
 
 @theme inline {
@@ -51,6 +84,7 @@
   --color-ha-muted: var(--ha-muted);
   --color-ha-dim: var(--ha-dim);
   --color-ha-faint: var(--ha-faint);
+  --color-ha-ghost: var(--ha-ghost);
   --color-ha-accent: var(--ha-accent);
   --color-ha-accent-soft: var(--ha-accent-soft);
   --color-ha-accent-dim: var(--ha-accent-dim);
@@ -72,21 +106,17 @@
     background-image:
       radial-gradient(
         55rem 26rem at 72% -12%,
-        rgb(94 106 210 / 0.13),
+        var(--ha-glow-1),
         transparent 62%
       ),
-      radial-gradient(
-        34rem 20rem at 8% -8%,
-        rgb(124 140 245 / 0.05),
-        transparent 60%
-      );
+      radial-gradient(34rem 20rem at 8% -8%, var(--ha-glow-2), transparent 60%);
     background-repeat: no-repeat;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
   }
 
   ::selection {
     background: color-mix(in srgb, var(--ha-accent) 45%, transparent);
-    color: #ffffff;
+    color: var(--ha-selection-fg);
   }
 
   :focus-visible {
@@ -148,7 +178,7 @@
 }
 
 .prose-post a:hover {
-  color: #c2c8ff;
+  color: var(--ha-accent-soft-hover);
 }
 
 .prose-post strong {
@@ -201,7 +231,7 @@
   border-radius: 4px;
   background: var(--ha-panel-2);
   padding: 0.1em 0.36em;
-  color: #d8dcff;
+  color: var(--ha-code-text);
   font-family: var(--font-mono);
   font-size: 0.86em;
 }
@@ -221,7 +251,22 @@
 .prose-post pre code {
   background: transparent;
   padding: 0;
+  color: var(--shiki-light);
   font-size: inherit;
+}
+
+/* 代码高亮双主题(rehype-pretty-code theme 对象):shiki 只输出变量,
+   由 html 上的 dark class 选择亮/暗配色。 */
+.prose-post pre code span {
+  color: var(--shiki-light);
+}
+
+.dark .prose-post pre code {
+  color: var(--shiki-dark);
+}
+
+.dark .prose-post pre code span {
+  color: var(--shiki-dark);
 }
 
 .prose-post [data-rehype-pretty-code-figure] {

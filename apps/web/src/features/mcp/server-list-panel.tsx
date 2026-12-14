@@ -47,7 +47,7 @@ export function ServerListPanel({ model }: { model: McpPageModel }) {
               className={
                 'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left transition-colors ' +
                 (selected?.id === server.id
-                  ? 'bg-[#1c1d1f]'
+                  ? 'bg-ha-active'
                   : 'hover:bg-ha-panel-2/60')
               }
             >

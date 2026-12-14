@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { BrandLockup } from '@/components/brand/logo';
 import { GithubLink } from '@/components/github-link';
 import { ECOSYSTEM_LINKS, appUrl } from '@/components/link';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const NAV = [
   { href: '/', label: '首页' },
@@ -43,11 +44,12 @@ export function SiteShell({
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
             <GithubLink />
             <a
               href={appUrl('/login')}
-              className="inline-flex h-8 items-center whitespace-nowrap rounded-md bg-ha-accent px-3 text-[12px] font-medium text-white transition-colors hover:bg-[#6b77e2]"
+              className="inline-flex h-8 items-center whitespace-nowrap rounded-md bg-ha-accent px-3 text-[12px] font-medium text-white transition-colors hover:bg-ha-accent-hover"
             >
               进入控制台
             </a>

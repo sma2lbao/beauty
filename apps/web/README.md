@@ -158,7 +158,9 @@ apps/web/
   阈值不达标时应拆分而不是加 `eslint-disable`。
 - **数据请求**：`@tanstack/react-query` + `src/lib/query-keys.ts` 的 key 工厂；`src/lib/*-api.ts`
   负责请求与响应映射，界面只消费对应的 `use-<domain>-model`。
-- **主题**：色板与设计令牌由 `@beauty/design/tailwind.css` 提供（Vercel 风格单色灰阶，
-  亮暗双主题），应用只在自己的 `index.css` 里补字体与品牌月相色；页头按钮切换深浅色，偏好写入 localStorage。
+- **主题**：色板与设计令牌由 `@beauty/design/tailwind.css` 提供，控制台令牌来自
+  `@beauty/design/console-theme.css`（亮/暗双主题，`:root` 亮色 / `.dark` 暗色，未保存偏好时跟随系统）；
+  顶栏/页头与公开页提供主题切换按钮，显式偏好写入 localStorage（`beauty-theme`），
+  `index.html` 内联脚本在首帧前套用，避免闪屏。
 - **测试**：页面与 features 测试用 `vi.mock` 打桩对应的 `use-<domain>-model` 或 `@/lib/*-api`
   （成功 / 失败 / 挂起），不依赖真实延时；组件测试只断言行为与可访问性。

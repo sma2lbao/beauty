@@ -43,7 +43,7 @@ import '@beauty/design/styles.css';
 
 这个入口在令牌与组件 CSS 之外,多一层 `@theme` 映射:把 `--bd-*` 暴露成 Tailwind 主题变量,于是你可以直接用 `bg-primary`、`text-muted-foreground`、`rounded-md` 等工具类写业务样式,并自动跟随令牌换肤。
 
-控制台类宿主(web / site / desktop)可再引 `@beauty/design/console-theme.css`,拿到统一的近黑灰阶 + 靛蓝主色(`--ha-*` 与对应的 `--bd-*` 覆盖);它必须排在 `tailwind.css` 之后。
+控制台类宿主(web / site / desktop)可再引 `@beauty/design/console-theme.css`,拿到统一的控制台灰阶 + 靛蓝主色(`--ha-*` 与对应的 `--bd-*` 覆盖,亮暗双主题,`:root` 亮色 / `.dark` 暗色);它必须排在 `tailwind.css` 之后。
 
 ### 覆写组件样式
 
@@ -66,7 +66,7 @@ import '@beauty/design/styles.css';
 
 ### 暗色模式
 
-在任意祖先节点(通常是 `html`)添加 `dark` class 即切换。
+令牌默认是亮色(`:root`),在任意祖先节点(通常是 `html`)添加 `dark` class 即切到暗色;`console-theme.css` 同样是 `:root` 亮色、`.dark` 暗色。
 
 ### 主题定制
 

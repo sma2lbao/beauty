@@ -48,7 +48,7 @@ export function SidebarFooter({
             >
               <span
                 aria-hidden="true"
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2a2d35] font-mono text-[11px] text-ha-muted"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ha-avatar-bg font-mono text-[11px] text-ha-muted"
               >
                 {(account?.trim().charAt(0) || '访').toUpperCase()}
               </span>

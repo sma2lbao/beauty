@@ -223,7 +223,7 @@ export function WorkspaceActions({
               type="button"
               onClick={submitDelete}
               disabled={deleteBusy || workspace.is_default === true}
-              className="inline-flex h-8 items-center rounded-md bg-ha-danger px-3 text-[12px] font-medium text-[#14080b] transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-8 items-center rounded-md bg-ha-danger px-3 text-[12px] font-medium text-ha-danger-on transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {deleteBusy ? '删除中…' : '删除工作区'}
             </button>

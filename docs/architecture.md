@@ -104,7 +104,7 @@ Browser
 
 | 服务 / 应用          | 部署 / 端口           | 职责                                                                                                                                                                                                  | 备注                                                                                                                                                                                                |
 | -------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| apps/web             | Nginx 静态 / dev 5173 | Vite SPA 控制台（暗色控制台：工作台/任务编排/变更产物/知识库/工作区中心/事件队列/设置）                                                                                                               | 鉴权 token/session 两模式（`VITE_AUTH_MODE`，默认 token）                                                                                                                                           |
+| apps/web             | Nginx 静态 / dev 5173 | Vite SPA 控制台（亮/暗双主题：工作台/任务编排/变更产物/知识库/工作区中心/事件队列/设置）                                                                                                              | 鉴权 token/session 两模式（`VITE_AUTH_MODE`，默认 token）                                                                                                                                           |
 | apps/site            | Vercel 静态           | Next.js 官网、文档、Changelog                                                                                                                                                                         | 静态导出（`output: 'export'`）                                                                                                                                                                      |
 | apps/blog            | Vercel SSR/ISR        | Next.js 学习博客（MDX、标签/系列/归档、RSS）                                                                                                                                                          | 服务端渲染 + ISR；数据经 api-gateway `/api/blog/*` 取 blog-service；设计见 [blog.md](contracts/blog.md)                                                                                             |
 | apps/desktop         | Electron 44           | 桌面应用（本地电脑模式：进程/文件/命令在本机执行）                                                                                                                                                    | 与 web 云端模式并存可切换                                                                                                                                                                           |
@@ -181,7 +181,7 @@ beauty-moon/
 ### 5.1 项目结构
 
 ```text
-apps/web             Vite SPA（暗色控制台；src/pages + src/components/console + src/lib 数据层）
+apps/web             Vite SPA（亮/暗双主题控制台；src/pages + src/components/console + src/lib 数据层）
   └── src/          页面/组件/数据层（@beauty/design 组件 + @beauty/design/tailwind.css 令牌）
 apps/site            Next.js App Router（官网、文档、Changelog；静态导出）
 apps/blog            Next.js App Router（学习博客；SSR/ISR，独立 Vercel 项目，数据经 api-gateway /api/blog/*）

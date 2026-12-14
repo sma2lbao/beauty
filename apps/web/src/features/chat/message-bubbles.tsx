@@ -207,7 +207,7 @@ export function AgentBlock({
   return (
     <article className="group flex flex-col gap-3">
       <header className="flex items-center gap-2">
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-[#1f2333]">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-ha-accent-bg">
           <Sparkles className="h-3 w-3 text-ha-accent-soft" />
         </span>
         <span className="text-[13px] font-semibold text-ha-text">
