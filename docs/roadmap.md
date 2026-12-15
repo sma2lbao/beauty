@@ -14,7 +14,6 @@
   - ✅ `sandboxMs` 计量已落地：销毁/过期/回收/重建四条路径写 `sandbox_usage_events`，`GET /v1/sandbox-usage` 按账号/工作区/网络模式汇总。
   - ⏳ 仍缺：sandboxd 侧 egress proxy（真实流量拦截）、凭据代理/surrogate token、出网体量计量。
   - 恢复条件=sandboxd 升级并启用 `WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true`；对外多租户开放前必须完成。
-- **工作区持久化与交付物**（2026-12-14 部分落地）：已落地计划解析/验收标准与预期交付物持久化、工作区 manifest 与变更 diff、确定性验收门禁 + 返工、execute 无进展纠正、`archive`/`git_overlay` 会话快照及重建自动恢复、正文代码块兜底提取。仍缺：大仓本地 mirror/对象存储 git bundle 恢复、快照保留期清理与工作区删除级联、对话内成品卡片自动展开。契约见 [workspace-deliverables.md](contracts/workspace-deliverables.md)。
 - **step 级 token 成本**（2026-12-02 承接）：`run.step.v1` 的 payload 只有 node/phase/时间/状态，无 tokens 与 `checkpoint_id`，成本只能到 run 粒度；恢复条件=需要按节点看成本或按 checkpoint 归因时。
 - **编排器内写工具的幂等台账**（2026-12-10）：`ToolRegistry.execute` 会丢掉 `idempotency_key`，MCP / `skill_run` / 记忆工具的写仍没有结果级幂等；已用「一条写一个超步」把重放窗口从整个 `tool_exec` 节点缩到单次调用，但语义仍是至少一次。验收=按 `(account_id, idempotency_key)` 落执行台账（claim + 结果快照 + 租约），同键重放回原结果；落点=`agent-orchestrator` 新表与 `ToolRegistry` 包装，契约同步 [recovery.md](contracts/recovery.md) §10。对话直答的 auto 写已补 `tool_call_id`，但客户端重发整条消息仍会重新生成 id（缺消息级幂等）。
 
@@ -46,6 +45,7 @@
 
 ## 已完成（按时间倒序留档）
 
+- **~~工作区持久化与交付物~~ ✅ 已完成（2026-12-15）**：计划解析/验收标准与预期交付物持久化、工作区 manifest 与变更 diff、确定性验收门禁 + 返工、execute 无进展纠正、`archive`/`git_overlay` 会话快照及重建自动恢复、快照保留期清理与工作区删除级联、`git_overlay` 宿主机 mirror / 对象存储 bundle 恢复（本地提交与无远端仓库可离线恢复）、正文代码块兜底提取、对话内成品卡片自动展开均已落地。残余风险：远端 clone 兜底的私有仓短时凭据未接入连接器。契约见 [workspace-deliverables.md](contracts/workspace-deliverables.md)。
 - **~~内置工具服务拆分~~ ✅ 已完成（2026-10-25，P0/P1/P2）**：把 tool registry 从 orchestrator 拆成独立 `tool-service`（:8008，catalog/执行/审计，沙箱经 workspace-service），装配开关 `TOOL_SERVICE_ENABLED`。P0 只读工具（`read/glob/grep/list_dir`）、P1 受控写（`write/edit` + 读前置 + per-run 配额 + 审计富字段）、P2 `ask_question` 全栈（`awaiting_input` + `ask_gate` + answer API + 前端提问卡片）与 `search_knowledge` 代理已落地，旧 `code_*` 工具与 alias 已下线；设计与验收见 [工具服务契约](contracts/tool-service.md)(contracts/tool-service.md)。
 - **~~M0-02 服务容器化~~ ✅ 已完成（2026-12-02 更新为 10 服务）**：`deploy/docker/python-service.Dockerfile`（10 个 Python 服务复用，`SERVICE` 选入口）+ `deploy/docker/web.Dockerfile` + `deploy/docker-compose.yml` 全量编排（postgres/redis/migrate/10 服务/web，:8080）；CI 增 `docker-build` job（= 重构 R-36 关闭）。生产编排见 `deploy/tencent/`（2026-11-11）。
 - **~~M0-03 云 PG/云 Redis 接入~~ ✅ 已完成（2026-11-11，生产）**：生产已切自建 PostgreSQL 15 + Redis（与 sandboxd 同放腾讯云基础设施机，见 [部署契约](operations/hybrid-deployment.md) §1；当前应用机暂经公网 IP 访问且 PG/Redis 未启 TLS，属已知待加固项）；开发默认本机 compose Postgres（每服务独立库，2026-11-12 起）/本地 Redis；CI 用 `pgvector/pgvector:pg16` service container 跑 8 个服务的 `alembic upgrade + check`（不是连云实例）；限流已于 2026-11-10 切到 Redis（P0-5：配 `REDIS_URL` 走固定窗口，未配回退进程内，见 [design/rate-limiting.md](operations/rate-limiting.md)）。

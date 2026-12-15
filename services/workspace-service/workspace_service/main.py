@@ -13,6 +13,7 @@ import structlog
 from common.artifacts import ArtifactStore
 from common.auth import JwtVerifier
 from common.service_kit import build_lifespan, create_service_app, install_database
+from database.session import session_scope
 from fastapi import FastAPI
 
 from workspace_service.api import internal
@@ -35,12 +36,17 @@ from workspace_service.services.shell_sessions import (
     build_shell_session_manager,
     build_shell_session_registry,
 )
+from workspace_service.services.workspace_snapshots import (
+    purge_expired_snapshots,
+    purge_orphan_snapshots,
+)
 
 logger = structlog.get_logger(__name__)
 
 #: 后台回收任务在 app.state 上的属性名(启动建、关闭取消)。
 _REAPER_TASK = "sandbox_reaper_task"
 _SWEEPER_TASK = "shell_sweeper_task"
+_SNAPSHOT_SWEEPER_TASK = "snapshot_sweeper_task"
 
 
 async def _sandbox_reaper_loop(app: FastAPI) -> None:
@@ -76,6 +82,34 @@ async def _sandbox_shell_sweeper_loop(app: FastAPI) -> None:
                 logger.info("shell session sweeper closed idle sessions", count=closed)
         except Exception:  # noqa: BLE001 - 循环不能因单次异常退出
             logger.exception("shell session sweeper loop error")
+
+
+async def _snapshot_sweeper_loop(app: FastAPI) -> None:
+    """工作区快照保留期清理循环:先清孤儿,再按保留期删过期快照。"""
+    settings: Settings = app.state.settings
+    store = app.state.artifact_store
+    factory = app.state.session_factory
+    while True:
+        await asyncio.sleep(settings.snapshot_sweep_interval_seconds)
+        try:
+            async with session_scope(factory) as session:
+                orphans = await purge_orphan_snapshots(
+                    session, store, limit=settings.snapshot_sweep_batch_size
+                )
+                expired = await purge_expired_snapshots(
+                    session,
+                    store,
+                    retention_days=settings.snapshot_retention_days,
+                    limit=settings.snapshot_sweep_batch_size,
+                )
+            if orphans or expired:
+                logger.info(
+                    "workspace snapshot sweeper cleaned",
+                    orphans=orphans,
+                    expired=expired,
+                )
+        except Exception:  # noqa: BLE001 - 清理循环不能因单次异常退出
+            logger.exception("workspace snapshot sweeper loop error")
 
 
 async def _startup(app: FastAPI) -> None:
@@ -130,6 +164,14 @@ async def _startup(app: FastAPI) -> None:
             _sandbox_shell_sweeper_loop(app), name="workspace-shell-sweeper"
         ),
     )
+    if settings.snapshot_retention_days > 0:
+        setattr(
+            app.state,
+            _SNAPSHOT_SWEEPER_TASK,
+            asyncio.create_task(
+                _snapshot_sweeper_loop(app), name="workspace-snapshot-sweeper"
+            ),
+        )
 
 
 async def _shutdown_before_verifier(app: FastAPI) -> None:
@@ -144,6 +186,13 @@ async def _shutdown_before_verifier(app: FastAPI) -> None:
         sweeper_task.cancel()
         with suppress(asyncio.CancelledError):
             await sweeper_task
+    snapshot_task: asyncio.Task[None] | None = getattr(
+        app.state, _SNAPSHOT_SWEEPER_TASK, None
+    )
+    if snapshot_task is not None:
+        snapshot_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await snapshot_task
     # 进程退出兜底:关掉所有还活着的 shell 会话
     shell_sessions: ShellSessionManager | None = getattr(
         app.state, "shell_sessions", None

@@ -46,5 +46,6 @@ class WorkspaceSnapshotRead(BaseModel):
     manifest: list[WorkspaceMetaEntry] = Field(default_factory=list)
     repos: list[dict[str, Any]] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    expires_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

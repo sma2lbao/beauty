@@ -41,6 +41,8 @@ _settings = settings_factory(
         # 钉住存储后端:本地 .env 若切成 cos,Nx 注入环境变量后测试会真的连 COS
         "artifact_store": "filesystem",
         "artifact_root": lambda tmp: str(tmp / "objects"),
+        # 宿主机 mirror 可能 fetch 远端仓库:测试显式关闭,需要时单独开启并指向临时目录
+        "snapshot_mirror_enabled": False,
     },
 )
 

@@ -52,6 +52,16 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     snapshot_max_entries: int = Field(default=2000, ge=1, le=5000)
     snapshot_max_file_bytes: int = Field(default=5 * 1024 * 1024, ge=1)
     snapshot_max_bytes: int = Field(default=50 * 1024 * 1024, ge=1)
+    # 快照保留期(天):按最后更新时间清理,0 = 不自动清理
+    snapshot_retention_days: int = Field(default=30, ge=0)
+    snapshot_sweep_interval_seconds: int = Field(default=3600, ge=1)
+    snapshot_sweep_batch_size: int = Field(default=100, ge=1, le=1000)
+    # git_overlay 恢复增强:本地提交/无远端仓库的对象存储 bundle 与宿主机 mirror
+    snapshot_bundle_enabled: bool = True
+    snapshot_bundle_max_bytes: int = Field(default=50 * 1024 * 1024, ge=1)
+    snapshot_mirror_enabled: bool = True
+    snapshot_mirror_root: str = ""  # 空 = 服务工作目录下 .cache/workspace-mirrors
+    snapshot_git_timeout_seconds: int = Field(default=120, ge=1)
     # 账号级沙箱配额:同时处于 creating/running 的沙箱数上限;0 = 不限制。
     # 超限时创建/ensure 新沙箱返回 429 sandbox.quota_exceeded。已过期但回收器
     # 还没处理的行仍计入,防"不断新建等过期"绕开配额。

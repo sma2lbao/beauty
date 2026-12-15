@@ -284,6 +284,7 @@ export function RunFooterAction({
   onApprove,
   onConfirm,
   onCancel,
+  showArtifact = false,
   onToggleArtifact,
 }: {
   run?: Run;
@@ -293,6 +294,7 @@ export function RunFooterAction({
   onConfirm: (runId: string, decision: 'approve' | 'reject') => void;
   /** 停止执行(POST /v1/runs/{id}/cancel):当前节点跑完后不再继续。 */
   onCancel: (runId: string) => void;
+  showArtifact?: boolean;
   onToggleArtifact: () => void;
 }): ReactNode {
   if (status === 'awaiting_approval' && run) {
@@ -322,7 +324,7 @@ export function RunFooterAction({
   if (status === 'completed') {
     return (
       <ConsoleButton variant="secondary" size="sm" onClick={onToggleArtifact}>
-        查看成品
+        {showArtifact ? '收起成品' : '查看成品'}
       </ConsoleButton>
     );
   }
