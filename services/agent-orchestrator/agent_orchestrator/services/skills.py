@@ -35,7 +35,7 @@ def load_skills(directory: str | None = None) -> SkillRegistry:
     skills: list[SkillManifest] = []
     for path in sorted(root.glob("*.json")):
         try:
-            skills.append(SkillManifest.model_validate_json(path.read_text()))
+            skills.append(SkillManifest.model_validate_json(path.read_text(encoding="utf-8")))
         except Exception as exc:  # noqa: BLE001 - 启动期明确报错
             raise ValueError(f"invalid skill manifest {path}: {exc}") from exc
     logger.info("skills loaded", count=len(skills), path=str(root))
