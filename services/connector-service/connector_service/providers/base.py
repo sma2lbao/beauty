@@ -109,6 +109,8 @@ class BaseProvider(ABC):
     token_connectable: ClassVar[bool] = False
     docs_url: ClassVar[str] = ""
     tools: ClassVar[tuple[ToolSpec, ...]] = ()
+    #: 允许携带 access token 出站的目标主机(fetch 凭据注入用;精确或子域匹配)。
+    credential_hosts: ClassVar[tuple[str, ...]] = ()
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings

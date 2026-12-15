@@ -62,6 +62,17 @@ class AuthorizeResponse(BaseModel):
     expires_at: datetime
 
 
+class FetchTokenRead(BaseModel):
+    """fetch 凭据注入用的短时访问令牌(仅内部端点返回,不进模型可见结果)。"""
+
+    connection_id: str
+    provider: str
+    access_token: str
+    token_type: str = "Bearer"
+    expires_at: datetime | None = None
+    hosts: list[str] = Field(default_factory=list)
+
+
 class ExecuteRequest(BaseModel):
     """tool-service -> connector-service 的执行请求(参数已过 JSON Schema 校验)。"""
 

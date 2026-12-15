@@ -8,10 +8,13 @@ dependencies = [
     "alembic>=1.20.0",
     # 共享库(uv workspace,本地 editable)
     "asyncpg>=0.32.0",
+    "beautifulsoup4>=4.15.0",
     "common",
     "database",
     "fastapi>=0.143.0",
     "httpx>=0.28.1",
+    "markdownify>=1.2.4",
+    "pypdf",
     "uvicorn>=0.53.0",
 ]
 

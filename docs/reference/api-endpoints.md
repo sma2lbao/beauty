@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 10 个服务，共 **299** 个端点。
+覆盖 10 个服务，共 **300** 个端点。
 
 ## account-service（:8001）
 
@@ -185,7 +185,7 @@
 
 ## connector-service（:8004）
 
-共 14 个端点。
+共 15 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -201,6 +201,7 @@
 | GET | `/v1/connectors` |
 | POST | `/v1/connectors/{provider}/authorize` |
 | POST | `/v1/connectors/{provider}/execute` |
+| POST | `/v1/internal/connections/{connection_id}/fetch-token` |
 | GET | `/v1/internal/connectors/tools` |
 | GET | `/v1/oauth/{provider}/callback` |
 
