@@ -8,7 +8,8 @@ BLOG_MCP_GUIDE = """\
 - 认证:`Authorization: Bearer <API Key 或 OAuth token>`;scope 需要
   `mcp:tools:read`(列工具)与 `mcp:tools:call`(调工具),
   读文章资源另需 `artifacts:read`。
-- 读工具:任意有效凭证可用,只返回**已发布**文章。
+- 读工具:任意有效凭证可用,只返回**已发布且公开(visibility=public)**的内容;
+  私有内容仅通过博客登录态在博客站内读取。
 - 管理面:全部写工具与 `list_revisions` 要求账号有效角色为 `admin`;
   非管理员调用返回 JSON-RPC error(-32000,仅管理员账号可以写/管理博客)。
 - 草稿、归档、软删文章在公开读里不可见,当前状态只能从写接口响应或
@@ -56,6 +57,8 @@ BLOG_MCP_GUIDE = """\
 - 转载/翻译类专题在 source 里记 title/url/author/license/license_url/repo,
   章节用 source_url 记原文;这是版权声明的唯一事实来源。
 - 专题章节会出现在公开列表/标签/归档/RSS,但博客首页「最新笔记」流会排除它们。
+- 文章与专题支持 visibility=public|private:public 面向访客,private 仅登录用户可见;
+  私有专题会连同章节一起从公开面隐藏,公开专题中的私有章节也会被过滤。
 
 ## 3. 参数与校验
 
@@ -95,6 +98,7 @@ BLOG_MCP_GUIDE = """\
 
 - upload_image:content_type ∈ png/jpeg/gif/webp,content_base64 是原始
   字节的 Base64(解码后 ≤5MB),返回 url 与可直接贴进正文的 markdown;
+  visibility=private 的图片只能经博客登录后的 /api/media/* 读取;
 - 正文图片限宽等比缩放;Markdown 紧随其后的“图注”会成为图注;
 - 预览 token 绑定 slug 且默认 24h 过期,过期后重新调用
   create_preview_link。

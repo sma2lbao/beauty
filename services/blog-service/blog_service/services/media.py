@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from blog_service.core.config import Settings
-from blog_service.models.blog import Media
+from blog_service.models.blog import VISIBILITY_PRIVATE, VISIBILITY_PUBLIC, Media
 
 KEY_PATTERN = re.compile(r"^media/[a-f0-9]{32}\.(png|jpg|gif|webp)$")
 _SAFE_CONTENT_TYPES = {
@@ -134,6 +134,13 @@ def public_url(settings: Settings, key: str) -> str:
     return f"{settings.public_media_base_url.rstrip('/')}/{key}"
 
 
+def url_for(settings: Settings, record: Media) -> str:
+    """按可见性生成图片地址:私有图片经博客同源私有媒体代理读取。"""
+    if record.visibility == VISIBILITY_PRIVATE:
+        return f"{settings.site_url.rstrip('/')}/api/media/{record.key}"
+    return public_url(settings, record.key)
+
+
 async def upload_image(
     session: AsyncSession,
     store: ArtifactStore | None,
@@ -143,6 +150,7 @@ async def upload_image(
     filename: str,
     content_type: str,
     content_base64: str,
+    visibility: str = VISIBILITY_PUBLIC,
 ) -> Media:
     if store is None:
         raise MediaUnavailableError(
@@ -162,6 +170,7 @@ async def upload_image(
         content_type=image.content_type,
         size_bytes=len(image.data),
         sha256=hashlib.sha256(image.data).hexdigest(),
+        visibility=visibility,
         account_id=account_id,
     )
     session.add(record)
@@ -170,7 +179,11 @@ async def upload_image(
 
 
 async def get_image(
-    session: AsyncSession, store: ArtifactStore | None, key: str
+    session: AsyncSession,
+    store: ArtifactStore | None,
+    key: str,
+    *,
+    include_private: bool = False,
 ) -> tuple[Media, bytes]:
     if not KEY_PATTERN.match(key):
         raise _not_found(key)
@@ -178,9 +191,10 @@ async def get_image(
         raise MediaUnavailableError(
             "blog.media_unavailable", "未配置对象存储,图片读取不可用"
         )
-    record = await session.scalar(
-        select(Media).where(Media.key == key, Media.deleted_at.is_(None))
-    )
+    criteria = [Media.key == key, Media.deleted_at.is_(None)]
+    if not include_private:
+        criteria.append(Media.visibility == VISIBILITY_PUBLIC)
+    record = await session.scalar(select(Media).where(*criteria))
     if record is None:
         raise _not_found(key)
     data = await store.get(key)

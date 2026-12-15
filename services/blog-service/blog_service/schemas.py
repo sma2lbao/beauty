@@ -104,6 +104,7 @@ class FrontmatterIn(APIModel):
     source_url: str | None = Field(
         default=None, min_length=1, max_length=500, alias="sourceUrl"
     )
+    visibility: Literal["public", "private"] = "public"
     lang: Literal["ts", "python", "mixed"] = "mixed"
     demo: DemoMeta | None = None
 
@@ -167,6 +168,7 @@ class PostUpdate(APIModel):
     source_url: str | None = Field(
         default=None, min_length=1, max_length=500, alias="sourceUrl"
     )
+    visibility: Literal["public", "private"] | None = None
     lang: Literal["ts", "python", "mixed"] | None = None
     demo: DemoMeta | None = None
     content: str | None = Field(default=None, min_length=1)
@@ -207,6 +209,7 @@ class FrontmatterOut(APIModel):
     topic_order: int | None = Field(default=None, alias="topicOrder")
     topic_part: str | None = Field(default=None, alias="topicPart")
     source_url: str | None = Field(default=None, alias="sourceUrl")
+    visibility: str = "public"
     draft: bool
     lang: str
     demo: dict[str, Any] | None = None
@@ -267,11 +270,13 @@ class MediaUploadIn(APIModel):
     content_type: str = Field(min_length=1, max_length=120)
     content_base64: str = Field(min_length=1)
     alt: str | None = Field(default=None, max_length=200)
+    visibility: Literal["public", "private"] = "public"
 
 
 class MediaOut(APIModel):
     key: str
     url: str
+    visibility: str
     filename: str
     content_type: str
     size_bytes: int
@@ -321,6 +326,7 @@ def _frontmatter(post: Post, *, public: bool = True) -> FrontmatterOut:
         topic_order=None if hide_topic else post.topic_order,
         topic_part=None if hide_topic else post.topic_part,
         source_url=post.source_url,
+        visibility=post.visibility,
         draft=post.status != "published",
         lang=post.lang,
         demo=clean_demo(post.demo),
@@ -416,6 +422,7 @@ def media_out(record: Media, url: str, alt: str | None = None) -> MediaOut:
     return MediaOut(
         key=record.key,
         url=url,
+        visibility=record.visibility,
         filename=record.filename,
         content_type=record.content_type,
         size_bytes=record.size_bytes,

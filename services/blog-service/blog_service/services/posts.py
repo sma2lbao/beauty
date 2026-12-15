@@ -12,12 +12,30 @@ from common.errors import NotFoundError
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from blog_service.models.blog import PUBLISHED, Post, Series, Tag, Topic
+from blog_service.models.blog import (
+    PUBLISHED,
+    VISIBILITY_PUBLIC,
+    Post,
+    Series,
+    Tag,
+    Topic,
+)
 from blog_service.repositories import PostRepository
 
 
-def _published_criteria() -> list:
-    return [Post.status == PUBLISHED, Post.deleted_at.is_(None)]
+def _published_criteria(include_private: bool = False) -> list:
+    criteria = [Post.status == PUBLISHED, Post.deleted_at.is_(None)]
+    if not include_private:
+        criteria.extend(
+            [
+                Post.visibility == VISIBILITY_PUBLIC,
+                or_(
+                    Post.topic_id.is_(None),
+                    Post.topic.has(Topic.visibility == VISIBILITY_PUBLIC),
+                ),
+            ]
+        )
+    return criteria
 
 
 async def list_published(
@@ -31,9 +49,10 @@ async def list_published(
     query: str | None = None,
     limit: int = 100,
     offset: int = 0,
+    include_private: bool = False,
 ) -> list[Post]:
     """公开文章列表(支持标签/系列/专题/年份/语言/关键词过滤)。"""
-    criteria = _published_criteria()
+    criteria = _published_criteria(include_private)
     if tag:
         criteria.append(Post.tags.any(Tag.name == tag))
     if series:
@@ -58,14 +77,18 @@ async def list_published(
     return list(await session.scalars(statement))
 
 
-async def get_published(session: AsyncSession, slug: str) -> Post | None:
+async def get_published(
+    session: AsyncSession, slug: str, *, include_private: bool = False
+) -> Post | None:
     return await session.scalar(
-        select(Post).where(Post.slug == slug, *_published_criteria())
+        select(Post).where(Post.slug == slug, *_published_criteria(include_private))
     )
 
 
-async def require_published(session: AsyncSession, slug: str) -> Post:
-    post = await get_published(session, slug)
+async def require_published(
+    session: AsyncSession, slug: str, *, include_private: bool = False
+) -> Post:
+    post = await get_published(session, slug, include_private=include_private)
     if post is None:
         raise NotFoundError(
             "blog.post_not_found",
@@ -95,10 +118,12 @@ async def get_admin(session: AsyncSession, slug: str) -> Post:
     return post
 
 
-async def adjacent(session: AsyncSession, slug: str) -> tuple[Post | None, Post | None]:
+async def adjacent(
+    session: AsyncSession, slug: str, *, include_private: bool = False
+) -> tuple[Post | None, Post | None]:
     """返回 (newer, older):newer 比当前文章更新,older 更旧。"""
-    await require_published(session, slug)
-    posts = await list_published(session, limit=1000)
+    await require_published(session, slug, include_private=include_private)
+    posts = await list_published(session, limit=1000, include_private=include_private)
     for index, post in enumerate(posts):
         if post.slug == slug:
             newer = posts[index - 1] if index > 0 else None
@@ -107,8 +132,10 @@ async def adjacent(session: AsyncSession, slug: str) -> tuple[Post | None, Post 
     return None, None
 
 
-async def list_tags(session: AsyncSession) -> list[tuple[str, int]]:
-    posts = await list_published(session, limit=1000)
+async def list_tags(
+    session: AsyncSession, *, include_private: bool = False
+) -> list[tuple[str, int]]:
+    posts = await list_published(session, limit=1000, include_private=include_private)
     counts: dict[str, int] = {}
     for post in posts:
         for tag in post.tags:
@@ -116,15 +143,21 @@ async def list_tags(session: AsyncSession) -> list[tuple[str, int]]:
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
-async def posts_by_tag(session: AsyncSession, tag: str) -> list[Post]:
-    return await list_published(session, tag=tag, limit=1000)
+async def posts_by_tag(
+    session: AsyncSession, tag: str, *, include_private: bool = False
+) -> list[Post]:
+    return await list_published(
+        session, tag=tag, limit=1000, include_private=include_private
+    )
 
 
 async def list_series(
     session: AsyncSession,
+    *,
+    include_private: bool = False,
 ) -> list[tuple[str, list[Post], str]]:
     """返回 [(系列名, 按 seriesOrder 排序的文章, 最新日期 ISO)]。"""
-    posts = await list_published(session, limit=1000)
+    posts = await list_published(session, limit=1000, include_private=include_private)
     grouped: dict[str, list[Post]] = {}
     for post in posts:
         if post.series is not None:
@@ -143,20 +176,27 @@ async def list_series(
     return result
 
 
-async def posts_by_series(session: AsyncSession, name: str) -> list[Post]:
+async def posts_by_series(
+    session: AsyncSession, name: str, *, include_private: bool = False
+) -> list[Post]:
     series = await session.scalar(select(Series).where(Series.name == name))
     if series is None:
         return []
     rows = await session.scalars(
         select(Post)
-        .where(Post.series_id == series.id, *_published_criteria())
+        .where(
+            Post.series_id == series.id,
+            *_published_criteria(include_private),
+        )
         .order_by(Post.series_order, Post.published_on)
     )
     return list(rows)
 
 
-async def list_archive(session: AsyncSession) -> list[tuple[str, list[Post]]]:
-    posts = await list_published(session, limit=1000)
+async def list_archive(
+    session: AsyncSession, *, include_private: bool = False
+) -> list[tuple[str, list[Post]]]:
+    posts = await list_published(session, limit=1000, include_private=include_private)
     grouped: dict[str, list[Post]] = {}
     for post in posts:
         grouped.setdefault(str(post.published_on.year), []).append(post)

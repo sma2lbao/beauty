@@ -172,6 +172,7 @@ def _chapter_fields(chapter: ParsedChapter, topic_slug: str) -> dict[str, Any]:
         "topic_order": chapter.order,
         "topic_part": chapter.part,
         "source_url": chapter.source_url,
+        "visibility": chapter.visibility,
     }
 
 
@@ -255,6 +256,7 @@ def _topic_update(parsed: ParsedTopic, version: int) -> TopicUpdate:
         intro=parsed.intro,
         cover_key=manifest.cover_key,
         status=manifest.status,
+        visibility=manifest.visibility,
         kind=manifest.kind,
         lang=manifest.lang,
         source=manifest.source,

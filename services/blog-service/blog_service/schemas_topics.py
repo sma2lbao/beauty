@@ -43,6 +43,7 @@ class TopicCreate(APIModel):
     intro: str | None = Field(default=None, max_length=50000)
     cover_key: str | None = Field(default=None, max_length=200, alias="coverKey")
     status: Literal["ongoing", "completed", "archived"] = "ongoing"
+    visibility: Literal["public", "private"] = "public"
     kind: Literal["original", "translation", "reprint"] = "original"
     lang: Literal["ts", "python", "mixed"] = "mixed"
     source: TopicSource | None = None
@@ -66,6 +67,7 @@ class TopicUpdate(APIModel):
     intro: str | None = Field(default=None, max_length=50000)
     cover_key: str | None = Field(default=None, max_length=200, alias="coverKey")
     status: Literal["ongoing", "completed", "archived"] | None = None
+    visibility: Literal["public", "private"] | None = None
     kind: Literal["original", "translation", "reprint"] | None = None
     lang: Literal["ts", "python", "mixed"] | None = None
     source: TopicSource | None = None
@@ -78,6 +80,7 @@ class TopicSummaryOut(APIModel):
     subtitle: str | None = None
     description: str
     status: str
+    visibility: str = "public"
     kind: str
     lang: str
     cover_url: str | None = Field(default=None, alias="coverUrl")
@@ -132,6 +135,7 @@ def _topic_base_fields(
         "subtitle": topic.subtitle,
         "description": topic.description,
         "status": topic.status,
+        "visibility": topic.visibility,
         "kind": topic.kind,
         "lang": topic.lang,
         "cover_url": cover_url,

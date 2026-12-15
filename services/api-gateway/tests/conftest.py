@@ -48,6 +48,7 @@ def settings(**overrides) -> Settings:
         "workspace_base_url": "http://workspace",
         "knowledge_base_url": "http://knowledge",
         "internal_secret": "internal-secret",
+        "blog_internal_secret": "blog-secret",
         "rate_limit_per_minute": 1000,
     }
     values.update(overrides)
@@ -129,6 +130,32 @@ def handler(request: httpx.Request) -> httpx.Response:
         suffix = path.removeprefix("/api/v1/runs/")
         if len(suffix) == 32 and all(char in "0123456789abcdef" for char in suffix):
             return httpx.Response(200, json={"id": suffix})
+    if path.startswith("/v1/blog/private/"):
+        if (
+            request.headers.get("x-internal-secret") != "blog-secret"
+            or request.headers.get("x-account-id") != "a1"
+        ):
+            return httpx.Response(401, json={"code": "blog.admin_forbidden"})
+        if path == "/v1/blog/private/posts":
+            return httpx.Response(
+                200,
+                json=[{"slug": "private-hello"}],
+                headers={"cache-control": "public, max-age=60", "etag": '"p1"'},
+            )
+        if path == "/v1/blog/private/feed.xml":
+            return httpx.Response(
+                200, headers={"content-type": "application/rss+xml"}, text="<rss/>"
+            )
+        if path == "/v1/blog/private/media/media/" + "a" * 32 + ".png":
+            return httpx.Response(
+                200,
+                content=b"\x89PNG\r\n\x1a\n",
+                headers={
+                    "content-type": "image/png",
+                    "cache-control": "public, max-age=31536000, immutable",
+                },
+            )
+        return httpx.Response(404, json={"code": "blog.post_not_found"})
     if path.startswith("/v1/blog/"):
         # 公开读:只应有 request-id/traceparent 等观测头;带 Authorization 说明
         # 网关把登录态泄漏给了匿名博客接口,测试直接判失败。

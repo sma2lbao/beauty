@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 10 个服务，共 **300** 个端点。
+覆盖 10 个服务，共 **320** 个端点。
 
 ## account-service（:8001）
 
@@ -265,7 +265,7 @@
 
 ## api-gateway（:8007）
 
-共 29 个端点。
+共 36 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -276,6 +276,13 @@
 | POST | `/api/auth/refresh` |
 | POST | `/api/auth/register` |
 | GET | `/api/auth/session` |
+| DELETE | `/api/blog/private/{path}` |
+| GET | `/api/blog/private/{path}` |
+| HEAD | `/api/blog/private/{path}` |
+| OPTIONS | `/api/blog/private/{path}` |
+| PATCH | `/api/blog/private/{path}` |
+| POST | `/api/blog/private/{path}` |
+| PUT | `/api/blog/private/{path}` |
 | DELETE | `/api/blog/{path}` |
 | GET | `/api/blog/{path}` |
 | HEAD | `/api/blog/{path}` |
@@ -339,7 +346,7 @@
 
 ## blog-service（:8010）
 
-共 33 个端点。
+共 46 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -369,6 +376,19 @@
 | GET | `/v1/blog/posts/{slug}` |
 | GET | `/v1/blog/posts/{slug}/adjacent` |
 | GET | `/v1/blog/preview/posts/{slug}` |
+| GET | `/v1/blog/private/archive` |
+| GET | `/v1/blog/private/feed.xml` |
+| GET | `/v1/blog/private/media/{key}` |
+| GET | `/v1/blog/private/posts` |
+| GET | `/v1/blog/private/posts/{slug}` |
+| GET | `/v1/blog/private/posts/{slug}/adjacent` |
+| GET | `/v1/blog/private/series` |
+| GET | `/v1/blog/private/series/{name}/posts` |
+| GET | `/v1/blog/private/tags` |
+| GET | `/v1/blog/private/tags/{tag}/posts` |
+| GET | `/v1/blog/private/topics` |
+| GET | `/v1/blog/private/topics/{slug}` |
+| GET | `/v1/blog/private/topics/{slug}/posts` |
 | GET | `/v1/blog/series` |
 | GET | `/v1/blog/series/{name}/posts` |
 | GET | `/v1/blog/tags` |

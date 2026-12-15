@@ -31,6 +31,7 @@ def snapshot(post: Post) -> dict[str, Any]:
         "topic_part": post.topic_part,
         "source_url": post.source_url,
         "lang": post.lang,
+        "visibility": post.visibility,
         "demo": post.demo,
         "content": post.body_mdx,
         "status": post.status,
@@ -68,6 +69,7 @@ async def record_post_event(
         {
             "slug": post.slug,
             "status": post.status,
+            "visibility": post.visibility,
             "tags": [tag.name for tag in post.tags],
             "series": post.series.name if post.series else None,
             "topic": post.topic.slug if post.topic else None,

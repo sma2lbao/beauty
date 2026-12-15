@@ -12,7 +12,7 @@ from api_gateway.api.blog_public import resolve_blog_upstream
 from api_gateway.main import create_app
 from fastapi.testclient import TestClient
 
-from tests.conftest import handler, settings
+from tests.conftest import handler, login, settings
 
 
 class DenyAll:
@@ -118,6 +118,11 @@ def test_media_and_preview_are_forwarded(client: TestClient) -> None:
     assert image.headers["content-type"] == "image/png"
     assert image.headers["cache-control"] == "public, max-age=31536000, immutable"
 
+    anonymous_preview = client.get("/api/blog/preview/posts/hello?token=1.abc")
+    assert anonymous_preview.status_code == 401
+    assert anonymous_preview.json()["code"] == "auth.session_missing"
+
+    login(client)
     preview = client.get("/api/blog/preview/posts/hello?token=1.abc")
     assert preview.status_code == 200
     assert preview.json()["query"] == {"token": "1.abc"}

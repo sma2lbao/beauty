@@ -64,6 +64,11 @@ TOPIC_TRANSLATION = "translation"
 TOPIC_REPRINT = "reprint"
 TOPIC_KINDS = (TOPIC_ORIGINAL, TOPIC_TRANSLATION, TOPIC_REPRINT)
 
+# 内容可见性:public 对访客开放,private 仅登录用户可见。
+VISIBILITY_PUBLIC = "public"
+VISIBILITY_PRIVATE = "private"
+VISIBILITIES = (VISIBILITY_PUBLIC, VISIBILITY_PRIVATE)
+
 
 class Tag(UUIDMixin, TimestampMixin, Base):
     """标签:name 全局唯一(不区分大小写由写入侧归一化)。"""
@@ -101,6 +106,9 @@ class Topic(UUIDMixin, AccountMixin, TimestampMixin, Base):
     # 封面复用 blog_media 的 key(media/<uuid32>.<ext>),为空则不展示封面
     cover_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     status: Mapped[str] = mapped_column(String(16), default=TOPIC_ONGOING, index=True)
+    visibility: Mapped[str] = mapped_column(
+        String(16), default=VISIBILITY_PUBLIC, index=True
+    )
     kind: Mapped[str] = mapped_column(String(16), default=TOPIC_ORIGINAL)
     lang: Mapped[str] = mapped_column(String(16), default="mixed")
     source: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
@@ -124,6 +132,9 @@ class Post(UUIDMixin, AccountMixin, TimestampMixin, Base):
     published_on: Mapped[date] = mapped_column(Date)
     updated_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default=DRAFT, index=True)
+    visibility: Mapped[str] = mapped_column(
+        String(16), default=VISIBILITY_PUBLIC, index=True
+    )
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     reading_minutes: Mapped[int] = mapped_column(Integer, default=1)
     body_mdx: Mapped[str] = mapped_column(Text, default="")
@@ -174,6 +185,9 @@ class Media(UUIDMixin, AccountMixin, TimestampMixin, Base):
     __tablename__ = "blog_media"
 
     key: Mapped[str] = mapped_column(String(200), unique=True, index=True)
+    visibility: Mapped[str] = mapped_column(
+        String(16), default=VISIBILITY_PUBLIC, index=True
+    )
     filename: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str] = mapped_column(String(120))
     size_bytes: Mapped[int] = mapped_column(Integer)

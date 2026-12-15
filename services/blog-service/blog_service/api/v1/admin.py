@@ -121,8 +121,9 @@ async def upload_media(
         filename=data.filename,
         content_type=data.content_type,
         content_base64=data.content_base64,
+        visibility=data.visibility,
     )
-    return media_out(record, media.public_url(settings, record.key), alt=data.alt)
+    return media_out(record, media.url_for(settings, record), alt=data.alt)
 
 
 @router.post("/posts", response_model=AdminPostOut, status_code=status.HTTP_201_CREATED)

@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 扫各服务 `migrations/versions/` 生成，**不要手改**。
 > 每服务独立库、独立迁移链，head 由 `alembic heads` 决定；CI 的 `alembic-check` 会校验可升级。
 
-共 **84** 个迁移文件，分布在 10 个服务。
+共 **85** 个迁移文件，分布在 10 个服务。
 
 ## account-service
 
@@ -139,10 +139,11 @@
 
 ## blog-service
 
-共 3 个迁移。
+共 4 个迁移。
 
 | 迁移文件 |
 | --- |
 | `5802a4badbc9_blog_content_tables.py` |
 | `9d4e2f7a1b3c_blog_topics.py` |
+| `b7c4e2d9a1f0_blog_visibility.py` |
 | `c3f1a9d7b2e4_blog_media.py` |

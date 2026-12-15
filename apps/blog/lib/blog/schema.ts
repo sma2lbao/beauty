@@ -48,6 +48,7 @@ export const postFrontmatterSchema = z.object({
   topicOrder: z.number().int().positive().optional(),
   topicPart: z.string().min(1).max(80).optional(),
   sourceUrl: z.string().url().max(500).optional(),
+  visibility: z.enum(['public', 'private']).default('public'),
   draft: z.boolean().default(false),
   lang: z.enum(['ts', 'python', 'mixed']).default('mixed'),
   demo: demoMetaSchema.optional(),

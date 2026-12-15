@@ -11,7 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from blog_service.core.config import Settings
-from blog_service.models.blog import PUBLISHED, TOPIC_ARCHIVED, Post, Topic
+from blog_service.models.blog import (
+    PUBLISHED,
+    TOPIC_ARCHIVED,
+    VISIBILITY_PUBLIC,
+    Post,
+    Topic,
+)
 from blog_service.repositories import TopicRepository
 from blog_service.services import media
 
@@ -19,6 +25,13 @@ from blog_service.services import media
 def cover_url(settings: Settings, topic: Topic) -> str | None:
     """专题封面:复用图片媒体的公开地址;没有封面返回 None。"""
     return media.public_url(settings, topic.cover_key) if topic.cover_key else None
+
+
+def private_cover_url(settings: Settings, topic: Topic) -> str | None:
+    """登录后专题封面:统一走博客同源私有媒体代理。"""
+    if not topic.cover_key:
+        return None
+    return f"{settings.site_url.rstrip('/')}/api/media/{topic.cover_key}"
 
 
 def chapter_sort_key(post: Post) -> tuple[int, str, str]:
@@ -42,14 +55,19 @@ def group_parts(posts: list[Post]) -> list[tuple[str | None, list[Post]]]:
     return [(name, groups[name]) for name in names]
 
 
-async def topic_chapters(session: AsyncSession, topic_id: str) -> list[Post]:
+async def topic_chapters(
+    session: AsyncSession, topic_id: str, *, include_private: bool = False
+) -> list[Post]:
+    criteria = [
+        Post.topic_id == topic_id,
+        Post.status == PUBLISHED,
+        Post.deleted_at.is_(None),
+    ]
+    if not include_private:
+        criteria.append(Post.visibility == VISIBILITY_PUBLIC)
     rows = await session.scalars(
         select(Post)
-        .where(
-            Post.topic_id == topic_id,
-            Post.status == PUBLISHED,
-            Post.deleted_at.is_(None),
-        )
+        .where(*criteria)
         .order_by(Post.topic_order, Post.published_on, Post.slug)
     )
     return list(rows)
@@ -57,15 +75,18 @@ async def topic_chapters(session: AsyncSession, topic_id: str) -> list[Post]:
 
 async def published_chapter_stats(
     session: AsyncSession,
+    *,
+    include_private: bool = False,
 ) -> dict[str, tuple[int, str]]:
     """topic_id -> (已发布章节数, 最新章节日期 ISO)。"""
-    rows = await session.scalars(
-        select(Post).where(
-            Post.topic_id.is_not(None),
-            Post.status == PUBLISHED,
-            Post.deleted_at.is_(None),
-        )
-    )
+    criteria = [
+        Post.topic_id.is_not(None),
+        Post.status == PUBLISHED,
+        Post.deleted_at.is_(None),
+    ]
+    if not include_private:
+        criteria.append(Post.visibility == VISIBILITY_PUBLIC)
+    rows = await session.scalars(select(Post).where(*criteria))
     stats: dict[str, tuple[int, str]] = {}
     for post in rows:
         iso = post.published_on.isoformat()
@@ -76,14 +97,17 @@ async def published_chapter_stats(
 
 async def list_public_topics(
     session: AsyncSession,
+    *,
+    include_private: bool = False,
 ) -> list[tuple[Topic, int, str | None]]:
     """连载中/已完成的专题 + 章节统计;sort_order 升序、最新章节日期降序。"""
-    stats = await published_chapter_stats(session)
+    stats = await published_chapter_stats(session, include_private=include_private)
+    criteria = [Topic.status != TOPIC_ARCHIVED]
+    if not include_private:
+        criteria.append(Topic.visibility == VISIBILITY_PUBLIC)
     topics = list(
         await session.scalars(
-            select(Topic)
-            .where(Topic.status != TOPIC_ARCHIVED)
-            .order_by(Topic.sort_order, Topic.created_at)
+            select(Topic).where(*criteria).order_by(Topic.sort_order, Topic.created_at)
         )
     )
     result = [(topic, *stats.get(topic.id, (0, None))) for topic in topics]
@@ -92,10 +116,13 @@ async def list_public_topics(
     return result
 
 
-async def get_public_topic(session: AsyncSession, slug: str) -> Topic:
-    topic = await session.scalar(
-        select(Topic).where(Topic.slug == slug, Topic.status != TOPIC_ARCHIVED)
-    )
+async def get_public_topic(
+    session: AsyncSession, slug: str, *, include_private: bool = False
+) -> Topic:
+    criteria = [Topic.slug == slug, Topic.status != TOPIC_ARCHIVED]
+    if not include_private:
+        criteria.append(Topic.visibility == VISIBILITY_PUBLIC)
+    topic = await session.scalar(select(Topic).where(*criteria))
     if topic is None:
         raise NotFoundError(
             "blog.topic_not_found",

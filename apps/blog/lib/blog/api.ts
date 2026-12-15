@@ -35,6 +35,7 @@ export interface ApiFrontmatter {
   topicOrder?: number | null;
   topicPart?: string | null;
   sourceUrl?: string | null;
+  visibility: 'public' | 'private';
   draft: boolean;
   lang: 'ts' | 'python' | 'mixed';
   demo?: ApiDemoMeta | null;
@@ -77,6 +78,7 @@ export interface ApiTopicSummary {
   description: string;
   status: 'ongoing' | 'completed' | 'archived';
   kind: 'original' | 'translation' | 'reprint';
+  visibility: 'public' | 'private';
   lang: 'ts' | 'python' | 'mixed';
   coverUrl?: string | null;
   postCount: number;
@@ -165,11 +167,18 @@ export async function blogGetOptional<T>(
 export async function blogGetPreview<T>(
   path: string,
   token: string,
+  cookie?: string,
 ): Promise<T> {
   const separator = path.includes('?') ? '&' : '?';
   const response = await fetch(
     `${BLOG_API_BASE}${path}${separator}token=${encodeURIComponent(token)}`,
-    { cache: 'no-store', headers: { accept: 'application/json' } },
+    {
+      cache: 'no-store',
+      headers: {
+        accept: 'application/json',
+        ...(cookie ? { cookie } : {}),
+      },
+    },
   );
   if (!response.ok) {
     throw new BlogApiError(path, response.status);
