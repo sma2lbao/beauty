@@ -426,3 +426,19 @@ def test_capture_workspace_changes_and_reply_fallback(client: TestClient) -> Non
     reply_item = next(item for item in listed if item["source"] == "reply")
     assert reply_item["filename"] == "snake.html"
     assert reply_item["kind"] == "html"
+
+
+def test_assistant_tool_message_sanitizes_invalid_json_arguments() -> None:
+    from agent_orchestrator.graph.nodes.messages import _assistant_tool_message
+    from agent_orchestrator.services.llm import LLMReply, ToolCall
+
+    reply = LLMReply(
+        content="",
+        tool_calls=(
+            ToolCall(id="c1", name="write", arguments='{"content":"x"} extra'),
+            ToolCall(id="c2", name="read", arguments='{"path":"a.txt"}'),
+        ),
+    )
+    message = _assistant_tool_message(reply)
+    args = [call["function"]["arguments"] for call in message["tool_calls"]]
+    assert args == ["{}", '{"path":"a.txt"}']
