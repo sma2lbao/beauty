@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
-from api_gateway.api.deps import get_client, get_settings
+from api_gateway.api.deps import get_client, get_settings, require_blog_login
 from api_gateway.api.proxy import Upstream, _base, _record_proxy
 from api_gateway.core.config import Settings
 
@@ -109,6 +109,9 @@ async def blog_public(
     upstream = resolve_blog_upstream(settings, path)
     if upstream is None:
         raise NotFoundError("api_gateway.route_not_found", "API 网关未配置该路由")
+    # 预览链接是 bearer token,额外要求博客登录会话,避免只凭 URL 读取未发布内容。
+    if path.strip("/").split("/", 1)[0] == "preview":
+        require_blog_login(request)
     route = normalize_path_template("/api/blog/" + path)
     request.state.route_template = route
     request.state.upstream = upstream.service

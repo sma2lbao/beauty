@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import httpx
@@ -47,6 +48,19 @@ def get_proxy_auth(request: Request) -> dict[str, Any]:
         }
     state = get_session_state(request)
     return {**state, "bearer": False}
+
+
+def require_blog_login(request: Request) -> dict[str, Any]:
+    """博客私有读的登录门:会话可解密且未过期;刷新交给 /api/auth/session。"""
+    state = get_session_state(request)
+    raw = state.get("expires_at")
+    if raw:
+        expires = datetime.fromisoformat(str(raw))
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        if expires <= datetime.now(UTC):
+            raise UnauthorizedError("auth.session_expired", "登录已过期,请重新登录")
+    return state
 
 
 def get_session_user(

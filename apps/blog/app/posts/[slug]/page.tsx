@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
 
 import { PostToc } from '@/components/post-toc';
 import { TopicOutline } from '@/components/topic-outline';
@@ -57,8 +58,13 @@ export async function generateMetadata({
 }: PostPageProps): Promise<Metadata> {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const previewToken = previewTokenFrom(query.preview);
+  const session = (await cookies()).get('blog_session')?.value;
   const post = previewToken
-    ? await getPostForPreview(slug, previewToken)
+    ? await getPostForPreview(
+        slug,
+        previewToken,
+        session ? `bm_session=${session}` : undefined,
+      )
     : await getPostBySlug(slug);
   if (!post) {
     return previewToken
@@ -101,8 +107,13 @@ export default async function PostPage({
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const previewToken = previewTokenFrom(query.preview);
   const preview = previewToken !== null;
+  const session = (await cookies()).get('blog_session')?.value;
   const post = previewToken
-    ? await getPostForPreview(slug, previewToken)
+    ? await getPostForPreview(
+        slug,
+        previewToken,
+        session ? `bm_session=${session}` : undefined,
+      )
     : await getPostBySlug(slug);
 
   if (!post) {

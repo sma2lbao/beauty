@@ -59,6 +59,7 @@ export interface TopicSummary {
   description: string;
   status: ApiTopicSummary['status'];
   kind: ApiTopicSummary['kind'];
+  visibility: ApiTopicSummary['visibility'];
   lang: ApiTopicSummary['lang'];
   coverUrl: string | null;
   postCount: number;
@@ -114,7 +115,7 @@ function toDemoMeta(
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
-function toFrontmatter(raw: ApiFrontmatter): PostFrontmatter {
+export function toFrontmatter(raw: ApiFrontmatter): PostFrontmatter {
   const parsed = postFrontmatterSchema.safeParse({
     title: raw.title,
     description: raw.description,
@@ -128,6 +129,7 @@ function toFrontmatter(raw: ApiFrontmatter): PostFrontmatter {
     topicOrder: raw.topicOrder ?? undefined,
     topicPart: raw.topicPart ?? undefined,
     sourceUrl: raw.sourceUrl ?? undefined,
+    visibility: raw.visibility ?? 'public',
     draft: raw.draft,
     lang: raw.lang,
     demo: toDemoMeta(raw.demo),
@@ -143,7 +145,7 @@ function toFrontmatter(raw: ApiFrontmatter): PostFrontmatter {
   return parsed.data;
 }
 
-function toPostMeta(raw: ApiPostMeta): PostMeta {
+export function toPostMeta(raw: ApiPostMeta): PostMeta {
   return {
     slug: raw.slug,
     frontmatter: toFrontmatter(raw.frontmatter),
@@ -167,7 +169,7 @@ function toTopicSource(
   };
 }
 
-function toTopicSummary(raw: ApiTopicSummary): TopicSummary {
+export function toTopicSummary(raw: ApiTopicSummary): TopicSummary {
   return {
     slug: raw.slug,
     title: raw.title,
@@ -175,6 +177,7 @@ function toTopicSummary(raw: ApiTopicSummary): TopicSummary {
     description: raw.description,
     status: raw.status,
     kind: raw.kind,
+    visibility: raw.visibility ?? 'public',
     lang: raw.lang,
     coverUrl: raw.coverUrl ?? null,
     postCount: raw.postCount,
@@ -183,7 +186,7 @@ function toTopicSummary(raw: ApiTopicSummary): TopicSummary {
   };
 }
 
-function toTopic(raw: ApiTopic): Topic {
+export function toTopic(raw: ApiTopic): Topic {
   const parts: TopicPart[] = raw.parts.map((part: ApiTopicPart) => ({
     name: part.name ?? null,
     posts: part.posts.map(toPostMeta),
@@ -237,6 +240,7 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
 export async function getPostForPreview(
   slug: string,
   token: string,
+  cookie?: string,
 ): Promise<Post | null> {
   if (!SLUG_PATTERN.test(slug) || !token) {
     return null;
@@ -246,12 +250,13 @@ export async function getPostForPreview(
     const raw = await blogGetPreview<ApiPost>(
       `/preview/posts/${encodeURIComponent(slug)}`,
       token,
+      cookie,
     );
     return { ...toPostMeta(raw), content: raw.content };
   } catch (error) {
     if (
       error instanceof BlogApiError &&
-      (error.status === 403 || error.status === 404)
+      (error.status === 401 || error.status === 403 || error.status === 404)
     ) {
       return null;
     }

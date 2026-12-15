@@ -25,6 +25,7 @@ from blog_service.models.blog import (
     ARCHIVED,
     DRAFT,
     PUBLISHED,
+    VISIBILITY_PUBLIC,
     Post,
     PostRevision,
     Series,
@@ -133,6 +134,7 @@ def _apply_create_fields(
     post.published_on = date.fromisoformat(data.date)
     post.updated_on = date.fromisoformat(data.updated) if data.updated else None
     post.lang = data.lang
+    post.visibility = data.visibility
     post.demo = (
         clean_demo(data.demo.model_dump(exclude_none=True)) if data.demo else None
     )
@@ -235,6 +237,8 @@ async def _apply_update(session: AsyncSession, post: Post, data: PostUpdate) -> 
         )
     if "lang" in fields:
         post.lang = fields["lang"]
+    if fields.get("visibility") is not None:
+        post.visibility = fields["visibility"]
     if "demo" in fields:
         post.demo = clean_demo(fields["demo"])
     if "content" in fields:
@@ -454,6 +458,7 @@ async def rollback_post(
         date.fromisoformat(payload["updated"]) if payload.get("updated") else None
     )
     post.lang = payload.get("lang", "mixed")
+    post.visibility = payload.get("visibility", VISIBILITY_PUBLIC)
     post.demo = payload.get("demo")
     post.body_mdx = payload["content"]
     post.reading_minutes = estimate_reading_minutes(post.body_mdx)

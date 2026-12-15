@@ -29,10 +29,11 @@ npx nx run @beauty/blog:typecheck
 
 ### 环境变量
 
-| 变量                     | 默认值                           | 说明                                                                                 |
-| ------------------------ | -------------------------------- | ------------------------------------------------------------------------------------ |
-| `BLOG_API_BASE`          | `http://127.0.0.1:8007/api/blog` | 网关公开读地址;生产设 `https://api.beautymoon.cn/api/blog`                           |
-| `BLOG_REVALIDATE_SECRET` | 空(禁用)                         | `POST /api/revalidate` 的共享密钥,必须与 blog-service `BLOG__REVALIDATE_SECRET` 一致 |
+| 变量                     | 默认值                              | 说明                                                                                 |
+| ------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `BLOG_API_BASE`          | `http://127.0.0.1:8007/api/blog`    | 网关公开读地址;生产设 `https://api.beautymoon.cn/api/blog`                           |
+| `BLOG_GATEWAY_BASE`      | 从 `BLOG_API_BASE` 去掉 `/api/blog` | 登录 BFF 调网关 `/api/auth/*` 的根地址;生产设 `https://api.beautymoon.cn`            |
+| `BLOG_REVALIDATE_SECRET` | 空(禁用)                            | `POST /api/revalidate` 的共享密钥,必须与 blog-service `BLOG__REVALIDATE_SECRET` 一致 |
 
 ## 缓存与失效
 
@@ -50,6 +51,11 @@ npx nx run @beauty/blog:typecheck
 - `/topics`、`/topics/[slug]`:专题索引与落地页(封面、导读、来源与许可、章节目录);
 - `/tags`、`/tags/[tag]`、`/series`、`/series/[series]`、`/archive`;
 - `/mcp`:静态 MCP 操作指引页(端点、客户端配置、工具面与写作流程),导航、页脚、首页与 sitemap 都已挂入口;
+- `/login`:博客同源登录页;BFF 调网关登录接口,在博客域名写 host-only `HttpOnly` 会话 Cookie;
+- `/private`、`/private/posts/[slug]`、`/private/topics/[slug]`:登录后可见的公开 + 私有内容;
+  私有页面与接口统一 `Cache-Control: private, no-store`、`X-Robots-Tag: noindex`;
+- `/api/auth/login`、`/api/auth/logout`:同源登录/登出 BFF;`/api/media/[...key]`:私有图片同源代理;
+- 私有内容走网关 `/api/blog/private/*`(要求登录会话);公开 `/api/blog/*` 只返回 `visibility=public` 内容;
 - `/feed.xml`:转发 blog-service 生成的 RSS;`/sitemap.xml`、`/robots.txt`;
 - `/api/revalidate`:发布回调(需密钥)。
 

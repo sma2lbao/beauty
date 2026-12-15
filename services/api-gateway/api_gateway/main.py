@@ -20,6 +20,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from api_gateway.api.auth import router as auth_router
+from api_gateway.api.blog_private import router as blog_private_router
 from api_gateway.api.blog_public import router as blog_public_router
 from api_gateway.api.connector_oauth import router as connector_oauth_router
 from api_gateway.api.health import health_router
@@ -113,6 +114,8 @@ def create_app(
             # 必须在通用 /api/{path} 代理之前注册,否则会被代理 401 掉
             (mcp_oauth_router, ""),
             (connector_oauth_router, ""),
+            # 博客登录后只读:必须先于 /api/blog/{path:path} 的公开路由
+            (blog_private_router, ""),
             # 博客公开只读(不要求会话),同样必须在通用代理之前
             (blog_public_router, ""),
             # 博客 MCP(自带 API Key/OAuth 鉴权),先于通用 /api 代理注册

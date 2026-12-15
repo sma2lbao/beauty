@@ -120,6 +120,8 @@ def dump_mdx(post: Any) -> str:
             frontmatter["seriesOrder"] = post.series_order
     if post.lang != "mixed":
         frontmatter["lang"] = post.lang
+    if getattr(post, "visibility", "public") != "public":
+        frontmatter["visibility"] = post.visibility
     demo = clean_demo(post.demo)
     if demo:
         frontmatter["demo"] = demo

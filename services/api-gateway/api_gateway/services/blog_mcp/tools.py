@@ -78,6 +78,7 @@ _FRONTMATTER_KEYS = (
     "topic_order",
     "topic_part",
     "source_url",
+    "visibility",
     "lang",
     "demo",
 )
@@ -101,6 +102,7 @@ _TOPIC_KEYS = (
     "lang",
     "source",
     "sort_order",
+    "visibility",
 )
 
 
@@ -301,6 +303,11 @@ async def _upload_image(
     alt = _str_arg(args, "alt")
     if alt is not None:
         payload["alt"] = alt
+    visibility = _str_arg(args, "visibility")
+    if visibility is not None:
+        if visibility not in {"public", "private"}:
+            raise ToolFailure("visibility 只能是 public 或 private")
+        payload["visibility"] = visibility
     return await blog.admin_request("POST", "media", principal=principal, json=payload)
 
 

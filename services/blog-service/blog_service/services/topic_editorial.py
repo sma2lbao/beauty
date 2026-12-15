@@ -40,6 +40,7 @@ def _apply_create(topic: Topic, data: TopicCreate) -> None:
     topic.intro_mdx = data.intro or ""
     topic.cover_key = data.cover_key
     topic.status = data.status
+    topic.visibility = data.visibility
     topic.kind = data.kind
     topic.lang = data.lang
     topic.source = clean_topic_source(data.source)
@@ -54,6 +55,7 @@ def _state(topic: Topic) -> tuple[Any, ...]:
         topic.intro_mdx,
         topic.cover_key,
         topic.status,
+        topic.visibility,
         topic.kind,
         topic.lang,
         topic.source,
@@ -113,6 +115,8 @@ def _apply_update(topic: Topic, data: TopicUpdate) -> bool:
         topic.cover_key = data.cover_key
     if "status" in fields and data.status is not None:
         topic.status = data.status
+    if "visibility" in fields and data.visibility is not None:
+        topic.visibility = data.visibility
     if "kind" in fields and data.kind is not None:
         topic.kind = data.kind
     if "lang" in fields and data.lang is not None:

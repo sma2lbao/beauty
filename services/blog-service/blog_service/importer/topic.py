@@ -31,6 +31,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import Field, ValidationError, field_validator
@@ -62,6 +63,7 @@ class ChapterFrontmatter(APIModel):
     slug: str | None = Field(default=None, min_length=1, max_length=120)
     sourceUrl: str | None = Field(default=None, min_length=1, max_length=500)
     draft: bool = False
+    visibility: Literal["public", "private"] = "public"
 
     @field_validator("date")
     @classmethod
@@ -102,6 +104,7 @@ class ParsedChapter:
     order: int
     source_url: str | None
     draft: bool
+    visibility: str
     content: str
     source: Path
 
@@ -203,6 +206,7 @@ def _parse_chapter(
         order=meta.order or _order_for(path, index),
         source_url=meta.sourceUrl,
         draft=meta.draft,
+        visibility=meta.visibility,
         content=body,
         source=path,
     )

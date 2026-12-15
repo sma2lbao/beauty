@@ -8,6 +8,19 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   images: { unoptimized: true },
   trailingSlash: false,
+  async headers() {
+    const privateHeaders = [
+      { key: 'Cache-Control', value: 'private, no-store' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+    ];
+    return [
+      { source: '/private', headers: privateHeaders },
+      { source: '/private/:path*', headers: privateHeaders },
+      { source: '/login', headers: privateHeaders },
+      { source: '/api/auth/:path*', headers: privateHeaders },
+      { source: '/api/media/:path*', headers: privateHeaders },
+    ];
+  },
   // 直接消费 monorepo 内组件库的 TS 源码(@beauty/source 条件),需由 Next 转译
   transpilePackages: ['@beauty/design'],
 };

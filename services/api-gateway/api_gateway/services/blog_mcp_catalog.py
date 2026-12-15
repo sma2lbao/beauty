@@ -52,6 +52,11 @@ _FRONTMATTER_PROPERTIES: dict[str, Any] = {
         "maxLength": 500,
         "description": "章节原文链接(转载/翻译)",
     },
+    "visibility": {
+        "type": "string",
+        "enum": ["public", "private"],
+        "description": "public 所有访客可见;private 仅登录用户可见",
+    },
     "lang": {"type": "string", "enum": ["ts", "python", "mixed"]},
     "demo": {"type": "object"},
 }
@@ -89,6 +94,11 @@ _TOPIC_PROPERTIES: dict[str, Any] = {
     "lang": {"type": "string", "enum": ["ts", "python", "mixed"]},
     "source": _TOPIC_SOURCE_SCHEMA,
     "sort_order": {"type": "integer"},
+    "visibility": {
+        "type": "string",
+        "enum": ["public", "private"],
+        "description": "public 所有访客可见;private 仅登录用户可见",
+    },
 }
 
 
@@ -302,6 +312,11 @@ def tool_catalog() -> list[dict[str, Any]]:
                     "type": "string",
                     "maxLength": 200,
                     "description": "图片说明(无障碍 alt 文本),缺省用文件名",
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": ["public", "private"],
+                    "description": "private 图片经登录后的博客同源媒体代理读取",
                 },
             },
             ("content_type", "content_base64"),
