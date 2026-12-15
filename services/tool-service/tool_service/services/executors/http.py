@@ -25,6 +25,10 @@ from common.tools import ToolError, ToolExecuteResponse
 from tool_service.constants import MAX_TOOL_CHARS
 from tool_service.core.config import Settings
 from tool_service.services.executors.fetch import FetchClient, FetchError
+from tool_service.services.executors.fetch_prompt import (
+    PromptError,
+    PromptExtractor,
+)
 from tool_service.services.executors.web_search import SearchClient, SearchError
 from tool_service.services.sandbox import SERVICE_SUBJECT
 
@@ -179,10 +183,12 @@ class HttpToolExecutor:
         knowledge: KnowledgeClient | None = None,
         fetcher: FetchClient | None = None,
         searcher: SearchClient | None = None,
+        prompter: PromptExtractor | None = None,
     ) -> None:
         self._knowledge = knowledge
         self._fetcher = fetcher
         self._searcher = searcher
+        self._prompter = prompter
 
     async def execute(
         self, account_id: str, tool_name: str, arguments: dict[str, Any]
@@ -192,7 +198,7 @@ class HttpToolExecutor:
         if tool_name == "search_knowledge":
             return await self._search_knowledge(account_id, arguments)
         if tool_name == "fetch":
-            return await self._fetch(arguments)
+            return await self._fetch(account_id, arguments)
         if tool_name == "web_search":
             return await self._web_search(arguments)
         return _error(
@@ -230,7 +236,9 @@ class HttpToolExecutor:
             )
         return ToolExecuteResponse(ok=True, result=result)
 
-    async def _fetch(self, arguments: dict[str, Any]) -> ToolExecuteResponse:
+    async def _fetch(
+        self, account_id: str, arguments: dict[str, Any]
+    ) -> ToolExecuteResponse:
         """抓取公网文本;未装配抓取客户端说明服务端没开 fetch。"""
 
         if self._fetcher is None:
@@ -240,8 +248,14 @@ class HttpToolExecutor:
                 hint="服务端未开启 TOOL__FETCH_ENABLED",
             )
         url = str(arguments.get("url") or "")
+        connection_id = str(arguments.get("connection_id") or "").strip()
         try:
-            result = await self._fetcher.get(url)
+            if connection_id:
+                result = await self._fetcher.get(
+                    url, account_id=account_id, connection_id=connection_id
+                )
+            else:
+                result = await self._fetcher.get(url)
         except FetchError as exc:
             return _error(
                 exc.code,
@@ -258,7 +272,31 @@ class HttpToolExecutor:
                 hint=str(exc),
                 retryable=True,
             )
-        return ToolExecuteResponse(ok=True, result=result)
+        prompt = str(arguments.get("prompt") or "").strip()
+        if not prompt:
+            return ToolExecuteResponse(ok=True, result=result)
+        # prompt 定向抽取:需要服务端装配了模型网关客户端;未装配时明确报不可用。
+        if self._prompter is None:
+            return _error(
+                "tool.executor_unavailable",
+                "fetch 的 prompt 抽取未启用",
+                hint="服务端未开启 TOOL__FETCH_PROMPT_ENABLED",
+            )
+        try:
+            answer = await self._prompter.extract(
+                account_id,
+                prompt=prompt,
+                url=str(result.get("final_url") or url),
+                text=str(result.get("text") or ""),
+            )
+        except PromptError as exc:
+            return _error(
+                exc.code,
+                exc.message,
+                hint=exc.hint,
+                retryable=exc.retryable,
+            )
+        return ToolExecuteResponse(ok=True, result={**result, "answer": answer})
 
     async def _web_search(self, arguments: dict[str, Any]) -> ToolExecuteResponse:
         """公网搜索;未装配搜索客户端说明服务端没开 web_search。"""

@@ -7,8 +7,9 @@
 - 解析出的**所有**地址必须是公网单播,内网/回环/链路本地/保留段一律拒绝
   (防 SSRF 打内网服务或云元数据);
 - 每一跳重定向都重新做地址校验(防「公网 302 到 127.0.0.1」绕过);
-- 只接受文本型 content-type(HTML/JSON/XML/Markdown/纯文本),不下载图片与
-  二进制;响应体按字节上限截断,文本按字符上限截断;
+- 只接受文本型 content-type(HTML/JSON/XML/Markdown/纯文本)与 PDF;HTML/PDF
+  经 fetch_extract 抽取正文(HTML→Markdown、PDF→文本),其余原样返回;
+  响应体按字节上限截断,文本按字符上限截断;
 - 可选主机允许列表(空 = 任意公网主机),供部署侧收紧出口。
 
 错误都是模型可见的数据(tool.* 信封里的 code),不是 API 错误。
@@ -17,14 +18,69 @@
 from __future__ import annotations
 
 import asyncio
-import ipaddress
-import re
-import socket
+import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import httpx
+
+from tool_service.services.executors.fetch_cache import (
+    FetchCache,
+    cache_key,
+    is_fresh,
+)
+from tool_service.services.executors.fetch_credentials import (
+    CredentialError,
+    CredentialResolver,
+    FetchCredential,
+)
+from tool_service.services.executors.fetch_decode import (
+    TEXT_CONTENT_TYPES,
+    body_hint,
+    decode_text,
+    is_text,
+)
+from tool_service.services.executors.fetch_extract import (
+    ExtractedPage,
+    extract_html,
+    extract_pdf,
+    is_html_content,
+    is_pdf_content,
+)
+from tool_service.services.executors.fetch_policy import (
+    ALLOWED_SCHEMES,
+    ROBOTS_MAX_BYTES,
+    USER_AGENT,
+    FetchError,
+    FetchPolicy,
+    Resolver,
+    conditional_headers,
+    default_resolver,
+    is_public_address,
+    parse_robots,
+    parse_target,
+    pin_target,
+    robots_allows,
+)
+
+__all__ = [
+    "ALLOWED_SCHEMES",
+    "FetchClient",
+    "FetchError",
+    "conditional_headers",
+    "DEFAULT_FETCH_MAX_BYTES",
+    "DEFAULT_FETCH_MAX_REDIRECTS",
+    "DEFAULT_FETCH_TIMEOUT_SECONDS",
+    "MAX_FETCH_TEXT_CHARS",
+    "TEXT_CONTENT_TYPES",
+    "USER_AGENT",
+    "is_public_address",
+    "parse_robots",
+    "parse_target",
+    "robots_allows",
+]
 
 #: 结果文本上限(低于 MAX_TOOL_CHARS=25000,给信封字段留余量)。
 MAX_FETCH_TEXT_CHARS = 20_000
@@ -34,130 +90,21 @@ DEFAULT_FETCH_MAX_BYTES = 1024 * 1024
 DEFAULT_FETCH_TIMEOUT_SECONDS = 15.0
 #: 默认最多跟随的重定向跳数。
 DEFAULT_FETCH_MAX_REDIRECTS = 3
-#: 视为文本的 content-type(前缀匹配);其余按二进制拒绝。
-TEXT_CONTENT_TYPES = (
-    "text/",
-    "application/json",
-    "application/ld+json",
-    "application/xml",
-    "application/xhtml+xml",
-    "application/rss+xml",
-    "application/atom+xml",
-    "application/yaml",
-    "application/x-yaml",
-    "application/toml",
-)
-#: 允许的 URL scheme。
-ALLOWED_SCHEMES = ("http", "https")
-#: 默认 UA(带产品标识,便于对方站点识别与限流沟通)。
-USER_AGENT = "beauty-moon-tool-service/0.1 (+fetch)"
 #: 重定向状态码。
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
-#: content-type 里的 charset 参数。
-_CHARSET_RE = re.compile(r"charset=([A-Za-z0-9_.:-]+)", re.IGNORECASE)
-#: 错误响应体截断长度(只进 hint)。
-ERROR_BODY_CHARS = 300
-
-#: 主机解析器:host, port → 地址列表(测试可注入,避免真实 DNS)。
-Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
-class FetchError(Exception):
-    """抓取失败;code 直接作为工具错误码(数据类错误,由执行器转信封)。"""
+@dataclass(slots=True)
+class _FetchedResponse:
+    """单次 GET 的结果(正文经字节上限截断;etag/last_modified 供缓存协商)。"""
 
-    def __init__(
-        self,
-        code: str,
-        message: str,
-        *,
-        hint: str = "",
-        retryable: bool = False,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.hint = hint
-        self.retryable = retryable
-
-
-#: CGNAT 共享地址段(100.64.0.0/10):RFC 6598 非公网,部分 Python 版本
-#: 的 is_private 尚未覆盖,这里显式拒绝。
-_CGNAT_V4 = ipaddress.ip_network("100.64.0.0/10")
-
-
-def is_public_address(raw: str) -> bool:
-    """判断地址是否为公网单播:内网/回环/链路本地/CGNAT/组播/保留/未指定拒绝。"""
-
-    try:
-        address = ipaddress.ip_address(raw)
-    except ValueError:
-        return False
-    if address.version == 6 and address.ipv4_mapped is not None:
-        return is_public_address(str(address.ipv4_mapped))
-    if address.version == 4 and address in _CGNAT_V4:
-        return False
-    return not (
-        address.is_private
-        or address.is_loopback
-        or address.is_link_local
-        or address.is_multicast
-        or address.is_reserved
-        or address.is_unspecified
-    )
-
-
-async def default_resolver(host: str, port: int) -> list[str]:
-    """用系统解析器把主机名解析成地址列表(去重,保持顺序)。"""
-
-    loop = asyncio.get_running_loop()
-    infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    addresses: list[str] = []
-    for info in infos:
-        address = info[4][0]
-        if address not in addresses:
-            addresses.append(address)
-    return addresses
-
-
-def _charset(content_type: str) -> str | None:
-    """从 content-type 里取 charset(小写);没有则 None。"""
-
-    match = _CHARSET_RE.search(content_type)
-    return match.group(1).lower() if match else None
-
-
-def _is_text(content_type: str) -> bool:
-    """content-type 是否属于可当文本返回的类型;空值按文本处理。"""
-
-    normalized = content_type.strip().lower()
-    if not normalized:
-        return True
-    return any(
-        normalized.startswith(prefix) or normalized.split(";")[0].strip() == prefix
-        for prefix in TEXT_CONTENT_TYPES
-    )
-
-
-def parse_target(url: str) -> tuple[str, str, int]:
-    """校验并解析 URL,返回 (scheme, host, port);非法 URL 抛 FetchError。"""
-
-    try:
-        parts = urlsplit(url)
-    except ValueError as exc:
-        raise FetchError("tool.invalid_args", f"URL 不合法:{exc}") from exc
-    scheme = (parts.scheme or "").lower()
-    if scheme not in ALLOWED_SCHEMES:
-        raise FetchError("tool.invalid_args", "只允许抓取 http/https URL")
-    if parts.username or parts.password:
-        raise FetchError("tool.invalid_args", "URL 不允许携带用户名或密码")
-    host = parts.hostname
-    if not host:
-        raise FetchError("tool.invalid_args", "URL 缺少主机名")
-    try:
-        port = parts.port or (443 if scheme == "https" else 80)
-    except ValueError as exc:
-        raise FetchError("tool.invalid_args", f"URL 端口不合法:{exc}") from exc
-    return scheme, host.lower(), port
+    status: int
+    location: str | None
+    content_type: str
+    body: bytes
+    truncated: bool
+    etag: str | None
+    last_modified: str | None
 
 
 class FetchClient:
@@ -172,6 +119,15 @@ class FetchClient:
         allowed_hosts: tuple[str, ...] | list[str] = (),
         transport: httpx.AsyncBaseTransport | None = None,
         resolver: Resolver | None = None,
+        extract: bool = True,
+        cache: FetchCache | None = None,
+        cache_ttl_seconds: int = 900,
+        clock: Callable[[], float] = time.time,
+        respect_robots: bool = False,
+        per_host_min_interval_seconds: float = 0.0,
+        monotonic: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        credentials: CredentialResolver | None = None,
     ) -> None:
         self._client = httpx.AsyncClient(
             timeout=timeout_seconds,
@@ -188,11 +144,26 @@ class FetchClient:
         )
         self._resolver: Resolver = resolver or default_resolver
         self._timeout_seconds = timeout_seconds
+        self._extract = extract
+        self._cache = cache
+        self._cache_ttl_seconds = cache_ttl_seconds
+        self._clock = clock
+        self._policy = FetchPolicy(
+            robots_enabled=respect_robots,
+            host_interval=per_host_min_interval_seconds,
+            monotonic=monotonic,
+            sleep=sleep,
+        )
+        self._credentials = credentials
 
     async def aclose(self) -> None:
-        """关闭底层 HTTP 客户端。"""
+        """关闭底层 HTTP 客户端、缓存后端与凭据解析客户端(若装配)。"""
 
         await self._client.aclose()
+        if self._cache is not None:
+            await self._cache.aclose()
+        if self._credentials is not None:
+            await self._credentials.aclose()
 
     def _check_allowed_host(self, host: str) -> None:
         """主机允许列表校验(空列表 = 任意公网主机)。"""
@@ -208,8 +179,8 @@ class FetchClient:
             hint=f"允许的主机:{', '.join(self._allowed_hosts)}",
         )
 
-    async def _check_public(self, host: str, port: int) -> None:
-        """允许列表 + 公网地址校验(解析失败按不可达处理)。"""
+    async def _check_public(self, host: str, port: int) -> list[str]:
+        """允许列表 + 公网地址校验(解析失败按不可达处理);返回校验过的地址列表。"""
 
         self._check_allowed_host(host)
         try:
@@ -231,20 +202,124 @@ class FetchClient:
                 f"拒绝访问非公网地址:{host}",
                 hint="内网、回环、链路本地与保留地址不允许抓取",
             )
+        return addresses
 
-    async def get(self, url: str) -> dict[str, Any]:
-        """抓取一个 URL;重定向逐跳重新校验地址(防 SSRF 绕过)。"""
+    async def _fetch_robots_body(
+        self, scheme: str, host: str, port: int, address: str
+    ) -> tuple[int, bytes]:
+        """按已校验 IP 抓 robots.txt;取不到/非 200/异常返回空(放行)。"""
+        url = f"{scheme}://{host}:{port}/robots.txt"
+        pinned = pin_target(url, scheme, host, port, address)
+        try:
+            async with self._client.stream(
+                "GET",
+                pinned.url,
+                headers={"Host": pinned.host_header},
+                extensions=pinned.extensions,
+                timeout=min(self._timeout_seconds, 5.0),
+            ) as response:
+                if response.status_code != 200:
+                    return response.status_code, b""
+                buffer = bytearray()
+                async for chunk in response.aiter_bytes():
+                    buffer += chunk[: max(0, ROBOTS_MAX_BYTES - len(buffer))]
+                    if len(buffer) >= ROBOTS_MAX_BYTES:
+                        break
+        except Exception:  # noqa: BLE001 - robots 不可得按放行处理
+            return 0, b""
+        return response.status_code, bytes(buffer)
+
+    async def get(
+        self,
+        url: str,
+        *,
+        account_id: str | None = None,
+        connection_id: str | None = None,
+    ) -> dict[str, Any]:
+        """抓取一个 URL:按校验通过的 IP 直连,重定向逐跳重新校验;TTL 内命中缓存。
+
+        传 connection_id 时走连接器凭据注入:凭据只附加到白名单主机,
+        鉴权请求不读写共享缓存(避免私有内容进共享缓存)。
+        """
 
         original = url
+        key = cache_key(url)
+        use_cache = (
+            self._cache is not None
+            and self._cache_ttl_seconds > 0
+            and not connection_id
+        )
+        entry: dict[str, Any] | None = None
+        if use_cache:
+            assert self._cache is not None
+            entry = await self._cache.get(key)
+            if entry is not None and is_fresh(
+                entry, now=self._clock(), ttl_seconds=self._cache_ttl_seconds
+            ):
+                payload = entry.get("payload")
+                if isinstance(payload, dict):
+                    return {**payload, "cached": True}
+        credential: FetchCredential | None = None
+        if connection_id:
+            if self._credentials is None or not account_id:
+                raise FetchError(
+                    "tool.executor_unavailable",
+                    "fetch 凭据注入未启用",
+                    hint="服务端未开启 TOOL__FETCH_CONNECTOR_CREDENTIALS_ENABLED",
+                )
+            try:
+                credential = await self._credentials.resolve(account_id, connection_id)
+            except CredentialError as exc:
+                raise FetchError(
+                    exc.code,
+                    exc.message,
+                    hint=exc.hint,
+                    retryable=exc.retryable,
+                ) from exc
+        validators = conditional_headers(entry)
         target = url
-        for _ in range(self._max_redirects + 1):
-            _, host, port = parse_target(target)
-            await self._check_public(host, port)
-            status, location, content_type, body, bytes_truncated = await self._request(
-                target
+        response: _FetchedResponse | None = None
+        for hop in range(self._max_redirects + 1):
+            scheme, host, port = parse_target(target)
+            addresses = await self._check_public(host, port)
+            await self._policy.check_robots(
+                target, scheme, host, port, addresses[0], self._fetch_robots_body
             )
-            if status in REDIRECT_STATUSES and location:
-                target = urljoin(target, location)
+            await self._policy.throttle(host, port)
+            hop_headers: dict[str, str] = dict(validators) if hop == 0 else {}
+            if credential is not None:
+                authorization = credential.authorization_for(host)
+                if authorization:
+                    hop_headers["Authorization"] = authorization
+            response = await self._request(
+                target,
+                scheme=scheme,
+                host=host,
+                port=port,
+                address=addresses[0],
+                extra_headers=hop_headers or None,
+            )
+            if response.status == 304:
+                payload = entry.get("payload") if entry is not None else None
+                if not isinstance(payload, dict) or hop != 0:
+                    raise FetchError(
+                        "tool.fetch_failed",
+                        "目标返回 304(没有可复用的缓存条目)",
+                    )
+                if use_cache and self._cache is not None:
+                    await self._cache.set(
+                        key,
+                        {
+                            "payload": payload,
+                            "stored_at": self._clock(),
+                            "etag": response.etag or entry.get("etag"),
+                            "last_modified": response.last_modified
+                            or entry.get("last_modified"),
+                        },
+                    )
+                return {**payload, "cached": True}
+            if response.status in REDIRECT_STATUSES and response.location:
+                target = urljoin(target, response.location)
                 continue
             break
         else:
@@ -253,53 +328,139 @@ class FetchClient:
                 f"重定向超过 {self._max_redirects} 跳",
                 hint="直接抓取最终地址,或换成 raw 链接",
             )
+        if response is None:  # pragma: no cover - 循环至少执行一次
+            raise FetchError("tool.fetch_failed", "抓取失败")
+        status = response.status
+        content_type = response.content_type
+        body = response.body
+        bytes_truncated = response.truncated
 
         if status == 404:
             raise FetchError(
                 "tool.not_found",
                 "目标返回 404(不存在或无权限)",
-                hint=_body_hint(body, content_type),
+                hint=body_hint(body, content_type),
             )
         if 400 <= status < 500:
             raise FetchError(
                 "tool.fetch_failed",
                 f"目标返回 {status}",
-                hint=_body_hint(body, content_type),
+                hint=body_hint(body, content_type),
             )
         if status >= 500:
             raise FetchError(
                 "tool.fetch_failed",
                 f"目标返回 {status}",
-                hint=_body_hint(body, content_type),
+                hint=body_hint(body, content_type),
                 retryable=True,
             )
-        if not _is_text(content_type):
-            raise FetchError(
-                "tool.unsupported_content",
-                f"目标不是文本内容({content_type.split(';')[0].strip() or '未知类型'})",
-                hint="fetch 只读文本(HTML/JSON/XML/Markdown/纯文本),不下载图片与二进制",
+        if is_pdf_content(content_type):
+            page = extract_pdf(body) if self._extract else None
+            if page is None:
+                raise FetchError(
+                    "tool.unsupported_content",
+                    "目标 PDF 无法抽取文本(损坏、加密或纯扫描件)",
+                    hint="fetch 只读文本内容,PDF 需要文本层才能抽取",
+                )
+            payload = self._result(
+                original, target, status, content_type, len(body), page
             )
+        else:
+            if not is_text(content_type):
+                raise FetchError(
+                    "tool.unsupported_content",
+                    "目标不是文本内容("
+                    f"{content_type.split(';')[0].strip() or '未知类型'})",
+                    hint=(
+                        "fetch 只读文本(HTML/JSON/XML/Markdown/纯文本),"
+                        "不下载图片与二进制"
+                    ),
+                )
+            text = decode_text(body, content_type)
+            page_html: ExtractedPage | None = None
+            if self._extract and is_html_content(content_type):
+                page_html = extract_html(text, content_type, target)
+            if page_html is not None:
+                text = page_html.markdown
+                text_truncated = page_html.truncated
+            else:
+                text_truncated = len(text) > MAX_FETCH_TEXT_CHARS
+                if text_truncated:
+                    text = text[:MAX_FETCH_TEXT_CHARS]
+            payload = {
+                "url": original,
+                "final_url": target,
+                "status": status,
+                "content_type": content_type,
+                "bytes": len(body),
+                "truncated": bool(bytes_truncated or text_truncated),
+                "extracted": page_html is not None,
+                "title": page_html.title if page_html is not None else None,
+                "description": page_html.description if page_html is not None else None,
+                "links": page_html.links if page_html is not None else [],
+                "text": text,
+            }
+        if use_cache and self._cache is not None:
+            await self._cache.set(
+                key,
+                {
+                    "payload": payload,
+                    "stored_at": self._clock(),
+                    "etag": response.etag,
+                    "last_modified": response.last_modified,
+                },
+            )
+        return {**payload, "cached": False}
 
-        text = _decode(body, content_type)
-        text_truncated = len(text) > MAX_FETCH_TEXT_CHARS
-        if text_truncated:
-            text = text[:MAX_FETCH_TEXT_CHARS]
+    def _result(
+        self,
+        original: str,
+        target: str,
+        status: int,
+        content_type: str,
+        byte_count: int,
+        page: ExtractedPage,
+    ) -> dict[str, Any]:
+        """组装抽取型结果(PDF 与 HTML 抽取共用同一信封形状)。"""
+
         return {
             "url": original,
             "final_url": target,
             "status": status,
             "content_type": content_type,
-            "bytes": len(body),
-            "truncated": bool(bytes_truncated or text_truncated),
-            "text": text,
+            "bytes": byte_count,
+            "truncated": page.truncated,
+            "extracted": True,
+            "title": page.title,
+            "description": page.description,
+            "links": page.links,
+            "pdf_pages": page.pdf_pages,
+            "text": page.markdown,
         }
 
-    async def _request(self, url: str) -> tuple[int, str | None, str, bytes, bool]:
-        """发一次 GET,按字节上限截断响应体,返回 (status, location, ct, body, 截断)。"""
+    async def _request(
+        self,
+        url: str,
+        *,
+        scheme: str,
+        host: str,
+        port: int,
+        address: str,
+        extra_headers: dict[str, str] | None = None,
+    ) -> _FetchedResponse:
+        """按已校验的 IP 发一次 GET(钉住地址防 DNS rebinding),按字节上限截断。"""
 
-        async with self._client.stream("GET", url) as response:
+        pinned = pin_target(url, scheme, host, port, address)
+        headers = {"Host": pinned.host_header}
+        if extra_headers:
+            headers.update(extra_headers)
+        async with self._client.stream(
+            "GET",
+            pinned.url,
+            headers=headers,
+            extensions=pinned.extensions,
+        ) as response:
             content_type = response.headers.get("content-type", "")
-            location = response.headers.get("location")
             buffer = bytearray()
             truncated = False
             async for chunk in response.aiter_bytes():
@@ -312,27 +473,12 @@ class FetchClient:
                     truncated = True
                     break
                 buffer += chunk
-            return (
-                response.status_code,
-                location,
-                content_type,
-                bytes(buffer),
-                truncated,
+            return _FetchedResponse(
+                status=response.status_code,
+                location=response.headers.get("location"),
+                content_type=content_type,
+                body=bytes(buffer),
+                truncated=truncated,
+                etag=response.headers.get("etag"),
+                last_modified=response.headers.get("last-modified"),
             )
-
-
-def _decode(body: bytes, content_type: str) -> str:
-    """按 charset(缺省 utf-8)解码;非法字节用替换符,不抛异常。"""
-
-    encoding = _charset(content_type) or "utf-8"
-    try:
-        return body.decode(encoding, errors="replace")
-    except LookupError:
-        return body.decode("utf-8", errors="replace")
-
-
-def _body_hint(body: bytes, content_type: str) -> str:
-    """把错误响应体压成一行短提示(截断,避免撑爆信封)。"""
-
-    text = " ".join(_decode(body[:4096], content_type).split())
-    return text[:ERROR_BODY_CHARS]

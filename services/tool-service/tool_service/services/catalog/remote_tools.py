@@ -33,10 +33,14 @@ SEARCH_KNOWLEDGE = ToolDescriptor(
 FETCH = ToolDescriptor(
     name="fetch",
     description=(
-        "用 HTTP GET 抓取公网 URL 的文本内容(只读)。支持 HTML、JSON、XML、"
-        "Markdown 与纯文本;不下载图片/二进制;内网、回环与保留地址一律拒绝。"
-        "返回 final_url、status、content_type、bytes、truncated 与 text"
-        "(超长按字符截断)。GitHub 可用 api.github.com(JSON API)与 "
+        "用 HTTP GET 抓取公网 URL 的文本内容(只读)。HTML 页面自动抽取正文"
+        "并转成 Markdown(剥掉脚本/导航/广告),PDF 抽取文本层;JSON/XML/"
+        "Markdown/纯文本原样返回;不下载图片与二进制;内网、回环与保留地址一律"
+        "拒绝。返回 final_url、status、content_type、bytes、truncated、"
+        "title、description、links(正文出链,可作下一跳)与 text(超长按字符"
+        "截断)。可选 prompt:先取正文,再按 prompt 定向抽取答案并以 answer "
+        "字段返回(需服务端开启 TOOL__FETCH_PROMPT_ENABLED)。GitHub 可用 "
+        "api.github.com(JSON API)与 "
         "raw.githubusercontent.com(文件原文)读取仓库内容。"
     ),
     input_schema={
@@ -48,6 +52,24 @@ FETCH = ToolDescriptor(
                 "maxLength": 2048,
                 "pattern": "^https?://",
                 "description": "要抓取的 http/https URL;可含查询串,不允许用户名/密码。",
+            },
+            "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": (
+                    "可选:按该问题从正文中抽取答案(返回 answer 字段);"
+                    "服务端未开启 prompt 抽取时不要传。"
+                ),
+            },
+            "connection_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": (
+                    "可选:已授权连接器连接 id;仅对其白名单主机附加短时凭据,"
+                    "用于抓取私有内容(服务端未开启凭据注入时不要传)。"
+                ),
             },
         },
         "required": ["url"],

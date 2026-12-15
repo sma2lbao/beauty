@@ -193,8 +193,14 @@ tool-service 不缓存 sandbox id：每次调用先 `POST /v1/sandboxes:ensure`�
 
 - 风险 `READ`、`executor=http`、tool-service 进程内直连，**不经沙箱**。
 - 只允许 `http`/`https`，URL 不允许内嵌用户名/密码；解析出的所有地址必须是公网单播（内网/回环/链路本地/组播/保留/未指定全拒）；每跳重定向重新解析校验。
-- 只接受文本型 `content-type`（`text/*`、JSON/XML/RSS/Atom/YAML/TOML）；响应体 ≤1 MiB（超出截断标 `truncated`）、返回文本 ≤20,000 字符、最多 3 跳重定向、超时 20s。
-- 返回 `{ok,url,final_url,status,content_type,bytes,truncated,text}`；开关 `TOOL__FETCH_ENABLED` 默认 false，`TOOL__FETCH_ALLOWED_HOSTS`（逗号分隔，空=任意公网，含子域）用于收紧出口。
+- 校验通过后按解析出的 IP **直连并钉住**（URL 改写为 IP、`Host` 头与原主机名一致、HTTPS 经 `sni_hostname` 扩展保住 SNI 与证书主机名校验），关闭「校验后 httpx 再次解析」的 DNS rebinding TOCTOU 窗口。
+- 接受文本型 `content-type`（`text/*`、JSON/XML/RSS/Atom/YAML/TOML）与 `application/pdf`；响应体 ≤1 MiB（超出截断标 `truncated`）、返回文本 ≤20,000 字符、最多 3 跳重定向、超时 20s。
+- 正文抽取（`fetch_extract.py`，开关 `TOOL__FETCH_EXTRACT` 默认开）：HTML 先按 charset 解码再剥噪声节点（script/style/nav/footer/aside 及常见 class/id 命中），取 `<main>`/`<article>` 正文容器转 Markdown（ATX 标题）；PDF 用 pypdf 抽文本层（页数上限、无文本层按 `tool.unsupported_content` 拒绝）；JSON/XML/Markdown/纯文本原样返回。抽取失败一律回退原始文本，抽取层不把 fetch 变成错误。
+- 结果缓存（`fetch_cache.py`）：`TOOL__FETCH_CACHE_TTL_SECONDS` 默认 900，同 URL 在 TTL 内直接命中（`cached=true`，不再出网）；过期条目再保留 600s 宽限期，带 `ETag`/`Last-Modified` 做一次条件请求，304 时复用旧正文并刷新缓存；4xx/5xx 不缓存。后端：配置 `TOOL__REDIS_URL` 用 Redis（key 前缀 `tool:fetch:cache:`，多副本共享）；否则进程内 LRU（`TOOL__FETCH_CACHE_MAX_ENTRIES` 默认 128 条）。TTL 设 0 关闭缓存。
+- 返回 `{ok,url,final_url,status,content_type,bytes,truncated,extracted,title,description,links,text[,pdf_pages],cached[,answer]}`；`links` 为正文出链（绝对化、去重、≤30 条，供模型发现下一跳）。开关 `TOOL__FETCH_ENABLED` 默认 false，`TOOL__FETCH_ALLOWED_HOSTS`（逗号分隔，空=任意公网，含子域）用于收紧出口。
+- 礼貌抓取：`TOOL__FETCH_ROBOTS_ENABLED` 默认 true——按 host 解析并缓存 `robots.txt`（1h，最长匹配优先、同级 `Allow` 胜出，`*` 通配与 `$` 锚点；取不到/非 200/异常一律放行），命中 `Disallow` 的路径报 `tool.fetch_blocked` 且不出站；`TOOL__FETCH_PER_HOST_MIN_INTERVAL_SECONDS` 默认 0.5，同 host 出站请求按最小间隔串行化。
+- `prompt` 定向抽取（`fetch_prompt.py`）：可选 `prompt` 入参（≤2000 字符），抓取并抽取正文后经 llm-gateway `POST /v1/completions`（`X-Account-Id` + `X-Internal-Secret`；`TOOL__LLM_GATEWAY_URL`、`TOOL__FETCH_PROMPT_MODEL`、`TOOL__FETCH_PROMPT_TIMEOUT_SECONDS`）按问题抽取答案，结果附 `answer` 字段且保留 `text`；开关 `TOOL__FETCH_PROMPT_ENABLED` 默认 false，未开启时带 `prompt` 调用报 `tool.executor_unavailable`。
+- 连接器凭据注入（`fetch_credentials.py`）：可选 `connection_id` 入参，向 connector-service `POST /v1/internal/connections/{id}/fetch-token`（`X-Account-Id` + `X-Internal-Secret`；`TOOL__CONNECTOR_BASE_URL`、`TOOL__CONNECTOR_INTERNAL_SECRET`）取短时访问令牌与 `hosts` 白名单；只在目标 host 命中白名单时附加 `Authorization`，重定向到白名单外的主机自动不带凭据；令牌不进工具结果与日志；带 `connection_id` 的请求不读写共享缓存；开关 `TOOL__FETCH_CONNECTOR_CREDENTIALS_ENABLED` 默认 false，未开启时带 `connection_id` 调用报 `tool.executor_unavailable`。
 
 ### 5.11 限额与常量
 
@@ -217,7 +223,7 @@ tool-service 不缓存 sandbox id：每次调用先 `POST /v1/sandboxes:ensure`�
 | `MAX_ASK_CYCLES`                                       | 3                  | ask_question                       |
 | `DEFAULT_TOOL_TIMEOUT_SECONDS`                         | 30                 | 缺省超时                           |
 | `SANDBOX_TOOL_TTL_SECONDS`                             | 1800               | 工具触发的沙箱 TTL（滑动）         |
-| `MAX_FETCH_TEXT_CHARS` / 字节 / 重定向                 | 20,000 / 1 MiB / 3 | fetch                              |
+| `MAX_FETCH_TEXT_CHARS` / 字节 / 重定向                 | 20,000 / 1 MiB / 3 | fetch（含抽取后 Markdown）         |
 
 ## 6. `ask_question` 交互设计（跨栈）
 

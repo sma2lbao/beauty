@@ -55,6 +55,29 @@ class Settings(ServiceSettings):
     fetch_max_redirects: int = 3
     #: 允许抓取的主机(逗号分隔;空 = 任意公网主机)。example.com 含其子域。
     fetch_allowed_hosts: str = ""
+    # P4:fetch 正文抽取(HTML→Markdown / PDF→文本,剥噪声后返回 title/
+    # description/出链)。纯本地计算,不新增网络面;关掉则回退原始 HTML 文本。
+    fetch_extract_enabled: bool = True
+    # P1:fetch 结果缓存(秒):同 URL 在 TTL 内直接命中,不再出网;过期条目带
+    # ETag/Last-Modified 做一次 304 协商复用正文;0 = 关闭缓存。
+    fetch_cache_ttl_seconds: int = 900
+    fetch_cache_max_entries: int = 128
+    #: 缓存 Redis 地址;空 = 进程内 LRU(单副本)。多副本部署配 TOOL__REDIS_URL。
+    redis_url: str | None = None
+    # P2:fetch 的 prompt 定向抽取(经 llm-gateway 按问题抽取正文答案)。
+    # 默认关闭(会调用模型、产生 token 用量);开启需配置网关地址与内部密钥。
+    fetch_prompt_enabled: bool = False
+    fetch_prompt_model: str = ""
+    fetch_prompt_timeout_seconds: float = 20.0
+    llm_gateway_url: str = "http://127.0.0.1:8003"
+    # P2:fetch 礼貌抓取:遵守 robots.txt(按 host 缓存 1h;取不到/异常时放行)。
+    fetch_robots_enabled: bool = True
+    #: 同 host 两次出站请求的最小间隔(秒),0 = 不限速。
+    fetch_per_host_min_interval_seconds: float = 0.5
+    # P2:fetch 凭据注入(向 connector-service 取短时令牌,只附白名单主机)。
+    # 默认关闭;开启需配置 connector_internal_secret 与 connector_base_url。
+    fetch_connector_credentials_enabled: bool = False
+    fetch_connector_timeout_seconds: float = 10.0
     # P1-L:web_search 由服务端出站调用搜索提供方(tavily / brave),模型只传
     # query 与 max_results;提供方与密钥由部署方配置。会发起外部 I/O,同样
     # 属于 NETWORK_SWITCHES:测试默认钉成 False(零网络)。

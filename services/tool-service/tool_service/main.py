@@ -13,6 +13,15 @@ from tool_service.services.connectors import ConnectorGateway
 from tool_service.services.execution import ToolRunner
 from tool_service.services.execution.arguments import is_available
 from tool_service.services.executors.fetch import FetchClient
+from tool_service.services.executors.fetch_cache import build_fetch_cache
+from tool_service.services.executors.fetch_credentials import (
+    ConnectorCredentialClient,
+    CredentialResolver,
+)
+from tool_service.services.executors.fetch_prompt import (
+    GatewayPromptExtractor,
+    PromptExtractor,
+)
 from tool_service.services.executors.http import HttpToolExecutor, KnowledgeRuntime
 from tool_service.services.executors.web_search import SearchClient
 from tool_service.services.sandbox import SandboxProvider, SandboxRuntime
@@ -26,11 +35,45 @@ def build_fetch_client(settings: Settings) -> FetchClient | None:
     allowed_hosts = tuple(
         host for host in settings.fetch_allowed_hosts.split(",") if host.strip()
     )
+    cache = build_fetch_cache(
+        redis_url=settings.redis_url,
+        ttl_seconds=settings.fetch_cache_ttl_seconds,
+        max_entries=settings.fetch_cache_max_entries,
+    )
+    credentials: CredentialResolver | None = None
+    if (
+        settings.fetch_connector_credentials_enabled
+        and settings.connector_internal_secret
+    ):
+        credentials = ConnectorCredentialClient(
+            base_url=settings.connector_base_url,
+            internal_secret=settings.connector_internal_secret,
+            timeout_seconds=settings.fetch_connector_timeout_seconds,
+        )
     return FetchClient(
         timeout_seconds=settings.fetch_timeout_seconds,
         max_bytes=settings.fetch_max_bytes,
         max_redirects=settings.fetch_max_redirects,
         allowed_hosts=allowed_hosts,
+        extract=settings.fetch_extract_enabled,
+        cache=cache,
+        cache_ttl_seconds=settings.fetch_cache_ttl_seconds,
+        respect_robots=settings.fetch_robots_enabled,
+        per_host_min_interval_seconds=settings.fetch_per_host_min_interval_seconds,
+        credentials=credentials,
+    )
+
+
+def build_fetch_prompter(settings: Settings) -> PromptExtractor | None:
+    """按配置构造 prompt 抽取器;关闭或未配网关地址时返回 None。"""
+
+    if not settings.fetch_prompt_enabled or not settings.llm_gateway_url:
+        return None
+    return GatewayPromptExtractor(
+        base_url=settings.llm_gateway_url,
+        internal_secret=settings.internal_secret,
+        model=settings.fetch_prompt_model,
+        timeout_seconds=settings.fetch_prompt_timeout_seconds,
     )
 
 
@@ -72,6 +115,7 @@ def create_app(
             runtime = SandboxRuntime(settings=resolved)
             provider = runtime.provider
         knowledge_runtime: KnowledgeRuntime | None = None
+        prompt_extractor: PromptExtractor | None = None
         executor = http_executor
         fetcher = fetch_client
         searcher = search_client
@@ -82,10 +126,12 @@ def create_app(
                 fetcher = build_fetch_client(resolved)
             if searcher is None:
                 searcher = build_search_client(resolved)
+            prompt_extractor = build_fetch_prompter(resolved)
             executor = HttpToolExecutor(
                 knowledge=knowledge_runtime.client,
                 fetcher=fetcher,
                 searcher=searcher,
+                prompter=prompt_extractor,
             )
         # 连接器网关只在配置了内部密钥时启用;未配置时目录只含内置工具。
         # 启动期不拉目录(首次 GET /v1/tools 才按账号请求,避免启动依赖)。
@@ -101,6 +147,7 @@ def create_app(
         app.state.knowledge_runtime = knowledge_runtime
         app.state.fetch_client = fetcher
         app.state.search_client = searcher
+        app.state.prompt_extractor = prompt_extractor
         app.state.http_executor = executor
         app.state.connector_gateway = gateway
         app.state.tool_runner = ToolRunner(
@@ -128,6 +175,11 @@ def create_app(
         search_client: SearchClient | None = getattr(app.state, "search_client", None)
         if search_client is not None:
             await search_client.aclose()
+        prompt_extractor: PromptExtractor | None = getattr(
+            app.state, "prompt_extractor", None
+        )
+        if prompt_extractor is not None:
+            await prompt_extractor.aclose()
         gateway: ConnectorGateway | None = getattr(app.state, "connector_gateway", None)
         if gateway is not None:
             await gateway.aclose()

@@ -52,6 +52,11 @@ class GithubProvider(_ToolsMixin, _HttpMixin, BaseProvider):
         "authenticating-with-a-github-app/refreshing-user-access-tokens"
     )
     tools: ClassVar[tuple[ToolSpec, ...]] = TOOLS
+    credential_hosts: ClassVar[tuple[str, ...]] = (
+        "github.com",
+        "api.github.com",
+        "raw.githubusercontent.com",
+    )
 
     @property
     def configured(self) -> bool:

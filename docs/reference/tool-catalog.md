@@ -18,7 +18,7 @@
 | `exec` | destructive | sandbox | 60s | `command`, `cwd`, `timeout_seconds` | `command` | 开 |
 | `run_code` | destructive | sandbox | 60s | `code`, `cwd`, `timeout_seconds` | `code` | 开 |
 | `search_knowledge` | read | http | 20s | `query`, `limit` | `query` | 开 |
-| `fetch` | read | http | 20s | `url` | `url` | 开 |
+| `fetch` | read | http | 20s | `url`, `prompt`, `connection_id` | `url` | 开 |
 | `web_search` | read | http | 20s | `query`, `max_results` | `query` | 开 |
 | `job_start` | destructive | sandbox | 30s | `command`, `cwd`, `name` | `command` | 开 |
 | `job_output` | read | sandbox | 30s | `job_id`, `tail_chars`, `wait_seconds` | `job_id` | 开 |
@@ -65,7 +65,7 @@
 
 ### `fetch`
 
-用 HTTP GET 抓取公网 URL 的文本内容(只读)。支持 HTML、JSON、XML、Markdown 与纯文本;不下载图片/二进制;内网、回环与保留地址一律拒绝。返回 final_url、status、content_type、bytes、truncated 与 text(超长按字符截断)。GitHub 可用 api.github.com(JSON API)与 raw.githubusercontent.com(文件原文)读取仓库内容。
+用 HTTP GET 抓取公网 URL 的文本内容(只读)。HTML 页面自动抽取正文并转成 Markdown(剥掉脚本/导航/广告),PDF 抽取文本层;JSON/XML/Markdown/纯文本原样返回;不下载图片与二进制;内网、回环与保留地址一律拒绝。返回 final_url、status、content_type、bytes、truncated、title、description、links(正文出链,可作下一跳)与 text(超长按字符截断)。可选 prompt:先取正文,再按 prompt 定向抽取答案并以 answer 字段返回(需服务端开启 TOOL__FETCH_PROMPT_ENABLED)。GitHub 可用 api.github.com(JSON API)与 raw.githubusercontent.com(文件原文)读取仓库内容。
 
 ### `web_search`
 

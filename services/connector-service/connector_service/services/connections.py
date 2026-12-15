@@ -341,3 +341,62 @@ async def check_connection(
     conn.last_checked_at = utcnow()
     await session.flush()
     return conn
+
+
+async def issue_fetch_token(
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    account_id: str,
+    connection_id: str,
+    transport: httpx.AsyncBaseTransport | None,
+) -> dict[str, Any]:
+    """为 fetch 凭据注入签发短时访问令牌(只返回给内部调用方,不进模型结果)。
+
+    - 账号隔离:require_connection 只在本账号内查连接;
+    - 只允许 active 且 enabled 的连接(撤销/过期/停用一律 409);
+    - 惰性刷新与工具执行共用同一条单飞路径;
+    - hosts 来自 provider 的 credential_hosts 白名单,未声明则为空列表。
+    """
+
+    conn = await require_connection(session, account_id, connection_id)
+    if conn.status != ConnectionStatus.ACTIVE.value or not conn.enabled:
+        raise ConflictError(
+            "connector.invalid_state",
+            f"连接状态 {conn.status} 不可用于 fetch",
+            details={"connection_id": conn.id, "status": conn.status},
+        )
+    provider = await provider_for_account(session, settings, account_id, conn.provider)
+    try:
+        conn = await refresh_if_expiring(session, settings, account_id, conn, transport)
+    except ProviderError as exc:
+        raise _FetchTokenFailure(
+            exc.code,
+            exc.message,
+            status=409 if exc.code in REAUTH_ERROR_CODES else 502,
+            details={"connection_id": conn.id},
+        ) from exc
+    credentials = _decrypt(conn, settings)
+    return {
+        "connection_id": conn.id,
+        "provider": conn.provider,
+        "access_token": credentials.access_token,
+        "token_type": credentials.token_type,
+        "expires_at": credentials.expires_at,
+        "hosts": list(provider.credential_hosts),
+    }
+
+
+class _FetchTokenFailure(AppError):
+    """把 provider 刷新错误映射成协议层状态码的凭据签发失败。"""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        status: int,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code, message, details=details)
+        self.status = status

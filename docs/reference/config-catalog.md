@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 10 个服务与 4 个共享库，共 **705** 个配置项。
+覆盖 10 个服务与 4 个共享库，共 **717** 个配置项。
 
 ## account-service
 
@@ -594,7 +594,7 @@
 
 ## tool-service
 
-环境变量前缀：`TOOL__`，共 67 项。
+环境变量前缀：`TOOL__`，共 79 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -646,6 +646,18 @@
 | `fetch_max_bytes` | int | `1048576` |
 | `fetch_max_redirects` | int | `3` |
 | `fetch_allowed_hosts` | str | — |
+| `fetch_extract_enabled` | bool | `True` |
+| `fetch_cache_ttl_seconds` | int | `900` |
+| `fetch_cache_max_entries` | int | `128` |
+| `redis_url` | str | None | — |
+| `fetch_prompt_enabled` | bool | `False` |
+| `fetch_prompt_model` | str | — |
+| `fetch_prompt_timeout_seconds` | float | `20.0` |
+| `llm_gateway_url` | str | `http://127.0.0.1:8003` |
+| `fetch_robots_enabled` | bool | `True` |
+| `fetch_per_host_min_interval_seconds` | float | `0.5` |
+| `fetch_connector_credentials_enabled` | bool | `False` |
+| `fetch_connector_timeout_seconds` | float | `10.0` |
 | `search_enabled` | bool | `False` |
 | `search_provider` | str | `tavily` |
 | `search_api_key`* | str | — |

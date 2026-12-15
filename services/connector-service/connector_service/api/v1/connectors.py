@@ -30,8 +30,10 @@ from connector_service.schemas.connectors import (
     AuthorizeResponse,
     ConnectorsRead,
     ExecuteRequest,
+    FetchTokenRead,
 )
 from connector_service.services import catalog as catalog_service
+from connector_service.services import connections as connections_service
 from connector_service.services import execute as execute_service
 from connector_service.services import oauth as oauth_service
 
@@ -140,3 +142,26 @@ async def internal_tools(
     return await catalog_service.tool_descriptor_payloads(
         session, _settings(request), account_id
     )
+
+
+@router.post(
+    "/internal/connections/{connection_id}/fetch-token",
+    response_model=FetchTokenRead,
+)
+async def internal_fetch_token(
+    connection_id: str,
+    request: Request,
+    _internal: InternalAuth,
+    session: AsyncSession = DBSession,
+    account_id: str = InternalAccount,
+):
+    """fetch 凭据注入:返回短时访问令牌与允许携带它的目标主机白名单。"""
+
+    payload = await connections_service.issue_fetch_token(
+        session,
+        _settings(request),
+        account_id=account_id,
+        connection_id=connection_id,
+        transport=_transport(request),
+    )
+    return FetchTokenRead(**payload)
