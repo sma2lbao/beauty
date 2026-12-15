@@ -239,6 +239,79 @@ export function artifactContentBlob(artifact: ArtifactLike): Blob | null {
   });
 }
 
+/**
+ * 自动展开时的主交付物排序:可预览且越像“成品”的越靠前,
+ * 纯代码/二进制返回 null(只展示卡片与下载,不自动预览内容)。
+ * 优先级:HTML > SVG/图片 > Markdown > 其他可预览文本 > 代码类。
+ */
+export function primaryArtifactRank(artifact: ArtifactLike): number | null {
+  const image = isImageArtifact(artifact);
+  const previewable = image || isTextArtifact(artifact);
+  if (!previewable) return null;
+  const contentType =
+    normalizeContentType(artifact.content_type) ??
+    artifactContentType(artifact);
+  const fileName = (artifact.filename?.trim() || artifact.title).toLowerCase();
+  if (
+    contentType === 'text/html' ||
+    fileName.endsWith('.html') ||
+    fileName.endsWith('.htm')
+  ) {
+    return 0;
+  }
+  if (
+    image ||
+    contentType === 'image/svg+xml' ||
+    /\.(svg|png|jpe?g|webp|gif)$/.test(fileName)
+  ) {
+    return 1;
+  }
+  if (
+    isMarkdownArtifact(contentType) ||
+    fileName.endsWith('.md') ||
+    fileName.endsWith('.markdown')
+  ) {
+    return 2;
+  }
+  const codeKinds = new Set([
+    'code',
+    'diff',
+    'patch',
+    'json',
+    'yaml',
+    'yml',
+    'ts',
+    'tsx',
+    'js',
+    'jsx',
+    'py',
+    'sh',
+  ]);
+  if (
+    codeKinds.has(artifact.kind.toLowerCase()) ||
+    /\.(py|js|ts|tsx|jsx|json|ya?ml|sh|css|csv)$/.test(fileName)
+  ) {
+    return 4;
+  }
+  return 3;
+}
+
+/** 选出自动展开面板时默认预览的主交付物;没有可预览项返回 null。 */
+export function pickPrimaryArtifact<T extends ArtifactLike>(
+  artifacts: readonly T[],
+): T | null {
+  let best: T | null = null;
+  let bestRank = Number.POSITIVE_INFINITY;
+  for (const artifact of artifacts) {
+    const rank = primaryArtifactRank(artifact);
+    if (rank !== null && rank < bestRank) {
+      best = artifact;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
 /** 从正文构造 Blob 下载(旧路径;新文件走下载端点的 `saveBlob`)。 */
 export function downloadArtifact(artifact: ArtifactLike): void {
   const blob = artifactContentBlob(artifact);

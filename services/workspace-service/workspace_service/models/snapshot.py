@@ -7,12 +7,14 @@ mode=archive 存整个工作区归档;mode=git_overlay 只存仓库元数据、�
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from sqlalchemy import (
     JSON,
     Boolean,
+    DateTime,
     Index,
     Integer,
     LargeBinary,
@@ -33,6 +35,7 @@ class WorkspaceSnapshot(UUIDMixin, AccountMixin, TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("account_id", "scope_key", name=ACCOUNT_SCOPE_INDEX),
         Index("ix_workspace_snapshots_account_updated", "account_id", "updated_at"),
+        Index("ix_workspace_snapshots_expires_at", "expires_at"),
     )
 
     scope_key: Mapped[str] = mapped_column(String(96), index=True)
@@ -50,3 +53,6 @@ class WorkspaceSnapshot(UUIDMixin, AccountMixin, TimestampMixin, Base):
     manifest: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     repos: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

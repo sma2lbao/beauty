@@ -30,7 +30,11 @@ export type ChatMessageListProps = {
   stream: ChatStream;
   activeConversationId: string | null;
   showArtifact: boolean;
+  /** 当前展开是否为自动展开(run 刚完成),用于自动预览主交付物。 */
+  artifactAutoOpen: boolean;
   onToggleArtifact: () => void;
+  /** 自动展开后没有交付物时收起空面板。 */
+  onArtifactEmpty: () => void;
   /** 点工具卡路径时打开文件查看器(由页面提供)。 */
   onOpenFile?: (path: string) => void;
   error: unknown;
@@ -47,7 +51,9 @@ export function ChatMessageList({
   stream,
   activeConversationId,
   showArtifact,
+  artifactAutoOpen,
   onToggleArtifact,
+  onArtifactEmpty,
   onOpenFile,
   error,
   unauthorized,
@@ -292,7 +298,11 @@ export function ChatMessageList({
               />
             </div>
             {showArtifact && activeRunId ? (
-              <RunArtifacts runId={activeRunId} />
+              <RunArtifacts
+                runId={activeRunId}
+                autoOpen={artifactAutoOpen}
+                onAutoEmpty={onArtifactEmpty}
+              />
             ) : null}
           </div>
         ) : null}

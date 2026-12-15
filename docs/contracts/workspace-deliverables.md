@@ -1,6 +1,6 @@
 # 工作区持久化与交付物契约
 
-> 状态：**部分落地（2026-12-14）**。已落地：计划解析与验收标准/预期交付物持久化、确定性验收门禁、execute 防空转、工作区变更回收与正文代码块兜底、会话工作区快照（`archive` / `git_overlay`）及沙箱重建自动恢复。**未落地**：大仓 `git_overlay` 的本地 mirror/对象存储 bundle 恢复（当前依赖远端 clone）、快照保留期清理与工作区删除级联、对话内成品卡片自动展开（当前经「查看成品」展开）。
+> 状态：**已落地（2026-12-15）**。已落地：计划解析与验收标准/预期交付物持久化、确定性验收门禁、execute 防空转、工作区变更回收与正文代码块兜底、会话工作区快照（`archive` / `git_overlay`）及沙箱重建自动恢复、快照保留期清理与工作区删除级联、`git_overlay` 的宿主机 bare mirror / 对象存储 bundle 恢复（本地提交与无远端仓库可离线恢复）、对话内成品卡片自动展开（run 刚完成自动展开并预览主交付物，用户手动收起后不回弹）。残余风险见 §9。
 
 关联：[architecture.md](../architecture.md)、[tool-execution.md](./tool-execution.md)、[turn-execution.md](./turn-execution.md)、[recovery.md](./recovery.md)、[event-taxonomy.md](./event-taxonomy.md)、[sandbox-egress.md](./sandbox-egress.md)。
 
@@ -252,3 +252,4 @@
 - **快照截断**：超限时快照不完整，恢复后工作区会缺少未保存文件，需依赖告警与后续提高限额/排除体积。
 - **非 Git 大目录**：非 Git 工作区仍受归档上限；超大文件/目录不在快照内。
 - **快照内容敏感**：快照保存工作区文件内容与补丁，必须按账号隔离、受保留期与删除策略约束；凭据剥离与密钥扫描是必须项。
+- **远端私有仓凭据未接入**：远端 clone 兜底当前不注入连接器短时凭据；私有仓无可用 mirror / bundle 时可能恢复失败，按 `repo_restore_failed` 告警降级。

@@ -5,7 +5,17 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from database.repository import AccountRepository
-from sqlalchemy import Select, desc, func, select
+from sqlalchemy import (
+    Select,
+    Text,
+    cast,
+    delete,
+    desc,
+    exists,
+    func,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.models.audit import SandboxAuditEvent
@@ -80,6 +90,105 @@ class WorkspaceSnapshotRepository(AccountRepository[WorkspaceSnapshot]):
     ) -> WorkspaceSnapshot | None:
         statement = self.scoped(account_id, WorkspaceSnapshot.scope_key == scope_key)
         return await self.session.scalar(statement)
+
+    async def is_object_key_referenced(
+        self,
+        account_id: str,
+        key: str,
+        *,
+        exclude_ids: tuple[str, ...] | list[str] = (),
+    ) -> bool:
+        """判断账号内是否仍有其它快照引用该对象键。
+
+        bundle 按 (account_id, remote_hash, commit) 复用,可能被多个 scope 的
+        快照共同引用;删除某个快照时不能直接删对象,必须排除本批快照后
+        确认没有剩余引用。归档对象键按 scope 生成,同样适用(恒不共享)。
+        """
+        criteria = [
+            or_(
+                WorkspaceSnapshot.object_key == key,
+                cast(WorkspaceSnapshot.repos, Text).contains(key),
+            )
+        ]
+        if exclude_ids:
+            criteria.append(WorkspaceSnapshot.id.notin_(list(exclude_ids)))
+        return await self.exists_for_account(account_id, *criteria)
+
+
+class CrossAccountWorkspaceSnapshotRepository:
+    """后台清理专用:跨账号按保留期/孤儿条件挑选快照。
+
+    仅用于快照 sweeper 与维护路径;HTTP 业务路径一律走
+    `WorkspaceSnapshotRepository`(账号隔离)。
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    def _expired_criteria(self, now: datetime, retention_days: int):
+        """过期条件:按最后更新时间(保留期配置)或显式 expires_at 命中。"""
+        cutoff = now - timedelta(days=retention_days)
+        return or_(
+            WorkspaceSnapshot.updated_at < cutoff,
+            WorkspaceSnapshot.expires_at < now,
+        )
+
+    async def list_expired(
+        self,
+        now: datetime,
+        *,
+        retention_days: int,
+        limit: int = 100,
+    ) -> list[WorkspaceSnapshot]:
+        statement = (
+            select(WorkspaceSnapshot)
+            .where(self._expired_criteria(now, retention_days))
+            .order_by(WorkspaceSnapshot.updated_at, WorkspaceSnapshot.id)
+            .limit(limit)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def count_expired(self, now: datetime, *, retention_days: int) -> int:
+        statement = (
+            select(func.count())
+            .select_from(WorkspaceSnapshot)
+            .where(self._expired_criteria(now, retention_days))
+        )
+        return int(await self.session.scalar(statement) or 0)
+
+    def _orphan_criteria(self):
+        """孤儿条件:workspace_id 非空但对应工作区已不存在。"""
+        return (
+            WorkspaceSnapshot.workspace_id.is_not(None),
+            ~exists().where(
+                Workspace.id == WorkspaceSnapshot.workspace_id,
+                Workspace.account_id == WorkspaceSnapshot.account_id,
+            ),
+        )
+
+    async def list_orphans(self, *, limit: int = 100) -> list[WorkspaceSnapshot]:
+        statement = (
+            select(WorkspaceSnapshot)
+            .where(*self._orphan_criteria())
+            .order_by(WorkspaceSnapshot.updated_at, WorkspaceSnapshot.id)
+            .limit(limit)
+        )
+        return list(await self.session.scalars(statement))
+
+    async def count_orphans(self) -> int:
+        statement = (
+            select(func.count())
+            .select_from(WorkspaceSnapshot)
+            .where(*self._orphan_criteria())
+        )
+        return int(await self.session.scalar(statement) or 0)
+
+    async def delete_ids(self, ids: list[str]) -> int:
+        if not ids:
+            return 0
+        statement = delete(WorkspaceSnapshot).where(WorkspaceSnapshot.id.in_(ids))
+        result = await self.session.execute(statement)
+        return int(result.rowcount or 0)
 
 
 class SandboxRepository(AccountRepository[SandboxInstance]):

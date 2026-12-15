@@ -5,7 +5,7 @@
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Download, FileText, Eye, Image as ImageIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ArtifactPreview } from '@/features/artifacts/artifact-preview';
 import { ConsolePanel, ToneBadge } from '@/components/console/ui';
@@ -14,6 +14,7 @@ import {
   artifactFileName,
   isImageArtifact,
   isTextArtifact,
+  pickPrimaryArtifact,
   saveBlob,
 } from '@/lib/artifacts';
 import { formatBytes } from '@/lib/presentation';
@@ -38,11 +39,22 @@ function artifactSourceLabel(source: string | undefined): string | null {
 export function RunArtifacts({
   runId,
   className,
+  autoOpen = false,
+  onAutoEmpty,
 }: {
   runId: string;
   className?: string;
+  /** 自动展开(run 刚完成):列表就绪后自动预览主交付物。 */
+  autoOpen?: boolean;
+  /** 自动展开但没有任何交付物时通知父级收起空面板。 */
+  onAutoEmpty?: () => void;
 }) {
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  // null = 用户还没手动操作(自动展开时走主交付物推荐);
+  // { id } = 用户选择/收起后的明确选择(不再被自动推断覆盖)。
+  const [previewChoice, setPreviewChoice] = useState<{
+    id: string | null;
+  } | null>(null);
+  const emptyNotifiedRef = useRef(false);
 
   const listQuery = useQuery({
     queryKey: queryKeys.runArtifacts(runId),
@@ -51,6 +63,20 @@ export function RunArtifacts({
   });
 
   const artifacts = listQuery.data ?? [];
+
+  useEffect(() => {
+    if (!autoOpen || !listQuery.isSuccess) return;
+    if ((listQuery.data?.length ?? 0) === 0 && !emptyNotifiedRef.current) {
+      emptyNotifiedRef.current = true;
+      onAutoEmpty?.();
+    }
+  }, [autoOpen, listQuery.isSuccess, listQuery.data, onAutoEmpty]);
+
+  const autoPreviewId =
+    autoOpen && listQuery.isSuccess
+      ? (pickPrimaryArtifact(artifacts)?.id ?? null)
+      : null;
+  const previewId = previewChoice !== null ? previewChoice.id : autoPreviewId;
   const preview = artifacts.find((item) => item.id === previewId) ?? null;
   const previewable = preview
     ? isTextArtifact(preview) || isImageArtifact(preview)
@@ -93,9 +119,9 @@ export function RunArtifacts({
               artifact={artifact}
               active={artifact.id === previewId}
               onPreview={() =>
-                setPreviewId((current) =>
-                  current === artifact.id ? null : artifact.id,
-                )
+                setPreviewChoice((current) => ({
+                  id: current?.id === artifact.id ? null : artifact.id,
+                }))
               }
             />
           ))}
@@ -110,7 +136,7 @@ export function RunArtifacts({
             </span>
             <button
               type="button"
-              onClick={() => setPreviewId(null)}
+              onClick={() => setPreviewChoice({ id: null })}
               className="text-[11px] text-ha-muted hover:text-ha-text"
             >
               收起预览

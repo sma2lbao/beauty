@@ -350,6 +350,152 @@ describe('ChatPage 消息、审批与交付物', () => {
     expect(await screen.findByText('本周周报.md')).toBeInTheDocument();
     expect(await screen.findByText('report.pdf')).toBeInTheDocument();
   });
+
+  it('run 完成后自动展开交付物并预览主成品(HTML 优先于代码)', async () => {
+    const artifacts = [
+      {
+        id: 'a1',
+        run_id: 'run-1',
+        kind: 'code',
+        title: 'main.py',
+        filename: 'main.py',
+        content_type: 'text/x-python',
+        size_bytes: 40,
+        source: 'sandbox',
+        created_at: '2026-10-13T10:05:00+00:00',
+      },
+      {
+        id: 'a2',
+        run_id: 'run-1',
+        kind: 'html',
+        title: 'snake.html',
+        filename: 'snake.html',
+        content_type: 'text/html',
+        size_bytes: 120,
+        source: 'sandbox',
+        created_at: '2026-10-13T10:05:01+00:00',
+      },
+    ];
+    vi.mocked(runsApi.artifacts).mockResolvedValue(artifacts);
+    vi.mocked(runsApi.downloadArtifact).mockResolvedValue(
+      new Blob(['<html><body>snake</body></html>'], { type: 'text/html' }),
+    );
+    const { queryClient } = renderPage('/?conversation=c1');
+    await screen.findAllByRole('button', { name: '放行执行' });
+
+    act(() => {
+      queryClient.setQueryData(
+        queryKeys.run('run-1'),
+        makeRun({ status: 'completed' }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(runsApi.artifacts).toHaveBeenCalledWith('run-1'),
+    );
+    await waitFor(() =>
+      expect(runsApi.downloadArtifact).toHaveBeenCalledWith('run-1', 'a2'),
+    );
+    await waitFor(() => {
+      expect(document.querySelector('iframe[title="snake.html"]')).toBeTruthy();
+    });
+    expect(
+      screen.getAllByRole('button', { name: '收起成品' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('历史已完成会话不自动展开交付物', async () => {
+    vi.mocked(runsApi.get).mockResolvedValue(makeRun({ status: 'completed' }));
+    vi.mocked(runsApi.artifacts).mockResolvedValue([
+      {
+        id: 'a1',
+        run_id: 'run-1',
+        kind: 'html',
+        title: 'snake.html',
+        filename: 'snake.html',
+        content_type: 'text/html',
+        size_bytes: 120,
+        source: 'sandbox',
+        created_at: '2026-10-13T10:05:00+00:00',
+      },
+    ]);
+    renderPage('/?conversation=c1');
+
+    expect(
+      await screen.findAllByRole('button', { name: '查看成品' }),
+    ).not.toHaveLength(0);
+    expect(runsApi.artifacts).not.toHaveBeenCalled();
+  });
+
+  it('用户手动收起后不再自动展开', async () => {
+    vi.mocked(runsApi.artifacts).mockResolvedValue([
+      {
+        id: 'a1',
+        run_id: 'run-1',
+        kind: 'html',
+        title: 'snake.html',
+        filename: 'snake.html',
+        content_type: 'text/html',
+        size_bytes: 120,
+        source: 'sandbox',
+        created_at: '2026-10-13T10:05:00+00:00',
+      },
+    ]);
+    vi.mocked(runsApi.downloadArtifact).mockResolvedValue(
+      new Blob(['<html></html>'], { type: 'text/html' }),
+    );
+    const { queryClient } = renderPage('/?conversation=c1');
+    await screen.findAllByRole('button', { name: '放行执行' });
+
+    act(() => {
+      queryClient.setQueryData(
+        queryKeys.run('run-1'),
+        makeRun({ status: 'completed' }),
+      );
+    });
+    await waitFor(() =>
+      expect(runsApi.downloadArtifact).toHaveBeenCalledWith('run-1', 'a1'),
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: '收起成品' })[0]);
+    await waitFor(() =>
+      expect(screen.queryAllByTitle('snake.html')).toHaveLength(0),
+    );
+
+    act(() => {
+      queryClient.setQueryData(
+        queryKeys.run('run-1'),
+        makeRun({ status: 'completed', title: 'refetch' }),
+      );
+    });
+    expect(screen.queryAllByTitle('snake.html')).toHaveLength(0);
+    expect(
+      screen.getAllByRole('button', { name: '查看成品' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('自动展开遇到空交付物列表时收起空面板', async () => {
+    vi.mocked(runsApi.artifacts).mockResolvedValue([]);
+    const { queryClient } = renderPage('/?conversation=c1');
+    await screen.findAllByRole('button', { name: '放行执行' });
+
+    act(() => {
+      queryClient.setQueryData(
+        queryKeys.run('run-1'),
+        makeRun({ status: 'completed' }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(runsApi.artifacts).toHaveBeenCalledWith('run-1'),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('本任务没有文件产物。')).toBeNull(),
+    );
+    expect(
+      screen.getAllByRole('button', { name: '查看成品' }).length,
+    ).toBeGreaterThan(0);
+  });
 });
 
 describe('PlanApprovalCard 审批前编辑计划(interaction-closure §3)', () => {

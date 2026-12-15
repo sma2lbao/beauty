@@ -9,6 +9,8 @@ import {
   isImageArtifact,
   isMarkdownArtifact,
   isTextArtifact,
+  pickPrimaryArtifact,
+  primaryArtifactRank,
   saveBlob,
 } from './artifacts';
 
@@ -135,5 +137,53 @@ describe('artifact helpers', () => {
     const createObjectURL = vi.spyOn(URL, 'createObjectURL');
     downloadArtifact({ title: '截图', kind: 'image', filename: 'a.png' });
     expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('主交付物按 HTML > 图片 > Markdown > 文本 > 代码排序,二进制不参与', () => {
+    const code = {
+      title: 'main.py',
+      kind: 'code',
+      filename: 'main.py',
+      content_type: 'text/x-python',
+    };
+    const html = {
+      title: 'snake.html',
+      kind: 'html',
+      filename: 'snake.html',
+      content_type: 'text/html',
+    };
+    const markdown = {
+      title: '周报.md',
+      kind: 'markdown',
+      filename: '周报.md',
+      content_type: 'text/markdown',
+    };
+    const image = {
+      title: '截图',
+      kind: 'image',
+      filename: 'screen.png',
+      content_type: 'image/png',
+    };
+    const pdf = {
+      title: 'report',
+      kind: 'pdf',
+      filename: 'report.pdf',
+      content_type: 'application/pdf',
+    };
+    expect(primaryArtifactRank(html)).toBe(0);
+    expect(primaryArtifactRank(image)).toBe(1);
+    expect(primaryArtifactRank(markdown)).toBe(2);
+    expect(primaryArtifactRank(code)).toBe(4);
+    expect(primaryArtifactRank(pdf)).toBeNull();
+    expect(
+      pickPrimaryArtifact([
+        { ...pdf, id: 'pdf' },
+        { ...code, id: 'code' },
+        { ...markdown, id: 'md' },
+        { ...image, id: 'img' },
+        { ...html, id: 'html' },
+      ])?.id,
+    ).toBe('html');
+    expect(pickPrimaryArtifact([{ ...pdf, id: 'pdf' }])).toBeNull();
   });
 });

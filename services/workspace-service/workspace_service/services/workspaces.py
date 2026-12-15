@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from workspace_service.models.workspace import Workspace, WorkspaceArtifact
 from workspace_service.repositories import ArtifactRepository, WorkspaceRepository
 from workspace_service.schemas.workspace import WorkspaceCreate, WorkspaceUpdate
+from workspace_service.services import workspace_snapshots as snapshots_service
 
 logger = structlog.get_logger(__name__)
 
@@ -116,15 +117,16 @@ async def delete_workspace(
     workspace_id: str,
     store: ArtifactStore | None,
 ) -> None:
-    """删除工作区:先清理其交付物(对象 + 行),再删工作区本身。
+    """删除工作区:先清理其交付物与会话快照(对象 + 行),再删工作区本身。
 
     默认工作区由系统维护(交付与编排默认往它落),不允许删除 → 409
     `workspace.default_protected`;需要"换掉"默认工作区可以改名,或另建工作区。
 
-    级联只发生在**本服务内**:对象存储里的字节与 `workspace_artifacts` 行一起
-    清掉。跨服务的引用(agent-orchestrator 的会话/run、沙箱实例)都是**弱引用**
-    (只存 id,没有外键),本服务不越权清理——编排侧删除后会话落"未分组",
-    交付物的 run 溯源随之失效,这是有意接受的弱引用代价。
+    级联只发生在**本服务内**:对象存储里的字节、`workspace_artifacts` 行与
+    归属该工作区的 `workspace_snapshots` 行一起清掉。跨服务的引用
+    (agent-orchestrator 的会话/run、沙箱实例)都是**弱引用**(只存 id,没有外键),
+    本服务不越权清理——编排侧删除后会话落"未分组",交付物的 run 溯源随之失效,
+    这是有意接受的弱引用代价。
 
     单个对象删除失败只记 warning 继续,不让一个坏对象把整次删除变成 500
     (行仍会删掉,对象成为孤儿,可后续按对象键排查)。
@@ -155,6 +157,10 @@ async def delete_workspace(
             )
     await artifacts.delete_where(
         account_id, WorkspaceArtifact.workspace_id == workspace_id
+    )
+    # 工作区关联的会话工作区快照同样级联清理(对象 + 行)
+    await snapshots_service.delete_workspace_snapshots(
+        session, account_id, workspace_id, store
     )
     await workspaces.delete(workspace)
 

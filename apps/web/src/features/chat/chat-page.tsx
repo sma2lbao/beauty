@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { ExecutionPanel } from '@/features/chat/execution-panel';
@@ -7,7 +7,9 @@ import type { SandboxViewerTab } from '@/features/sandbox/sandbox-file-viewer';
 import { ConsoleStatusBar } from '@/components/console/status-bar';
 import { ConsoleTopbar } from '@/components/console/topbar';
 import type { SendMode } from '@/lib/conversations-api';
+import { isRunTerminal } from '@/lib/presentation';
 import { isUnauthorized } from '@/lib/runs-api';
+import type { RunStatus } from '@/lib/runs-api';
 import { toSandboxPath } from '@/lib/sandbox-tree';
 import { useUiStore } from '@/stores/ui-store';
 
@@ -34,6 +36,19 @@ type OpenFile = {
   tab: SandboxViewerTab;
 };
 
+/** 当前展开的交付物面板:带 conversationId/runId 归属与是否自动展开。 */
+type ArtifactPanel = {
+  conversationId: string;
+  runId: string;
+  auto: boolean;
+};
+
+type PreviousRun = {
+  conversationId: string | null;
+  runId: string | null;
+  status: RunStatus | null;
+};
+
 /** 会话工作台页:只做 URL/输入选项与三个域 hook 的装配,外加控制台外壳。 */
 export function ChatPage() {
   const navigate = useNavigate();
@@ -49,7 +64,15 @@ export function ChatPage() {
     conversationId: string | null;
     modelId: string;
   } | null>(null);
-  const [artifactFor, setArtifactFor] = useState<string | null>(null);
+  const [artifactPanel, setArtifactPanel] = useState<ArtifactPanel | null>(
+    null,
+  );
+  const dismissedArtifactRunsRef = useRef<Set<string>>(new Set());
+  const previousRunRef = useRef<PreviousRun>({
+    conversationId: null,
+    runId: null,
+    status: null,
+  });
   const [openFile, setOpenFile] = useState<OpenFile | null>(null);
   // 本轮显式引用的连接器 provider(能力绑定,多选;不随发送清空)。
   const [selectedConnectors, setSelectedConnectors] = useState<string[]>([]);
@@ -120,11 +143,74 @@ export function ChatPage() {
     return () => setCurrentConversation(null);
   }, [activeConversationId, setCurrentConversation]);
 
+  // run 由非终态进入 completed:自动展开交付物面板(历史已完成会话不触发)。
+  // 状态以「同一 conversationId + runId 上一次观察到的 status」判断,首次加载
+  // 已完成的历史 run 时没有前态,因此不会展开。
+  const runLoaded = queries.run !== undefined;
+  useEffect(() => {
+    const previous = previousRunRef.current;
+    if (!activeConversationId || !queries.activeRunId || !runLoaded) {
+      if (previous.conversationId !== activeConversationId) {
+        previousRunRef.current = {
+          conversationId: activeConversationId,
+          runId: null,
+          status: null,
+        };
+      }
+      return;
+    }
+    const sameRun =
+      previous.conversationId === activeConversationId &&
+      previous.runId === queries.activeRunId;
+    const previousStatus = sameRun ? previous.status : null;
+    previousRunRef.current = {
+      conversationId: activeConversationId,
+      runId: queries.activeRunId,
+      status: queries.status,
+    };
+    if (
+      previousStatus !== null &&
+      !isRunTerminal(previousStatus) &&
+      queries.status === 'completed' &&
+      !dismissedArtifactRunsRef.current.has(queries.activeRunId)
+    ) {
+      setArtifactPanel({
+        conversationId: activeConversationId,
+        runId: queries.activeRunId,
+        auto: true,
+      });
+    }
+  }, [
+    activeConversationId,
+    queries.activeRunId,
+    queries.status,
+    queries.run,
+    runLoaded,
+  ]);
+
   const error = stream.visibleError ?? actions.error ?? queries.queryError;
-  const showArtifact =
-    Boolean(activeConversationId) && artifactFor === activeConversationId;
-  const toggleArtifact = () =>
-    setArtifactFor(showArtifact ? null : activeConversationId);
+  const activeArtifactPanel =
+    artifactPanel &&
+    artifactPanel.conversationId === activeConversationId &&
+    artifactPanel.runId === queries.activeRunId
+      ? artifactPanel
+      : null;
+  const showArtifact = Boolean(activeArtifactPanel);
+  const toggleArtifact = () => {
+    if (!activeConversationId || !queries.activeRunId) return;
+    if (showArtifact) {
+      dismissedArtifactRunsRef.current.add(queries.activeRunId);
+      setArtifactPanel(null);
+      return;
+    }
+    setArtifactPanel({
+      conversationId: activeConversationId,
+      runId: queries.activeRunId,
+      auto: false,
+    });
+  };
+  /** 自动展开后拿到空交付物列表:收起面板,不留下空壳。 */
+  const collapseAutoArtifact = () => setArtifactPanel(null);
 
   // 切会话后旧浮层不再显示(不清理状态,等下次打开自然覆盖)。
   const viewer =
@@ -159,7 +245,9 @@ export function ChatPage() {
             stream={stream}
             activeConversationId={activeConversationId}
             showArtifact={showArtifact}
+            artifactAutoOpen={Boolean(activeArtifactPanel?.auto)}
             onToggleArtifact={toggleArtifact}
+            onArtifactEmpty={collapseAutoArtifact}
             onOpenFile={(path) => showFile(path, 'diff')}
             error={error}
             unauthorized={isUnauthorized(error)}
@@ -209,6 +297,7 @@ export function ChatPage() {
               onApprove={actions.approve}
               onConfirm={actions.confirmDanger}
               onCancel={actions.cancelRun}
+              showArtifact={showArtifact}
               onToggleArtifact={toggleArtifact}
             />
           }

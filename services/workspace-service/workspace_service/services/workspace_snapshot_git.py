@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -31,6 +32,14 @@ def _sanitize_remote(url: str) -> str | None:
         return urlunsplit((parts.scheme, host, parts.path, parts.query, ""))
     # scp 风格(user@host:path)本身不含令牌,原样保留
     return text
+
+
+def remote_hash(remote: str | None) -> str | None:
+    """已去凭据 remote 的稳定短哈希(用于镜像/bundle 路径与复用)。"""
+    text = str(remote or "").strip()
+    if not text:
+        return None
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 async def _git(
@@ -94,9 +103,7 @@ def _under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip("/") + "/")
 
 
-async def _repo_meta(
-    provider: Any, sandbox_name: str, root: str, warnings: list[str]
-) -> dict[str, Any]:
+async def _repo_meta(provider: Any, sandbox_name: str, root: str) -> dict[str, Any]:
     head = (
         await _git(provider, sandbox_name, root, ["rev-parse", "HEAD"]) or ""
     ).strip()
@@ -130,21 +137,37 @@ async def _repo_meta(
     for rel in [*diff, *staged, *untracked]:
         if rel not in changed:
             changed.append(rel)
-    if head and remote and branch and branch != "HEAD":
-        ahead_text = await _git(
-            provider,
-            sandbox_name,
-            root,
-            ["rev-list", "--count", f"origin/{branch}..HEAD"],
-        )
-        if ahead_text and ahead_text.strip().isdigit():
-            ahead = int(ahead_text.strip())
-            if ahead > 0:
-                warnings.append(f"local_commits_not_restorable:{root}:ahead={ahead}")
+    base_commit: str | None = None
+    ahead: int | None = None
+    sanitized = _sanitize_remote(remote)
+    if head and sanitized and branch and branch != "HEAD":
+        base_text = (
+            await _git(
+                provider,
+                sandbox_name,
+                root,
+                ["rev-parse", "--verify", f"origin/{branch}"],
+            )
+            or ""
+        ).strip()
+        if base_text:
+            base_commit = base_text
+            ahead_text = await _git(
+                provider,
+                sandbox_name,
+                root,
+                ["rev-list", "--count", f"origin/{branch}..HEAD"],
+            )
+            if ahead_text and ahead_text.strip().isdigit():
+                ahead = int(ahead_text.strip())
     return {
         "root": root,
-        "remote": _sanitize_remote(remote),
+        "remote": sanitized,
+        "remote_hash": remote_hash(sanitized),
         "commit": head or None,
+        "head_commit": head or None,
+        "base_commit": base_commit,
+        "ahead": ahead,
         "branch": branch or None,
         "changed": changed,
         "deleted": [],

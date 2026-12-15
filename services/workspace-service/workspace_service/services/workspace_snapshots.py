@@ -1,10 +1,12 @@
-"""会话工作区快照:checkpoint 打包/入库与 ensure 恢复。
+"""会话工作区快照:checkpoint 打包/入库、ensure 恢复与清理入口。
 
 - archive:非 Git 工作区整目录 tar.gz(跳过依赖/构建目录);
-- git_overlay:检测到 Git 仓库时只存仓库元数据(remote/commit/branch)+
-  脏文件/未跟踪文件与仓库外文件,clean 的已跟踪文件通过远端 checkout 重建;
+- git_overlay:检测到 Git 仓库时只存仓库元数据(remote/commit/branch/base)+
+  脏文件/未跟踪文件与仓库外文件;本地提交/无 base 仓库生成 bundle 存对象
+  存储,恢复顺序为宿主机 bare mirror → 对象存储 bundle → 远端 clone;
 - 快照按 (account_id, scope_key) 唯一,内容走 ArtifactStore(database 后端存
   content_bytes);沙箱重建时 restore 失败只告警、不阻塞沙箱创建。
+- 生命周期清理(工作区删除级联/保留期/孤儿)见 workspace_snapshots_lifecycle。
 """
 
 from __future__ import annotations
@@ -14,12 +16,13 @@ import io
 import posixpath
 import tarfile
 from contextlib import suppress
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
 import structlog
 from common.artifacts import DATABASE_BACKEND, ArtifactStore
-from common.errors import AppError, NotFoundError
+from common.errors import NotFoundError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.core.config import Settings
@@ -37,35 +40,32 @@ from workspace_service.services.workspace_snapshot_git import (
     _safe_rel,
     _under,
 )
+from workspace_service.services.workspace_snapshots_common import (
+    _delete_object_quietly,
+    _ignore_dirs,
+    _prepare_repo_bundles,
+    _read_file,
+    _snapshot_object_keys,
+    _tar_add,
+)
+from workspace_service.services.workspace_snapshots_git_restore import (
+    _restore_git_repo,
+)
+from workspace_service.services.workspace_snapshots_lifecycle import (
+    delete_workspace_snapshots,
+    purge_expired_snapshots,
+    purge_orphan_snapshots,
+)
 
 logger = structlog.get_logger(__name__)
 
-
-def _ignore_dirs(settings: Settings) -> frozenset[str]:
-    return frozenset(
-        item.strip()
-        for item in settings.sandbox_manifest_ignore_dirs.split(",")
-        if item.strip()
-    )
-
-
-def _tar_add(tar: tarfile.TarFile, arcname: str, data: bytes) -> None:
-    info = tarfile.TarInfo(name=arcname)
-    info.size = len(data)
-    info.mtime = 0
-    info.mode = 0o644
-    tar.addfile(info, io.BytesIO(data))
-
-
-async def _read_file(provider: Any, sandbox_name: str, path: str) -> bytes | None:
-    try:
-        return await provider.read_file(sandbox_name, path)
-    except NotFoundError:
-        return None
-    except AppError as exc:
-        if exc.code == "sandbox.file_not_found":
-            return None
-        raise
+__all__ = [
+    "checkpoint_workspace_snapshot",
+    "delete_workspace_snapshots",
+    "purge_expired_snapshots",
+    "purge_orphan_snapshots",
+    "restore_workspace_snapshot",
+]
 
 
 async def checkpoint_workspace_snapshot(
@@ -103,7 +103,7 @@ async def checkpoint_workspace_snapshot(
     repos: list[dict[str, Any]] = []
     warnings: list[str] = []
     for root in repos_roots:
-        repos.append(await _repo_meta(provider, sandbox_name, root, warnings))
+        repos.append(await _repo_meta(provider, sandbox_name, root))
     mode = "git_overlay" if repos else "archive"
 
     items: list[tuple[str, bytes]] = []
@@ -201,8 +201,18 @@ async def checkpoint_workspace_snapshot(
             _tar_add(tar, arcname, data)
     payload = buffer.getvalue()
     digest = hashlib.sha256(payload).hexdigest()
+    await _prepare_repo_bundles(
+        provider,
+        sandbox_name,
+        repos,
+        account_id=account_id,
+        store=store,
+        settings=settings,
+        warnings=warnings,
+    )
     repo = WorkspaceSnapshotRepository(session)
     existing = await repo.find_by_scope(account_id, scope_key)
+    old_keys = _snapshot_object_keys(existing) if existing is not None else set()
     version = (existing.version + 1) if existing is not None else 1
     storage = DATABASE_BACKEND if store is None else store.backend
     object_key: str | None = None
@@ -231,10 +241,31 @@ async def checkpoint_workspace_snapshot(
     record.manifest = manifest
     record.repos = repos
     record.warnings = warnings
+    record.expires_at = (
+        datetime.now(UTC) + timedelta(days=settings.snapshot_retention_days)
+        if settings.snapshot_retention_days > 0
+        else None
+    )
     if existing is None:
         await repo.add(record)
     else:
         await session.flush()
+    new_keys = {object_key} if object_key else set()
+    for item in repos:
+        if isinstance(item, dict) and item.get("bundle_key"):
+            new_keys.add(str(item["bundle_key"]))
+    for key in sorted(old_keys - new_keys):
+        # 共享 bundle 可能仍被同账号其它快照引用,不能随本快照替换直接删
+        if await repo.is_object_key_referenced(
+            account_id, key, exclude_ids=(record.id,)
+        ):
+            continue
+        await _delete_object_quietly(
+            store,
+            key,
+            snapshot_id=record.id,
+            reason="replaced",
+        )
     return record
 
 
@@ -308,39 +339,18 @@ async def restore_workspace_snapshot(
                 ):
                     warnings.append(f"repo_root_invalid:{root}")
                     continue
-                remote = item.get("remote")
-                commit = item.get("commit")
-                if remote and commit:
-                    try:
-                        parent = posixpath.dirname(root)
-                        if parent and parent not in ("/", WORKSPACE_ROOT):
-                            await provider.exec(sandbox_name, ["mkdir", "-p", parent])
-                        clone = await provider.exec(
-                            sandbox_name,
-                            [
-                                "git",
-                                "clone",
-                                "--no-checkout",
-                                "--filter=blob:none",
-                                str(remote),
-                                root,
-                            ],
-                        )
-                        if clone.exit_code != 0:
-                            warnings.append(f"repo_restore_failed:{root}")
-                        else:
-                            checkout = await provider.exec(
-                                sandbox_name,
-                                ["git", "-C", root, "checkout", str(commit)],
-                            )
-                            if checkout.exit_code != 0:
-                                warnings.append(f"repo_checkout_failed:{root}")
-                    except Exception as exc:  # noqa: BLE001
-                        warnings.append(
-                            f"repo_restore_error:{root}:{type(exc).__name__}"
-                        )
-                else:
-                    warnings.append(f"repo_base_unavailable:{root}")
+                try:
+                    await _restore_git_repo(
+                        account_id,
+                        item,
+                        provider,
+                        sandbox_name,
+                        store,
+                        settings,
+                        warnings,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    warnings.append(f"repo_restore_error:{root}:{type(exc).__name__}")
                 for rel in item.get("deleted") or []:
                     safe = _safe_rel(str(rel))
                     if safe is None:
