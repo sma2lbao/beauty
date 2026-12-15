@@ -100,6 +100,22 @@ def _todos_state(todos: list[dict[str, str]] | None) -> dict[str, Any]:
     return {"todos": todos} if todos is not None else {}
 
 
+def _tool_arguments(arguments: Any) -> str:
+    """工具参数必须是合法 JSON 字符串:模型偶发输出坏 JSON 时回退成 {}。
+
+    tool-service 会拒绝坏参数并回喂错误,但历史消息里若原样保留坏参数,
+    Ollama/litellm 在下一轮 transform_request 里会用 json.loads 解析 assistant
+    tool_calls 而直接抛 APIConnectionError,把可重试的工具错误变成模型调用中断。
+    """
+    if not isinstance(arguments, str) or not arguments.strip():
+        return "{}"
+    try:
+        json.loads(arguments)
+    except (TypeError, ValueError):
+        return "{}"
+    return arguments
+
+
 def _assistant_tool_message(reply: ToolReplyPort) -> dict[str, Any]:
     """把模型的工具请求回填进消息历史(OpenAI 嵌套形状)。"""
     return {
@@ -109,7 +125,10 @@ def _assistant_tool_message(reply: ToolReplyPort) -> dict[str, Any]:
             {
                 "id": call.id,
                 "type": "function",
-                "function": {"name": call.name, "arguments": call.arguments},
+                "function": {
+                    "name": call.name,
+                    "arguments": _tool_arguments(call.arguments),
+                },
             }
             for call in reply.tool_calls
         ],

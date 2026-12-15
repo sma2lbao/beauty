@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import litellm
@@ -138,6 +139,34 @@ def _log_request(
     )
 
 
+def _normalize_tool_arguments(value: Any) -> str:
+    """assistant tool_calls 历史里的 arguments 必须是合法 JSON 字符串。
+
+    模型偶尔产出坏 JSON/tool-service 拒绝后仍把原 assistant 消息带入下一轮;
+    litellm 的 Ollama provider 在 transform_request 会 json.loads,坏字符串
+    会被包成 APIConnectionError 直接中断整轮调用。这里只修复历史消息,不动
+    新响应;非字符串/非法 JSON 统一回退为 {}。
+    """
+    if not isinstance(value, str) or not value.strip():
+        return "{}"
+    try:
+        json.loads(value)
+    except (TypeError, ValueError):
+        return "{}"
+    return value
+
+
+def _message_payload(message: Any) -> dict[str, Any]:
+    payload = message.model_dump(exclude_none=True)
+    for tool_call in payload.get("tool_calls") or []:
+        if not isinstance(tool_call, dict):
+            continue
+        function = tool_call.get("function")
+        if isinstance(function, dict):
+            function["arguments"] = _normalize_tool_arguments(function.get("arguments"))
+    return payload
+
+
 async def _request(
     settings: Settings,
     data: CompletionRequest,
@@ -148,7 +177,7 @@ async def _request(
 ) -> Any:
     return await litellm.acompletion(
         model=model,
-        messages=[m.model_dump(exclude_none=True) for m in data.messages],
+        messages=[_message_payload(m) for m in data.messages],
         temperature=data.temperature,
         timeout=settings.request_timeout_seconds,
         **_provider_kwargs(settings, api_key),
