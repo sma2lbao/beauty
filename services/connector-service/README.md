@@ -45,6 +45,25 @@
   保持 `active` 并写 `last_error_code`,不逼用户重连。
 - **账号隔离**走 `database.repository.AccountRepository`;跨账号一律 404。
 
+## 出站 MCP 连接
+
+连接器服务现在也承载出站 MCP Client:每个账号可以注册多个远程 MCP Server,
+由本服务完成 OAuth 发现/DCR/刷新、凭证加密、出站地址校验和官方 SDK 协议执行。
+契约见 [mcp-client-runtime.md](../../docs/contracts/mcp-client-runtime.md)。
+
+- 用户接口:`/v1/mcp/servers` CRUD、`/test`、`/oauth/start`、`/oauth/callback`、
+  `/oauth/disconnect`;
+- 预设:`/v1/mcp/presets` 清单与 `/v1/mcp/presets/{key}` 幂等创建 HTTP 连接;
+- 内部目录:`GET /v1/internal/mcp/connections`(Host 装配/引用校验)与
+  `GET /v1/internal/mcp/tools`(工具服务聚合);
+- 内部执行:`POST /v1/internal/mcp/connections/{id}/execute`;
+- 无状态协议执行:`POST /v1/internal/mcp/runtime/list-tools`、`/call`。
+
+`agent-orchestrator` 配置本服务的 `CONNECTOR_BASE_URL` 与内部密钥后,从本服务的
+连接目录装配 HTTP MCP 工具并转发调用;Web 的 HTTP MCP 管理与预设连接直接走
+`/api/connector/v1/mcp/*`;tool-service 把本服务的 MCP 工具并入统一工具目录。
+stdio MCP 仍由 orchestrator 在 workspace-service 沙箱执行。
+
 ## 配置（`CONNECTOR__` 前缀）
 
 > 完整字段、类型与默认值见 [配置目录](../../docs/reference/config-catalog.md#connector-service)（从 `core/config.py` 生成，永远与代码一致）。

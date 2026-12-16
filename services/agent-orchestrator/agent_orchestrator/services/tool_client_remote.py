@@ -266,6 +266,17 @@ class RemoteToolkit:
 
     def _visible_tools(self) -> tuple[ToolDescriptor, ...]:
         tools = self._catalog.descriptors(self._account_id)
+        # MCP 工具由 Host 的 extras 工厂装配(显式引用筛选、风险分级与调用
+        # 都直连 connector-service);tool-service 目录里聚合的 MCP 工具是给
+        # 其他消费者的,这里过滤掉避免同名工具重复出现。
+        tools = tuple(
+            tool
+            for tool in tools
+            if not (
+                tool.connector is not None
+                and str(tool.connector.get("provider") or "") == "mcp"
+            )
+        )
         if self._allowed is not None:
             tools = tuple(tool for tool in tools if tool.name in self._allowed)
         # 显式引用的连接器(P1):非空时只保留被引用 provider 的连接器工具,

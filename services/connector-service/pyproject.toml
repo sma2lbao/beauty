@@ -13,6 +13,7 @@ dependencies = [
     "events",
     "fastapi>=0.143.0",
     "httpx>=0.28.1",
+    "mcp>=2.3.0",
     "uvicorn>=0.53.0",
 ]
 

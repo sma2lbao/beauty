@@ -75,9 +75,6 @@ from agent_orchestrator.repositories.job import (
 )
 from agent_orchestrator.repositories.job import _is_postgres as _is_postgres
 from agent_orchestrator.repositories.mcp import (
-    MCPServerAuthRepository as MCPServerAuthRepository,
-)
-from agent_orchestrator.repositories.mcp import (
     MCPServerRepository as MCPServerRepository,
 )
 from agent_orchestrator.repositories.memory import (

@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 from common.logging import get_logger
 from database.session import session_scope
 
 from agent_orchestrator.context.offload import build_read_offloaded_tool
 from agent_orchestrator.context.skills import build_load_skill_tool
-from agent_orchestrator.models import mcp as mcp_models
 from agent_orchestrator.models import runs as runs_models
 from agent_orchestrator.services import mcp as mcp_service
-from agent_orchestrator.services import mcp_oauth
 from agent_orchestrator.services.memory_tools import build_memory_tools
 from agent_orchestrator.services.subagents import build_spawn_tool
 from agent_orchestrator.services.todos import build_todo_tool
@@ -57,31 +53,6 @@ class ContainerAssemblyMixin:
                         if run.mcp_server_ids:
                             selected = tuple(run.mcp_server_ids)
             if settings.mcp_enabled:
-
-                async def _mark_mcp_auth_required(server_id: str, detail: str) -> None:
-                    """调用期 401 落库:/mcp 页不必手动测试也能看到"需要授权"。"""
-                    async with session_scope(factory) as session:
-                        server = await session.get(mcp_models.MCPServer, server_id)
-                        if server is None or server.account_id != account_id:
-                            return
-                        server.last_status = "auth_required"
-                        server.last_error = detail[:500]
-                        server.last_checked_at = datetime.now(UTC)
-
-                async def _mcp_token(server_id: str, force: bool) -> str | None:
-                    """调用前解析 OAuth token(过期自动刷新;401 时 force 刷新)。"""
-                    if not settings.mcp_oauth_enabled:
-                        return None
-                    async with session_scope(factory) as session:
-                        return await mcp_oauth.access_token(
-                            session,
-                            account_id,
-                            server_id,
-                            settings=settings,
-                            secret=settings.mcp_secret,
-                            force_refresh=force,
-                        )
-
                 try:
                     async with session_scope(factory) as session:
                         # stdio MCP 的沙箱池在启动后段才装配,这里按调用时取值
@@ -90,8 +61,6 @@ class ContainerAssemblyMixin:
                             account_id,
                             secret=settings.mcp_secret,
                             pool=self.mcp_stdio_pool,
-                            on_auth_required=_mark_mcp_auth_required,
-                            token_provider=_mcp_token,
                             server_ids=selected,
                         )
                 except Exception as exc:  # noqa: BLE001 - MCP 故障不阻断 skill

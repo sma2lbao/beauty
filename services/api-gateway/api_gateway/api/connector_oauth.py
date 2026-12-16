@@ -76,3 +76,30 @@ async def connector_oauth_callback(provider: str, request: Request) -> RedirectR
         provider=provider,
     )
     return _error_redirect(settings, "connector.oauth_failed")
+
+
+@router.get("/api/connector/v1/mcp/oauth/callback")
+async def connector_mcp_oauth_callback(request: Request) -> RedirectResponse:
+    """出站 MCP 的浏览器 OAuth 回调:公开入口,转给 connector-service。"""
+    settings: Settings = request.app.state.settings
+    target = f"{settings.connector_base_url.rstrip('/')}/v1/mcp/oauth/callback"
+    query = request.url.query
+    if query:
+        target = f"{target}?{query}"
+    client: httpx.AsyncClient = request.app.state.upstream_client
+    try:
+        response = await client.get(target, timeout=CALLBACK_TIMEOUT_SECONDS)
+    except httpx.HTTPError as exc:
+        logger.warning(
+            "connector mcp oauth callback upstream failed",
+            error=f"{type(exc).__name__}: {exc}",
+        )
+        return _error_redirect(settings, "connector.upstream_unavailable")
+    location = response.headers.get("location")
+    if response.status_code in _REDIRECT_STATUSES and location:
+        return RedirectResponse(location, status_code=302)
+    logger.warning(
+        "connector mcp oauth callback rejected",
+        status=response.status_code,
+    )
+    return _error_redirect(settings, "connector.oauth_failed")

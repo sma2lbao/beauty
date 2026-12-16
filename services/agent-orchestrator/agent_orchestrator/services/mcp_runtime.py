@@ -1,7 +1,7 @@
-"""MCP 工具运行时:客户端构建、probe/调用执行与工具 handler 装配。
+"""stdio MCP 运行时:env 加解密、probe 请求、测试与 handler 装配。
 
-注册表 CRUD 与 test 端点留在 services/mcp.py;这里只放"怎么连、怎么调、
-怎么把结果回喂模型",供 mcp.py 与上层复用(纯机制,不碰事务与 HTTP 路由)。
+HTTP MCP 的协议客户端/OAuth 已迁到 connector-service(见 mcp_connector.py);
+本模块只保留 stdio 型 MCP 经 workspace-service 沙箱执行的机制。
 """
 
 from __future__ import annotations
@@ -9,50 +9,22 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
-import httpx
 from common.errors import AppError
 from common.logging import get_logger
 
 from agent_orchestrator.models.mcp import MCPServer
-from agent_orchestrator.schemas.mcp import (
-    MCPTestRead,
-    MCPToolRead,
-)
-from agent_orchestrator.services.mcp_client import (
-    MCPAuthRequired,
-    MCPClient,
-    normalize_protocol_version,
-)
+from agent_orchestrator.schemas.mcp import MCPTestRead, MCPToolRead
 from agent_orchestrator.services.mcp_crypto import decrypt_token, encrypt_token
 from agent_orchestrator.services.mcp_stdio import StdioSandboxPool
 from agent_orchestrator.services.tool_context import current_tool_context
 
 logger = get_logger(__name__)
 
-
 TRANSPORT_HTTP = "http"
-
-
 TRANSPORT_STDIO = "stdio"
-
-#: MCP 协议版本策略(None=auto 协商):由容器按配置注入,进程级生效
-_PROTOCOL_VERSION: str | None = None
-
-
-def configure_protocol_version(value: str | None) -> None:
-    """设置远程 MCP 客户端的协议版本策略(见 docs/contracts/mcp-dual-stack.md)。"""
-    global _PROTOCOL_VERSION
-    _PROTOCOL_VERSION = normalize_protocol_version(value)
-
-
-#: 调用前解析 OAuth token 的回调:第二参为 True 表示强制刷新(401 后重试)
-
-
-TokenProvider = Callable[[str, bool], Awaitable[str | None]]
 
 
 def _slug(value: str) -> str:
@@ -98,25 +70,6 @@ def _env_keys(server: MCPServer, secret: str) -> list[str]:
         return []
 
 
-def build_client(
-    server: MCPServer,
-    secret: str,
-    *,
-    token: str | None = None,
-    transport=None,
-) -> MCPClient:
-    """建客户端:显式 token(OAuth 授权行)优先,否则解静态 encrypted_token。"""
-    if token is None and server.encrypted_token:
-        token = decrypt_token(secret, server.encrypted_token)
-    return MCPClient(
-        server.url,
-        token=token,
-        timeout_seconds=server.timeout_seconds,
-        transport=transport,
-        protocol_version=_PROTOCOL_VERSION,
-    )
-
-
 def _cache_tools(server: MCPServer, tools: list[MCPToolRead]) -> None:
     server.tools_cache = [
         {
@@ -127,29 +80,6 @@ def _cache_tools(server: MCPServer, tools: list[MCPToolRead]) -> None:
         }
         for tool in tools
     ]
-
-
-async def refresh_tools(
-    server: MCPServer,
-    secret: str,
-    *,
-    token: str | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
-) -> list[MCPToolRead]:
-    """连一次 server 拉 tools/list 并写回 tools_cache(调用方决定失败怎么办)。
-
-    浏览器授权成功后用它把工具立刻灌进缓存(否则要等用户手动「测试连接」);
-    这里只做机制,不落状态——异常原样抛给调用方,由调用方决定"尽力"边界。
-    """
-    client = _client_with_token(server, secret, token, transport)
-    try:
-        await client.initialize()
-        raw_tools = await client.list_tools()
-        tools = [_wrap_tool(tool) for tool in raw_tools]
-        _cache_tools(server, tools)
-        return tools
-    finally:
-        await client.aclose()
 
 
 def _stdio_request(
@@ -214,59 +144,13 @@ async def _test_stdio_server(
         await pool.release(account_id, key)
 
 
-async def _provider_token(
-    provider: TokenProvider | None, server_id: str, *, force: bool
-) -> str | None:
-    """解析 OAuth token;任何失败都按"无 token"处理(让调用走到 401 语义)。"""
-    if provider is None:
-        return None
-    try:
-        return await provider(server_id, force)
-    except Exception as exc:  # noqa: BLE001 - token 解析失败不阻断调用
-        logger.warning(
-            "mcp oauth token 解析失败",
-            server_id=server_id,
-            error=f"{type(exc).__name__}: {exc}",
-        )
-        return None
-
-
-def _client_with_token(
-    server: MCPServer,
-    secret: str,
-    token: str | None,
-    transport=None,
-) -> MCPClient:
-    """token 为 None 时走 build_client(server, secret) 的静态 token 路径。"""
-    if token is not None:
-        return build_client(server, secret, token=token, transport=transport)
-    if transport is not None:
-        return build_client(server, secret, transport=transport)
-    return build_client(server, secret)
-
-
-async def _call_tool_once(
-    server: MCPServer,
-    secret: str,
-    token: str | None,
-    tool_name: str,
-    arguments: dict[str, Any],
-) -> str:
-    client = _client_with_token(server, secret, token)
-    try:
-        await client.initialize()
-        return await client.call_tool(tool_name, arguments)
-    finally:
-        await client.aclose()
-
-
 def _allowed(server: MCPServer, tool_name: str) -> bool:
     allowlist = list(server.tools_allowlist or [])
     return not allowlist or tool_name in allowlist
 
 
 def _content_text(result: dict[str, Any]) -> str:
-    """tools/call 的 result → 回喂文本(与 MCPClient.call_tool 同口径)。"""
+    """tools/call 的 result → 回喂文本。"""
     if result.get("isError"):
         return json.dumps(
             {"error": "MCP 工具返回错误", "content": result.get("content")},
@@ -282,74 +166,6 @@ def _content_text(result: dict[str, Any]) -> str:
         if texts:
             return "\n".join(texts)
     return json.dumps(result, ensure_ascii=False)
-
-
-def _make_http_handler(
-    server: MCPServer,
-    tool_name: str,
-    secret: str,
-    on_auth_required: Callable[[str, str], Awaitable[None]] | None = None,
-    token_provider: TokenProvider | None = None,
-):
-    async def handler(args: dict[str, Any]) -> str:
-        token = await _provider_token(token_provider, server.id, force=False)
-        try:
-            return await _call_tool_once(server, secret, token, tool_name, args)
-        except MCPAuthRequired as first:
-            # 401:若是浏览器授权 server,强制刷新一次 token 再重试(只重试一次)
-            detail = str(first)
-            refreshed = (
-                await _provider_token(token_provider, server.id, force=True)
-                if token_provider is not None
-                else None
-            )
-            if refreshed is not None and refreshed != token:
-                try:
-                    return await _call_tool_once(
-                        server, secret, refreshed, tool_name, args
-                    )
-                except MCPAuthRequired as again:
-                    detail = str(again)
-                except Exception as error:  # noqa: BLE001 - 工具失败回喂错误文本
-                    return json.dumps(
-                        {"error": f"{type(error).__name__}: {error}"},
-                        ensure_ascii=False,
-                    )
-            # 刷新不可用/仍 401:结构化回喂模型(不执行工具),并标记需要授权
-            await _report_auth_required(on_auth_required, server.id, detail)
-            return json.dumps(
-                {
-                    "error": "该 MCP server 需要重新授权，工具未执行",
-                    "code": "mcp.auth_required",
-                    "detail": detail,
-                    "hint": "请重新授权或更新该 server 的访问令牌后重试",
-                },
-                ensure_ascii=False,
-            )
-        except Exception as exc:  # noqa: BLE001 - 工具失败回喂错误文本
-            return json.dumps(
-                {"error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False
-            )
-
-    return handler
-
-
-async def _report_auth_required(
-    callback: Callable[[str, str], Awaitable[None]] | None,
-    server_id: str,
-    detail: str,
-) -> None:
-    """调用期 401 上报给上层落 last_status;标记失败绝不影响工具返回。"""
-    if callback is None:
-        return
-    try:
-        await callback(server_id, detail)
-    except Exception as exc:  # noqa: BLE001 - 状态标记是尽力而为
-        logger.warning(
-            "mcp auth_required 状态写库失败",
-            server_id=server_id,
-            error=f"{type(exc).__name__}: {exc}",
-        )
 
 
 def _make_stdio_handler(

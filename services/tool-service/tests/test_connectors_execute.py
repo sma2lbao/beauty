@@ -235,3 +235,69 @@ async def test_execute_ignores_non_string_connection_id(raw: Any) -> None:
     # 非法值同样剥离,避免混进模型可见的结果。
     assert execution.response.result == {"content": "hello"}
     await gateway.aclose()
+
+
+async def test_execute_routes_mcp_descriptor_to_connection_endpoint() -> None:
+    service = FakeConnectorService()
+    service.mcp_catalog_status = 200
+    service.mcp_catalog_body = {
+        "tools": [
+            {
+                "name": "mcp__demo_mcp__echo",
+                "server_id": "conn-1",
+                "server_name": "Demo MCP",
+                "tool_name": "echo",
+                "description": "Echo over MCP",
+                "input_schema": {"type": "object"},
+                "annotations": {"readOnlyHint": True},
+            }
+        ]
+    }
+    service.mcp_exec_body = {
+        "ok": True,
+        "text": "pong",
+        "connection_id": "conn-1",
+    }
+    gateway = make_gateway(service)
+    descriptors = await gateway.tools("t-1")
+    descriptor = next(
+        tool for tool in descriptors if tool.name == "mcp__demo_mcp__echo"
+    )
+
+    execution = await gateway.execute(
+        "t-1",
+        descriptor,
+        {"text": "hi"},
+        run_id="run-9",
+    )
+
+    assert execution.connection_id == "conn-1"
+    assert execution.response.ok is True
+    assert execution.response.result == {"text": "pong"}
+    [request] = service.mcp_execute_requests()
+    assert request.url.path == "/v1/internal/mcp/connections/conn-1/execute"
+    assert json.loads(request.content) == {
+        "tool": "echo",
+        "arguments": {"text": "hi"},
+        "run_id": "run-9",
+    }
+    await gateway.aclose()
+
+
+async def test_execute_mcp_missing_route_is_executor_unavailable() -> None:
+    service = FakeConnectorService()
+    gateway = make_gateway(service)
+    descriptor = ToolDescriptor.from_payload(
+        {
+            **demo_payload(name="mcp__demo_mcp__echo"),
+            "connector": {"provider": "mcp"},
+        }
+    )
+
+    execution = await gateway.execute("t-1", descriptor, {})
+
+    assert execution.response.ok is False
+    assert execution.response.error is not None
+    assert execution.response.error.code == "tool.executor_unavailable"
+    assert service.requests == []
+    await gateway.aclose()

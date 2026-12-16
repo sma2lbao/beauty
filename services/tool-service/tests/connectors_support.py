@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from tool_service.main import create_app
 from tool_service.services.connectors import (
     CATALOG_PATH,
+    MCP_CATALOG_PATH,
     ConnectorExecution,
     ConnectorGateway,
 )
@@ -67,6 +68,16 @@ class FakeConnectorService:
         self.exec_status = 200
         self.exec_body: Any = {"ok": True, "content": "hello"}
         self.exec_raise: BaseException | None = None
+        self.mcp_catalog_status = 404
+        self.mcp_catalog_body: Any = {"tools": []}
+        self.mcp_catalog_raise: BaseException | None = None
+        self.mcp_exec_status = 200
+        self.mcp_exec_body: Any = {
+            "ok": True,
+            "text": "mcp-result",
+            "connection_id": "conn-1",
+        }
+        self.mcp_exec_raise: BaseException | None = None
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -76,6 +87,20 @@ class FakeConnectorService:
             if isinstance(self.catalog_body, str):
                 return httpx.Response(self.catalog_status, text=self.catalog_body)
             return httpx.Response(self.catalog_status, json=self.catalog_body)
+        if request.url.path == MCP_CATALOG_PATH:
+            if self.mcp_catalog_raise is not None:
+                raise self.mcp_catalog_raise
+            if isinstance(self.mcp_catalog_body, str):
+                return httpx.Response(
+                    self.mcp_catalog_status, text=self.mcp_catalog_body
+                )
+            return httpx.Response(self.mcp_catalog_status, json=self.mcp_catalog_body)
+        if request.url.path.startswith("/v1/internal/mcp/connections/"):
+            if self.mcp_exec_raise is not None:
+                raise self.mcp_exec_raise
+            if isinstance(self.mcp_exec_body, str):
+                return httpx.Response(self.mcp_exec_status, text=self.mcp_exec_body)
+            return httpx.Response(self.mcp_exec_status, json=self.mcp_exec_body)
         if request.url.path.startswith("/v1/connectors/"):
             if self.exec_raise is not None:
                 raise self.exec_raise
@@ -88,7 +113,18 @@ class FakeConnectorService:
         return [r for r in self.requests if r.url.path == CATALOG_PATH]
 
     def execute_requests(self) -> list[httpx.Request]:
-        return [r for r in self.requests if r.url.path != CATALOG_PATH]
+        return [
+            r
+            for r in self.requests
+            if r.url.path not in (CATALOG_PATH, MCP_CATALOG_PATH)
+        ]
+
+    def mcp_execute_requests(self) -> list[httpx.Request]:
+        return [
+            r
+            for r in self.requests
+            if r.url.path.startswith("/v1/internal/mcp/connections/")
+        ]
 
 
 def make_gateway(

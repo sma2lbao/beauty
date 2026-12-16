@@ -58,6 +58,7 @@ def create_app(
     settings: Settings | None = None,
     token_verifier: JwtVerifier | None = None,
     http_transport: httpx.AsyncBaseTransport | None = None,
+    mcp_http_transport: object | None = None,
 ) -> FastAPI:
     """注入点:token_verifier / http_transport 供测试使用(零网络)。"""
     return create_service_app(
@@ -68,6 +69,7 @@ def create_app(
         state={
             "token_verifier": token_verifier,
             "http_transport": http_transport,
+            "mcp_http_transport": mcp_http_transport,
         },
     )
 

@@ -19,6 +19,7 @@ from agent_orchestrator.core.config import Settings
 from agent_orchestrator.main import create_app
 from agent_orchestrator.services import models as models_service
 from agent_orchestrator.services import usage as usage_service
+from agent_orchestrator.services.mcp_connector import reset_connector_mcp
 from agent_orchestrator.services.tools import ToolSpec, build_tools
 from common.service_testkit import client_fixture, settings_factory
 from fastapi.testclient import TestClient
@@ -46,6 +47,15 @@ def _reset_models_cache() -> Iterator[None]:
     models_service.reset_models_cache()
     yield
     models_service.reset_models_cache()
+
+
+@pytest.fixture(autouse=True)
+def _reset_mcp_connector() -> Iterator[None]:
+    """connector-service 目录配置是进程级的:每个用例前后复位,避免串配置。"""
+
+    reset_connector_mcp()
+    yield
+    reset_connector_mcp()
 
 
 #: AO 专属固定覆盖;共通三道防线(_env_file=None、env=dev、临时 sqlite +

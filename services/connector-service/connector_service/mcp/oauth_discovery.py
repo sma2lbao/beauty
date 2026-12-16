@@ -18,8 +18,8 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 from common.errors import AppError, UpstreamError
 
-from agent_orchestrator.core.config import Settings
-from agent_orchestrator.services.mcp_crypto import decrypt_token
+from connector_service.core.config import Settings
+from connector_service.mcp.crypto import decrypt_token
 
 RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource"
 

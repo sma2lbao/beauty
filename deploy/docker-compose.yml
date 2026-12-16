@@ -175,6 +175,9 @@ services:
       AGENT_ORCHESTRATOR__MCP_SECRET: ${MCP_SECRET:-compose-demo-mcp-secret-change-me}
       AGENT_ORCHESTRATOR__MCP_RESOURCE_URL: http://localhost:8080/mcp
       AGENT_ORCHESTRATOR__MCP_OAUTH_REDIRECT_URI: http://localhost:8080/api/mcp/oauth/callback
+      # 出站 MCP 协议执行面交给 connector-service(要求上游 MCP 为 HTTP)
+      AGENT_ORCHESTRATOR__CONNECTOR_BASE_URL: http://connector-service:8004
+      AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET: ${CONNECTOR_INTERNAL_SECRET:-compose-demo-connector-internal-secret}
       AGENT_ORCHESTRATOR__CORS_ALLOW_ORIGINS: '["http://localhost:8080"]'
       # 观测(可选):--profile observability 起 Langfuse 后,置 LANGFUSE_ENABLED=true 才上报。
       # trace_sample_ratio 默认 0.1 会丢 90% trace;本地演示给 1.0(指标永不采样)。

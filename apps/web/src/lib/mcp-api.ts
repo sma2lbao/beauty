@@ -1,10 +1,13 @@
 /**
- * MCP Client 数据层:同源 /api/v1/mcp/servers(API 网关 → orchestrator)。
+ * MCP Client 数据层。
  *
- * 两种传输方式共用同一组接口:
- * - http:远程 Streamable HTTP server(url[/token]);
- * - stdio:本地进程(command/args/env/runtime/image),由 orchestrator 沙箱拉起。
- * 环境变量只写不读:读取接口只返回 has_env/env_keys,永远不会回显值。
+ * - http:远程 Streamable HTTP 连接归 connector-service 所有,经同源
+ *   /api/connector/v1/mcp/servers 管理(注册表、OAuth、token、工具缓存);
+ * - stdio:本地进程(command/args/env/runtime/image)仍由 orchestrator 的
+ *   沙箱拉起,走 /api/v1/mcp/servers。
+ *
+ * 列表把两边合并成同一视图;写操作按 server id 的归属路由。环境变量只写不读:
+ * 读取接口只返回 has_env/env_keys,永远不会回显值。
  */
 import { createHttpClient } from '@/lib/http';
 
@@ -110,7 +113,17 @@ export type MCPTestRead = {
   auth_required: boolean;
 };
 
-const http = createHttpClient('/api/v1/mcp/servers');
+const connectorHttp = createHttpClient('/api/connector/v1/mcp/servers');
+const localHttp = createHttpClient('/api/v1/mcp/servers');
+
+type MCPSource = 'connector' | 'local';
+
+/** list() 之后建立的 id → 归属映射;stdio 连接由 orchestrator 管理。 */
+const serverSources = new Map<string, MCPSource>();
+
+function sourceOf(id: string): MCPSource {
+  return serverSources.get(id) ?? 'connector';
+}
 
 /** HTTP 传输只接受 http(s) URL(后端同样是 ^https?:// 校验)。 */
 export function isHttpUrl(value: string): boolean {
@@ -149,31 +162,61 @@ export function parseEnvText(text: string): Record<string, string> {
 }
 
 export const mcpApi = {
-  list: () => http.request<MCPServer[]>(''),
-  create: (input: MCPServerCreateInput) =>
-    http.request<MCPServer>('', {
+  list: async (): Promise<MCPServer[]> => {
+    const [connectorServers, localServers] = await Promise.all([
+      connectorHttp.request<MCPServer[]>(''),
+      localHttp.request<MCPServer[]>('').catch(() => [] as MCPServer[]),
+    ]);
+    const stdio = localServers.filter((server) => server.transport === 'stdio');
+    serverSources.clear();
+    for (const server of connectorServers)
+      serverSources.set(server.id, 'connector');
+    for (const server of stdio) serverSources.set(server.id, 'local');
+    return [...connectorServers, ...stdio];
+  },
+  create: async (input: MCPServerCreateInput) => {
+    const target = input.transport === 'stdio' ? localHttp : connectorHttp;
+    const server = await target.request<MCPServer>('', {
       method: 'POST',
       body: JSON.stringify(input),
-    }),
+    });
+    serverSources.set(
+      server.id,
+      input.transport === 'stdio' ? 'local' : 'connector',
+    );
+    return server;
+  },
   update: (id: string, patch: MCPServerUpdateInput) =>
-    http.request<MCPServer>('/' + id, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    }),
-  remove: (id: string) => http.request<void>('/' + id, { method: 'DELETE' }),
+    (sourceOf(id) === 'local' ? localHttp : connectorHttp).request<MCPServer>(
+      '/' + id,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      },
+    ),
+  remove: (id: string) =>
+    (sourceOf(id) === 'local' ? localHttp : connectorHttp).request<void>(
+      '/' + id,
+      { method: 'DELETE' },
+    ),
   test: (id: string) =>
-    http.request<MCPTestRead>('/' + id + '/test', { method: 'POST' }),
+    (sourceOf(id) === 'local' ? localHttp : connectorHttp).request<MCPTestRead>(
+      '/' + id + '/test',
+      { method: 'POST' },
+    ),
   /**
    * 发起浏览器 OAuth 授权:拿到授权页地址,由调用方整页跳转。
    * next 是授权完成后的回跳路径(后端只接受页面白名单,如 /connectors);
    * 不传时后端沿用 /mcp 回跳,MCP 管理页行为不变。
    */
   startOAuth: (id: string, next?: string) =>
-    http.request<MCPOAuthStartRead>('/' + id + '/oauth/start', {
+    connectorHttp.request<MCPOAuthStartRead>('/' + id + '/oauth/start', {
       method: 'POST',
       ...(next === undefined ? {} : { body: JSON.stringify({ next }) }),
     }),
   /** 解除浏览器授权(丢弃本地 token,server 保留) */
   disconnectOAuth: (id: string) =>
-    http.request<void>('/' + id + '/oauth/disconnect', { method: 'POST' }),
+    connectorHttp.request<void>('/' + id + '/oauth/disconnect', {
+      method: 'POST',
+    }),
 };

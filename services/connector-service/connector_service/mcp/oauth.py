@@ -1,18 +1,6 @@
 """远程 MCP 的浏览器 OAuth 授权(PRM → AS 元数据 → DCR → PKCE → token 刷新)。
 
-云端 agent 不能自己开浏览器,所以授权码流程这样分工:
-
-1. 前端点「去授权」→ 本模块发现资源元数据(RFC 9728)与授权服务器元数据
-   (RFC 8414 / OIDC),必要时动态注册客户端(RFC 7591),生成带 PKCE S256
-   与一次性加密 state 的授权链接;
-2. 用户在浏览器完成授权,授权服务器 302 到 API 网关的同源回调;
-3. API 网关把 code+state 交给本服务的内部回调端点,本模块换 token、加密落库
-   (mcp_server_auth),再让浏览器跳回 /mcp;
-4. 之后每次调用前解析 token;过期用 refresh_token 单飞刷新,失败即标记
-   needs_reauth(由调用方回 401 语义),不阻塞 run。
-
-安全口径:access/refresh token 与 client_secret 只存密文(mcp_crypto),
-永不出现在 API 响应、日志与沙箱里;state 用 HMAC 签名并带 TTL。
+token/client_secret 只存密文,state 用 HMAC 签名并带 TTL;失败映射由调用方处理。
 """
 
 from __future__ import annotations
@@ -29,68 +17,68 @@ from common.errors import AppError, ConflictError, UpstreamError
 from common.logging import get_logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agent_orchestrator.core.config import Settings
-from agent_orchestrator.models.mcp import MCPServer, MCPServerAuth
-from agent_orchestrator.repositories import (
-    MCPServerAuthRepository,
-    MCPServerRepository,
-)
-from agent_orchestrator.schemas.mcp import MCPOAuthCallbackRead
-from agent_orchestrator.services import mcp_runtime
-from agent_orchestrator.services.mcp_crypto import encrypt_token
-from agent_orchestrator.services.mcp_oauth_discovery import _USER_AGENT as _USER_AGENT
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.core.config import Settings
+from connector_service.mcp.crypto import encrypt_token
+from connector_service.mcp.guard import assert_url_allowed
+from connector_service.mcp.oauth_discovery import _USER_AGENT as _USER_AGENT
+from connector_service.mcp.oauth_discovery import (
     AS_METADATA_PATH as AS_METADATA_PATH,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     EXPIRY_SKEW_SECONDS as EXPIRY_SKEW_SECONDS,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     OIDC_CONFIGURATION_PATH as OIDC_CONFIGURATION_PATH,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     RESOURCE_METADATA_PATH as RESOURCE_METADATA_PATH,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import _aware as _aware
-from agent_orchestrator.services.mcp_oauth_discovery import _b64d as _b64d
-from agent_orchestrator.services.mcp_oauth_discovery import _b64e as _b64e
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import _aware as _aware
+from connector_service.mcp.oauth_discovery import _b64d as _b64d
+from connector_service.mcp.oauth_discovery import _b64e as _b64e
+from connector_service.mcp.oauth_discovery import (
     _candidate_urls as _candidate_urls,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import _challenge as _challenge
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import _challenge as _challenge
+from connector_service.mcp.oauth_discovery import (
     _challenge_hint as _challenge_hint,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import _endpoint as _endpoint
-from agent_orchestrator.services.mcp_oauth_discovery import _get_json as _get_json
-from agent_orchestrator.services.mcp_oauth_discovery import _http_client as _http_client
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import _endpoint as _endpoint
+from connector_service.mcp.oauth_discovery import _get_json as _get_json
+from connector_service.mcp.oauth_discovery import _http_client as _http_client
+from connector_service.mcp.oauth_discovery import (
     _maybe_decrypt as _maybe_decrypt,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     _new_verifier as _new_verifier,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import _now as _now
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import _now as _now
+from connector_service.mcp.oauth_discovery import (
     _refresh_locks as _refresh_locks,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     _signing_secret as _signing_secret,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     discover_authorization_server as discover_authorization_server,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     discover_protected_resource as discover_protected_resource,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     redirect_path as redirect_path,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import (
+from connector_service.mcp.oauth_discovery import (
     register_client as register_client,
 )
-from agent_orchestrator.services.mcp_oauth_discovery import sign_state as sign_state
-from agent_orchestrator.services.mcp_oauth_discovery import verify_state as verify_state
+from connector_service.mcp.oauth_discovery import sign_state as sign_state
+from connector_service.mcp.oauth_discovery import verify_state as verify_state
+from connector_service.models.mcp import MCPConnection, MCPConnectionAuth
+from connector_service.repositories import (
+    MCPConnectionAuthRepository,
+    MCPConnectionRepository,
+)
+from connector_service.schemas.mcp import MCPOAuthCallbackRead
 
 #: 过期前多少秒就提前刷新,避免"刚好在调用途中过期"
 
@@ -122,7 +110,7 @@ def next_path_from_state(settings: Settings, state: str) -> str:
 async def start_authorization(
     session: AsyncSession,
     account_id: str,
-    server_id: str,
+    connection_id: str,
     *,
     settings: Settings,
     secret: str,
@@ -132,11 +120,10 @@ async def start_authorization(
     """发现 + 注册 + 签发 state,返回浏览器应跳转的授权地址。"""
     if not settings.mcp_oauth_enabled:
         raise ConflictError("mcp.oauth_disabled", "浏览器 OAuth 授权未启用")
-    server = await MCPServerRepository(session).require_for_account(
-        account_id, server_id
+    server = await MCPConnectionRepository(session).require_for_account(
+        account_id, connection_id
     )
-    if (server.transport or "http") != "http":
-        raise ConflictError("mcp.oauth_stdio_unsupported", "stdio MCP 不需要浏览器授权")
+    await assert_url_allowed(server.url, allowed_hosts=settings.mcp_allowed_host_list)
     timeout = settings.mcp_oauth_timeout_seconds
     resource_metadata = await discover_protected_resource(
         server.url,
@@ -145,15 +132,22 @@ async def start_authorization(
         timeout=timeout,
     )
     issuer = str(resource_metadata["authorization_servers"][0]).rstrip("/")
+    await assert_url_allowed(issuer, allowed_hosts=settings.mcp_allowed_host_list)
     metadata = await discover_authorization_server(
         issuer, transport=transport, timeout=timeout
     )
     authorization_endpoint = str(metadata["authorization_endpoint"])
     token_endpoint = str(metadata["token_endpoint"])
+    await assert_url_allowed(
+        authorization_endpoint, allowed_hosts=settings.mcp_allowed_host_list
+    )
+    await assert_url_allowed(
+        token_endpoint, allowed_hosts=settings.mcp_allowed_host_list
+    )
     redirect_uri = settings.mcp_oauth_redirect_uri
 
-    repo = MCPServerAuthRepository(session)
-    row = await repo.get_for_server(account_id, server_id)
+    repo = MCPConnectionAuthRepository(session)
+    row = await repo.get_for_connection(account_id, connection_id)
     reuse = (
         row is not None
         and bool(row.client_id)
@@ -185,7 +179,7 @@ async def start_authorization(
     scope_list = [str(scope) for scope in scopes or [] if isinstance(scope, str)]
 
     if row is None:
-        row = MCPServerAuth(account_id=account_id, server_id=server_id)
+        row = MCPConnectionAuth(account_id=account_id, connection_id=connection_id)
         await repo.add(row)
     row.authorization_server = issuer
     row.token_endpoint = token_endpoint
@@ -205,7 +199,7 @@ async def start_authorization(
     verifier = _new_verifier()
     payload = {
         "account_id": account_id,
-        "server_id": server_id,
+        "connection_id": connection_id,
         "ts": int(time.time()),
         "nonce": secrets.token_urlsafe(8),
         "redirect_uri": redirect_uri,
@@ -269,7 +263,7 @@ async def _post_token(
     return body
 
 
-def _apply_token(row: MCPServerAuth, token: dict[str, Any], secret: str) -> str:
+def _apply_token(row: MCPConnectionAuth, token: dict[str, Any], secret: str) -> str:
     access = token.get("access_token")
     if not isinstance(access, str) or not access:
         raise UpstreamError("mcp.oauth_token_failed", "授权服务器没有返回 access_token")
@@ -298,21 +292,26 @@ async def complete_authorization(
     settings: Settings,
     secret: str,
     transport: httpx.AsyncBaseTransport | None = None,
+    mcp_transport: Any = None,
 ) -> MCPOAuthCallbackRead:
     """校验 state → 换 token → 加密落库;失败也返回可跳转的 redirect_path。"""
     payload = verify_state(settings, state)
     account_id = str(payload.get("account_id") or "")
-    server_id = str(payload.get("server_id") or "")
-    if not account_id or not server_id:
+    connection_id = str(payload.get("connection_id") or "")
+    if not account_id or not connection_id:
         raise AppError("mcp.oauth_state_invalid", "授权 state 缺少账号或 server 信息")
-    server = await MCPServerRepository(session).get_for_account(account_id, server_id)
+    server = await MCPConnectionRepository(session).get_for_account(
+        account_id, connection_id
+    )
     if server is None:
         raise AppError(
             "mcp.server_not_found",
             "MCP server 已被删除，请重新注册后再授权",
-            details={"mcp_server_id": server_id},
+            details={"mcp_connection_id": connection_id},
         )
-    row = await MCPServerAuthRepository(session).get_for_server(account_id, server_id)
+    row = await MCPConnectionAuthRepository(session).get_for_connection(
+        account_id, connection_id
+    )
     if row is None or not row.client_id:
         raise AppError(
             "mcp.oauth_state_invalid", "授权记录不存在或已被删除，请重新发起授权"
@@ -322,6 +321,9 @@ async def complete_authorization(
         raise AppError(
             "mcp.oauth_state_invalid", "授权记录缺少 token 端点，请重新发起授权"
         )
+    await assert_url_allowed(
+        token_endpoint, allowed_hosts=settings.mcp_allowed_host_list
+    )
     verifier = _maybe_decrypt(secret, payload.get("verifier")) or ""
     data = {
         "grant_type": "authorization_code",
@@ -352,13 +354,15 @@ async def complete_authorization(
     # 授权成功顺手把工具清单灌进缓存:失败只是"暂时还没有工具列表",
     # 不能影响 302 回前端(用户仍看到授权成功,可再点测试连接重试)。
     try:
-        await mcp_runtime.refresh_tools(
-            server, secret, token=access, transport=transport
+        from connector_service.services import mcp_connections
+
+        await mcp_connections.refresh_tools(
+            session, server, settings, token=access, transport=mcp_transport
         )
     except Exception as exc:  # noqa: BLE001 - 尽力而为,失败只记日志
         logger.warning(
             "mcp oauth 授权后刷新工具失败",
-            server_id=server.id,
+            connection_id=server.id,
             error=f"{type(exc).__name__}: {exc}",
         )
     return MCPOAuthCallbackRead(
@@ -371,7 +375,7 @@ async def complete_authorization(
     )
 
 
-def _expired(row: MCPServerAuth) -> bool:
+def _expired(row: MCPConnectionAuth) -> bool:
     expires_at = _aware(row.expires_at)
     if expires_at is None:
         return False
@@ -388,8 +392,8 @@ def _lock_for(key: str) -> asyncio.Lock:
 
 async def _refresh(
     session: AsyncSession,
-    server: MCPServer,
-    row: MCPServerAuth,
+    server: MCPConnection,
+    row: MCPConnectionAuth,
     *,
     secret: str,
     settings: Settings,
@@ -398,6 +402,9 @@ async def _refresh(
     refresh_token = _maybe_decrypt(secret, row.encrypted_refresh_token)
     if not refresh_token or not row.client_id or not row.token_endpoint:
         return None
+    await assert_url_allowed(
+        row.token_endpoint, allowed_hosts=settings.mcp_allowed_host_list
+    )
     data = {
         "grant_type": "refresh_token",
         "refresh_token": refresh_token,
@@ -433,7 +440,7 @@ async def _refresh(
 async def access_token(
     session: AsyncSession,
     account_id: str,
-    server_id: str,
+    connection_id: str,
     *,
     settings: Settings,
     secret: str,
@@ -443,8 +450,8 @@ async def access_token(
     """调用前解析 token:未过期直接用;过期/强制则单飞刷新;失败返回 None。"""
     if not settings.mcp_oauth_enabled:
         return None
-    repo = MCPServerAuthRepository(session)
-    row = await repo.get_for_server(account_id, server_id)
+    repo = MCPConnectionAuthRepository(session)
+    row = await repo.get_for_connection(account_id, connection_id)
     if row is None:
         return None
     token = _maybe_decrypt(secret, row.encrypted_access_token)
@@ -452,10 +459,12 @@ async def access_token(
         return token
     if not row.encrypted_refresh_token:
         return None
-    server = await MCPServerRepository(session).get_for_account(account_id, server_id)
+    server = await MCPConnectionRepository(session).get_for_account(
+        account_id, connection_id
+    )
     if server is None:
         return None
-    async with _lock_for(f"{account_id}:{server_id}"):
+    async with _lock_for(f"{account_id}:{connection_id}"):
         # 等锁期间别的调用可能已经刷新过:非强制刷新时重新判断
         if not force_refresh:
             token = _maybe_decrypt(secret, row.encrypted_access_token)
@@ -471,9 +480,11 @@ async def access_token(
         )
 
 
-async def disconnect(session: AsyncSession, account_id: str, server_id: str) -> None:
+async def disconnect(
+    session: AsyncSession, account_id: str, connection_id: str
+) -> None:
     """解除授权:删掉授权行(不调远端 revoke;token 随行一起消失)。"""
-    repo = MCPServerAuthRepository(session)
-    row = await repo.get_for_server(account_id, server_id)
+    repo = MCPConnectionAuthRepository(session)
+    row = await repo.get_for_connection(account_id, connection_id)
     if row is not None:
         await repo.delete(row)

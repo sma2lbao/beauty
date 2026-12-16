@@ -1,15 +1,13 @@
-"""MCP 浏览器 OAuth 测试共享夹具:假授权服务器、种子数据与 401 客户端替身。"""
+"""MCP OAuth 测试夹具:假授权服务器、种子数据与调用替身。"""
 
-from datetime import UTC, datetime
+from __future__ import annotations
+
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
-from agent_orchestrator.models.mcp import MCPServer, MCPServerAuth
-from agent_orchestrator.services import mcp_runtime
-from agent_orchestrator.services.mcp_client import MCPAuthRequired
-from agent_orchestrator.services.mcp_crypto import encrypt_token
+from connector_service.models.mcp import MCPConnection
 from database.base import Base
 from database.session import create_session_factory, session_scope
 
@@ -17,7 +15,7 @@ from tests.conftest import _settings as base_settings
 
 RESOURCE_URL = "http://resource.local/mcp"
 ISSUER = "http://as.local"
-REDIRECT_URI = "http://api-gateway.local/api/mcp/oauth/callback"
+REDIRECT_URI = "http://api-gateway.local/api/connector/v1/mcp/oauth/callback"
 AUTHORIZE_ENDPOINT = f"{ISSUER}/authorize"
 TOKEN_ENDPOINT = f"{ISSUER}/token"
 REGISTRATION_ENDPOINT = f"{ISSUER}/register"
@@ -44,7 +42,7 @@ TOKEN_PAYLOAD = {
 
 
 class FakeAuthServer:
-    """假授权服务器:PRM / AS 元数据 / 动态注册 / token 端点,记录所有请求。"""
+    """假授权服务器:PRM / AS 元数据 / 动态注册 / token 端点。"""
 
     def __init__(
         self,
@@ -88,115 +86,45 @@ class FakeAuthServer:
 
 
 class FakeMissingMetadata(FakeAuthServer):
-    """只回 404 的授权服务器(用来测发现失败)。"""
-
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(str(request.url))
         return httpx.Response(404)
 
 
-def _settings(tmp_path: Path, **overrides: Any):
+def settings(tmp_path: Path, **overrides: Any):
     defaults: dict[str, Any] = {
         "mcp_oauth_enabled": True,
         "mcp_oauth_redirect_uri": REDIRECT_URI,
         "mcp_oauth_state_secret": "state-secret",
         "mcp_oauth_timeout_seconds": 2.0,
+        "mcp_secret": "mcp-secret",
+        "mcp_allowed_hosts": "mcp.example,resource.local,as.local",
     }
     defaults.update(overrides)
-    return base_settings(tmp_path, "oauth.db", **defaults)
+    return base_settings(tmp_path, "mcp-oauth.db", **defaults)
 
 
-async def _database(settings):
-    factory = create_session_factory(settings.database_url)
+async def database(settings_obj):
+    factory = create_session_factory(settings_obj.database_url)
     async with factory.engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     return factory
 
 
-async def _seed_server(factory, *, status: str | None = None) -> str:
+async def seed_connection(factory, *, status: str | None = None) -> str:
     async with session_scope(factory) as session:
-        server = MCPServer(
+        connection = MCPConnection(
             account_id="t-1",
             name="远程 MCP",
             url=RESOURCE_URL,
-            transport="http",
             enabled=True,
             auto_approve=True,
             timeout_seconds=5,
-            args=[],
             tools_allowlist=[],
             tools_cache=[],
         )
         if status is not None:
-            server.last_status = status
-        session.add(server)
+            connection.last_status = status
+        session.add(connection)
         await session.flush()
-        return server.id
-
-
-async def _seed_auth_row(
-    factory, server_id: str, *, expires_at: datetime, access: str = "old-access"
-) -> None:
-    async with session_scope(factory) as session:
-        session.add(
-            MCPServerAuth(
-                account_id="t-1",
-                server_id=server_id,
-                authorization_server=ISSUER,
-                token_endpoint=TOKEN_ENDPOINT,
-                client_id="client-1",
-                encrypted_client_secret=encrypt_token("mcp-secret", "client-secret-1"),
-                redirect_uri=REDIRECT_URI,
-                encrypted_access_token=encrypt_token("mcp-secret", access),
-                encrypted_refresh_token=encrypt_token("mcp-secret", "refresh-1"),
-                token_type="Bearer",
-                scopes=["mcp.read"],
-                expires_at=expires_at,
-            )
-        )
-
-
-class FakeToolClient:
-    """只认 fresh-token 的 MCP 客户端:旧 token 一律 401。"""
-
-    def __init__(self, token: str | None, calls: list[tuple[str, str | None]]) -> None:
-        self.token = token
-        self.calls = calls
-
-    async def initialize(self) -> None:
-        return None
-
-    async def call_tool(self, name: str, arguments: dict[str, Any]) -> str:
-        self.calls.append((name, self.token))
-        if self.token != "fresh-token":
-            raise MCPAuthRequired("服务端要求授权(HTTP 401)", challenge="Bearer")
-        return "pong"
-
-    async def aclose(self) -> None:
-        return None
-
-
-def _server(status: str | None = None) -> MCPServer:
-    server = MCPServer(
-        id="server-1",
-        account_id="t-1",
-        name="远程 MCP",
-        url=RESOURCE_URL,
-        transport="http",
-        enabled=True,
-        auto_approve=True,
-        timeout_seconds=5,
-    )
-    server.last_status = status
-    server.created_at = datetime.now(UTC)
-    return server
-
-
-def _patch_client(monkeypatch, calls: list[tuple[str, str | None]]) -> None:
-    monkeypatch.setattr(
-        mcp_runtime,
-        "build_client",
-        lambda server, secret, *, token=None, transport=None: FakeToolClient(
-            token, calls
-        ),
-    )
+        return connection.id

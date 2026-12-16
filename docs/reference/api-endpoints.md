@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 11 个服务，共 **321** 个端点。
+覆盖 11 个服务，共 **332** 个端点。
 
 ## account-service（:8001）
 
@@ -63,7 +63,7 @@
 
 ## agent-orchestrator（:8002）
 
-共 101 个端点。
+共 96 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -92,14 +92,10 @@
 | DELETE | `/api/v1/hooks/{hook_id}` |
 | PATCH | `/api/v1/hooks/{hook_id}` |
 | POST | `/api/v1/hooks/{hook_id}/rotate` |
-| GET | `/api/v1/mcp/presets` |
-| POST | `/api/v1/mcp/presets/{key}` |
 | GET | `/api/v1/mcp/servers` |
 | POST | `/api/v1/mcp/servers` |
 | DELETE | `/api/v1/mcp/servers/{server_id}` |
 | PATCH | `/api/v1/mcp/servers/{server_id}` |
-| POST | `/api/v1/mcp/servers/{server_id}/oauth/disconnect` |
-| POST | `/api/v1/mcp/servers/{server_id}/oauth/start` |
 | POST | `/api/v1/mcp/servers/{server_id}/test` |
 | DELETE | `/api/v1/memories` |
 | GET | `/api/v1/memories` |
@@ -165,7 +161,6 @@
 | GET | `/api/v1/skills/packages/{package_id}` |
 | GET | `/api/v1/skills/{skill_id}` |
 | GET | `/healthz` |
-| POST | `/internal/mcp/oauth/callback` |
 | POST | `/mcp` |
 | GET | `/readyz` |
 
@@ -185,7 +180,7 @@
 
 ## connector-service（:8004）
 
-共 15 个端点。
+共 31 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -203,6 +198,22 @@
 | POST | `/v1/connectors/{provider}/execute` |
 | POST | `/v1/internal/connections/{connection_id}/fetch-token` |
 | GET | `/v1/internal/connectors/tools` |
+| GET | `/v1/internal/mcp/connections` |
+| POST | `/v1/internal/mcp/connections/{connection_id}/execute` |
+| POST | `/v1/internal/mcp/runtime/call` |
+| POST | `/v1/internal/mcp/runtime/list-tools` |
+| GET | `/v1/internal/mcp/tools` |
+| GET | `/v1/mcp/oauth/callback` |
+| GET | `/v1/mcp/presets` |
+| POST | `/v1/mcp/presets/{key}` |
+| GET | `/v1/mcp/servers` |
+| POST | `/v1/mcp/servers` |
+| DELETE | `/v1/mcp/servers/{connection_id}` |
+| GET | `/v1/mcp/servers/{connection_id}` |
+| PATCH | `/v1/mcp/servers/{connection_id}` |
+| POST | `/v1/mcp/servers/{connection_id}/oauth/disconnect` |
+| POST | `/v1/mcp/servers/{connection_id}/oauth/start` |
+| POST | `/v1/mcp/servers/{connection_id}/test` |
 | GET | `/v1/oauth/{provider}/callback` |
 
 ## workspace-service（:8005）
@@ -290,10 +301,10 @@
 | PATCH | `/api/blog/{path}` |
 | POST | `/api/blog/{path}` |
 | PUT | `/api/blog/{path}` |
+| GET | `/api/connector/v1/mcp/oauth/callback` |
 | GET | `/api/connector/v1/oauth/{provider}/callback` |
 | GET | `/api/files/{artifact_id}` |
 | GET | `/api/health` |
-| GET | `/api/mcp/oauth/callback` |
 | GET | `/api/session` |
 | POST | `/api/stream-token` |
 | DELETE | `/api/{path}` |

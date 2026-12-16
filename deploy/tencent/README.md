@@ -176,6 +176,19 @@ bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
 
 启用日志外送时，在命令末尾追加 `deploy/tencent/env/alloy.env`。
 
+**HTTP MCP 迁移后的必配项（2026-12-17）**：HTTP MCP 的连接/OAuth/预设归属改由
+connector-service 承载后，`services/agent-orchestrator.env` 必须补齐
+`AGENT_ORCHESTRATOR__CONNECTOR_BASE_URL=http://connector-service:8004`、
+`AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET=<与 CONNECTOR__INTERNAL_SECRET 同值>`，
+否则 Web 在 connector-service 创建的 HTTP MCP 连接不会被编排器装配为工具；同时确认
+`services/connector-service.env` 已设置 `CONNECTOR__MCP_OAUTH_REDIRECT_URI`（指向
+`https://api.beautymoon.cn/api/connector/v1/mcp/oauth/callback`）与生产
+`CONNECTOR__MCP_SECRET`。修改 `env/` 后按 §5.3 重新加密 `env.enc/` 再发布。
+历史 HTTP MCP 连接须在新版 orchestrator 迁移（删除 `mcp_server_auth`）前，
+通过 DBX/数据库控制台完成复制：保留连接 id，token/OAuth 密文按两端
+`mcp_secret` 重新加密，tools_cache 的 `inputSchema` 规范化为 `input_schema`；
+详见 [mcp-client-runtime.md](../../docs/contracts/mcp-client-runtime.md) §5。
+
 ### 5.3 配置源：SOPS + age（可选，零成本）
 
 运行时 `env/` 可以由 SOPS 密文渲染，节点不再手写 `.env`：

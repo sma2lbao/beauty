@@ -19,21 +19,21 @@
 
 ### 1.1 关键决策（D1–D13）
 
-| #   | 决策                                                                                                                                                                                                                                                     | 理由 / 依据                                                                                                                                                                     |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | **connector-service 做平台层**；每 provider 一个模块（`connector/providers/<key>.py`），能力用**代码 manifest** 声明，不引入 YAML / builder（当前内置 GitHub，见 §5.9；内置 Notion provider 已移除，见 §6）                                              | 定义层与连接层分离（Composio AuthConfig vs ConnectedAccount）；Nango 已废弃 `nango.yaml`（带 YAML 的部署被直接拒绝），是最有力的反向证据                                        |
-| D2  | 连接**归属到授权用户**（`owner_subject`），账号内可见；无跨账号共享连接（账号即边界）                                                                                                                                                                    | 撤销与审计必须能回答「谁授权的」；现状 `connections` 无归属字段是明确缺口                                                                                                       |
-| D3  | 授权走**服务端一次性授权会话**：`oauth_sessions` 存 state nonce / PKCE verifier / account / user / redirect / 过期，回调用 nonce 换回身份                                                                                                                | state 只放随机数、身份靠服务端行查回；RFC 9700 强制 PKCE(S256)、精确 redirect、禁隐式流                                                                                         |
-| D4  | **凭证零出口**：agent 侧新增 `/v1/connections/{id}/execute`，由 connector-service 解密并注入 token；token 不下发给 tool-service 或前端                                                                                                                   | WorkBuddy `server-side`、Composio Proxy Execute、Arcade token vault 同构；解密点收敛到一处，泄漏面可控                                                                          |
-| D5  | **刷新单飞**：按连接行加数据库行锁 + 二次检查 + 同事务写回；到期前 5 分钟懒刷新 + 每 24h 巡检保活；失败置 `expired` 并发 outbox 事件                                                                                                                     | 飞书 `refresh_token` 一次性、旧的立即失效，多副本用进程锁会互相覆盖；Nango 24h 保活可防 provider 回收闲置 token                                                                 |
-| D6  | 能力编译为 `ToolDescriptor`，命名 **`<Provider>__<tool>`**（provider 段 PascalCase、工具段 snake_case）；MCP 工具用 `mcp__<server>__<tool>` 区分；执行面走 tool-service                                                                                  | 复用 catalog/审批/审计，不新建权限体系；`mcp__` 是外部协议命名，连接器是自有能力，用可读前缀更利于模型选择                                                                      |
-| D7  | **错误语义分层**：`connector.auth_expired` 与 `connector.upstream_*` 分开；只有 auth/scope 类错误触发前端「重新连接」                                                                                                                                    | WorkBuddy 明确只有授权失效才提示重连，超时/无权限不提示；否则所有 4xx/5xx 都会误导用户                                                                                          |
-| D8  | **只做 on-demand 拉取**：v1 不做同步引擎、不做事件订阅、不做后台定时抓取                                                                                                                                                                                 | WorkBuddy 官方「不主动定时抓取」；省掉同步状态机/游标/去重一整块；与架构现状一致                                                                                                |
-| D9  | **飞书 v1 写死企业自建应用 + 用户身份（`user_access_token`）+ 只读能力**；应用凭证全局配置 + `account_apps` 表按账号覆盖                                                                                                                                 | 长连接仅自建应用支持、商店应用需 ISV 资质与上架审核；用户身份才符合「谁授权以谁身份读文档」；写 scope 要重新发版 + 管理员审批，边际收益低                                       |
-| D10 | **Notion 曾放 P2（2026-11-04 撤销）**：原计划内置 provider（public integration + 4 只读 + 2 写），现改为官方 MCP（§6），内置 provider 已删除                                                                                                             | Notion 一个 token 绑「一个 workspace + 一个用户」；官方 MCP 已具备 DCR/PKCE/refresh 全链路，凭证与工具由 orchestrator 的 `mcp_oauth` / `mcp_server_auth` 托管，账号隔离沿用该表 |
-| D11 | **MCP 从「P2 扩展来源」升格为 Notion 的主路径**：内置预设 + 一键授权（§6/§7）；把任意 MCP server 并入「连接器」UI 与原生 provider 同列仍留 P4，两者不混凭证模型（自有加密列 vs `mcp_server_auth`）                                                       | 2026-11-04 实测官方 MCP 具备完整 OAuth 链路（DCR/PKCE/refresh），平台无需为 Notion 再写 provider 代码与分页/限流适配                                                            |
-| D12 | 所有连接器调用**必须经 tool-service**（审计唯一落 `tool_calls`）；connector-service 不建第二张调用审计表                                                                                                                                                 | 对齐 tool-service 设计 D8「审计单源」；connector-service 只记结构化日志与 usage 指标                                                                                            |
-| D13 | 写类工具（创建/更新/删除类，含 MCP 写工具）**默认 risk=WRITE，执行前必须人工确认**：任务路径走审批闸（confirm），对话路径走就地确认（pending 落库 + confirm/cancel 端点）；DANGER 工具（`annotations.destructiveHint` 或未信任的非只读工具）不在对话暴露 | 写错文档不可逆、用户信任成本高；对话没有任务图审批流，用「先生成待确认、用户点击后以 approved=True 重放」补齐，同时不放宽 tool-service 的写闸门                                 |
+| #   | 决策                                                                                                                                                                                                                                                     | 理由 / 依据                                                                                                                                                                              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **connector-service 做平台层**；每 provider 一个模块（`connector/providers/<key>.py`），能力用**代码 manifest** 声明，不引入 YAML / builder（当前内置 GitHub，见 §5.9；内置 Notion provider 已移除，见 §6）                                              | 定义层与连接层分离（Composio AuthConfig vs ConnectedAccount）；Nango 已废弃 `nango.yaml`（带 YAML 的部署被直接拒绝），是最有力的反向证据                                                 |
+| D2  | 连接**归属到授权用户**（`owner_subject`），账号内可见；无跨账号共享连接（账号即边界）                                                                                                                                                                    | 撤销与审计必须能回答「谁授权的」；现状 `connections` 无归属字段是明确缺口                                                                                                                |
+| D3  | 授权走**服务端一次性授权会话**：`oauth_sessions` 存 state nonce / PKCE verifier / account / user / redirect / 过期，回调用 nonce 换回身份                                                                                                                | state 只放随机数、身份靠服务端行查回；RFC 9700 强制 PKCE(S256)、精确 redirect、禁隐式流                                                                                                  |
+| D4  | **凭证零出口**：agent 侧新增 `/v1/connections/{id}/execute`，由 connector-service 解密并注入 token；token 不下发给 tool-service 或前端                                                                                                                   | WorkBuddy `server-side`、Composio Proxy Execute、Arcade token vault 同构；解密点收敛到一处，泄漏面可控                                                                                   |
+| D5  | **刷新单飞**：按连接行加数据库行锁 + 二次检查 + 同事务写回；到期前 5 分钟懒刷新 + 每 24h 巡检保活；失败置 `expired` 并发 outbox 事件                                                                                                                     | 飞书 `refresh_token` 一次性、旧的立即失效，多副本用进程锁会互相覆盖；Nango 24h 保活可防 provider 回收闲置 token                                                                          |
+| D6  | 能力编译为 `ToolDescriptor`，命名 **`<Provider>__<tool>`**（provider 段 PascalCase、工具段 snake_case）；MCP 工具用 `mcp__<server>__<tool>` 区分；执行面走 tool-service                                                                                  | 复用 catalog/审批/审计，不新建权限体系；`mcp__` 是外部协议命名，连接器是自有能力，用可读前缀更利于模型选择                                                                               |
+| D7  | **错误语义分层**：`connector.auth_expired` 与 `connector.upstream_*` 分开；只有 auth/scope 类错误触发前端「重新连接」                                                                                                                                    | WorkBuddy 明确只有授权失效才提示重连，超时/无权限不提示；否则所有 4xx/5xx 都会误导用户                                                                                                   |
+| D8  | **只做 on-demand 拉取**：v1 不做同步引擎、不做事件订阅、不做后台定时抓取                                                                                                                                                                                 | WorkBuddy 官方「不主动定时抓取」；省掉同步状态机/游标/去重一整块；与架构现状一致                                                                                                         |
+| D9  | **飞书 v1 写死企业自建应用 + 用户身份（`user_access_token`）+ 只读能力**；应用凭证全局配置 + `account_apps` 表按账号覆盖                                                                                                                                 | 长连接仅自建应用支持、商店应用需 ISV 资质与上架审核；用户身份才符合「谁授权以谁身份读文档」；写 scope 要重新发版 + 管理员审批，边际收益低                                                |
+| D10 | **Notion 曾放 P2（2026-11-04 撤销）**：原计划内置 provider（public integration + 4 只读 + 2 写），现改为官方 MCP（§6），内置 provider 已删除                                                                                                             | Notion 一个 token 绑「一个 workspace + 一个用户」；官方 MCP 已具备 DCR/PKCE/refresh 全链路，凭证与工具由 connector-service 的 `mcp_oauth` / `mcp_connection_auth` 托管，账号隔离沿用该表 |
+| D11 | **MCP 从「P2 扩展来源」升格为 Notion 的主路径**：内置预设 + 一键授权（§6/§7）；把任意 MCP server 并入「连接器」UI 与原生 provider 同列仍留 P4，两者不混凭证模型（自有加密列 vs `mcp_connection_auth`）                                                   | 2026-11-04 实测官方 MCP 具备完整 OAuth 链路（DCR/PKCE/refresh），平台无需为 Notion 再写 provider 代码与分页/限流适配                                                                     |
+| D12 | 所有连接器调用**必须经 tool-service**（审计唯一落 `tool_calls`）；connector-service 不建第二张调用审计表                                                                                                                                                 | 对齐 tool-service 设计 D8「审计单源」；connector-service 只记结构化日志与 usage 指标                                                                                                     |
+| D13 | 写类工具（创建/更新/删除类，含 MCP 写工具）**默认 risk=WRITE，执行前必须人工确认**：任务路径走审批闸（confirm），对话路径走就地确认（pending 落库 + confirm/cancel 端点）；DANGER 工具（`annotations.destructiveHint` 或未信任的非只读工具）不在对话暴露 | 写错文档不可逆、用户信任成本高；对话没有任务图审批流，用「先生成待确认、用户点击后以 approved=True 重放」补齐，同时不放宽 tool-service 的写闸门                                          |
 
 ### 1.2 分期
 
@@ -127,19 +127,18 @@
 ```text
 【MCP 预设连接器（Notion 现行路径，§6）】
 浏览器 /connectors
-   │  POST /api/v1/mcp/presets/notion          （幂等 ensure：本账号已有同 url server 则直接返回）
-   │  POST /api/v1/mcp/servers/{id}/oauth/start {"next":"/connectors"}
+   │  POST /api/connector/v1/mcp/presets/notion          （幂等 ensure：本账号已有同 url 连接则直接返回）
+   │  POST /api/connector/v1/mcp/servers/{id}/oauth/start {"next":"/connectors"}
    ▼
-agent-orchestrator ── mcp_oauth：RFC 9728 PRM → AS 元数据 → DCR(RFC 7591) → PKCE S256
+connector-service ── mcp_oauth：RFC 9728 PRM → AS 元数据 → DCR(RFC 7591) → PKCE S256
    │◀────── { authorize_url } ────────────────┘
    │ 浏览器跳 AS 授权页 ── 用户同意 ──▶ 授权服务器回调
-   │        GET /api/mcp/oauth/callback?code&state（API 网关同源转发，带 X-Internal-Secret）
-   │                                   │ state 校验 → code+PKCE 换 token → 加密落 mcp_server_auth
-   │                                   │ 尽力刷新一次 tools_cache → 302
+   │        GET /api/connector/v1/mcp/oauth/callback?code&state（API 网关同源转给 connector-service）
+   │                                   │ state 校验 → code+PKCE 换 token → 加密落 mcp_connection_auth
    ▼                                   ▼
 /connectors?oauth=success&server=Notion   （next 白名单以 /connectors 为主，/mcp 仅兼容直链）
    │
-agent-orchestrator ── MCP tools/list（工具面以 server 为准，当前约 70 个）
+connector-service ── MCP tools/list（工具面以 server 为准，当前约 70 个；Host 经内部连接目录装配）
                      ── 工具风险：annotations + 预设 read 前缀（§7）
                      ── 会话里选中该 server（?mcp=<id>）后由模型调用 https://mcp.notion.com/mcp
 ```
@@ -160,7 +159,7 @@ agent-orchestrator ── tool-service ── POST /v1/connectors/{provider}/exe
                                      provider API
 ```
 
-要点：浏览器只经手 `authorize_url` 与回调重定向；agent 只经手工具名与参数；token 只在加密列里出现（MCP 路径在 `mcp_server_auth`，连接器路径在 `connections.credentials`）。两条路径共用同一套「能力即工具 + 审批 + `tool_calls` 审计」语义。
+要点：浏览器只经手 `authorize_url` 与回调重定向；agent 只经手工具名与参数；token 只在加密列里出现（HTTP MCP 路径在 connector-service 的 `mcp_connection_auth`，连接器路径在 `connections.credentials`）。两条路径共用同一套「能力即工具 + 审批 + `tool_calls` 审计」语义。
 
 ### 5.2 数据模型
 
@@ -184,7 +183,7 @@ agent-orchestrator ── tool-service ── POST /v1/connectors/{provider}/exe
 
 **oauth_sessions**（新表）：`id`(32 hex)、`account_id`、`owner_subject`、`provider`、`state_nonce`(unique, 64)、`code_verifier`(nullable)、`redirect_uri`、`scopes`、`status`(`pending|completed|failed|expired`)、`error_code`、`connection_id`、`expires_at`、`created_at`、`completed_at`。**回调成功/token 落库后再置 completed**；重复 nonce 一律 400。
 
-**account_apps**（新表，可选覆盖）：`account_id`、`provider`、`app_id`、`app_secret_encrypted`(JSON)、`config`(JSON)，唯一约束 `uq_account_apps_account_id (account_id, provider)`。解析顺序：账号行 → 全局 Settings，实现在 `connector/services/apps.py`（`app_id` 与 `app_secret` 都可用才生效，半配置行记 warning 后回退全局）；授权、刷新、巡检与执行面均按账号解析 provider，目录的 `configured` 仍用全局配置、不暴露账号凭证。v1 不做管理 UI（先配置/脚本写入）。2026-11-04 二次变更后一度无内置 provider；2026-11-19 起内置 GitHub（§5.9）。`account_apps` 与静态令牌连接能力对后续 provider 保留；Notion 的 OAuth 客户端与 token 由 agent-orchestrator 的 `mcp_server_auth` 托管，不再使用本表。
+**account_apps**（新表，可选覆盖）：`account_id`、`provider`、`app_id`、`app_secret_encrypted`(JSON)、`config`(JSON)，唯一约束 `uq_account_apps_account_id (account_id, provider)`。解析顺序：账号行 → 全局 Settings，实现在 `connector/services/apps.py`（`app_id` 与 `app_secret` 都可用才生效，半配置行记 warning 后回退全局）；授权、刷新、巡检与执行面均按账号解析 provider，目录的 `configured` 仍用全局配置、不暴露账号凭证。v1 不做管理 UI（先配置/脚本写入）。2026-11-04 二次变更后一度无内置 provider；2026-11-19 起内置 GitHub（§5.9）。`account_apps` 与静态令牌连接能力对后续 provider 保留；HTTP MCP(含 Notion)的 OAuth 客户端与 token 由 connector-service 的 `mcp_connection_auth` 托管，不再使用本表。
 
 **outbox_events / processed_events**（迁移 `c4f7b1e93a52`，`down_revision = '8f1c2a5d7b90'`）：与 `events.outbox` 同源，存连接生命周期事件（`created/expired/revoked`）供至少一次投递；`processed_events` 供消费方按事件 id 幂等。`CONNECTOR__OUTBOX_ENABLED=false` 时不写表、只落结构化日志。
 
@@ -304,7 +303,7 @@ class BaseProvider:
 - 凭证列读写都不出服务；列表/详情 DTO 明确排除 `credentials`；日志脱敏（token 前缀也不打）。
 - 账号隔离继续走 `AccountRepository`；跨账号一律 404。
 - 回调只能由 `state` nonce 驱动；nonce 单次消费 + 10 分钟过期 + 绑定 account/user/provider/redirect。
-- 凭证边界：连接器路径的 provider 凭证（`connections.credentials` 与 `account_apps` 应用凭证）只存服务端、不进日志/响应；**Notion 的 OAuth 客户端与 token 现由 agent-orchestrator 的 `mcp_server_auth` 托管**（`AGENT_ORCHESTRATOR__MCP_SECRET` 加密），connector-service 不再持有 Notion 凭证。
+- 凭证边界：连接器路径的 provider 凭证（`connections.credentials` 与 `account_apps` 应用凭证）只存服务端、不进日志/响应；**HTTP MCP(含 Notion)的 OAuth 客户端与 token 现由 connector-service 的 `mcp_connection_auth` 托管**（`CONNECTOR__MCP_SECRET` 加密）。
 - 生产密钥换 KMS/长随机（现状默认值仅供 dev）；P1 补 `CONNECTOR__CREDENTIAL_SECRET` 启动强校验（生产非默认值）。
 - 飞书 IP 白名单（历史，provider 已移除）：Serverless 出口 IP 不固定时不可用，v1 未启用；现改为应用级限流 + 错误告警。
 
@@ -353,20 +352,27 @@ class BaseProvider:
 
 **结论**：Notion 不再由 `connector-service` 内置 provider 承接，改为 **Notion 官方 MCP server**（`https://mcp.notion.com/mcp`），由 **agent-orchestrator** 的 MCP client 统一接入；`/connectors` 页改为「MCP 预设连接器」，内置 `notion` 预设提供一键授权。连接器页是 MCP 的唯一入口：预设卡片在上，页内「我的 MCP 服务」区（锚点 `#mcp-servers`）管理自定义 server；侧栏不再单列「MCP」，`/mcp` 路由仅保留给旧书签与 OAuth `state` 验签失败的兜底回跳。内置 provider 的代码（`connector/providers/notion.py`）、`CONNECTOR__NOTION_*` 配置、`account_apps` 的 Notion 用法与相关测试均已删除。
 
-**为什么改**：官方 MCP 已具备完整授权链路——`/.well-known/oauth-protected-resource` 发现（RFC 9728）、AS 元数据、**DCR**（RFC 7591）、**PKCE S256**、`refresh_token`——orchestrator 的 `mcp_oauth` 可直接复用；工具面由 Notion 维护（当前 `tools/list` 约 70 个），平台不需要再为每个能力写 provider 代码与分页/限流/版本适配。`connector-service` 的平台能力保留给**没有官方 MCP**、或需要平台托管凭证/执行面的 SaaS。
+> 2026-12-17 更新：HTTP MCP 的连接注册表、OAuth、预设、工具目录与出站执行已归
+> connector-service；Web 的 HTTP MCP 管理（`/api/connector/v1/mcp/*`）与
+> orchestrator 的工具装配（内部连接目录）、tool-service 的统一工具目录（含 MCP）
+> 均已接入。stdio 连接仍由 orchestrator 在 workspace-service 沙箱中执行，旧
+> orchestrator HTTP 注册表/OAuth 的物理删除与历史数据迁移见
+> [mcp-client-runtime.md](mcp-client-runtime.md) §5。
+
+**为什么改**：官方 MCP 已具备完整授权链路——`/.well-known/oauth-protected-resource` 发现（RFC 9728）、AS 元数据、**DCR**（RFC 7591）、**PKCE S256**、`refresh_token`——connector-service 的 `mcp_oauth` 承载该流程；工具面由 Notion 维护（当前 `tools/list` 约 70 个），平台不需要再为每个能力写 provider 代码与分页/限流/版本适配。`connector-service` 的平台能力保留给**没有官方 MCP**、或需要平台托管凭证/执行面的 SaaS。
 
 **端点与协议能力**：
 
-- 端点：`https://mcp.notion.com/mcp`（Streamable HTTP）；发现与注册走 `mcp_oauth` 现有的 RFC 9728 → 8414 → 7591 流程，无需新代码。
-- 无预注册客户端 → **动态客户端注册（DCR）**；授权码 + **PKCE S256**；access token 过期用 `refresh_token` 单飞刷新，刷新失败清空令牌并要求重新授权（加密存 `mcp_server_auth`）。
-- 回调：`GET /api/mcp/oauth/callback`（API 网关同源转发，带 `X-Internal-Secret`；`AGENT_ORCHESTRATOR__MCP_OAUTH_REDIRECT_URI` 须与 AS 注册值完全一致）；orchestrator 用 `state`（`MCP_SECRET` 签名，默认 10 分钟）校验后换 token，成功 302 回前端。
+- 端点：`https://mcp.notion.com/mcp`（Streamable HTTP）；发现与注册走 connector-service `mcp_oauth` 的 RFC 9728 → 8414 → 7591 流程。
+- 无预注册客户端 → **动态客户端注册（DCR）**；授权码 + **PKCE S256**；access token 过期用 `refresh_token` 单飞刷新，刷新失败标记需要重新授权（加密存 `mcp_connection_auth`）。
+- 回调：`GET /api/connector/v1/mcp/oauth/callback`（API 网关同源转给 connector-service；`CONNECTOR__MCP_OAUTH_REDIRECT_URI` 须与 AS 注册值完全一致）；connector-service 用 `state`（`CONNECTOR__MCP_SECRET` 签名，默认 10 分钟）校验后换 token，成功 302 回前端。
 
 **一键授权（`/connectors`）**
 
-1. 页面加载 `GET /v1/mcp/presets` → `{presets:[{key,name,url,description,docs_url}]}`（当前仅 `notion`；`url=https://mcp.notion.com/mcp`，`docs_url=https://developers.notion.com/docs/mcp`）。
-2. 卡片「连接 Notion」→ `POST /v1/mcp/presets/notion`：按 `preset.url` 在**本账号**找已有 server，有则原样返回；没有则创建 `transport="http"`、`auto_approve=false`、`tools_allowlist=[]` 的 server（同名回退 `Notion-2`）。幂等，可重复点。
-3. `POST /v1/mcp/servers/{id}/oauth/start`，body 可带 `{"next":"/connectors"}`（授权发起页固定用 `/connectors`；`/mcp` 仍被白名单接受，仅供旧直链兼容）；`next` 写进 `state` payload，授权成功后 302 回 `/connectors?oauth=success&server=Notion`（传 `/mcp` 时落 `/mcp?oauth=success`）。
-4. 授权成功后**尽力**刷新一次该 server 的 `tools_cache`（失败只记日志，不影响 302）；回到页面后 `GET /v1/mcp/servers` 即可看到 `oauth_authorized=true` 与工具数。
+1. 页面加载 `GET /api/connector/v1/mcp/presets` → `{presets:[{key,name,url,description,docs_url}]}`（当前仅 `notion`；`url=https://mcp.notion.com/mcp`，`docs_url=https://developers.notion.com/docs/mcp`）。
+2. 卡片「连接 Notion」→ `POST /api/connector/v1/mcp/presets/notion`：按 `preset.url` 在**本账号**找已有连接，有则原样返回；没有则创建 `transport="http"`、`auto_approve=false`、`tools_allowlist=[]` 的连接（同名回退 `Notion-2`）。幂等，可重复点。
+3. `POST /api/connector/v1/mcp/servers/{id}/oauth/start`，body 可带 `{"next":"/connectors"}`（授权发起页固定用 `/connectors`；`/mcp` 仍被白名单接受，仅供旧直链兼容）；`next` 写进 `state` payload，授权成功后 302 回 `/connectors?oauth=success&server=Notion`（传 `/mcp` 时落 `/mcp?oauth=success`）。
+4. 授权成功后 connector-service 刷新工具目录；回到页面后 `GET /api/connector/v1/mcp/servers` 即可看到 `oauth_authorized=true` 与工具数。
 5. 会话侧：输入区「MCP」选择器选中该 server（或深链 `/?mcp=<server_id>`），只用被引用 server 的工具；不选 = 全部已启用 server。
 
 **工具面**
@@ -376,7 +382,7 @@ class BaseProvider:
 
 **配置**
 
-- 需要 `AGENT_ORCHESTRATOR__MCP_SECRET`、`AGENT_ORCHESTRATOR__MCP_OAUTH_REDIRECT_URI`（指向网关 `/api/mcp/oauth/callback`）等 MCP 变量；`connector-service` 不再需要任何 Notion 变量。
+- connector-service 需要 `CONNECTOR__MCP_SECRET`、`CONNECTOR__MCP_OAUTH_REDIRECT_URI`（指向网关 `/api/connector/v1/mcp/oauth/callback`）与 `CONNECTOR__INTERNAL_SECRET`；orchestrator 需要 `AGENT_ORCHESTRATOR__CONNECTOR_BASE_URL` 与同值的 `AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET`。
 - 历史 `CONNECTOR__PROVIDERS_ENABLED` / `CONNECTOR__NOTION_*` 已移除；服务 `Settings(extra="ignore")`，旧 `.env` 里残留不会报错。
 
 **历史归档**：内置 provider 时期的规格（public integration 安装、Basic Auth `users/me` 换 token、`Notion-Version` 头、4 只读 + 2 写工具、静态内部集成令牌连接）保留在 §8.3 的 C6.x 清单与 §9 记录中，仅作历史依据。

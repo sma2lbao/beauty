@@ -30,17 +30,47 @@ afterEach(() => {
 
 describe('mcpApi', () => {
   it('列表/测试/删除', async () => {
-    const listMock = mockFetch(200, []);
-    await mcpApi.list();
-    expect(listMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers');
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        url === '/api/connector/v1/mcp/servers'
+          ? [{ id: 'h1', transport: 'http' }]
+          : [
+              { id: 'l1', transport: 'stdio' },
+              { id: 'legacy-http', transport: 'http' },
+            ],
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const servers = await mcpApi.list();
+    expect(servers.map((server) => server.id)).toEqual(['h1', 'l1']);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/connector/v1/mcp/servers',
+      '/api/v1/mcp/servers',
+    ]);
 
     const testMock = mockFetch(200, { ok: true, detail: '', tools: [] });
-    await mcpApi.test('m1');
-    expect(testMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers/m1/test');
+    await mcpApi.test('h1');
+    expect(testMock.mock.calls[0]?.[0]).toBe(
+      '/api/connector/v1/mcp/servers/h1/test',
+    );
+
+    const localTestMock = mockFetch(200, { ok: true, detail: '', tools: [] });
+    await mcpApi.test('l1');
+    expect(localTestMock.mock.calls[0]?.[0]).toBe(
+      '/api/v1/mcp/servers/l1/test',
+    );
 
     const deleteMock = mockFetch(204);
-    await mcpApi.remove('m1');
-    expect(deleteMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers/m1');
+    await mcpApi.remove('h1');
+    expect(deleteMock.mock.calls[0]?.[0]).toBe(
+      '/api/connector/v1/mcp/servers/h1',
+    );
+
+    const localDeleteMock = mockFetch(204);
+    await mcpApi.remove('l1');
+    expect(localDeleteMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers/l1');
   });
 
   it('注册 HTTP server 只发送 http 字段', async () => {
@@ -56,7 +86,7 @@ describe('mcpApi', () => {
       string,
       RequestInit,
     ];
-    expect(createUrl).toBe('/api/v1/mcp/servers');
+    expect(createUrl).toBe('/api/connector/v1/mcp/servers');
     expect(createInit.method).toBe('POST');
     expect(bodyOf(createMock)).toEqual({
       transport: 'http',
@@ -80,6 +110,7 @@ describe('mcpApi', () => {
     await mcpApi.create(input);
 
     const body = bodyOf(createMock) as Record<string, unknown>;
+    expect(createMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers');
     expect(body).toEqual(input);
     expect(body).not.toHaveProperty('url');
     expect(body).not.toHaveProperty('token');
@@ -88,7 +119,9 @@ describe('mcpApi', () => {
   it('更新支持 enabled/url/token 补丁', async () => {
     const updateMock = mockFetch(200, { id: 'm1', enabled: false });
     await mcpApi.update('m1', { enabled: false, url: null });
-    expect(updateMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers/m1');
+    expect(updateMock.mock.calls[0]?.[0]).toBe(
+      '/api/connector/v1/mcp/servers/m1',
+    );
     expect((updateMock.mock.calls[0]?.[1] as RequestInit).method).toBe('PATCH');
     expect(bodyOf(updateMock)).toEqual({ enabled: false, url: null });
   });
@@ -96,7 +129,7 @@ describe('mcpApi', () => {
   it('保存静态令牌:token 随 PATCH 发送,空串表示清除', async () => {
     const setMock = mockFetch(200, { id: 'm1' });
     await mcpApi.update('m1', { token: 'static-secret' });
-    expect(setMock.mock.calls[0]?.[0]).toBe('/api/v1/mcp/servers/m1');
+    expect(setMock.mock.calls[0]?.[0]).toBe('/api/connector/v1/mcp/servers/m1');
     expect((setMock.mock.calls[0]?.[1] as RequestInit).method).toBe('PATCH');
     expect(bodyOf(setMock)).toEqual({ token: 'static-secret' });
 
@@ -110,7 +143,7 @@ describe('mcpApi', () => {
     const plainMock = mockFetch(200, { authorize_url: 'https://idp/x' });
     await mcpApi.startOAuth('m1');
     expect(plainMock.mock.calls[0]?.[0]).toBe(
-      '/api/v1/mcp/servers/m1/oauth/start',
+      '/api/connector/v1/mcp/servers/m1/oauth/start',
     );
     const plainInit = plainMock.mock.calls[0]?.[1] as RequestInit;
     expect(plainInit.method).toBe('POST');
@@ -119,7 +152,7 @@ describe('mcpApi', () => {
     const nextMock = mockFetch(200, { authorize_url: 'https://idp/y' });
     await mcpApi.startOAuth('m2', '/connectors');
     expect(nextMock.mock.calls[0]?.[0]).toBe(
-      '/api/v1/mcp/servers/m2/oauth/start',
+      '/api/connector/v1/mcp/servers/m2/oauth/start',
     );
     expect(bodyOf(nextMock)).toEqual({ next: '/connectors' });
   });
