@@ -29,7 +29,7 @@
 
 微服务架构设计(定稿)见 `docs/architecture.md`:微服务放 `services/`(部署单元),共享库实名命名(不用 `py-` 前缀),新 Python 项目必须在根 `pyproject.toml` 登记 uv workspace members。
 
-`labs/<slug>/` 是入库的实验与学习区(源码入库、纳入 workspace 与 CI;`labs/*/artifacts/` 仍忽略),遵循单向依赖:labs 可引用主仓包,主仓不得引用 labs;每个 lab 需有带状态行的 README 并在 `labs/README.md` 索引登记,新建 TS/Python 项目与完整生命周期见 `labs/README.md`。
+`labs/<slug>/` 是入库的实验/孵化区(源码入库、纳入 workspace 与 CI;`labs/*/artifacts/` 仍忽略),遵循单向依赖:labs 可引用主仓包,主仓不得引用 labs;新建 TS/Python 项目见 `labs/README.md`。
 
 环境要求:Node.js >= 22.22.2(jsdom 30 与 undici 8 的下限);Python 3.12(根 `.python-version` 锁定);uv >= 0.5;Docker(可选,本地数据库默认用 compose 的 postgres:16,不用时可把 `<PREFIX>__DATABASE_URL` 改回 SQLite,见 `docs/local-dev.md` §7.1)。
 
