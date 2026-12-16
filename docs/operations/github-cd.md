@@ -4,7 +4,7 @@
 >
 > 适用范围：`deploy/tencent` 的单机 Docker Compose 栈（10 个 Python 服务）；前端三站仍由 Vercel 部署。
 >
-> 落地文件：`.github/workflows/release.yml`（触发 / 构建 / 审批 / SSH）、`deploy/tencent/scripts/release.sh`（线上唯一发布入口）。
+> 落地文件：`.github/workflows/release.yml`（触发 / 构建 / 审批 / SSH / 配置同步）、`deploy/tencent/scripts/release.sh`（线上唯一发布入口）、`deploy/tencent/scripts/deploy-gate.sh`（SSH 强制命令分发）、`deploy/tencent/scripts/sync-config.sh`（受控配置同步）。
 > 环境变量分层与多节点演进见 [cd-env-management.md](cd-env-management.md)；本文保留发布通道的方案与取舍，**契约以落地文件为准**，§7 只描述契约。
 
 ## 1. 结论与可行性判断
@@ -23,7 +23,7 @@
    修复同时补上 W5 遗留的 Python 体量 ratchet：16 个 500 行以上文件以「基线行数」登入 `scripts/check-python-size.sh` 白名单（只许缩不许涨，见其脚本头注释）。
    自动部署的门禁是「CI success」，这个前提现在已经成立。
 2. **服务器侧已确认**（2026-11-30 由维护者核对）：`docker compose` 为 **v5.7.1**（≥ 2.24，§6.3 的多 `--env-file` 方案可直接用，退化方案不需要）；`/srv/beauty` **不是 git 检出**。
-   因此 `release.sh` 与 `docker-compose.cvm.yml` 由部署机拷贝（§7.3），并在每次发布时用**编排指纹**（compose 文件的 `sha256`）校验服务器副本与仓库一致（§6.3 步骤 1、§7.2）——没有 git 的服务器上，「线上跑的编排是哪一份」必须能回答，且不一致时宁可不发。
+   `/srv/beauty` 的**脚本**（`scripts/*.sh`）仍由部署机拷贝（§7.3）；`docker-compose.cvm.yml`、`env.manifest`、`env.enc/**` 由 CI 在发布前经强制命令 `sync-config` 自动同步（§7.4），随后 `release.sh` 仍用**编排指纹**（compose 文件的 `sha256`）校验服务器副本与仓库一致（§6.3 步骤 1、§7.2）——没有 git 的服务器上，「线上跑的编排是哪一份」必须能回答，且不一致时宁可不发。
 
 ## 2. 改造前现状（2026-11-30）
 
@@ -81,7 +81,7 @@
 **方案 A 的两个加固点**（缺一不可）：
 
 1. **安全组自动同步**：新增每日（+ `workflow_dispatch`）任务，从 `https://api.github.com/meta` 取 `actions` 段 CIDR，调轻量防火墙 API 覆盖 22 端口来源。手工维护 IP 段必然腐化。
-2. **服务器侧强制命令**：`deploy` 用户的 `authorized_keys` 绑 `command="/srv/beauty/deploy/tencent/scripts/release.sh"` + `restrict`，只允许「发布一个 TCR 里已存在的 tag」，即使密钥泄露也拿不到交互式 shell。CI 通过 `SSH_ORIGINAL_COMMAND` 传 tag，脚本内做正则校验。
+2. **服务器侧强制命令**：`deploy` 用户的 `authorized_keys` 绑 `command="/srv/beauty/deploy/tencent/scripts/deploy-gate.sh"` + `restrict`，只接受 `release`（发布一个 TCR 里已存在的 tag）与 `sync-config`（同步受控部署配置）两个动作，即使密钥泄露也拿不到交互式 shell。CI 通过 `SSH_ORIGINAL_COMMAND` 传参，脚本内做正则校验。
 
 > 若不想维护 IP 段同步：用 Tailscale / Cloudflare Tunnel 把 SSH 藏进覆盖网络（0 入站端口），代价是机器上多一个常驻进程（约 30–60MB）。属于 P2 的通道加固项。
 
@@ -95,6 +95,7 @@
                                  │  1) buildx --platform linux/amd64（单镜像，SERVICE 选入口）
                                  │  2) push TCR: krccr.ccs.tencentyun.com/beauty/python-service:<sha7>
                                  │  3) environment: production（人工审批，可关）
+                                 │  4) SSH sync-config（白名单配置，原子替换）
                                  ▼
                           SSH（deploy 用户，强制命令）
                                  ▼
@@ -179,7 +180,7 @@ on:
 | 7   | 记录     | `releases.log` 追加 TSV；`docker image prune --filter until=168h` 保留一周回滚余量                                                                                                       | 记录失败不阻塞发布，但打警告                                |
 | 8   | 回滚     | 回写上一个 tag → `up -d --wait` → 再自检 → `releases.log` 记 `rollback`                                                                                                                  | 回滚也失败：保留现场，打印 `compose ps`/`logs` 尾部，退出 2 |
 
-**为什么校验编排指纹**：应用机上的 `/srv/beauty` 不是 git 检出（§1.1），`docker-compose.cvm.yml` 只能靠人拷贝，没有 git 就没有「服务器上的编排是哪个版本」的可信答案。CI 发布时把仓库里该文件的 `sha256` 作为第三个参数传给 `release.sh`，服务器比对不符即 **exit 3** 且不动线上：要么有人改了编排没同步，要么服务器被手改过，两种情况都必须人工看一眼再发。反过来也保证了「发布过程中悄悄换编排」不可能发生（§7.2 备注）。
+**为什么校验编排指纹**：应用机上的 `/srv/beauty` 不是 git 检出（§1.1），没有 git 就没有「服务器上的编排是哪个版本」的可信答案。CI 发布前先经 `sync-config` 把仓库的 `docker-compose.cvm.yml` 同步上机（§7.4），随后把该文件的 `sha256` 作为第三个参数传给 `release.sh`，服务器比对不符即 **exit 3** 且不动线上：要么有人绕过 CI 改了服务器副本，要么同步与发布之间配置被改动，两种情况都必须人工看一眼再发。反过来也保证了「发布过程中悄悄换编排」不可能发生（§7.2 备注）。
 每一次成功发布都把编排 sha 写进 `releases.log`（`ok tag=<tag> compose=<sha>`），事后能对着仓库反查。
 
 **为什么迁移在切版本之前、却不回滚迁移**：`alembic downgrade` 会真的删列删数据，「回滚」会变成二次事故。因此纪律是**迁移只前滚**，靠下面的 expand/contract 让旧代码能在新 schema 上活。
@@ -202,15 +203,16 @@ on:
 
 已落库，直接读文件；这里只记契约（改 workflow 时对照）：
 
-| 项   | 约定                                                                                                             |
-| ---- | ---------------------------------------------------------------------------------------------------------------- |
-| 触发 | `workflow_run`（CI completed；只认 main、`event=push`、conclusion=success）+ `workflow_dispatch`（可填历史 tag） |
-| sha  | 必须检出 `github.event.workflow_run.head_sha`，不能依赖默认 checkout（否则可能构建别人未审过的 HEAD）            |
-| 审批 | `environment: production` 挂在构建+发布同一个 job 上，审批前不构建                                               |
-| 串行 | `concurrency.group: production-deploy`、`cancel-in-progress: false`                                              |
-| 镜像 | `linux/amd64`、单镜像、tag=sha7（不可变）、不推 latest、`type=gha,scope=py-image` 缓存                           |
-| 指纹 | 把 `docker-compose.cvm.yml` 的 sha256 作为参数传给 `release.sh`，不一致 exit 3                                   |
-| 留痕 | Step Summary 汇总镜像/提交/结果 + `release.log` 尾部（`if: always()`）                                           |
+| 项   | 约定                                                                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 触发 | `workflow_run`（CI completed；只认 main、`event=push`、conclusion=success）+ `workflow_dispatch`（可填历史 tag）                                            |
+| sha  | 必须检出 `github.event.workflow_run.head_sha`，不能依赖默认 checkout（否则可能构建别人未审过的 HEAD）                                                       |
+| 审批 | `environment: production` 挂在构建+发布同一个 job 上，审批前不构建                                                                                          |
+| 串行 | `concurrency.group: production-deploy`、`cancel-in-progress: false`                                                                                         |
+| 镜像 | `linux/amd64`、单镜像、tag=sha7（不可变）、不推 latest、`type=gha,scope=py-image` 缓存                                                                      |
+| 指纹 | 把 `docker-compose.cvm.yml` 的 sha256 作为参数传给 `release.sh`，不一致 exit 3                                                                              |
+| 配置 | 发布前 `Sync deploy config`：只打包 `docker-compose.cvm.yml`、`env.manifest`、`env.enc/`（密文），经强制命令 `sync-config <sha> <actor>` 传输，stdin 为 tar |
+| 留痕 | Step Summary 汇总镜像/提交/结果 + `release.log` 尾部（`if: always()`）                                                                                      |
 
 回滚走 `workflow_dispatch` + `tag` 输入：跳过构建直接发布旧 tag，因此回滚不需要等镜像构建。
 
@@ -239,7 +241,8 @@ install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
 
 # 2) 发布脚本与配置（/srv/beauty 不是 git 检出，由部署机拷贝）
 install -d -m 700 /srv/beauty/deploy/tencent/scripts
-scp -p deploy/tencent/scripts/release.sh deploy/tencent/scripts/env-audit.sh \
+scp -p deploy/tencent/scripts/deploy-gate.sh deploy/tencent/scripts/release.sh \
+  deploy/tencent/scripts/sync-config.sh deploy/tencent/scripts/env-audit.sh \
   deploy/tencent/scripts/split-deploy-env.sh deploy/tencent/scripts/env-bootstrap.sh \
   root@43.166.21.230:/srv/beauty/deploy/tencent/scripts/
 scp -p deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest \
@@ -254,16 +257,37 @@ sudo -u deploy bash scripts/split-deploy-env.sh
 
 # 3) 强制命令 + 限制（在 CI 侧生成密钥对后，把公钥写进去）
 cat >> /home/deploy/.ssh/authorized_keys <<'KEY'
-command="/srv/beauty/deploy/tencent/scripts/release.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... ci@sma2lbao
+command="/srv/beauty/deploy/tencent/scripts/deploy-gate.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... ci@sma2lbao
 KEY
 chmod 600 /home/deploy/.ssh/authorized_keys
 ```
+
+**已有部署机升级**：`scripts/*.sh` 始终人工同步（不在 `sync-config` 白名单内，避免 CI 改写发布入口）；把 `deploy-gate.sh` 与 `sync-config.sh` 拷上机、把 `authorized_keys` 的 `command=` 从 `release.sh` 改为 `deploy-gate.sh` 即可。其余配置（compose、`env.manifest`、`env.enc/services/*.env` 与新增的 `env.enc/services/mcp-service.env`）由下一次 Release workflow 自动同步。
 
 **可选（SOPS 配置源）**：把 `deploy/tencent/.sops.yaml`、`deploy/tencent/env.enc/`（目录用 `scp -r`）与
 `deploy/tencent/systemd/beauty-env.service` 一并上机；节点安装 `sops`/`age`，私钥放 `/etc/beauty/age.key`（600）。
 之后 `release.sh` 会自动渲染 `env/`，也可以 `systemctl enable --now beauty-env` 在重启时先渲染。
 
 密钥在本地生成（`ssh-keygen -t ed25519 -N "" -C ci@sma2lbao -f deploy_ci`），私钥入 `DEPLOY_SSH_KEY`，公钥入 `authorized_keys`，`ssh-keyscan -t ed25519 43.166.21.230` 的结果入 `DEPLOY_KNOWN_HOSTS`。私钥生成后不要留在仓库或笔记本的默认目录。
+
+### 7.4 配置自动同步 `sync-config.sh`
+
+CI 在 `Release on host` 之前执行 `Sync deploy config`：用固定参数打包 `docker-compose.cvm.yml`、`env.manifest`、`env.enc/`（保持 SOPS 密文），把 tar 的 sha256 与 actor 经 SSH 传给服务器，tar 走 stdin：
+
+```
+SSH_ORIGINAL_COMMAND="sync-config <bundle_sha256> <actor>"  stdin=<tar>
+```
+
+| 项     | 约定                                                                                                                                                           |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 入口   | `deploy-gate.sh` 分发；`SSH_ORIGINAL_COMMAND` 必须匹配 `sync-config <64位hex> <actor>`，多余参数拒绝                                                           |
+| 锁     | 与 `release.sh` 共用 `$ROOT/.deploy.lock`，同步与发布串行                                                                                                      |
+| 限流   | stdin 最多 5 MiB；校验 tar 的 sha256 与传入值一致                                                                                                              |
+| 白名单 | 仅 `docker-compose.cvm.yml`、`env.manifest`，以及 `env.enc/{hosts/,services/}*.env`（顶层含 `platform.env`、`migrate.env`、`alloy.env`）                       |
+| 拒绝项 | 绝对路径、`..`、符号/硬链接及设备文件等非普通条目、白名单外路径；任何一项命中即 exit 2 且不改动服务器文件                                                      |
+| 落盘   | 解包到 `$ROOT/.sync-config.*` 临时目录，校验必需文件后：compose/manifest `install` + `mv` 原子替换；`env.enc/` 整目录替换（700/600，保持密文）；内容一致时跳过 |
+| 记录   | `releases.log` 追加 `sync-config ok sha=<sha256> actor=<actor> changed=<0/1> files=<n>`                                                                        |
+| 不触碰 | `scripts/*.sh`（人工同步）、`env/`（由 `release.sh` 的 `env-bootstrap` 从新的 `env.enc/` 渲染）、`release.env`                                                 |
 
 ## 8. 实施计划
 

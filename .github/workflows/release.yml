@@ -125,8 +125,33 @@ jobs:
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      - name: Sync deploy config
+        # 把 deploy/tencent 下的受控配置推给服务器（docker-compose.cvm.yml、env.manifest、
+        # env.enc/**.env，保持密文）。服务器端 sync-config.sh 走强制命令，校验 sha 与白名单后
+        # 原子替换；scripts/*.sh 不在同步范围内，仍由人工上机更新。
+        env:
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          BUNDLE="$(mktemp)"
+          trap 'rm -f "$BUNDLE"' EXIT
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='UTC 1970-01-01' \
+            -cf "$BUNDLE" -C deploy/tencent \
+            docker-compose.cvm.yml env.manifest env.enc
+          SYNC_SHA="$(sha256sum "$BUNDLE" | awk '{print $1}')"
+          echo "sync-config sha=${SYNC_SHA} bytes=$(wc -c <"$BUNDLE") actor=${ACTOR}"
+          ssh -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
+              -o ConnectTimeout=15 \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "sync-config ${SYNC_SHA} ${ACTOR}" < "$BUNDLE" 2>&1 | tee sync.log
+
       - name: Release on host
-        # 服务器端 authorized_keys 绑强制命令，命令串经 SSH_ORIGINAL_COMMAND 传给 release.sh：
+        # 服务器端 authorized_keys 绑强制命令 deploy-gate.sh，命令分发后经 SSH_ORIGINAL_COMMAND 传给 release.sh：
         #   release <tag> <compose_sha> <actor> <image>
         # image 是镜像地址的唯一真源（release.sh 校验后写入服务器 release.env）；
         # compose_sha 是编排指纹：服务器副本与仓库不一致时 release.sh 以 3 退出且不动线上。
@@ -169,6 +194,15 @@ jobs:
               echo ""
               echo '```'
               tail -n 100 release.log
+              echo '```'
+              echo ""
+              echo "</details>"
+            fi
+            if [ -f sync.log ]; then
+              echo "<details><summary>sync.log</summary>"
+              echo ""
+              echo '```'
+              tail -n 50 sync.log
               echo '```'
               echo ""
               echo "</details>"
