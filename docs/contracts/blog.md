@@ -6,25 +6,25 @@
 
 ## 1. 决策记录
 
-| #   | 决策                                                         | 落地影响                                                                               |
-| --- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| D1  | 博客做成**独立应用 `apps/blog`**，不塞进 `apps/site`         | 独立 Nx 应用 + 独立 Vercel 项目/子域；内容、构建、发版与官网解耦                       |
-| D2  | 案例项目放**主仓 `labs/`**，用围栏隔离                       | `.nxignore`、gitignore、ESLint/Prettier 忽略、workspace/锁文件断言                     |
-| D3  | **本期不做评论**                                             | 不新建 comment-service、不改网关评论面、不动 account-service                           |
-| D4  | 未来评论**必须登录**，不做匿名                               | 未来契约按「登录写、公开读」设计；当前没有评论代码                                     |
-| D5  | 文章**全部公开**                                             | 无 `visibility` 字段；草稿/归档/软删只在管理面可见                                     |
-| D6  | **暂不改 account-service**                                   | 不新增 scope、不改 introspect；MCP 认证复用现有 API Key/OAuth                          |
-| D7  | 内容真源迁到 **`services/blog-service`（库 `beauty_blog`）** | `apps/blog` 不再读 `content/*.mdx`，改为构建/渲染期调 API；MDX 正文存库、渲染仍归 Next |
-| D8  | **不建独立 blog-mcp 服务**，MCP 放进 **api-gateway**         | 新增 `POST /api/mcp/blog`；工具名 `mcp__blog__*`；认证仍由 account-service 完成        |
-| D9  | `apps/blog` 改 **SSR/ISR**（去掉 `output: 'export'`）        | 文章发布不需要重新部署；发布时按 tag 精确失效 ISR 缓存                                 |
-| D10 | **专题是独立实体**，不改 `series` 语义                       | `blog_topics` + 文章 `topic_id/topic_order/topic_part/source_url`；章节仍是普通文章    |
+| #   | 决策                                                         | 落地影响                                                                                   |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| D1  | 博客做成**独立应用 `apps/blog`**，不塞进 `apps/site`         | 独立 Nx 应用 + 独立 Vercel 项目/子域；内容、构建、发版与官网解耦                           |
+| D2  | 案例项目放**主仓 `labs/`**，纳入 workspace，单向依赖         | npm workspaces/uv members/Nx/CI 门禁；labs 可引用主仓，主仓不得引用 labs；artifacts 仍忽略 |
+| D3  | **本期不做评论**                                             | 不新建 comment-service、不改网关评论面、不动 account-service                               |
+| D4  | 未来评论**必须登录**，不做匿名                               | 未来契约按「登录写、公开读」设计；当前没有评论代码                                         |
+| D5  | 文章**全部公开**                                             | 无 `visibility` 字段；草稿/归档/软删只在管理面可见                                         |
+| D6  | **暂不改 account-service**                                   | 不新增 scope、不改 introspect；MCP 认证复用现有 API Key/OAuth                              |
+| D7  | 内容真源迁到 **`services/blog-service`（库 `beauty_blog`）** | `apps/blog` 不再读 `content/*.mdx`，改为构建/渲染期调 API；MDX 正文存库、渲染仍归 Next     |
+| D8  | **不建独立 blog-mcp 服务**，MCP 放进 **api-gateway**         | 新增 `POST /api/mcp/blog`；工具名 `mcp__blog__*`；认证仍由 account-service 完成            |
+| D9  | `apps/blog` 改 **SSR/ISR**（去掉 `output: 'export'`）        | 文章发布不需要重新部署；发布时按 tag 精确失效 ISR 缓存                                     |
+| D10 | **专题是独立实体**，不改 `series` 语义                       | `blog_topics` + 文章 `topic_id/topic_order/topic_part/source_url`；章节仍是普通文章        |
 
 由 D1–D10 衍生的约束：
 
 - 博客域名 `blog.beautymoon.cn`（子域），官网 `site.beautymoon.cn` 导航保留「博客」入口。
 - **浏览器与 Next 服务端都不直连 blog-service**：统一经 api-gateway 的 `/api/blog/*`（匿名只读），管理写与 MCP 经网关认证后转发。
 - 写入是「编辑动作」而非「部署动作」：写库成功即可见（受 ISR 缓存窗口影响），不需要 git 提交或重新构建。
-- `labs/` 默认**不被 git 跟踪**，是一次性本地草稿；案例截图复制到博客自己的 `public/` 后再发布。
+- `labs/` 源码纳入版本管理并进入主仓工具链，只忽略 `labs/*/artifacts/` 等产物；案例截图复制到博客自己的 `public/` 后再发布。
 - 评论保留设计摘要（§8），但标记「未排期」。
 
 ## 2. 目标与非目标
@@ -34,7 +34,7 @@
 - 用 MDX 记录学习笔记：长文、TIL 短笔记、带可运行案例的实验记录。
 - 内容与代码解耦：文章存数据库，发布/下线通过 API 或 MCP 完成；同一套内容同时服务网页、RSS 与 AI 工具。
 - 博客独立构建/部署；文章数量增长不影响官网发布。
-- 案例项目可在本机快速创建、运行、丢弃，**不进入** npm workspaces、uv members、Nx 项目图、根锁文件、根 lint/格式化、CI affected 集合。
+- 案例项目可在本机快速创建、运行、转正或丢弃；源码入库，纳入 npm workspaces、uv members、Nx 项目图、根锁文件与 CI 门禁，并复用主仓包（单向依赖）。
 - 为未来评论留出清晰接口，但本期零评论代码、零账号改动。
 
 ### 2.2 非目标
@@ -43,7 +43,7 @@
 - 在线 CMS/可视化编辑器、多作者协作、付费订阅、newsletter。
 - 媒体库 UI、图片裁剪/压缩、多图相册（只提供单图上传 API）。
 - 博客 i18n（先中文）、全文搜索集群（> 30 篇再评估 Pagefind）。
-- 把 `labs/` 变成正式 workspace 或共享依赖源。
+- labs 项目的部署、发布（release 明确排除 `!@beauty/lab-*` / `!lab-*`）。
 
 ## 3. 架构总览
 
@@ -390,57 +390,33 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 - 门禁：`node scripts/check-doc-drift.cjs`（10 服务端口/23 版本字段）、`bash scripts/check-docs.sh`、`docker compose -f deploy/docker-compose.yml config -q`、CI 的 `python-lint/python-test×14` 与 `alembic-check×8`。
 - 迁移检查：改表必须配 alembic 迁移；服务目录内 `uv run alembic check`。
 
-## 8. `labs/` 案例隔离
+## 8. `labs/` 实验区
 
-### 8.1 为什么需要围栏
+### 8.1 定位与单向依赖
 
-主仓有四道自动发现机制，任何一道被案例触发都会产生依赖/构建影响：
+`labs/` 是主仓内的实验/孵化区，不再是本地一次性草稿：
 
-| 机制           | 行为                                                     | 案例风险                                                   |
-| -------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| npm workspaces | 根 `package.json` 只列 `packages/*`、`apps/*`、`tools/*` | `labs/` 不会被安装；但误加 glob/把案例放进 apps 就会 hoist |
-| uv workspace   | 根 `pyproject.toml` 显式 members                         | 新增 member 即共享根 `.venv` 与 `uv.lock`                  |
-| Nx 项目推断    | `@nx/js/typescript` 会从 `tsconfig.json` 推断项目        | `labs/*/tsconfig.json` 可能进项目图与 affected             |
-| 根工具链       | Prettier/ESLint/check-workspace/CI 默认扫全仓            | 案例代码被格式化/lint/门禁误伤                             |
+- **源码入库**：`.gitignore` 不再忽略 `labs/`，只继续忽略 `labs/*/artifacts/` 等产物；
+- **纳入工具链**：`labs/` 纳入 npm workspaces、uv workspace、Nx 项目图与主 CI 门禁；
+- **单向依赖**：labs 项目可以引用主仓包（`@beauty/*`、`common` 等），主仓 `apps/`、`packages/`、`services/`、`tools/`、`evals/` 不得引用 labs 的包、路径或模块；
+- **目录约定**：`labs/<slug>/`，不按语言拆分；TS 包名 `@beauty/lab-<slug>`，Python 分发名 `lab-<slug>`、模块名 `lab_<slug>`；
+- **不发布**：`nx.json` 的 `release.projects` 排除 `!@beauty/lab-*` 与 `!lab-*`；labs 不部署、不写生产迁移。
 
-围栏目标是：**即使有人误放 `tsconfig.json`/`package.json`，案例也不会进入项目图、锁文件、lint 与 CI。**
+新建 TS / Python labs 项目的步骤与模板见 `labs/README.md`。
 
-### 8.2 目录约定
+### 8.2 接入与门禁
 
-```text
-labs/
-  <slug>/
-    README.md          # 目标、环境、运行命令、结论、日期
-    ts/                # 或直接 ts 项目根
-      package.json
-      package-lock.json
-      tsconfig.json
-    py/                # 或直接 py 项目根
-      pyproject.toml
-      uv.lock
-      .venv/           # gitignore
-    artifacts/         # 截图/GIF，大文件 gitignore
-```
+1. 根 `package.json` 的 `workspaces` 包含 `labs/*`；TS lab 的 `package.json` 必须 `private: true`、`nx.tags` 含 `scope:labs`，并在根 `tsconfig.json` 的 `references` 登记（`npx nx sync` 可补齐）；
+2. Python lab 在根 `pyproject.toml` 三处显式登记：`[project].dependencies`、`[tool.uv.workspace].members`、`[tool.uv.sources]`；
+3. 根 ESLint/Prettier/ruff 不再忽略 `labs`；CI 的 `affected-js` 覆盖 TS labs 的 lint/typecheck/build 与 test，`python-lint`/`python-test` 动态矩阵覆盖 Python labs，`format-check` 覆盖全仓；
+4. `scripts/checks/workspace.mjs` 校验：labs README 存在、源码未被忽略、artifacts 仍忽略、主仓源码/依赖清单无 labs 引用、Nx 图无主仓 → labs 依赖边、labs 命名与 workspace 登记、release 排除 labs。
 
-- 每个案例独立依赖、独立锁文件、独立 `.venv`，**不互相 import、不共享 node_modules**。
-- 端口 4100–4199；数据库名 `lab_<slug>`；Compose 项目名 `lab-<slug>`；环境变量只读自己的 `.env`，不碰主仓 `.env`。
-- `labs/` 默认**整体 gitignored**，是一次性本地草稿；发布到博客只复制截图与元数据。
+### 8.3 生命周期
 
-### 8.3 围栏清单（缺一不可）
-
-1. 根 `.gitignore` 增加 `/labs/`；案例内 `.venv/`、`node_modules/`、`artifacts/` 仍各自忽略。
-2. 根 `.nxignore` 写入 `labs`（项目推断/缓存/依赖图都不看）。
-3. 根 ESLint flat config 增加 `labs/**` 忽略；`.prettierignore` 增加 `/labs`。
-4. 不修改根 `package.json` 的 workspaces、根 `pyproject.toml` 的 members/dependencies/sources。
-5. 每个案例自带锁文件与 `.venv`；不执行根 `npm install`/`uv sync` 来装案例依赖。
-6. `scripts/check-labs.sh` 断言（git 忽略、无跟踪、Nx 图不含、锁文件不含、workspaces 未改写），接入 `check-workspace.sh` 与 CI。
-
-### 8.4 生命周期
-
-- **创建**：`mkdir labs/<slug>`，写 README，按语言初始化独立项目；跑通后把截图放 `labs/<slug>/artifacts/`。
-- **记录**：文章 frontmatter 的 `demo.path` 写 `labs/<slug>`、运行命令、端口、`status`；截图复制到 `apps/blog/public/blog/<slug>/`。
-- **退役**：`rm -rf labs/<slug>`，文章 `demo.status` 改 `archived`；截图留在博客仓，文章不失效。
-- **可选发布代码**：推送到独立仓 `beauty-labs` 并填 `demo.repo`；**不要**把 `labs/` 提交进主仓。
+- **创建**：按 `labs/README.md` 新建 `labs/<slug>/`，写 README，登记 workspace 并更新锁文件；
+- **记录**：文章 frontmatter 的 `demo.path` 写 `labs/<slug>`、运行命令、端口、`status`；截图复制到 `apps/blog/public/blog/<slug>/`（`labs/*/artifacts/` 不提交）；
+- **转正**：迁入 `apps/`、`packages/` 或 `services/`，清理根登记与 labs 目录；
+- **退役**：删除 `labs/<slug>/` 并同步移除根 `package.json` / `pyproject.toml` / 锁文件登记，文章 `demo.status` 改 `archived`。
 
 ## 9. 评论（后置，未排期）
 
