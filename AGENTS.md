@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**beauty-moon** 是基于 [Nx](https://nx.dev) 的 polyglot monorepo:JS/TS 走 npm workspaces(`packages/*`、`apps/*`、`tools/*`),Python 走 [uv](https://docs.astral.sh/uv/) workspace(经 [@nxlv/python](https://github.com/lucasvieirasilva/nx-plugins) 插件编排)。所有命令默认在仓库根目录执行。
+**beauty-moon** 是基于 [Nx](https://nx.dev) 的 polyglot monorepo:JS/TS 走 npm workspaces(`packages/*`、`apps/*`、`tools/*`、`labs/*`),Python 走 [uv](https://docs.astral.sh/uv/) workspace(经 [@nxlv/python](https://github.com/lucasvieirasilva/nx-plugins) 插件编排)。所有命令默认在仓库根目录执行。
 
 ## 项目结构
 
@@ -13,7 +13,7 @@
 | `packages/design`             | `@beauty/design`        | React 组件库      | 纯 CSS + `bd-` 前缀 BEM 类名 + `--bd-*` 设计令牌;rspress 文档站                                                                                                                                                                                    |
 | `packages/common`             | `common`                | Python 库         | 服务基础设施:统一错误模型、配置基类、结构化日志、JWT 鉴权基座(JWKS)、交付物存储抽象;hatchling + pytest + ruff                                                                                                                                      |
 | `packages/database`           | `database`              | Python 库         | 数据库基座:命名约定、Base/mixin、session_scope、Repository(账号隔离+统一 404)、AccountMixin(账号私有表)、UnitOfWork、Postgres 集成夹具;hatchling + pytest + ruff                                                                                   |
-| `packages/events`             | `events`                | Python 库         | 事件信封(含账号)、进程内总线、事务性 outbox(仓储/dispatcher)、消费幂等;hatchling + pytest + ruff                                                                                                                                                   |
+| `packages/events`             | `events`                | Python 库         | 事件信封(含账号)、进程内总线、事务性 outbox(仓储/dispatcher)、消费幂等;hatchling + pytest + ruff                                                                                   |
 | `packages/evalkit`            | `evalkit`               | Python 库         | 统一评测平台:数据集 schema、adapter/grader 分层、基线漂移门禁、JSON/JUnit/Markdown/HTML 报告;仅标准库 + pytest/ruff                                                                                                                                |
 | `services/agent-orchestrator` | `agent-orchestrator`    | Python 服务       | FastAPI + uvicorn(:8002):run 编排/事件溯源/LangGraph 执行图(阶段 A);对话内写操作确认(pending 落库 + confirm/cancel 端点);MCP 预设(Notion 一键授权,入口并入 `/connectors`,侧栏不再单列、`/mcp` 仅兼容直链)与工具 annotations 风险分级(读/写/DANGER) |
 | `services/llm-gateway`        | `llm-gateway`           | Python 服务       | FastAPI + litellm(:8003):全平台唯一模型出口,统一路由与 502 错误契约                                                                                                                                                                                |
@@ -28,6 +28,8 @@
 | `tools/eslint-config`         | `@beauty/eslint-config` | 共享工具包        | ESLint 10 flat config(`base`/`react` 工厂);eslint 插件依赖收敛于此                                                                                                                                                                                 |
 
 微服务架构设计(定稿)见 `docs/architecture.md`:微服务放 `services/`(部署单元),共享库实名命名(不用 `py-` 前缀),新 Python 项目必须在根 `pyproject.toml` 登记 uv workspace members。
+
+`labs/<slug>/` 是入库的实验/孵化区(源码入库、纳入 workspace 与 CI;`labs/*/artifacts/` 仍忽略),遵循单向依赖:labs 可引用主仓包,主仓不得引用 labs;新建 TS/Python 项目见 `labs/README.md`。
 
 环境要求:Node.js >= 22.22.2(jsdom 30 与 undici 8 的下限);Python 3.12(根 `.python-version` 锁定);uv >= 0.5;Docker(可选,本地数据库默认用 compose 的 postgres:16,不用时可把 `<PREFIX>__DATABASE_URL` 改回 SQLite,见 `docs/local-dev.md` §7.1)。
 
@@ -50,7 +52,7 @@ npm run dev:reset           # 重置本地 Postgres 库(8 个)与 SQLite/产物
 
 ### TypeScript / React
 
-`nx.json` 配置了 `testMode: "watch"`,因此 **`npx nx test <项目>` 是 vitest watch 模式,会挂住不退出**。脚本/agent 场景务必追加 `-- --run`:
+`nx.json` 配置了 `testMode: "watch"`,因此 **`npx nx test <项目>` 是 vitest watch 模式，会挂住不退出**。脚本/agent 场景务必追加 `-- --run`:
 
 ```sh
 npx nx test @beauty/web -- --run       # 一次性运行测试(推荐)
@@ -78,7 +80,7 @@ bash scripts/refactor-gate.sh @beauty/web   # 单项目全门禁:lint/typecheck/
 bash scripts/refactor-gate.sh --affected    # 只跑受影响项目(不收集覆盖率)
 node scripts/checks/docs.mjs                  # docs prettier + 相对链接/锚点 + 文档漂移(端口/覆盖率/CI/业务域/版本/已删除路径)
 node scripts/checks/docs-drift.cjs            # 单独跑文档漂移门禁（被 docs.mjs 调用）
-node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 围栏(忽略/跟踪/Nx/锁文件/workspaces)
+node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 边界(入库/单向依赖/命名登记/release 排除)
 node scripts/checks/versions.mjs            # 23 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
@@ -121,7 +123,7 @@ npx nx run evalkit:eval-baseline     # 人工更新 evals/baselines/*.json
 
 **注意**:`npx nx sync <项目>` 会被 Nx 内置的 sync-generators 命令抢占而不执行 uv sync,必须用 `npx nx run <项目>:sync` 显式形式。
 
-**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/operations/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/checks/workspace.mjs` 收敛为四查（含 labs 围栏）。
+**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/operations/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/checks/workspace.mjs` 覆盖归档/索引/生成物与 labs 边界检查。
 
 ### 依赖管理
 
@@ -187,7 +189,7 @@ npx nx run common:sync                              # 变更后同步 .venv
 | 类型   | 位置                 | 写什么                                 | 不写什么                                          |
 | ------ | -------------------- | -------------------------------------- | ------------------------------------------------- |
 | 生成物 | `docs/reference/`    | 工具目录、配置项、HTTP 端点、迁移清单  | **禁止手改**；由 `scripts/gen-docs.py` 从源码产出 |
-| 契约   | `docs/contracts/`    | 状态机、不变量、错误码、边界与残余风险 | 不写「落地位置」「实施记录」「实测 N passed」     |
+| 契约   | `docs/contracts/`     | 状态机、不变量、错误码、边界与残余风险 | 不写「落地位置」「实施记录」「实测 N passed」     |
 | 指南   | `docs/guides/`       | 怎么加一个服务/工具/迁移（可照做）     | 不写设计权衡                                      |
 | 运维   | `docs/operations/`   | 部署/观测/安全/发版/排障               | 不写产品设计                                      |
 | 决策   | `docs/decisions/`    | 一个 ADR 一条：背景/选项/结论/后果     | 不写实现细节                                      |
