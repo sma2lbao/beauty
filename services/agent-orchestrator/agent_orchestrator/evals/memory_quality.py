@@ -204,7 +204,7 @@ async def _main() -> None:  # pragma: no cover - 手工运行入口
     from database.base import Base
     from database.session import create_session_factory
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         settings = _settings(Path(tmp))
         factory = create_session_factory(settings.database_url)
         try:

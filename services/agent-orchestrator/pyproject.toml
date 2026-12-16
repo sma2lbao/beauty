@@ -40,6 +40,7 @@ dev = [
     "aiosqlite>=0.22.1",
     "pytest-asyncio>=1.4.0",
     "pytest-socket>=0.8.1",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -54,6 +55,9 @@ exclude_lines = ["if TYPE_CHECKING:"]
 show_missing = true
 
 [tool.pytest.ini_options]
+# -n auto:pytest-xdist 按 CPU 核数并行,把 1454 条用例的 6 分钟串行墙钟压到
+# 与其余服务同量级;覆盖率由 controller 合并后统一校验 --cov-fail-under。
+# 用例级隔离(tmp_path 独立 sqlite + 进程级复位夹具)保证多 worker 并行安全。
 addopts = """
  --cov
  --cov-report html:'../../coverage/services/agent-orchestrator/html'
@@ -62,5 +66,6 @@ addopts = """
  --junitxml='../../reports/services/agent-orchestrator/unittests/junit.xml'
  --cov-fail-under=82
  --disable-socket --allow-unix-socket
+ -n auto
 """
 asyncio_mode = "auto"

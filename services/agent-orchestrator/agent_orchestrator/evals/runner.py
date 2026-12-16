@@ -468,7 +468,11 @@ def run_case(suite_name: str, case: Case) -> CaseResult:
     failures: list[str] = []
     reset_process_state()
     try:
-        with tempfile.TemporaryDirectory(prefix="eval-") as tmp:
+        # TestClient 退出后 aiosqlite 后台线程可能仍在校写 -wal/-shm:并行跑时
+        # 清理竞态会让 rmdir 报 ENOTEMPTY,这是残留清理问题,不该判用例失败。
+        with tempfile.TemporaryDirectory(
+            prefix="eval-", ignore_cleanup_errors=True
+        ) as tmp:
             settings = eval_settings(Path(tmp) / "eval.db")
             app = create_app(
                 settings,

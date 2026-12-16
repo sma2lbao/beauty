@@ -144,7 +144,9 @@ class MemoryQualityAdapter:
         return Observation(output=output, fields=fields)
 
     async def _run_golden(self, case: GoldenCase) -> CaseMetrics:
-        with tempfile.TemporaryDirectory(prefix="eval-memory-") as tmp:
+        with tempfile.TemporaryDirectory(
+            prefix="eval-memory-", ignore_cleanup_errors=True
+        ) as tmp:
             url = f"sqlite+aiosqlite:///{Path(tmp) / 'eval.db'}"
             factory = create_session_factory(url)
             try:
