@@ -2,3 +2,5 @@ apps/site/.next
 apps/site/out
 apps/blog/.next
 apps/blog/out
+# labs 退出主仓 Nx 项目图：每个 lab 独立依赖、独立运行
+labs/**

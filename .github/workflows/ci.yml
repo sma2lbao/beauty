@@ -163,7 +163,7 @@ jobs:
       - name: Lint / typecheck / build (affected)
         # 与本地等价：npx nx affected -t lint,typecheck,build --base=origin/main
         # nx 只对存在该 target 的项目执行（无对应 target 的项目自动跳过）。
-        # Python 项目（含 labs 下的 Python 项目）的 lint 由 python-lint job 覆盖，
+        # Python 项目的 lint 由 python-lint job 覆盖，
         # 本 job 不装 uv，按 setup 输出的动态清单整体排除，避免硬编码名单漏掉新项目。
         env:
           PY_PROJECTS: ${{ needs.setup.outputs.python_projects }}
@@ -185,20 +185,6 @@ jobs:
         run: npx nx test @beauty/app-utils -- --run --coverage
       - name: Test + coverage @beauty/site
         run: npx nx test @beauty/site -- --run --coverage
-
-      # labs 下的 TypeScript 项目：统一跑 test（Python labs 已由 python-test 矩阵覆盖）。
-      # 通过 scope:labs 标签发现项目，再用 setup 输出的 Python 清单排除 Python labs。
-      - name: Test labs (TypeScript)
-        env:
-          PY_PROJECTS: ${{ needs.setup.outputs.python_projects }}
-        run: |
-          LABS=$(npx nx show projects --projects "tag:scope:labs" --json \
-            | jq -r --argjson py "$PY_PROJECTS" 'map(select(. as $n | ($py | index($n)) == null)) | join(",")')
-          if [ -n "$LABS" ]; then
-            npx nx run-many -t test --projects="$LABS" -- --run
-          else
-            echo "No TypeScript labs projects"
-          fi
 
       # @beauty/desktop 的 test target 连跑两段 vitest（renderer 与 main/preload/node），
       # `nx test ... -- --run --coverage` 只会把参数透传给最后一段，renderer 覆盖率会漏掉；

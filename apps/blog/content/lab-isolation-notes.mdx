@@ -1,6 +1,6 @@
 ---
-title: '实验项目放进主仓 labs：单向依赖，而不是隔离'
-description: 'labs 源码入库、纳入 workspace 与 CI，但依赖只能从 labs 流向主仓，不能反向。'
+title: '实验项目放进主仓 labs：源码入库，依赖独立'
+description: 'labs 源码入库，但每个 lab 自带依赖与锁文件，不登记主仓 workspace 与 Nx；主仓不得引用 labs，CI 只保留仓库卫生门禁。'
 date: '2026-11-18'
 tags: ['labs', '工程化']
 lang: mixed
@@ -9,14 +9,14 @@ demo:
   path: labs/port-scanner
   language: typescript
   runtime: Node 22 + Vite
-  run: npx nx dev @beauty/lab-port-scanner
+  run: npm --prefix labs/port-scanner run dev
   port: 4100
   status: runnable
 ---
 
 学习过程中总会冒出一些「写个小东西验证一下」的念头：一个端口扫描器、一个 asyncio 爬虫、一个把 Markdown 转成幻灯片的脚本。它们生命周期短、依赖奇怪、大概率不会维护，但又希望和笔记一起提交、一起回看。
 
-我的做法是在主仓保留一个 `labs/<slug>/` 实验区：**源码入库**，项目可以复用主仓的包，但主仓不能反过来依赖 labs。
+我的做法是在主仓保留一个 `labs/<slug>/` 实验区：**源码入库**，但每个 lab 的依赖与锁文件独立；labs 可以显式引用主仓包，主仓不得反过来依赖 labs。
 
 这里的项目有两个用途：一是验证想法的**实验**，成熟后转正；二是**学习留档**，价值在于过程与结论，不要求转正，也不该做完就删。
 
@@ -26,40 +26,85 @@ demo:
 
 - 笔记里写了路径与运行方式，换台机器却复现不了；
 - 实验里验证有效的工具函数，转正时只能复制粘贴，历史无从追溯；
-- 实验依赖主仓的 `@beauty/design` 或 `common` 时，绕开 workspace 配置非常别扭。
+- 实验依赖主仓的 `@beauty/design` 或 `common` 时，绕开配置非常别扭。
 
 于是改成：`labs/` 源码入库，只忽略 `labs/*/artifacts/` 等截图与构建产物。
 
-## 纳入 workspace，但保持单向依赖
+## 纳入 workspace 的代价
 
-labs 项目正式成为 npm workspaces / uv workspace / Nx 项目图的一员：
+第一版做法是把 labs 纳入主仓的 npm workspaces、uv workspace、Nx 项目图和 CI：
 
 - 根 `package.json` 的 `workspaces` 包含 `labs/*`；
 - 根 `tsconfig.json` 通过 `npx nx sync` 维护 labs 的 project reference；
 - Python lab 在根 `pyproject.toml` 的 `dependencies`、`uv.workspace.members`、`uv.sources` 三处登记；
 - ESLint、Prettier、ruff 与 CI 不再忽略 `labs/`。
 
-依赖方向只有一条：**labs 可以引用主仓，主仓不能引用 labs**。
+单向依赖只解决了「主仓源码不 import labs」，依赖本身仍然混在一起：
+
+- 根 `npm install` 会安装所有 lab 的依赖，lab 的版本冲突会改写根 `package-lock.json` 并影响主仓 `node_modules`；
+- 根 `uv sync` 把 lab 的依赖装进共享 `.venv` 和根 `uv.lock`；
+- lab 复用根的 `devDependencies` 与 `tsconfig.base.json`，没有自己的依赖声明和锁文件；
+- 主仓的 Nx 项目图、affected 计算和 CI 矩阵都会反向感知 labs，一个归档 lab 坏掉就可能拖红主仓 PR。
+
+## 现在的做法：源码入库，依赖独立
+
+labs 仍然入库，但每个 lab 是一个**自带依赖环境的独立项目**：
+
+- 每个 TS lab 自带 `package.json`、`package-lock.json`、`node_modules/` 与独立 `tsconfig.json`；
+- 每个 Python lab 自带 `pyproject.toml`、`uv.lock` 与 `.venv/`；
+- 根 `package.json` 的 `workspaces`、根 `pyproject.toml` 的 uv workspace、根 `tsconfig.json` 与根锁文件都不登记 labs；
+- `.nxignore` 忽略 `labs/**`，labs 不进入主仓 Nx 项目图；
+- 主仓 CI 不跑 lab 测试，只保留仓库卫生门禁。
+
+在 lab 目录里安装和运行：
+
+```sh
+cd labs/<slug>
+npm install && npm run dev   # TypeScript
+uv sync && uv run pytest     # Python
+```
+
+## 单向依赖仍然保留
+
+labs 可以显式引用主仓包，但必须写进 lab 自己的依赖清单，由 lab 自己的锁文件解析传递依赖：
+
+```json
+// labs/<slug>/package.json —— 显式引用主仓包
+{
+  "dependencies": {
+    "@beauty/design": "file:../../packages/design"
+  }
+}
+```
 
 ```ts
-// labs/port-scanner/src/main.ts —— 允许
+// labs/<slug>/src/main.ts
 import { Button } from '@beauty/design';
 ```
 
+```toml
+# labs/<slug>/pyproject.toml —— 显式引用主仓包
+[project]
+dependencies = ["common"]
+
+[tool.uv.sources]
+common = { path = "../../packages/common" }
+```
+
 ```python
-# labs/crawler/lab_crawler/main.py —— 允许
+# labs/<slug>/lab_<slug>/main.py
 import common
 ```
 
-主仓的 `apps/`、`packages/`、`services/`、`tools/`、`evals/` 中出现 `@beauty/lab-*`、`labs/*`、`lab_*` 的引用都会被拦下。
+依赖方向只有一条：**labs 可以显式引用主仓，主仓不得引用 labs**。`file:` / `path` 依赖仍跟随主仓源码，主仓升级可能让活跃 lab 失配；归档时建议用 `npm pack` / `uv build` 打成 tarball 或 wheel 快照，冻结成不可变版本。
 
 ## 边界靠什么保证
 
-不靠人记，靠三层门禁：
+不靠人记，靠门禁：
 
-1. 共享 ESLint 配置里的 `no-restricted-imports`，拦截 TS 侧对 `@beauty/lab-*` 与 `labs/**` 的 import；
-2. `scripts/checks/workspace.mjs` 扫描主仓 TS/Python 源码与依赖清单，并检查 Nx 项目图不存在「主仓 → labs」的依赖边；
-3. CI 把 labs 纳入 `affected-js`、`python-lint`、`python-test` 与 `format-check`；`nx.json` 的 release 明确排除 `!@beauty/lab-*` 与 `!lab-*`。
+1. 共享 ESLint 配置里的 `no-restricted-imports`，拦截主仓 TS 代码对 `@beauty/lab-*` 与 `labs/**` 的 import；
+2. `scripts/checks/workspace.mjs` 扫描主仓 TS/Python 源码与依赖清单，检查根 `workspaces` / `tsconfig.json` / `pyproject.toml` / 锁文件不含 labs，检查 Nx 项目图不含 labs 项目，并要求每个 lab 自带锁文件且锁文件入库；
+3. `nx.json` 的 release 明确排除 `!@beauty/lab-*` 与 `!lab-*`。
 
 命名也做了统一：TS 包名 `@beauty/lab-<slug>`，Python 分发名 `lab-<slug>`、模块名 `lab_<slug>`，一眼能看出归属。
 
@@ -76,15 +121,15 @@ import common
 
 labs 里的项目有两种正常终点，不是只有「转正」一条路：
 
-- **创建**：在索引登记，按 `labs/README.md` 初始化项目，写 README 与状态行，更新根锁文件；
-- **实验 / 学习**：在 labs 里自由迭代，CI 与其他项目一样检查 lint / typecheck / test；结论持续补进 README，阶段性停手标 `paused`；
+- **创建**：在索引登记，按 `labs/README.md` 初始化项目，写 README 与状态行，在 lab 目录生成自己的锁文件；根 workspace / `tsconfig.json` / `pyproject.toml` / 锁文件不做登记；
+- **实验 / 学习**：在 labs 里自由迭代，结论持续补进 README，阶段性停手标 `paused`；主仓 CI 不跑 lab 测试，本地按 lab 自己的脚本验证；
 - **复盘**：写清验证了什么、否定了什么、为什么；需要发文时 `demo.path` 指向 `labs/<slug>`；
-- **转正**：迁入 `apps/`、`packages/` 或 `services/`，清理根登记与 labs 目录，索引留一条 `graduated` 记录；
-- **归档**：学习完成但不打算继续维护的项目保留源码与结论，状态改 `archived`，文章 `demo.status` 改 `archived`，不再承诺跟进主仓升级；
-- **清理**：误建、重复、无学习价值或归档后长期损坏的，才删除目录并移除根登记，索引标 `removed`。
+- **转正**：迁入 `apps/`、`packages/` 或 `services/`，把 lab 的显式依赖提升为目标项目自己的依赖，删除 labs 目录，索引留一条 `graduated` 记录；
+- **归档**：学习完成但不打算继续维护的项目保留源码、结论与锁文件，状态改 `archived`，建议把主仓依赖换成 tarball / wheel 快照，不再承诺跟进主仓升级；
+- **清理**：误建、重复、无学习价值或归档后长期损坏的，删除目录（含 lab 自己的锁文件），索引标 `removed`。
 
 ## 小结
 
-- labs 不只是孵化层，也是学习留档区：源码入库、统一门禁，结论和代码一起回看；
-- 关键不是目录名，而是单向依赖边界：labs → 主仓可以，反向不行；
-- 实验成熟就转正，学习完成就归档，确认无价值才清理——依赖与文档都跟着走。
+- labs 不只是孵化层，也是学习留档区：源码入库，但每个 lab 的依赖与锁文件独立；
+- 关键不是目录名，而是边界：labs 可显式单向引用主仓，主仓不得引用 labs，根 workspace / Nx / 根锁文件不登记 labs；
+- 主仓 CI 只保留仓库卫生门禁，不跑 lab 测试；实验成熟就转正，学习完成就归档，确认无价值才清理。

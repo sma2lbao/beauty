@@ -5,7 +5,7 @@
 - **实验/孵化**：验证一个想法，成熟后迁入主仓（`apps/`、`packages/`、`services/`）；
 - **学习/留档**：学习过程中写的小项目，价值在于过程与结论，不要求转正，也不该做完就删。
 
-无论哪种用途，都遵循同一组约束：**源码纳入版本管理、纳入主仓工具链与 CI、单向依赖（labs 可引用主仓，主仓不得反向引用 labs）、不部署不发布**。
+无论哪种用途，都遵循同一组约束：**源码纳入版本管理；每个 lab 自带依赖与锁文件，不登记主仓 npm/uv workspace、根 `tsconfig.json` 与 Nx 项目图；不跑主仓 CI 测试，只保留仓库卫生门禁；labs 可显式单向引用主仓包，主仓不得引用 labs；不部署不发布**。
 
 ## 索引
 
@@ -27,15 +27,21 @@ labs/
   <slug>/
     README.md          # 目标、状态、结论、运行方式（必填，见下方模板）
     package.json       # TypeScript 项目（可选）
-    tsconfig.json
+    package-lock.json  # TS 独立锁文件（必填，提交）
+    node_modules/      # 本地依赖（忽略）
+    tsconfig.json      # 独立 TS 配置（不 extends 根配置）
     src/
     pyproject.toml     # Python 项目（可选）
+    uv.lock            # Python 独立锁文件（必填，提交）
+    .venv/             # 本地虚拟环境（忽略）
     lab_<slug>/
     tests/
     artifacts/         # 截图/演示产物，已 gitignore
 ```
 
 - 目录名与包名：TS 用 `@beauty/lab-<slug>`，Python 分发名用 `lab-<slug>`、模块名用 `lab_<slug>`。
+- 每个 lab 自带锁文件：TS 是 `labs/<slug>/package-lock.json`，Python 是 `labs/<slug>/uv.lock`，与源码一起提交；`node_modules/`、`.venv/`、`dist/` 等产物由根 `.gitignore` 忽略。
+- 根 `package.json` 的 `workspaces` 只包含 `packages/*`、`apps/*`、`tools/*`；根 `pyproject.toml` 的 uv workspace 只登记主仓项目；根 `tsconfig.json` 不引用 labs；`.nxignore` 忽略 `labs/**`。
 - 端口段 `4100–4199`；数据库名用 `lab_<slug>`；Docker Compose 项目名 `lab-<slug>`，避免与主仓服务冲突。
 - 只忽略 `labs/*/artifacts/` 与各项目自己的 `.venv/`、`node_modules/`、`dist/` 等产物；**源码、配置、锁文件相关变更都入库**。
 - labs 项目不部署、不写生产迁移；生命周期见下文「生命周期」。
@@ -56,10 +62,11 @@ labs/
 ## 运行方式
 
 ```sh
-npx nx dev @beauty/lab-<slug>   # 或 npx nx run lab-<slug>:serve
+cd labs/<slug>
+npm install && npm run dev   # 或 uv sync && uv run ...
 ```
 
-端口 41xx；依赖的主仓包/外部服务。
+端口 41xx；显式依赖的主仓包/外部服务。
 
 ## 结论
 
@@ -80,7 +87,7 @@ npx nx dev @beauty/lab-<slug>   # 或 npx nx run lab-<slug>:serve
    mkdir -p labs/<slug>/src
    ```
 
-2. `labs/<slug>/package.json`：
+2. `labs/<slug>/package.json`（自带工具链，不依赖根 `devDependencies`）：
 
    ```json
    {
@@ -91,46 +98,57 @@ npx nx dev @beauty/lab-<slug>   # 或 npx nx run lab-<slug>:serve
      "scripts": {
        "dev": "vite",
        "build": "vite build",
+       "typecheck": "tsc --noEmit",
        "test": "vitest run --passWithNoTests"
      },
-     "dependencies": {
-       "@beauty/design": "*"
-     },
-     "nx": {
-       "tags": ["scope:labs"]
+     "dependencies": {},
+     "devDependencies": {
+       "typescript": "~6.0.3",
+       "vite": "^8.3.8",
+       "vitest": "~4.1.0"
      }
    }
    ```
 
    - `name` 必须以 `@beauty/lab-` 开头且 `private: true`；
-   - `nx.tags` 必须含 `scope:labs`；
-   - 依赖主仓包直接写 `"@beauty/design": "*"`（或 `@beauty/app-utils` 等），由根 npm workspaces 自动链接；
-   - 根 `devDependencies` 已提供 `vite`、`vitest`、`typescript`，labs 一般无需重复安装；需要额外依赖时在 labs 目录内 `npm install <pkg> -w @beauty/lab-<slug>`。
+   - 不声明 `nx.tags`，labs 不是 Nx 项目；
+   - 需要额外依赖时在 `labs/<slug>/` 内执行 `npm install <pkg>`，由该目录的 `package-lock.json` 锁定；
+   - 引用主仓包必须显式写进 `dependencies`（单向依赖），由 lab 自己的锁文件解析传递依赖，例如：
 
-3. `labs/<slug>/tsconfig.json`（按 Vite/React 示例，非 React 可去掉 `jsx`）：
+     ```json
+     {
+       "dependencies": {
+         "@beauty/design": "file:../../packages/design"
+       }
+     }
+     ```
+
+     归档时建议先用 `npm pack` 把主仓包打成 tarball，再用 `file:` 指向 tarball，冻结成不可变快照。
+
+3. `labs/<slug>/tsconfig.json`（独立配置，不 `extends` 根 `tsconfig.base.json`）：
 
    ```json
    {
-     "extends": "../../tsconfig.base.json",
      "compilerOptions": {
-       "rootDir": "src",
-       "outDir": "dist",
-       "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
-       "emitDeclarationOnly": false,
+       "target": "ES2022",
        "module": "ESNext",
        "moduleResolution": "bundler",
+       "strict": true,
+       "noEmit": true,
+       "skipLibCheck": true,
+       "isolatedModules": true,
        "lib": ["ES2022", "DOM", "DOM.Iterable"],
        "jsx": "react-jsx",
-       "types": ["node"]
+       "types": ["node"],
+       "customConditions": ["@beauty/source"]
      },
-     "include": ["src"],
-     "references": [{ "path": "../../packages/design" }]
+     "include": ["src"]
    }
    ```
 
-   使用某个主仓包时在 `references` 里加上对应包路径（如 `../../packages/app-utils`），Nx 才能画出 labs → 主仓的依赖边。然后在根 `tsconfig.json` 的 `references` 增加 `{ "path": "./labs/<slug>" }`（或运行 `npx nx sync` 自动补齐），否则 `nx typecheck` 会提示 workspace out of sync。
+   引用主仓 `@beauty/*` 源码包时保留 `customConditions: ["@beauty/source"]`；纯独立项目可以去掉。
 
-4. 需要测试时，在 `labs/<slug>/` 下增加 `vitest.config.mts`（避免向上命中根 workspace 配置）：
+4. 需要测试时，在 `labs/<slug>/` 下增加 `vitest.config.mts`：
 
    ```ts
    import { defineConfig } from 'vitest/config';
@@ -144,75 +162,106 @@ npx nx dev @beauty/lab-<slug>   # 或 npx nx run lab-<slug>:serve
        environment: 'node',
        include: ['src/**/*.{test,spec}.{ts,tsx}'],
        reporters: ['default'],
-       cacheDir: '../../node_modules/.vite/labs/<slug>',
+       cacheDir: 'node_modules/.vite',
      },
    });
    ```
 
-5. 写 `labs/<slug>/README.md` 并在本文件「索引」登记，在仓库根执行 `npm install` 更新 `package-lock.json`，然后验证：
+5. 写 `labs/<slug>/README.md` 并在本文件「索引」登记，然后在 lab 目录安装并验证（锁文件一并提交）：
 
    ```sh
-   npx nx show projects | grep 'lab-<slug>'
-   npx nx lint @beauty/lab-<slug>
-   npx nx typecheck @beauty/lab-<slug>
-   npx nx test @beauty/lab-<slug> -- --run
+   cd labs/<slug>
+   npm install
+   npm run typecheck
+   npm test
    ```
+
+   不要在仓库根执行 `npm install -w @beauty/lab-<slug>`，也不要修改根 `package.json` / `package-lock.json`。
 
 ## 新建 Python 项目
 
-1. 用 Nx 生成器创建（在仓库根执行）：
+1. 创建目录与 `labs/<slug>/pyproject.toml`：
 
    ```sh
-   npx nx g @nxlv/python:uv-project lab-<slug> \
-     --projectType=application \
-     --directory=labs/<slug> \
-     --moduleName=lab_<slug> \
-     --pyenvPythonVersion=3.12 \
-     --pyprojectPythonDependency=">=3.12,<4" \
-     --tags=scope:labs \
-     --no-interactive
+   mkdir -p labs/<slug>/lab_<slug> labs/<slug>/tests
    ```
-
-2. 在根 `pyproject.toml` 的**三处显式清单**登记（缺一不可）：
-
-   - `[project].dependencies` 增加 `"lab-<slug>"`；
-   - `[tool.uv.workspace].members` 增加 `"labs/<slug>"`；
-   - `[tool.uv.sources]` 增加 `lab-<slug> = { workspace = true }`。
-
-3. 引用主仓 Python 包时，在 `labs/<slug>/pyproject.toml` 声明依赖与 workspace source，例如使用 `common`：
 
    ```toml
    [project]
-   dependencies = ["common"]
+   name = "lab-<slug>"
+   version = "0.1.0"
+   requires-python = ">=3.12,<4"
+   dependencies = []
 
-   [tool.uv.sources]
-   common = { workspace = true }
+   [dependency-groups]
+   dev = ["pytest>=9.2.0", "ruff>=0.17.4"]
+
+   [tool.pytest.ini_options]
+   asyncio_mode = "auto"
    ```
 
-4. 写 `labs/<slug>/README.md` 并在本文件「索引」登记，然后同步并验证：
+   - 不需要在根 `pyproject.toml` 登记；
+   - 引用主仓 Python 包时写显式路径依赖（单向依赖），解析结果进入 lab 自己的 `uv.lock`：
+
+     ```toml
+     [project]
+     dependencies = ["common"]
+
+     [tool.uv.sources]
+     common = { path = "../../packages/common" }
+     ```
+
+     归档时可先用 `uv build` 把主仓包打成 wheel，再用 `path` 指向 wheel，冻结成不可变快照。
+
+2. 在 lab 目录同步，生成独立的 `labs/<slug>/uv.lock` 与 `labs/<slug>/.venv`：
 
    ```sh
-   npx nx run lab-<slug>:sync
-   npx nx lint lab-<slug>
-   npx nx test lab-<slug>
+   cd labs/<slug>
+   uv sync
    ```
 
-   同步会更新根 `uv.lock`，需要一并提交。
+   根 `uv sync` 不会安装 lab 依赖；锁文件 `uv.lock` 与源码一起提交。
+
+3. 写 `labs/<slug>/README.md` 并在本文件「索引」登记，然后验证：
+
+   ```sh
+   cd labs/<slug>
+   uv run ruff check .
+   uv run pytest
+   ```
 
 ## 日常开发与门禁
 
-- 跑单个 lab 用 Nx 项目名（TS 是 `@beauty/lab-<slug>`，Python 是 `lab-<slug>`），在仓库根执行；所有命令与主仓项目一致：`lint` / `typecheck` / `test` / `build`。
-- 提交前至少过一遍 `npm run format:check`、`npx nx lint <project>`、`npx nx test <project> -- --run`（Python 为 `npx nx test <project>`）。
-- CI 与本地等价：TS lab 进入 `affected-js` 的 lint/typecheck/build 与独立的 labs 测试步；Python lab 自动进入 `python-lint`、`python-test` 动态矩阵；`format-check` 覆盖全仓；`docs-check` 会跑 `node scripts/checks/workspace.mjs` 校验 labs 目录/README/状态/索引/边界。
-- 锁文件（`package-lock.json`、`uv.lock`）与源码一起提交；新增依赖在仓库根执行 `npm install <pkg> -w @beauty/lab-<slug>`（TS）或改 `labs/<slug>/pyproject.toml` 后 `npx nx run lab-<slug>:sync`（Python）。
+- 每个 lab 在自己的目录执行安装、运行与测试；仓库根的 `npm install` / `npm ci`、`uv sync`、`nx run-many`、`nx affected` 都不会安装或运行 labs。
+- 主仓 CI **不跑 lab 测试**，只保留仓库卫生门禁：`docs-check` 里的 `node scripts/checks/workspace.mjs`。它校验 labs 目录/README/状态/索引、源码未被忽略、artifacts 仍忽略、每个 lab 自带锁文件且锁文件入库、根 `workspaces` / `tsconfig.json` / `pyproject.toml` / 锁文件不登记 labs、主仓源码与依赖清单不引用 labs、Nx 项目图不含 labs 项目、release 排除 labs。
+- 根 `format-check` 的 Prettier / ruff format 仍覆盖 labs 的文本格式；这是纯工具检查，不安装 lab 依赖。
+- 本地提交前在对应 lab 目录跑完 typecheck / lint / test；主仓门禁不替你跑 lab 测试。
 
 ## 单向依赖边界
 
-允许：
+允许（显式单向依赖）：
+
+```json
+// labs/<slug>/package.json —— 可以显式引用主仓包
+{
+  "dependencies": {
+    "@beauty/design": "file:../../packages/design"
+  }
+}
+```
 
 ```ts
 // labs/<slug>/src/main.ts —— 可以引用主仓包
 import { Button } from '@beauty/design';
+```
+
+```toml
+# labs/<slug>/pyproject.toml —— 可以显式引用主仓包
+[project]
+dependencies = ["common"]
+
+[tool.uv.sources]
+common = { path = "../../packages/common" }
 ```
 
 ```python
@@ -220,11 +269,13 @@ import { Button } from '@beauty/design';
 import common
 ```
 
-禁止：主仓 `apps/`、`packages/`、`services/`、`tools/`、`evals/` 中的任何源码或依赖清单引用 labs 的包、路径或模块（`@beauty/lab-*`、`labs/*`、`lab_*`）。该边界由以下门禁强制：
+引用主仓包是 lab 的显式依赖，解析结果写入 lab 自己的锁文件；主仓不感知 lab。`file:` / `path` 跟随主仓源码，主仓升级可能让活跃 lab 失配，归档 lab 建议改用 tarball / wheel 快照。
+
+禁止：主仓 `apps/`、`packages/`、`services/`、`tools/`、`evals/` 中的任何源码或依赖清单引用 labs 的包、路径或模块（`@beauty/lab-*`、`labs/*`、`lab_*`）；根 `package.json` 的 `workspaces`、根 `pyproject.toml`、根 `tsconfig.json` 与根锁文件不得登记 labs。该边界由以下门禁强制：
 
 - 根 ESLint 配置（`@beauty/eslint-config` 的 `no-restricted-imports`）拦截 TS 反向 import；
-- `node scripts/checks/workspace.mjs` 扫描 TS/Python 源码与依赖清单，并检查 Nx 项目图不存在主仓 → labs 的依赖边；
-- CI 会把 labs 纳入 lint / format / typecheck / test 门禁（Python 项目自动进入 `python-lint`、`python-test` 矩阵；TS 项目进入 `affected-js` 与 `format-check`）。
+- `node scripts/checks/workspace.mjs` 扫描主仓 TS/Python 源码与依赖清单，检查根 workspace / tsconfig / pyproject / 锁文件不含 labs，检查 Nx 项目图不含 labs 项目，并要求每个 lab 自带锁文件；
+- `nx.json` 的 `release.projects` 排除 `!@beauty/lab-*` 与 `!lab-*`。
 
 ## 生命周期
 
@@ -239,11 +290,12 @@ import common
 
 - 在 `labs/README.md`「索引」占一行：slug、主题、状态 `active`；
 - 按上面的 TS / Python 章节初始化项目，写 `labs/<slug>/README.md`（状态行 + 模板四段）；
-- 登记 workspace、更新锁文件，本地跑通 lint / typecheck / test 后开 PR。
+- 在 lab 目录安装并生成独立锁文件，本地跑通 typecheck / lint / test 后开 PR；
+- 根 workspace / `tsconfig.json` / `pyproject.toml` / 锁文件不做任何登记。
 
 ### 2. 实验 / 学习迭代
 
-- 在 `labs/<slug>/` 内自由迭代，正常走 PR；可复用主仓包，但不能让主仓依赖它；
+- 在 `labs/<slug>/` 内自由迭代，正常走 PR；可显式引用主仓包，主仓不得依赖它；
 - 不部署、不写生产迁移、不进发布（`nx.json` 的 `release.projects` 已排除 `!@beauty/lab-*` 与 `!lab-*`）；
 - 每轮验证后把结论补进 README，而不是只留在聊天记录里；阶段性停手时把状态改成 `paused` 并写清卡在哪。
 
@@ -259,8 +311,8 @@ import common
 适用于实验验证有效、值得长期维护的部分：
 
 1. 迁入 `apps/`、`packages/` 或 `services/`，代码与测试一并搬走；
-2. 把对主仓包的引用提升为目标项目自己的依赖，补齐目标项目的文档、配置与门禁；
-3. 删除 `labs/<slug>/`，清理根登记：`tsconfig.json` references、`pyproject.toml` 三处清单、`package-lock.json` / `uv.lock`；
+2. 把 lab 对主仓包的显式依赖提升为目标项目自己的依赖，补齐目标项目的文档、配置与门禁；
+3. 删除 `labs/<slug>/`（含 lab 自己的 `package-lock.json` / `uv.lock`）；根登记本来就没有，无需清理；
 4. 索引行状态改 `graduated` 并写明去向；博客文章 `demo.path` 改为新路径（或注明已转正），截图迁到新项目文档；
 5. 在目标项目的 PR/CHANGELOG 里注明来源 lab。
 
@@ -269,14 +321,15 @@ import common
 适用于学习完成、结论已记录、不打算继续维护，但源码与笔记值得保留的项目——**这是学习型 lab 的正常终点，不是失败**：
 
 1. `labs/<slug>/README.md` 状态改 `archived`，补一段最终结论与「为什么停在这里」；
-2. 源码保留在仓库中，可读、可 checkout 复现；索引行状态改 `archived`，文章 `demo.status` 改 `archived`；
-3. 不再承诺跟进主仓升级：若后续主仓变更导致该 lab 门禁失败，二选一——修好（说明仍有价值）或进入清理。
+2. 源码与 lab 锁文件保留在仓库中，可读、可 checkout 复现；索引行状态改 `archived`，文章 `demo.status` 改 `archived`；
+3. 建议把对主仓包的 `file:` / `path` 依赖换成 tarball / wheel 快照，避免主仓升级后失配；
+4. 主仓 CI 不跑 lab 测试，归档项目不会拖红主仓；后续本地跑不起来时，修好或进入清理。
 
 ### 6. 清理（removed）
 
 适用于误建、重复、无学习价值，或归档后长期损坏无人修复的项目：
 
-1. 删除 `labs/<slug>/`，同步移除根 `package.json` / `pyproject.toml` / 锁文件 / `tsconfig.json` 中的登记；
+1. 删除 `labs/<slug>/`（含 lab 自己的锁文件与环境目录）；根 `package.json` / `pyproject.toml` / `tsconfig.json` / 根锁文件本来就没有登记，无需同步移除；
 2. 索引行删除或标 `removed`，检查博客文章与文档里的引用（`demo.status` 改 `archived` 或指向新位置）；
 3. 结论仍值得保留时，先把结论搬到文章或目标项目文档，再删代码。
 
@@ -284,12 +337,13 @@ import common
 
 - `labs/*/artifacts/` 继续被 `.gitignore` 忽略，截图/GIF 不要提交；需要展示时复制到 `apps/blog/public/` 等发布目录。
 - `nx.json` 的 `release.projects` 已排除 `!@beauty/lab-*` 与 `!lab-*`，labs 不会进入发布流程。
-- 删除 lab 时务必同步清理根 `package.json` / `pyproject.toml` / 锁文件 / `tsconfig.json` 中的登记，并跑一遍 `node scripts/checks/workspace.mjs` 确认没有悬空引用。
+- 删除 lab 时只需删除 `labs/<slug>/` 并跑一遍 `node scripts/checks/workspace.mjs` 确认没有悬空引用。
 
 ## 常见问题
 
-- **主仓升级后老 lab 跑不起来？** 归档项目不承诺跟进升级；要么修，要么按「清理」删除，别让它长期拖红主仓 CI。
+- **主仓升级后老 lab 跑不起来？** 主仓 CI 不跑 lab 测试，不会拖红主仓；在 lab 目录用自带锁文件重装并修复，归档项目可以转成 tarball / wheel 快照或按「清理」删除。
 - **一个想法同时要 TS 和 Python？** 拆成两个 slug（如 `foo-web`、`foo-py`），各自独立登记。
-- **能直接改主仓包来配合 lab 吗？** 可以提主仓 PR，但主仓代码不能反过来 import lab；需要临时改动用本地分支验证。
+- **能直接改主仓包来配合 lab 吗？** 可以提主仓 PR，但主仓不感知 lab；lab 通过显式依赖消费主仓包，升级后自行更新自己的锁文件或快照。
+- **为什么不用 `npx nx` 跑 lab？** labs 退出主仓 Nx 项目图，避免主仓工具链反向感知 labs；直接用 lab 自己的脚本（`npm run ...` / `uv run ...`）。
 - **实验代码可以部署吗？** 不可以。labs 不部署、不写生产迁移、不进 release；要上线先转正。
 - **artifacts 要提交吗？** 不提交，只提交源码、配置、README 与锁文件。

@@ -46,8 +46,7 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "tools/*",
-    "labs/*"
+    "tools/*"
   ],
   "dependencies": {},
   "engines": {
