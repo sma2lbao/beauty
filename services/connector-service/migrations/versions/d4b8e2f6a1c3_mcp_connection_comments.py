@@ -19,6 +19,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     op.alter_column(
         "mcp_connections",
         "name",
@@ -42,6 +44,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     op.alter_column("mcp_connection_auth", "connection_id", comment=None)
     op.alter_column("mcp_connections", "protocol_version", comment=None)
     op.alter_column("mcp_connections", "url", comment=None)
