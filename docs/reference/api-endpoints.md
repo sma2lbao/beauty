@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 10 个服务，共 **320** 个端点。
+覆盖 11 个服务，共 **321** 个端点。
 
 ## account-service（:8001）
 
@@ -265,7 +265,7 @@
 
 ## api-gateway（:8007）
 
-共 36 个端点。
+共 35 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -293,7 +293,6 @@
 | GET | `/api/connector/v1/oauth/{provider}/callback` |
 | GET | `/api/files/{artifact_id}` |
 | GET | `/api/health` |
-| POST | `/api/mcp/blog` |
 | GET | `/api/mcp/oauth/callback` |
 | GET | `/api/session` |
 | POST | `/api/stream-token` |
@@ -396,3 +395,12 @@
 | GET | `/v1/blog/topics` |
 | GET | `/v1/blog/topics/{slug}` |
 | GET | `/v1/blog/topics/{slug}/posts` |
+
+## mcp-service（:8011）
+
+共 2 个端点。
+
+| 方法 | 路径 |
+| --- | --- |
+| GET | `/healthz` |
+| GET | `/readyz` |

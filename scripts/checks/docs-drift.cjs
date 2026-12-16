@@ -59,11 +59,11 @@ const servicePorts = new Map(
     { port: String(service.port), health: service.health },
   ]),
 );
-if (servicePorts.size !== 10) {
+if (servicePorts.size !== 11) {
   fail(
     'scripts/services.json 解析出 ' +
       servicePorts.size +
-      ' 个服务，期望 10 个（清单可能不完整）',
+      ' 个服务，期望 11 个（清单可能不完整）',
   );
 }
 

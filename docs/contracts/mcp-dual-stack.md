@@ -2,6 +2,10 @@
 
 > 状态：已落地（2026-11-10）。本文是 P1-H 的唯一实现契约；出站 SSRF/地址校验见
 > [mcp-security.md](mcp-security.md)，两者正交。
+>
+> 2026-12-16：博客 MCP 已迁到 `services/mcp-service`（官方 MCP SDK、Streamable HTTP、
+> OAuth 资源服务），不再使用本文的双栈手写实现；本文仍约束 `agent-orchestrator` 的
+> 公开 MCP 与出站 MCP 客户端。
 
 ## 1. 目标与范围
 

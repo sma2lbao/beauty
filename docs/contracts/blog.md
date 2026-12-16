@@ -342,13 +342,14 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 - 必须注册在通用 `/api/{path}` 代理**之前**；路由顺序：health → auth → mcp_oauth → connector_oauth → **blog_public** → **mcp_blog** → proxy。
 - 配置：`API_GATEWAY__BLOG_BASE_URL`（默认 `http://127.0.0.1:8010`）。
 
-### 6.2 博客 MCP（`POST /api/mcp/blog`）
+### 6.2 博客 MCP（`/api/mcp/blog`）
 
-- 协议与现有公开 MCP 一致（见 [mcp-dual-stack.md](mcp-dual-stack.md)）：`2026-07-28` 无状态栈 + `2025-03-26` legacy；方法 `initialize/ping/server/discover/tools/list/tools/call/resources/list/resources/read`，其余 `-32601`；`GET` 405、`DELETE` 204；请求体上限 **8MB**（容纳图片 Base64）；支持单帧 SSE。
-- `initialize` 与 `server/discover` 都返回 `instructions`（指引摘要，指向 `guide` 工具）；`guide` 工具返回完整操作指引（权限、读写流程、版本与错误处理、图片与预览、专题与章节），首次接入建议先调用。
-- 认证：`Authorization: Bearer`，API Key（`bm_live_` 前缀）走 account-service `POST /v1/api-keys/verify`，或 OAuth 2.1 introspect；scope 继续用 `mcp:tools:read`/`mcp:tools:call`。
-- 写/管理授权：account-service 在 verify/introspect 响应返回有效角色 `role`（`users.role=admin` 或邮箱命中 `ADMIN_EMAILS`；停用/缺行按 `user`）；仅 `admin` 可调用写工具与 `list_revisions`，普通账号只读。网关不维护账号名单，角色缺失一律按 `user`（fail closed）。
-- 服务端识别名 `Blog`，工具在平台内命名为 `mcp__blog__<tool>`：
+- 协议、Streamable HTTP、无状态语义由 `mcp-service` 的官方 MCP SDK 提供；网关只做 `/api/mcp/blog` → `mcp-service /mcp/blog` 透明转发，不再解析 JSON-RPC、不做 MCP 鉴权。公网 URL 与工具名保持不变。
+- `mcp-service` 是通用 MCP 接入层：OAuth 资源服务、provider 注册、工具 Schema、scope 裁剪和观测只实现一次；`blog` 是其中一个 provider，通过内部 API 调 `blog-service`，不直接访问博客数据库。
+- 认证：`Authorization: Bearer`，API Key（`bm_live_` 前缀）走 account-service `POST /v1/api-keys/verify`，或 OAuth 2.1 introspect；token 绑定当前 provider 的 resource URL，`/.well-known/oauth-protected-resource/api/mcp/blog` 暴露 RFC 9728 元数据。
+- 写/管理授权：account-service 在 verify/introspect 响应返回有效角色 `role`；写工具要求 `mcp:tools:call` + `admin`，`list_revisions` 要求 `mcp:tools:read` + `admin`，普通账号只读。角色缺失按 `user`（fail closed）。
+- 工具使用 Pydantic 入参/出参，返回 `structuredContent` 并保留文本 JSON 回退；annotations 补齐 `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`；`tools/list` 与 `tools/call` 按 scope 过滤。
+- 服务端识别名 `blog`，工具在平台内命名为 `mcp__blog__<tool>`：
 
 | 工具                  | 类型 | 说明                                                               |
 | --------------------- | ---- | ------------------------------------------------------------------ |
@@ -373,11 +374,11 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 | `upload_image`        | 写   | Base64 上传 png/jpeg/gif/webp，返回 url 与正文 Markdown            |
 
 - 工具 annotations 按读写分级；`delete_post` 标 destructive，平台侧仍会走人工确认。
-- 网关内部用 `API_GATEWAY__BLOG_INTERNAL_SECRET` 调 blog-service 管理面；该密钥与 `BLOG__INTERNAL_SECRET` 必须同值，各环境独立。
+- `mcp-service` 用 `MCP_SERVICE__BLOG_INTERNAL_SECRET` 调 blog-service 管理面；该密钥与 `BLOG__INTERNAL_SECRET` 必须同值，各环境独立。
 
 ### 6.3 agent-orchestrator 接入
 
-- 不新增 MCP 预设：博客 MCP 用 **API Key** 认证（不是 OAuth DCR 一键授权），在 `/connectors` 手动添加 HTTP transport 即可，URL 用公网 `https://api.beautymoon.cn/api/mcp/blog`。
+- 不新增 MCP 预设：博客 MCP 支持标准远程 HTTP 接入，URL 用公网 `https://api.beautymoon.cn/api/mcp/blog`；OAuth 2.1 与 API Key 均可，OAuth 客户端可通过 protected resource metadata 发现 account-service。
 - 若坚持走内网地址 `http://api-gateway:8007/api/mcp/blog`，需把 **host** `api-gateway`（不是整条 URL）加进 `AGENT_ORCHESTRATOR__MCP_ALLOWED_HOSTS`，否则出站 SSRF 校验会拒绝私网目标。
 - 工具缓存刷新后以 `mcp__blog__*` 出现在工具目录；写工具按 annotations 触发人工确认。
 - 站点侧：`apps/blog` 的 `/mcp` 是静态预渲染的操作指引页（端点、客户端配置、工具面与写作流程），导航、页脚、首页与 sitemap 均已挂入口；工具面变化时需同步该页与 `guide` 工具文本。

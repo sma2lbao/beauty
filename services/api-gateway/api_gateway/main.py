@@ -24,8 +24,8 @@ from api_gateway.api.blog_private import router as blog_private_router
 from api_gateway.api.blog_public import router as blog_public_router
 from api_gateway.api.connector_oauth import router as connector_oauth_router
 from api_gateway.api.health import health_router
-from api_gateway.api.mcp_blog import router as mcp_blog_router
 from api_gateway.api.mcp_oauth import router as mcp_oauth_router
+from api_gateway.api.mcp_proxy import router as mcp_proxy_router
 from api_gateway.api.proxy import router as proxy_router
 from api_gateway.core.config import Settings
 from api_gateway.core.security import SessionCodec
@@ -118,8 +118,8 @@ def create_app(
             (blog_private_router, ""),
             # 博客公开只读(不要求会话),同样必须在通用代理之前
             (blog_public_router, ""),
-            # 博客 MCP(自带 API Key/OAuth 鉴权),先于通用 /api 代理注册
-            (mcp_blog_router, ""),
+            # MCP 透明代理：鉴权与协议都在 mcp-service，先于通用 /api 代理注册
+            (mcp_proxy_router, ""),
             (proxy_router, ""),
         ],
         state={

@@ -65,6 +65,7 @@ npm run dev:migrate    # 只把本地数据库(默认 Postgres)迁移到 alembic
 | tool-service       | 8008 | /healthz    |
 | eval-service       | 8009 | /healthz    |
 | blog-service       | 8010 | /healthz    |
+| mcp-service        | 8011 | /healthz    |
 | web                | 5173 | /           |
 | site(可选)         | 3000 | /           |
 | blog(SSR,可选)     | 3001 | /           |

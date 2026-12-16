@@ -1,0 +1,49 @@
+[project]
+name = "mcp-service"
+version = "0.1.0"
+description = "通用 MCP 接入服务:官方 SDK 协议层、OAuth 资源服务与 provider 注册"
+readme = "README.md"
+requires-python = ">=3.12,<4"
+dependencies = [
+    "common",
+    "fastapi>=0.143.0",
+    "httpx>=0.28.1",
+    "mcp>=2.3.0",
+    "uvicorn>=0.53.0",
+]
+
+[tool.uv.sources]
+common = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest-asyncio>=1.4.0",
+    "pytest-socket>=0.8.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["mcp_service"]
+
+[tool.coverage.run]
+branch = true
+source = ["mcp_service"]
+
+[tool.coverage.report]
+exclude_lines = ["if TYPE_CHECKING:"]
+show_missing = true
+
+[tool.pytest.ini_options]
+addopts = """
+ --cov
+ --cov-report html:'../../coverage/services/mcp-service/html'
+ --cov-report xml:'../../coverage/services/mcp-service/coverage.xml'
+ --html='../../reports/services/mcp-service/unittests/html/index.html'
+ --junitxml='../../reports/services/mcp-service/unittests/junit.xml'
+ --cov-fail-under=80
+ --disable-socket --allow-unix-socket
+"""
+asyncio_mode = "auto"

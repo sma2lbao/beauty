@@ -25,6 +25,8 @@ class Settings(BaseAppSettings):
     eval_base_url: str = "http://127.0.0.1:8009"
     # 博客服务(apps/blog 的 SSR 数据源;公开只读经 /api/blog/* 转发)
     blog_base_url: str = "http://127.0.0.1:8010"
+    # 通用 MCP 接入服务：/api/mcp/{provider} 与 OAuth protected resource metadata
+    mcp_service_base_url: str = "http://127.0.0.1:8011"
     # 浏览器直连 SSE 的公开 runtime 地址(M0-06 stream token)
     runtime_public_url: str = "http://127.0.0.1:8002"
     # M0-05 Cookie 会话:值必须用环境变量覆盖;默认仅供本地
@@ -40,8 +42,8 @@ class Settings(BaseAppSettings):
     rate_limit_per_minute: int = 120
     # 博客公开只读接口的独立限流桶:SSR/ISR 每次构建会批量取数
     blog_rate_limit_per_minute: int = 600
-    # 网关调 blog-service 管理写 API 的内部密钥(对应 BLOG__INTERNAL_SECRET);
-    # 为空时 MCP 写工具一律拒绝,不会泄漏到公开读面
+    # 网关调 blog-service 私有读 API 的内部密钥(对应 BLOG__INTERNAL_SECRET);
+    # MCP 写工具的内部密钥在 mcp-service 配置
     blog_internal_secret: str = ""
     # 写/管理授权按账号有效角色判定(account-service 返回 role),网关不维护名单
     redis_url: str | None = None
