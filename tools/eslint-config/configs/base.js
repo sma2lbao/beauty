@@ -166,8 +166,7 @@ const WEB_LAYER_BOUNDARIES = [
       '../pages',
       '../pages/**',
     ],
-    message:
-      'W1 分层边界: components 不得 import pages(页面在组件之上组装)',
+    message: 'W1 分层边界: components 不得 import pages(页面在组件之上组装)',
   },
   {
     layer: 'stores',
@@ -185,8 +184,7 @@ const WEB_LAYER_BOUNDARIES = [
       '../pages',
       '../pages/**',
     ],
-    message:
-      'W1 分层边界: stores 不得 import pages(状态层不感知路由页面)',
+    message: 'W1 分层边界: stores 不得 import pages(状态层不感知路由页面)',
   },
 ];
 
