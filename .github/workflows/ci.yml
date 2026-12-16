@@ -163,13 +163,13 @@ jobs:
       - name: Lint / typecheck / build (affected)
         # 与本地等价：npx nx affected -t lint,typecheck,build --base=origin/main
         # nx 只对存在该 target 的项目执行（无对应 target 的项目自动跳过）。
-        # 但 14 个 Python 项目有 lint target（`uv run ruff check`），本 job 不装 uv
-        # → PR 场景（affected 非空）会以 "UV is not installed" 失败；push 场景
-        # base=HEAD 时 affected 为空，所以这个洞长期没暴露（PR #20 才第一次触发）。
-        # Python lint 由 python-lint job 逐个 npx nx lint 覆盖，这里显式排除。
+        # Python 项目（含 labs 下的 Python 项目）的 lint 由 python-lint job 覆盖，
+        # 本 job 不装 uv，按 setup 输出的动态清单整体排除，避免硬编码名单漏掉新项目。
+        env:
+          PY_PROJECTS: ${{ needs.setup.outputs.python_projects }}
         run: |
-          npx nx affected -t lint,typecheck,build --base=origin/main \
-            --exclude=common,database,events,evalkit,agent-orchestrator,llm-gateway,connector-service,knowledge-service,account-service,workspace-service,tool-service,eval-service,blog-service,api-gateway
+          EXCLUDE=$(echo "$PY_PROJECTS" | jq -r 'join(",")')
+          npx nx affected -t lint,typecheck,build --base=origin/main --exclude="$EXCLUDE"
 
       # 覆盖率门禁（R-31b）：阈值唯一数字来源是根 vitest.config.mts 的 `thresholds`，
       # 各项目 vitest 配置 import 后挂到自身 coverage.thresholds；这里必须带 --coverage。
@@ -185,6 +185,20 @@ jobs:
         run: npx nx test @beauty/app-utils -- --run --coverage
       - name: Test + coverage @beauty/site
         run: npx nx test @beauty/site -- --run --coverage
+
+      # labs 下的 TypeScript 项目：统一跑 test（Python labs 已由 python-test 矩阵覆盖）。
+      # 通过 scope:labs 标签发现项目，再用 setup 输出的 Python 清单排除 Python labs。
+      - name: Test labs (TypeScript)
+        env:
+          PY_PROJECTS: ${{ needs.setup.outputs.python_projects }}
+        run: |
+          LABS=$(npx nx show projects --projects "tag:scope:labs" --json \
+            | jq -r --argjson py "$PY_PROJECTS" 'map(select(. as $n | ($py | index($n)) == null)) | join(",")')
+          if [ -n "$LABS" ]; then
+            npx nx run-many -t test --projects="$LABS" -- --run
+          else
+            echo "No TypeScript labs projects"
+          fi
 
       # @beauty/desktop 的 test target 连跑两段 vitest（renderer 与 main/preload/node），
       # `nx test ... -- --run --coverage` 只会把参数透传给最后一段，renderer 覆盖率会漏掉；
