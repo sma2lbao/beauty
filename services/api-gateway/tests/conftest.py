@@ -156,6 +156,27 @@ def handler(request: httpx.Request) -> httpx.Response:
                 },
             )
         return httpx.Response(404, json={"code": "blog.post_not_found"})
+    if path.startswith("/mcp/"):
+        return httpx.Response(
+            200,
+            json={
+                "path": path,
+                "method": request.method,
+                "authorization": request.headers.get("authorization"),
+                "protocol": request.headers.get("mcp-protocol-version"),
+            },
+            headers={"mcp-protocol-version": "2025-11-25"},
+        )
+    if path == "/.well-known/oauth-protected-resource/api/mcp/blog":
+        return httpx.Response(
+            200,
+            json={
+                "resource": "https://api.beautymoon.cn/api/mcp/blog",
+                "authorization_servers": ["https://api.beautymoon.cn"],
+            },
+        )
+    if path == "/.well-known/oauth-authorization-server":
+        return httpx.Response(200, json={"issuer": "https://api.beautymoon.cn"})
     if path.startswith("/v1/blog/"):
         # 公开读:只应有 request-id/traceparent 等观测头;带 Authorization 说明
         # 网关把登录态泄漏给了匿名博客接口,测试直接判失败。

@@ -386,6 +386,27 @@ services:
     depends_on: *db-depends
     restart: unless-stopped
 
+  # 通用 MCP 接入层：协议/OAuth/工具运行时只实现一次，blog 是第一个 provider。
+  mcp-service:
+    build:
+      <<: *python-build
+      args:
+        SERVICE: mcp-service
+    image: beauty-moon/mcp-service:local
+    environment:
+      MCP_SERVICE__ACCOUNT_BASE_URL: http://account-service:8001
+      MCP_SERVICE__ACCOUNT_INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+      MCP_SERVICE__ACCOUNT_ISSUER_URL: ${MCP_ACCOUNT_ISSUER_URL:-https://api.beautymoon.cn}
+      MCP_SERVICE__BLOG_BASE_URL: http://blog-service:8010
+      MCP_SERVICE__BLOG_INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+      MCP_SERVICE__PUBLIC_MCP_BASE_URL: ${MCP_PUBLIC_BASE_URL:-https://api.beautymoon.cn/api/mcp}
+    depends_on:
+      account-service:
+        condition: service_healthy
+      blog-service:
+        condition: service_healthy
+    restart: unless-stopped
+
   # 保留期常驻清理:与 eval-service 同镜像/同存储卷，不暴露 HTTP，
   # 因此禁用镜像自带的 /healthz 探针（该进程没有 web 端口）。
   eval-retention:
@@ -428,6 +449,8 @@ services:
       API_GATEWAY__EVAL_BASE_URL: http://eval-service:8009
       # 博客只读代理(/api/blog/*)与博客 MCP(/api/mcp/blog)的上游
       API_GATEWAY__BLOG_BASE_URL: http://blog-service:8010
+      # MCP 透明代理：协议与鉴权都在 mcp-service
+      API_GATEWAY__MCP_SERVICE_BASE_URL: http://mcp-service:8011
       # 博客管理写接口密钥,须与 blog-service 的 BLOG__INTERNAL_SECRET 同值;
       # 为空时 MCP 写工具一律拒绝(读工具仍可用)。
       API_GATEWAY__BLOG_INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
@@ -463,6 +486,8 @@ services:
       eval-service:
         condition: service_healthy
       blog-service:
+        condition: service_healthy
+      mcp-service:
         condition: service_healthy
     restart: unless-stopped
 

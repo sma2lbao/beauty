@@ -18,6 +18,7 @@ dependencies = [
     "eval-service",
     "api-gateway",
     "blog-service",
+    "mcp-service",
 ]
 
 [tool.uv.workspace]
@@ -38,6 +39,7 @@ members = [
     "services/eval-service",
     "services/api-gateway",
     "services/blog-service",
+    "services/mcp-service",
 ]
 
 [tool.uv.sources.common]
@@ -80,6 +82,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.blog-service]
+workspace = true
+
+[tool.uv.sources.mcp-service]
 workspace = true
 
 [dependency-groups]

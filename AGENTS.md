@@ -24,7 +24,8 @@
 | `services/tool-service`       | `tool-service`          | Python 服务       | FastAPI + uvicorn(:8008):内置工具服务(catalog/执行/审计/ask_question;沙箱经 workspace-service 创建);设计见 `docs/contracts/tool-service.md`                                                                                                        |
 | `services/eval-service`       | `eval-service`          | Python 服务       | FastAPI + uvicorn(:8009):评测运行索引/摘要/用例分页/单用例/基线批准;报告超 64KB 转对象存储并可配保留期常驻清理,下载报告写审计,可下发 COS 生命周期规则,CI 用内部密钥上报,读取在鉴权开启时校验账号 JWT、关闭时匿名只读                               |
 | `services/blog-service`       | `blog-service`          | Python 服务       | FastAPI + uvicorn(:8010):博客文章/标签/系列/专题/归档存储与聚合,公共只读 API + 内部管理写 API,`import-topic` 批量导入专题目录,事务性 outbox 在发布后回调 Next 失效 ISR;库 `beauty_blog`                                                            |
-| `services/api-gateway`        | `api-gateway`           | Python 服务       | FastAPI + uvicorn(:8007):同源 `/api` 门面;Cookie 会话、代理、限流、下载、stream token;`/api/blog/*` 博客匿名只读代理与 `POST /api/mcp/blog` 博客 MCP(认证仍走 account-service)                                                                     |
+| `services/mcp-service`        | `mcp-service`           | Python 服务       | FastAPI + uvicorn(:8011):通用 MCP 接入层,官方 MCP SDK、Streamable HTTP、OAuth 资源服务、provider 注册、工具运行时;blog 是第一个 provider,网关透明转发 `/api/mcp/*`                                                                                 |
+| `services/api-gateway`        | `api-gateway`           | Python 服务       | FastAPI + uvicorn(:8007):同源 `/api` 门面;Cookie 会话、代理、限流、下载、stream token;`/api/blog/*` 博客匿名只读代理与 `/api/mcp/*` MCP 透明代理(协议/鉴权在 mcp-service)                                                                          |
 | `tools/eslint-config`         | `@beauty/eslint-config` | 共享工具包        | ESLint 10 flat config(`base`/`react` 工厂);eslint 插件依赖收敛于此                                                                                                                                                                                 |
 
 微服务架构设计(定稿)见 `docs/architecture.md`:微服务放 `services/`(部署单元),共享库实名命名(不用 `py-` 前缀),新 Python 项目必须在根 `pyproject.toml` 登记 uv workspace members。
@@ -43,7 +44,7 @@ npx nx run-many -t lint     # 全仓库 lint(JS/TS 用 ESLint,Python 用 ruff)
 npx nx run-many -t build    # 构建所有可构建项目
 npx nx graph                # 打开项目依赖关系图
 
-npm run dev                 # 本地一键启动(九个业务服务 + API 网关 + web;详见 docs/local-dev.md)
+npm run dev                 # 本地一键启动(十个业务服务 + API 网关 + web;详见 docs/local-dev.md)
 npm run dev:status          # 本地健康检查
 npm run dev:migrate         # 本地数据库(默认 compose Postgres)迁移到 alembic head(dev 启动前自动执行)
 npm run dev:seed            # 写入演示数据
@@ -92,11 +93,11 @@ docker compose -f deploy/docker-compose.yml config -q   # 部署编排静态校�
 npx nx release --dry-run                    # 发布流程预演(不落改动;实际发版由维护者执行)
 ```
 
-覆盖率阈值:Python 14 个项目在各自 `pyproject.toml` 的 addopts 里带 `--cov-fail-under`(common 84 / database 88 / events 96 / evalkit 85 / agent-orchestrator 82 / llm-gateway 95 / connector 91 / knowledge 90 / account 77 / workspace 81 / tool-service 82 / api-gateway 81 / eval-service 80 / blog-service 85);TS 5 个包的 v8 thresholds 单源在根 `vitest.config.mts` 的 `export const thresholds`。改门禁数字时两处一起改。
+覆盖率阈值:Python 15 个项目在各自 `pyproject.toml` 的 addopts 里带 `--cov-fail-under`(common 84 / database 88 / events 96 / evalkit 85 / agent-orchestrator 82 / llm-gateway 95 / connector 91 / knowledge 90 / account 77 / workspace 81 / tool-service 82 / api-gateway 81 / eval-service 80 / blog-service 85 / mcp-service 80);TS 5 个包的 v8 thresholds 单源在根 `vitest.config.mts` 的 `export const thresholds`。改门禁数字时两处一起改。
 
-CI(`.github/workflows/ci.yml`)共 13 job:setup / docs-check / security-audit / affected-js / python-lint×14 / python-test×14 / lock-check / alembic-check×8(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)/ format-check(Prettier + ruff format)/ commit-lint(Conventional Commits)/ ci-gate(聚合全部 job,main 分支规则集唯一的必需检查)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
+CI(`.github/workflows/ci.yml`)共 13 job:setup / docs-check / security-audit / affected-js / python-lint×15 / python-test×15 / lock-check / alembic-check×8(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)/ format-check(Prettier + ruff format)/ commit-lint(Conventional Commits)/ ci-gate(聚合全部 job,main 分支规则集唯一的必需检查)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
 
-### Python(common / database / events / evalkit / agent-orchestrator / llm-gateway / connector-service / knowledge-service / account-service / workspace-service / tool-service / eval-service / blog-service / api-gateway)
+### Python(common / database / events / evalkit / agent-orchestrator / llm-gateway / connector-service / knowledge-service / account-service / workspace-service / tool-service / eval-service / blog-service / mcp-service / api-gateway)
 
 ```sh
 npx nx run common:sync  # uv sync:同步仓库根共享 .venv(依赖变更后必跑)
@@ -114,6 +115,7 @@ npx nx run tool-service:serve        # uvicorn :8008(内置工具服务:工具�
 npx nx run eval-service:serve        # uvicorn :8009(评测服务:运行索引/摘要/用例分页/基线批准)
 npx nx run eval-service:maintenance  # 保留期 purge/loop 与 COS 生命周期 lifecycle
 npx nx run blog-service:serve        # uvicorn :8010(博客内容服务)
+npx nx run mcp-service:serve         # uvicorn :8011(通用 MCP 接入层)
 npx nx run api-gateway:serve         # uvicorn :8007(FastAPI 网关,同源 /api)
 npx nx run evalkit:eval              # 统一评测平台:跑全部套件并与基线比对
 npx nx run evalkit:eval-baseline     # 人工更新 evals/baselines/*.json

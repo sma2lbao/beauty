@@ -89,6 +89,15 @@
       "envPrefix": "BLOG",
       "database": "beauty_blog",
       "alembic": true
+    },
+    {
+      "name": "mcp-service",
+      "module": "mcp_service",
+      "port": 8011,
+      "health": "/healthz",
+      "envPrefix": "MCP_SERVICE",
+      "database": null,
+      "alembic": false
     }
   ]
 }

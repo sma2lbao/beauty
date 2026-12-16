@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 10 个服务与 4 个共享库，共 **717** 个配置项。
+覆盖 11 个服务与 4 个共享库，共 **746** 个配置项。
 
 ## account-service
 
@@ -546,7 +546,7 @@
 
 ## api-gateway
 
-环境变量前缀：`API_GATEWAY__`，共 41 项。
+环境变量前缀：`API_GATEWAY__`，共 42 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -579,6 +579,7 @@
 | `llm_gateway_base_url` | str | `http://127.0.0.1:8003` |
 | `eval_base_url` | str | `http://127.0.0.1:8009` |
 | `blog_base_url` | str | `http://127.0.0.1:8010` |
+| `mcp_service_base_url` | str | `http://127.0.0.1:8011` |
 | `runtime_public_url` | str | `http://127.0.0.1:8002` |
 | `session_secret`* | str | — |
 | `cookie_secure` | bool | `False` |
@@ -794,3 +795,38 @@
 | `outbox_dispatch_interval_seconds` | float | `2.0` |
 | `outbox_batch_size` | int | `50` |
 | `outbox_max_attempts` | int | `5` |
+
+## mcp-service
+
+环境变量前缀：`MCP_SERVICE__`，共 28 项。
+
+| 字段 | 类型 | 默认 |
+| --- | --- | --- |
+| `service_name` | str | `mcp-service` |
+| `env` | str | `dev` |
+| `log_level` | str | `INFO` |
+| `access_log_enabled` | bool | `True` |
+| `slow_request_ms` | int | `1500` |
+| `log_json` | bool | None | — |
+| `sentry_dsn` | str | None | — |
+| `sentry_release` | str | None | — |
+| `sentry_traces_sample_rate` | float | `0.0` |
+| `metrics_enabled` | bool | `True` |
+| `metrics_token`* | str | None | — |
+| `tracing_enabled` | bool | `True` |
+| `otlp_endpoint` | str | None | — |
+| `otlp_headers` | dict[str, str] | None | — |
+| `otlp_collector_endpoint` | str | None | — |
+| `trace_sample_ratio` | float | `0.1` |
+| `langfuse_enabled` | bool | `False` |
+| `langfuse_host` | str | `http://localhost:3000` |
+| `langfuse_public_key`* | str | None | — |
+| `langfuse_secret_key`* | str | None | — |
+| `auth_enabled` | bool | `False` |
+| `account_base_url` | str | `http://127.0.0.1:8001` |
+| `account_internal_secret`* | str | — |
+| `account_issuer_url` | str | `http://127.0.0.1:8001` |
+| `blog_base_url` | str | `http://127.0.0.1:8010` |
+| `blog_internal_secret`* | str | — |
+| `public_mcp_base_url` | str | `http://127.0.0.1:8007/api/mcp` |
+| `max_request_body_bytes` | int | `8388608` |
