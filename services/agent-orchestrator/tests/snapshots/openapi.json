@@ -1357,136 +1357,8 @@
         "title": "InstructionRead",
         "type": "object"
       },
-      "MCPOAuthCallbackRead": {
-        "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "ok": {
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "redirect_path": {
-            "title": "Redirect Path",
-            "type": "string"
-          }
-        },
-        "required": ["ok", "redirect_path"],
-        "title": "MCPOAuthCallbackRead",
-        "type": "object"
-      },
-      "MCPOAuthCallbackRequest": {
-        "description": "API 网关 → orchestrator 内部回调契约(经 X-Internal-Secret 鉴权)。",
-        "properties": {
-          "code": {
-            "maxLength": 8192,
-            "minLength": 1,
-            "title": "Code",
-            "type": "string"
-          },
-          "state": {
-            "maxLength": 8192,
-            "minLength": 1,
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": ["state", "code"],
-        "title": "MCPOAuthCallbackRequest",
-        "type": "object"
-      },
-      "MCPOAuthStartRead": {
-        "properties": {
-          "authorize_url": {
-            "title": "Authorize Url",
-            "type": "string"
-          },
-          "expires_in": {
-            "title": "Expires In",
-            "type": "integer"
-          }
-        },
-        "required": ["authorize_url", "expires_in"],
-        "title": "MCPOAuthStartRead",
-        "type": "object"
-      },
-      "MCPOAuthStartRequest": {
-        "description": "发起授权的可选参数:授权完成后前端要回到的站内路径。\n\n只允许 /mcp 与 /connectors;其他值按 /mcp 处理(不允许开放重定向)。",
-        "properties": {
-          "next": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next"
-          }
-        },
-        "title": "MCPOAuthStartRequest",
-        "type": "object"
-      },
-      "MCPPresetListRead": {
-        "properties": {
-          "presets": {
-            "items": {
-              "$ref": "#/components/schemas/MCPPresetRead"
-            },
-            "title": "Presets",
-            "type": "array"
-          }
-        },
-        "required": ["presets"],
-        "title": "MCPPresetListRead",
-        "type": "object"
-      },
-      "MCPPresetRead": {
-        "description": "内置 MCP 预设(如 Notion 官方 MCP)的公开描述。",
-        "properties": {
-          "description": {
-            "default": "",
-            "title": "Description",
-            "type": "string"
-          },
-          "docs_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Docs Url"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": ["key", "name", "url"],
-        "title": "MCPPresetRead",
-        "type": "object"
-      },
       "MCPServerCreate": {
+        "additionalProperties": false,
         "properties": {
           "args": {
             "items": {
@@ -1502,16 +1374,10 @@
             "type": "boolean"
           },
           "command": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Command"
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Command",
+            "type": "string"
           },
           "enabled": {
             "default": true,
@@ -1557,18 +1423,6 @@
             "title": "Timeout Seconds",
             "type": "integer"
           },
-          "token": {
-            "anyOf": [
-              {
-                "maxLength": 4096,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Token"
-          },
           "tools_allowlist": {
             "items": {
               "type": "string"
@@ -1578,25 +1432,13 @@
             "type": "array"
           },
           "transport": {
-            "default": "http",
-            "enum": ["http", "stdio"],
+            "const": "stdio",
+            "default": "stdio",
             "title": "Transport",
             "type": "string"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
           }
         },
-        "required": ["name"],
+        "required": ["name", "command"],
         "title": "MCPServerCreate",
         "type": "object"
       },
@@ -1821,7 +1663,7 @@
         "type": "object"
       },
       "MCPServerUpdate": {
-        "description": "PATCH 载荷:字段全可选;跨字段约束由服务层合并现有值后统一校验。",
+        "additionalProperties": false,
         "properties": {
           "args": {
             "anyOf": [
@@ -1937,18 +1779,6 @@
             ],
             "title": "Timeout Seconds"
           },
-          "token": {
-            "anyOf": [
-              {
-                "maxLength": 4096,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Token"
-          },
           "tools_allowlist": {
             "anyOf": [
               {
@@ -1963,30 +1793,6 @@
               }
             ],
             "title": "Tools Allowlist"
-          },
-          "transport": {
-            "anyOf": [
-              {
-                "enum": ["http", "stdio"],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transport"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
           }
         },
         "title": "MCPServerUpdate",
@@ -6743,99 +6549,6 @@
         "tags": ["hooks"]
       }
     },
-    "/api/v1/mcp/presets": {
-      "get": {
-        "description": "内置 MCP 预设清单(前端据此渲染\"预设连接器\"卡片)。",
-        "operationId": "list_presets_api_v1_mcp_presets_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPPresetListRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Presets",
-        "tags": ["mcp"]
-      }
-    },
-    "/api/v1/mcp/presets/{key}": {
-      "post": {
-        "description": "一键连接:幂等 ensure 该预设的 MCP server(已建过就直接返回)。",
-        "operationId": "ensure_preset_api_v1_mcp_presets__key__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "title": "Key",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Account-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Account-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPServerRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Ensure Preset",
-        "tags": ["mcp"]
-      }
-    },
     "/api/v1/mcp/servers": {
       "get": {
         "operationId": "list_servers_api_v1_mcp_servers_get",
@@ -7116,162 +6829,6 @@
           }
         },
         "summary": "Update Server",
-        "tags": ["mcp"]
-      }
-    },
-    "/api/v1/mcp/servers/{server_id}/oauth/disconnect": {
-      "post": {
-        "description": "解除授权:删除本地授权行(不调用远端 revoke)。",
-        "operationId": "disconnect_oauth_api_v1_mcp_servers__server_id__oauth_disconnect_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "server_id",
-            "required": true,
-            "schema": {
-              "title": "Server Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Account-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Account-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Disconnect Oauth",
-        "tags": ["mcp"]
-      }
-    },
-    "/api/v1/mcp/servers/{server_id}/oauth/start": {
-      "post": {
-        "description": "生成浏览器授权链接(不跳转,由前端整页导航到 authorize_url)。\n\nbody.next 指定授权完成后回到哪个站内页面(/mcp 或 /connectors),默认 /mcp;\nnext 会被写进签名 state,回调时据此生成 redirect_path。",
-        "operationId": "start_oauth_api_v1_mcp_servers__server_id__oauth_start_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "server_id",
-            "required": true,
-            "schema": {
-              "title": "Server Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Account-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Account-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/MCPOAuthStartRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPOAuthStartRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Start Oauth",
         "tags": ["mcp"]
       }
     },
@@ -12263,64 +11820,6 @@
           }
         },
         "summary": "Healthz"
-      }
-    },
-    "/internal/mcp/oauth/callback": {
-      "post": {
-        "description": "API 网关转发浏览器回调:换 token 落库,返回前端应跳回的相对路径。\n\n业务失败也回 200(带 ok=false + redirect_path),让 API 网关统一 302 回前端提示,\n而不是把 4xx 甩给浏览器。",
-        "operationId": "mcp_oauth_callback_internal_mcp_oauth_callback_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-Internal-Secret",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Secret"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MCPOAuthCallbackRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPOAuthCallbackRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Mcp Oauth Callback",
-        "tags": ["internal"]
       }
     },
     "/mcp": {

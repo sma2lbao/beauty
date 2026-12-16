@@ -1,21 +1,14 @@
-"""出站 SSRF 校验(P0-6):地址判定、DNS 解析校验、白名单与 MCP client 收口。
+"""出站 SSRF 校验(P0-6):地址判定、DNS 解析校验与白名单。
 
-零网络:解析器一律注入 fake,不解析真实域名(MockTransport 也不发请求)。
+零网络:解析器一律注入 fake,不解析真实域名。
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 
-import httpx
 import pytest
 from agent_orchestrator.services import net_guard
-from agent_orchestrator.services.mcp_client import (
-    MCPClient,
-    configure_url_guard,
-    reset_url_guard,
-)
 
 # ---------------------------------------------------------------------------
 # 地址判定(单一真源,file_capture 也复用它)
@@ -149,88 +142,6 @@ def test_url_without_host_is_blocked() -> None:
     with pytest.raises(net_guard.BlockedTargetError) as exc:
         asyncio.run(net_guard.assert_url_allowed("file:///etc/passwd"))
     assert "主机名" in str(exc.value)
-
-
-# ---------------------------------------------------------------------------
-# MCP client 收口:首个请求前拦住,一个字节都不发出去
-# ---------------------------------------------------------------------------
-
-
-def _recording_transport(requests: list[httpx.Request]) -> httpx.MockTransport:
-    def handler(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        return httpx.Response(
-            200,
-            json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "x"}},
-        )
-
-    return httpx.MockTransport(handler)
-
-
-def test_mcp_client_blocks_metadata_url_before_any_request() -> None:
-    requests: list[httpx.Request] = []
-
-    async def scenario() -> None:
-        client = MCPClient(
-            "http://169.254.169.254/latest/meta-data",
-            transport=_recording_transport(requests),
-        )
-        try:
-            with pytest.raises(net_guard.BlockedTargetError):
-                await client.initialize()
-        finally:
-            await client.aclose()
-
-    asyncio.run(scenario())
-    assert requests == []
-
-
-def test_mcp_client_blocks_domain_resolving_to_loopback() -> None:
-    requests: list[httpx.Request] = []
-    configure_url_guard(resolver=lambda host: ["127.0.0.1"])
-
-    async def scenario() -> None:
-        client = MCPClient(
-            "http://mcp.example.com/mcp", transport=_recording_transport(requests)
-        )
-        try:
-            with pytest.raises(net_guard.BlockedTargetError):
-                await client.initialize()
-        finally:
-            await client.aclose()
-
-    try:
-        asyncio.run(scenario())
-    finally:
-        reset_url_guard()
-    assert requests == []
-
-
-def test_mcp_client_allowed_host_still_reaches_server() -> None:
-    """白名单 host:校验放行,请求照常发出(不误杀自建内网 server)。"""
-    requests: list[httpx.Request] = []
-    configure_url_guard(
-        allowed_hosts=["internal.example"], resolver=lambda host: ["10.0.0.9"]
-    )
-
-    async def scenario() -> str:
-        client = MCPClient(
-            "http://internal.example/mcp",
-            transport=_recording_transport(requests),
-            protocol_version="2025-03-26",
-        )
-        try:
-            return json.dumps(await client.initialize(), ensure_ascii=False)
-        finally:
-            await client.aclose()
-
-    try:
-        payload = asyncio.run(scenario())
-    finally:
-        reset_url_guard()
-    assert "protocolVersion" in payload
-    # initialize + notifications/initialized 两个 POST 都真的发出去了
-    assert len(requests) == 2
 
 
 # ---------------------------------------------------------------------------

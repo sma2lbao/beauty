@@ -108,26 +108,27 @@ OAuth 按钮只有在 account-service 配了 client id/secret 时才可用;本�
 ## 3.2 连接器平台与 MCP 预设(Notion 走 MCP)
 
 - **定位**:connector-service(:8004) 是**通用连接器平台**(OAuth 授权会话、凭证托管、连接生命周期:刷新单飞 + 24h 巡检 + outbox 生命周期事件;支持 OAuth 授权与静态令牌两种连接方式)。**内置 GitHub provider**:GitHub App user-to-server,8 读 + 3 写,配置 `CONNECTOR__GITHUB_CLIENT_ID/SECRET` 并设 `CONNECTOR__PROVIDERS_ENABLED=github`;内置飞书 provider 已于 2026-11-04 上旬移除,内置 Notion provider 也已于 2026-11-04 二次规划移除(Notion 走官方 MCP)。设计见 [design/connector.md](contracts/connector.md)。
-- **Notion 改走官方 MCP**(`https://mcp.notion.com/mcp`):凭证、工具与授权都在 **agent-orchestrator** 侧(`mcp_server_auth` + `mcp_oauth`),不再经过 connector-service;`/connectors` 页面从「provider 目录」改为 **MCP 预设连接器**(一键授权)+「我的 MCP 服务」区(自定义 server),已是 MCP 的唯一入口(侧栏不再单列)。
+- **Notion 改走官方 MCP**(`https://mcp.notion.com/mcp`):HTTP MCP 连接的凭证、工具与授权现在都在 **connector-service** 侧(`mcp_connection_auth` + `mcp_oauth`);`/connectors` 页面从「provider 目录」改为 **MCP 预设连接器**(一键授权)+「我的 MCP 服务」区(自定义 server),已是 MCP 的唯一入口(侧栏不再单列)。stdio MCP 仍由 orchestrator 管理。
 - **三步用起来**:
-  1. 启动服务(`connector-service` 无需任何 Notion 凭证;确认 `agent-orchestrator` 的 `AGENT_ORCHESTRATOR__MCP_OAUTH_*` 开启,默认开)。
-  2. 打开 Web `/connectors`,Notion 卡片点「连接 Notion」→ 前端 `POST /api/v1/mcp/presets/notion`(幂等 ensure server)+ `POST /api/v1/mcp/servers/{id}/oauth/start {"next":"/connectors"}` → 整页跳转授权服务器 → 浏览器授权 → 回跳 `/connectors?oauth=success&server=Notion`。
+  1. 启动服务(确认 `connector-service` 与本机 `agent-orchestrator` 共用同一个 `CONNECTOR_INTERNAL_SECRET`;orchestrator 配好 `AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET` 与 `CONNECTOR_BASE_URL`)。
+  2. 打开 Web `/connectors`,Notion 卡片点「连接 Notion」→ 前端 `POST /api/connector/v1/mcp/presets/notion`(幂等 ensure 连接)+ `POST /api/connector/v1/mcp/servers/{id}/oauth/start {"next":"/connectors"}` → 整页跳转授权服务器 → 浏览器授权 → 回跳 `/connectors?oauth=success&server=Notion`。
      也可以在连接器页「我的 MCP 服务」区手动「添加 server」:URL 填 `https://mcp.notion.com/mcp`,测试出现「需要授权」后点「去授权」;从连接器页发起会回 `/connectors?oauth=success`,`/mcp` 只是兼容直链页(从那里发起才回 `/mcp?oauth=success`)。
   3. 回会话(`/`),在输入区「MCP」选择器里选 `Notion`(或深链 `/?mcp=<server_id>`),让模型用 Notion 工具;不选 = 装配全部已启用 server 的 MCP 工具。
 - **工具面**:以 server `tools/list` 为准(当前约 70 个),命名 `mcp__notion__<tool>`;风险按工具粒度分级(`annotations` + 预设只读前缀,详见 [design/connector.md](contracts/connector.md) §7):只读工具直接执行;写工具在对话里出确认卡(`/v1/conversations/{cid}/tool-confirmations/*`);`destructiveHint=true` 等 DANGER 工具不进对话。
 - **默认只授权了什么**:预设 server 以 `auto_approve=false` 创建——未声明 `readOnlyHint`、也未命中预设只读前缀的工具一律按 DANGER 处理(对话里不执行);把连接器页「我的 MCP 服务」的 server 详情「免确认执行」打开后,这类工具降为 WRITE,对话里出确认卡后执行。这比内置 provider 时的直连写更保守,属预期行为。
-- **接口(MCP 预设)**:`GET /v1/mcp/presets`(预设目录)、`POST /v1/mcp/presets/{key}`(幂等 ensure server)、`POST /v1/mcp/servers/{id}/oauth/start`(body 可带 `{"next":"/mcp"|"/connectors"}`,决定回调 302 落点)、`GET /v1/mcp/servers`(连接状态:`has_oauth`/`oauth_authorized`/工具数等)。旧 provider 接口(`/v1/connectors`、`/v1/connections` 等)仍保留,GitHub 使用这些接口;未启用 provider 时目录为空。
+- **接口(MCP 预设，connector-service)**:`GET /v1/mcp/presets`(预设目录)、`POST /v1/mcp/presets/{key}`(幂等 ensure 连接)、`POST /v1/mcp/servers/{id}/oauth/start`(body 可带 `{"next":"/mcp"|"/connectors"}`,决定回调 302 落点)、`GET /v1/mcp/servers`(连接状态:`has_oauth`/`oauth_authorized`/工具数等);Web 经 `/api/connector/v1/mcp/*` 访问。旧 provider 接口(`/v1/connectors`、`/v1/connections` 等)仍保留,GitHub 使用这些接口;未启用 provider 时目录为空。
 - **执行链(平台侧,保留)**:orchestrator → tool-service(`TOOL__CONNECTOR_*`)→ connector-service(工具名 `<Provider>__<tool>`;`risk=write` 走对话确认)——未启用任何 provider(或没有 active 连接)时不会装配连接器工具。
 - **已删除**:IMAP/SMTP 邮件连接与收发、Gmail / Microsoft 365 OAuth 授权、日历事件 CRUD;内置飞书 provider(2026-11-04);内置 Notion provider 及其 `CONNECTOR__NOTION_*` 配置(2026-11-04 二次规划,Notion 改 MCP)。
 
 ## 3.3 MCP Client（第三方工具）
 
-- 2026-12-16 起出站 HTTP MCP 的协议执行面可切到 `connector-service`：配置
-  `AGENT_ORCHESTRATOR__MCP_RUNTIME_BACKEND=connector`（或 `auto` 并给
+- 2026-12-17 起 HTTP MCP 的连接注册表、OAuth、预设、工具目录与出站执行全部归
+  `connector-service`：Web 的 HTTP 连接与预设走 `/api/connector/v1/mcp/*`；
+  orchestrator 装配 HTTP 工具时读取其内部连接目录并转发执行（配置
   `AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET`，值与
-  `CONNECTOR__INTERNAL_SECRET` 一致）后，`tools/list`/`tools/call` 经其
-  `/v1/internal/mcp/runtime/*` 执行；`connector-service` 同时提供独立的 MCP
-  连接注册与 OAuth 接口（`/v1/mcp/servers`）。stdio 仍走 orchestrator 沙箱。
+  `CONNECTOR__INTERNAL_SECRET` 一致；`CONNECTOR_BASE_URL` 默认指向本地 connector）；
+  tool-service 也把 MCP 工具并入统一目录。stdio 的注册、测试与沙箱执行仍走
+  orchestrator 与 workspace-service。
 
 - 连接器页「我的 MCP 服务」区（`/connectors#mcp-servers`，左列标题「我的 MCP」+ 添加按钮）：注册 MCP server、测试/刷新工具、启用/停用、删除；`/mcp` 只是兼容直链页（旧书签与 OAuth `state` 验签失败兜底回跳），内容相同。交互是左侧列表 + 右侧定义详情（传输方式、地址/命令、参数、环境变量键名、超时、工具清单）。
 - 传输二选一：`http` 是远程 Streamable HTTP（Server URL + 可选 Token）；`stdio` 由 orchestrator 沙箱拉起本地进程（命令/参数/环境变量/运行时/镜像都在页面里定义，命令须命中 allowlist）。沙箱不可用时测试会如实报错。
@@ -137,9 +138,9 @@ OAuth 按钮只有在 account-service 配了 client id/secret 时才可用;本�
   任务里也不再逐次确认）；关着时这类工具是 `DANGER`，对话里只会回喂「请改用任务」。
   注册表单与详情页都有这个开关。
 - 对话里的显式引用：Web 对话页输入区在「技能」旁有「MCP」选择器（`?mcp=<server_id>` 可深链），选中后这条消息**只**装配被引用 server 的 MCP 工具；不选 = 全部 server（向后兼容）。引用随消息/run 落库（`mcp_server_ids`，最多 10 个）并进系统提示词，历史消息显示 `MCP · <server>` 徽标；run 建好后引用固化为快照，后续再改选择不影响已建 run。接口侧 `POST /v1/conversations/{id}/messages`（含 `/messages/stream`）与 `POST /v1/runs` 都接受 `mcp_server_ids`，校验在落库前完成：未知 404 `mcp.server_not_found`、停用 409 `mcp.server_disabled`、能力未启用 409 `mcp.disabled`。
-- 凭证只写不读：http 的 token 用 `AGENT_ORCHESTRATOR__MCP_SECRET` 加密存 DB，读端只返回尾号；stdio 的 env 整体加密，读端只返回 `env_keys`。
-- http 传输收到 401 时按「需要授权」处理：测试端点落 `last_status=auth_required`、连接器页「我的 MCP 服务」标「需要授权」；工具调用不执行、回喂结构化错误（`code: mcp.auth_required`），响应头 `WWW-Authenticate` 保留下来作发现线索。
-- 浏览器 OAuth 授权（P1，开关 `AGENT_ORCHESTRATOR__MCP_OAUTH_*`，默认开）：server 测试出现 `auth_required` 后，连接器页「我的 MCP 服务」的详情卡出现「去授权」——orchestrator 先用 `WWW-Authenticate` 里的 `resource_metadata`（缺失则按 `<origin>/.well-known/oauth-protected-resource[<path>]`）做 RFC 9728 发现，再按 RFC 8414 / OIDC 元数据找授权服务器，没有预注册客户端时走 RFC 7591 动态注册；返回一次性授权链接（`state` 用 `MCP_SECRET` 签名，默认 10 分钟过期）。浏览器授权后由 **API 网关同源回调** `http://127.0.0.1:8007/api/mcp/oauth/callback` 收 `?code&state`，带 `X-Internal-Secret` 转给 orchestrator，用 PKCE `S256` 换 token（access/refresh 加密存 `mcp_server_auth` 表），再 302 回发起页：从连接器页发起（`oauth/start` 带 `next=/connectors`）落 `/connectors?oauth=success`，不传 `next` 的 `/mcp` 直链页落 `/mcp?oauth=success`。之后工具调用发现令牌过期时单飞刷新；刷新被判 `invalid_grant` 会清空令牌并重新要求授权。stdio server 不适用（凭据走 env），纯静态 token 的 http server 也不需要走这条链路。`MCP_OAUTH_REDIRECT_URI` 必须与 AS 上注册的回调完全一致。
+- 凭证只写不读：http 的 token/OAuth 令牌由 connector-service 用 `CONNECTOR__MCP_SECRET` 加密存 DB，读端只返回尾号/状态；stdio 的 env 由 orchestrator 整体加密，读端只返回 `env_keys`。
+- http 传输收到 401 时：connector-service 会强制刷新一次 OAuth token 并重试一次；仍不可用则落 `last_status=auth_required`、连接器页「我的 MCP 服务」标「需要授权」，工具调用回喂结构化错误（`code: mcp.auth_required`）。
+- 浏览器 OAuth 授权由 connector-service 处理（`CONNECTOR__MCP_OAUTH_*`）：server 测试出现 `auth_required` 后，连接器页「我的 MCP 服务」的详情卡出现「去授权」——先按 RFC 9728 / RFC 8414 发现授权服务器，没有预注册客户端时走 RFC 7591 动态注册，返回一次性授权链接。浏览器授权后由 **API 网关同源回调** `http://127.0.0.1:8007/api/connector/v1/mcp/oauth/callback` 收 `?code&state`，转给 connector-service 用 PKCE `S256` 换 token（access/refresh 加密存 `mcp_connection_auth` 表），再 302 回发起页（`/connectors?oauth=success` 或 `/mcp?oauth=success`）。stdio server 不适用（凭据走 env），纯静态 token 的 http server 也不需要走这条链路。
 - 授权发现失败的错误码（都返回 502，`details` 带 `stage`/`tried`/`action`，前端按 `code` 给出下一步动作）：`mcp.oauth_discovery_unreachable`、`mcp.oauth_authorization_server_unreachable` = 资源/授权服务器一个 HTTP 响应都没拿到，先查出网、代理、DNS 与地址是否写错；`mcp.oauth_discovery_failed` = server 可达但没有公布 RFC 9728 资源元数据；`mcp.oauth_discovery_invalid`、`mcp.oauth_authorization_server_invalid` = 拿到了元数据但缺 `authorization_servers`，或缺 `authorization_endpoint`/`token_endpoint`（服务端配置问题）。后三类都说明该 server 不适合走浏览器授权，改用「Token」方式连接（详情卡「改用令牌」/「更新 Token」，对应 `PATCH /v1/mcp/servers/{id}` 的 `token`）。首次发起（没有历史 `WWW-Authenticate` 线索，如预设一键连接）时，发现阶段会主动 `POST initialize` 探测 401 的 `resource_metadata` 再重试。
 - http 传输按 Streamable HTTP 规范回带会话头：`initialize` 响应里的 `Mcp-Session-Id` 会带到后续每个请求（含 notification），之后请求带协商出的 `MCP-Protocol-Version`；会话失效（服务端回 404）自动重新 initialize 并重试一次，关闭时尽力 `DELETE` 终止会话。
 - 本地演示 server：`uv run python scripts/mock-mcp-server.py`（默认 `http://127.0.0.1:8010/mcp`，提供 echo/add；8010 已被 blog-service 占用，起 mock 前先停它或改脚本端口），在连接器页「我的 MCP 服务」注册后点「测试/刷新」。

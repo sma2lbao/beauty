@@ -1,6 +1,13 @@
 # MCP 出站安全（SSRF 校验与降级可见）
 
 > 状态：P0-6 已落地（2026-11-09）。本文是 MCP 出站地址校验与工具面降级可见的唯一契约；协议版本对齐（P1-H）见 [mcp-dual-stack.md](mcp-dual-stack.md)。
+>
+> 2026-12-17：HTTP MCP 连接与其出站执行已迁到 connector-service，现行地址校验
+> 在 `services/connector-service/connector_service/mcp/guard.py`（入口
+> `assert_url_allowed`，白名单 `CONNECTOR__MCP_ALLOWED_HOSTS`），覆盖连接测试、
+> tools/list、tools/call、OAuth 发现与 token endpoint。下文第 3–5 节记录的是
+> 下文第 3–5 节是 orchestrator 旧本地 HTTP 实现的历史说明；该实现已删除。
+> 现行适用的是 connector-service 的地址校验与 stdio 命令白名单，拒绝范围语义保持一致。
 
 ## 1. 目标与范围
 
@@ -48,7 +55,7 @@ MCP server 的 URL 由用户填写、由服务端直连，因此和 `fetch`/`fil
 
 ### 4.2 校验入口与时机
 
-`MCPClient._post()` 在**第一次发包前**调用 `net_guard.assert_url_allowed(self._url, ...)` 并把结果 memo（`self._url_checked`）。因为 MCP 握手必先 `initialize`，这一次校验覆盖后续 `tools/list`、`tools/call`；`/api/v1/mcp/servers/{id}/test` 复用同一 client，因此也被覆盖。
+`MCPClient._post()` 在**第一次发包前**调用 `net_guard.assert_url_allowed(self._url, ...)` 并把结果 memo（`self._url_checked`）。因为 MCP 握手必先 `initialize`，这一次校验覆盖后续 `tools/list`、`tools/call`；`/v1/mcp/servers/{id}/test`（connector-service 现行实现）复用同一 client，因此也被覆盖。
 
 `assert_url_allowed` 的顺序：
 
@@ -82,12 +89,11 @@ MCP server 的 URL 由用户填写、由服务端直连，因此和 `fetch`/`fil
 
 ## 6. 配置与装配
 
-| 项                  | 位置                                                    | 说明                                                                   |
-| ------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `MCP_ALLOWED_HOSTS` | `core/config.py` 的 `mcp_allowed_hosts: list[str] = []` | 出站白名单（host 精确匹配）                                            |
-| 装配                | `core/container_tools.py` 的 `_assemble_tools`          | 启动时 `configure_url_guard(allowed_hosts=settings.mcp_allowed_hosts)` |
-| 复位                | `core/container.py` 的 `stop()`                         | `reset_url_guard()`，避免同进程下一个容器继承上一个白名单              |
-| 测试注入            | `mcp_client.configure_url_guard(resolver=...)`          | 单测用假 resolver，零 DNS                                              |
+| 项                             | 位置                                                      | 说明                                                                 |
+| ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------- |
+| `CONNECTOR__MCP_ALLOWED_HOSTS` | `connector_service/core/config.py` 的 `mcp_allowed_hosts` | 出站白名单（host 精确匹配）                                          |
+| 校验入口                       | `connector_service/mcp/guard.py` 的 `assert_url_allowed`  | 连接测试、tools/list、tools/call、OAuth 发现与 token endpoint 前校验 |
+| 测试注入                       | `tests/mcp_oauth_support.py` 的 httpx MockTransport       | 单测零网络，地址校验由真实 guard 执行                                |
 
 ## 7. 残余
 

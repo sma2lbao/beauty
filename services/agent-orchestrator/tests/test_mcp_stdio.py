@@ -1,4 +1,4 @@
-"""stdio MCP:schema 互斥规则、注册表 create/update/allowlist 与 test 端点。"""
+"""stdio MCP:schema 校验、注册表 create/update/allowlist 与 test 端点。"""
 
 import json
 import sqlite3
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from agent_orchestrator.schemas.mcp import MCPServerCreate
-from agent_orchestrator.services.mcp_client import MCPError
+from agent_orchestrator.services.mcp_stdio import MCPError
 from pydantic import ValidationError
 
 from tests.conftest import ACCOUNT
@@ -20,17 +20,13 @@ from tests.support.mcp_stdio import (
 )
 
 
-def test_schema_http_requires_url_and_rejects_stdio_fields() -> None:
-    parsed = MCPServerCreate.model_validate(HTTP_SERVER)
-    assert parsed.transport == "http"
+def test_schema_rejects_http_transport_and_foreign_fields() -> None:
     with pytest.raises(ValidationError):
-        MCPServerCreate.model_validate({"name": "a"})
+        MCPServerCreate.model_validate(HTTP_SERVER)
     with pytest.raises(ValidationError):
-        MCPServerCreate.model_validate({**HTTP_SERVER, "command": "uvx"})
+        MCPServerCreate.model_validate({**STDIO_SERVER, "url": "http://x.local/mcp"})
     with pytest.raises(ValidationError):
-        MCPServerCreate.model_validate({**HTTP_SERVER, "env": {"A": "b"}})
-    with pytest.raises(ValidationError):
-        MCPServerCreate.model_validate({**HTTP_SERVER, "runtime": "node"})
+        MCPServerCreate.model_validate({**STDIO_SERVER, "token": "t"})
 
 
 def test_schema_stdio_rules() -> None:
@@ -103,7 +99,7 @@ def test_update_stdio_args_and_clear_env(tmp_path: Path) -> None:
         assert cleared.json()["env_keys"] == []
 
 
-def test_update_stdio_to_http_requires_clearing_command_fields(tmp_path: Path) -> None:
+def test_update_stdio_rejects_http_transport_field(tmp_path: Path) -> None:
     with _app(tmp_path) as client:
         created = _create_stdio(client)
         response = client.patch(
@@ -111,9 +107,17 @@ def test_update_stdio_to_http_requires_clearing_command_fields(tmp_path: Path) -
             json={"transport": "http", "url": "http://127.0.0.1:9999/mcp"},
             headers=ACCOUNT,
         )
-        # 合并后仍有 command/args/env → 明确拒绝(400 mcp.invalid_config)
-        assert response.status_code == 400, response.text
-        assert response.json()["code"] == "mcp.invalid_config"
+        assert response.status_code == 422, response.text
+
+
+def test_create_http_transport_is_rejected(tmp_path: Path) -> None:
+    with _app(tmp_path, "http.db") as client:
+        response = client.post(
+            "/api/v1/mcp/servers",
+            json=HTTP_SERVER,
+            headers=ACCOUNT,
+        )
+        assert response.status_code == 422, response.text
 
 
 def test_create_stdio_command_must_be_allowlisted(tmp_path: Path) -> None:

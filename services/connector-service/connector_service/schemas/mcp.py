@@ -124,6 +124,18 @@ class MCPOAuthCallbackRead(BaseModel):
     error: str | None = None
 
 
+class MCPPresetRead(BaseModel):
+    key: str
+    name: str
+    url: str
+    description: str
+    docs_url: str | None = None
+
+
+class MCPPresetListRead(BaseModel):
+    presets: list[MCPPresetRead]
+
+
 class MCPRuntimeTarget(BaseModel):
     """一次出站 MCP 请求所需的连接描述;凭证只随内部请求传输。"""
 

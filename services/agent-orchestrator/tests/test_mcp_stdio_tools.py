@@ -4,11 +4,11 @@ import json
 
 import pytest
 from agent_orchestrator.services import mcp as mcp_service
-from agent_orchestrator.services.mcp_client import MCPError
 from agent_orchestrator.services.mcp_stdio import (
     MARKER,
     PROBE_JS,
     PROBE_PY,
+    MCPError,
     StdioSandboxPool,
 )
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context

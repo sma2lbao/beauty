@@ -1,7 +1,8 @@
 """连接器工具面:目录(TTL 缓存)+ 执行转发(C2.4)。
 
 目录从 connector-service 的内部端点拉取(仅「有 active+enabled 连接」的
-provider,见设计 §5.3/§5.6),执行则 POST /v1/connectors/{provider}/execute。
+provider 以及账号内启用的 MCP 连接,见设计 §5.3/§5.6),执行则按来源
+转发到 /v1/connectors/{provider}/execute 或 MCP 连接的内部执行端点。
 所有调用都带 X-Internal-Secret + X-Account-Id;目录拉取失败一律降级为空,
 不阻塞内置工具。审计唯一落点仍是 tool_calls(设计 D12:connector-service
 不建第二张审计表)。
@@ -23,6 +24,13 @@ from common.tools import (
     ToolDescriptor,
     ToolError,
     ToolExecuteResponse,
+)
+
+from tool_service.services.mcp_tools import (
+    MCP_CATALOG_PATH,
+    MCP_EXECUTE_PATH,
+    MCP_PROVIDER,
+    mcp_descriptor,
 )
 
 #: 内部目录端点(connector-service,不经网关)
@@ -188,9 +196,11 @@ class ConnectorGateway:
             cached = self._cache.get(account_id)
             if cached is not None and time.monotonic() - cached[0] < self._ttl:
                 return cached[1]
-            tools = await self._fetch_catalog(account_id)
-            if tools is None:
+            static_tools = await self._fetch_catalog(account_id)
+            mcp_tools = await self._fetch_mcp_catalog(account_id)
+            if static_tools is None and mcp_tools is None:
                 return EMPTY_TOOLS
+            tools = (static_tools or ()) + (mcp_tools or ())
             self._cache[account_id] = (time.monotonic(), tools)
             return tools
 
@@ -256,6 +266,53 @@ class ConnectorGateway:
             tools.append(descriptor)
         return tuple(tools)
 
+    async def _fetch_mcp_catalog(
+        self, account_id: str
+    ) -> tuple[ToolDescriptor, ...] | None:
+        """拉一次 MCP 工具目录;失败返回 None(不影响静态连接器工具)。"""
+
+        try:
+            response = await self._client.get(
+                MCP_CATALOG_PATH, headers=self._headers(account_id)
+            )
+        except httpx.HTTPError as exc:
+            log.warning(
+                "mcp_catalog_unreachable",
+                account_id=account_id,
+                error=type(exc).__name__,
+            )
+            return None
+        if response.status_code != 200:
+            log.warning(
+                "mcp_catalog_rejected",
+                account_id=account_id,
+                status_code=response.status_code,
+            )
+            return None
+        try:
+            payload: Any = response.json()
+        except ValueError:
+            log.warning("mcp_catalog_bad_json", account_id=account_id)
+            return None
+        raw_tools = payload.get("tools") if isinstance(payload, dict) else None
+        if not isinstance(raw_tools, list):
+            log.warning("mcp_catalog_missing_tools", account_id=account_id)
+            return None
+        tools: list[ToolDescriptor] = []
+        for item in raw_tools:
+            if not isinstance(item, dict):
+                continue
+            descriptor = mcp_descriptor(item)
+            if descriptor is None:
+                log.warning(
+                    "mcp_catalog_bad_descriptor",
+                    account_id=account_id,
+                    name=str(item.get("name") or ""),
+                )
+                continue
+            tools.append(descriptor)
+        return tuple(tools)
+
     # ---- 执行 -----------------------------------------------------------
 
     async def execute(
@@ -281,13 +338,52 @@ class ConnectorGateway:
                     hint="descriptor.connector.provider 必须是非空字符串",
                 )
             )
-        payload: dict[str, Any] = {
-            "tool": descriptor.name,
-            "arguments": arguments,
-        }
+        if provider == MCP_PROVIDER:
+            connector = descriptor.connector or {}
+            connection_id = str(connector.get("connection_id") or "").strip()
+            tool_name = str(connector.get("tool_name") or "").strip()
+            if not connection_id or not tool_name:
+                return ConnectorExecution(
+                    _error(
+                        "tool.executor_unavailable",
+                        f"连接器工具 {descriptor.name} 缺少 MCP 路由声明",
+                        hint="descriptor.connector 必须包含 connection_id 与 tool_name",
+                    )
+                )
+            url = MCP_EXECUTE_PATH.format(connection_id=quote(connection_id, safe=""))
+            payload: dict[str, Any] = {
+                "tool": tool_name,
+                "arguments": arguments,
+            }
+            fallback_connection_id: str | None = connection_id
+        else:
+            url = EXECUTE_PATH.format(provider=quote(provider, safe=""))
+            payload = {
+                "tool": descriptor.name,
+                "arguments": arguments,
+            }
+            fallback_connection_id = None
         if run_id:
             payload["run_id"] = run_id
-        url = EXECUTE_PATH.format(provider=quote(provider, safe=""))
+        return await self._submit(
+            account_id,
+            url=url,
+            provider=provider,
+            payload=payload,
+            fallback_connection_id=fallback_connection_id,
+        )
+
+    async def _submit(
+        self,
+        account_id: str,
+        *,
+        url: str,
+        provider: str,
+        payload: dict[str, Any],
+        fallback_connection_id: str | None,
+    ) -> ConnectorExecution:
+        """POST 一次执行并统一映射超时/状态码/非法信封。"""
+
         try:
             response = await self._client.post(
                 url, json=payload, headers=self._headers(account_id)
@@ -330,7 +426,7 @@ class ConnectorGateway:
                     retryable=True,
                 )
             )
-        connection_id = _connection_id_of(body)
+        connection_id = _connection_id_of(body) or fallback_connection_id
         try:
             return ConnectorExecution(
                 ToolExecuteResponse.from_payload(_strip_connection_id(body)),

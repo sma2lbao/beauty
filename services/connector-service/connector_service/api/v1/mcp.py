@@ -22,6 +22,7 @@ from connector_service.api.deps import (
 from connector_service.core.config import Settings
 from connector_service.core.http import get_http_transport
 from connector_service.mcp import oauth as mcp_oauth
+from connector_service.mcp import presets as mcp_presets
 from connector_service.models.mcp import MCPConnection
 from connector_service.repositories import MCPConnectionRepository
 from connector_service.schemas.mcp import (
@@ -30,9 +31,13 @@ from connector_service.schemas.mcp import (
     MCPConnectionUpdate,
     MCPOAuthStartRead,
     MCPOAuthStartRequest,
+    MCPPresetListRead,
+    MCPPresetRead,
     MCPTestRead,
 )
 from connector_service.services import mcp_connections as connections_service
+from connector_service.services import mcp_execution
+from connector_service.services import mcp_presets as mcp_presets_service
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
 internal_router = APIRouter(prefix="/internal/mcp", tags=["mcp-internal"])
@@ -65,6 +70,36 @@ async def list_servers(
     account_id: str = AccountId,
 ) -> list[MCPConnectionRead]:
     return await connections_service.list_connections(session, account_id)
+
+
+@router.get("/presets", response_model=MCPPresetListRead)
+async def list_presets() -> MCPPresetListRead:
+    """内置 MCP 预设清单(前端据此渲染预设连接器卡片)。"""
+    return MCPPresetListRead(
+        presets=[
+            MCPPresetRead(
+                key=preset.key,
+                name=preset.name,
+                url=preset.url,
+                description=preset.description,
+                docs_url=preset.docs_url,
+            )
+            for preset in mcp_presets.list_presets()
+        ]
+    )
+
+
+@router.post("/presets/{key}", response_model=MCPConnectionRead)
+async def ensure_preset(
+    key: str,
+    request: Request,
+    session: AsyncSession = DBSession,
+    account_id: str = AccountId,
+) -> MCPConnectionRead:
+    """一键连接:按预设幂等创建 HTTP MCP 连接。"""
+    return await mcp_presets_service.ensure_preset(
+        session, account_id, key, settings=_settings(request)
+    )
 
 
 @router.post(
@@ -228,6 +263,17 @@ async def internal_tools(
     return {"tools": connections_service.tool_descriptors(connections)}
 
 
+@internal_router.get("/connections")
+async def internal_connections(
+    _internal: InternalAuth,
+    session: AsyncSession = DBSession,
+    account_id: str = InternalAccount,
+) -> dict[str, Any]:
+    """Host 装配工具面所需的连接元数据(不含任何明文凭证)。"""
+    connections = await connections_service.list_connections(session, account_id)
+    return {"connections": connections}
+
+
 @internal_router.post("/connections/{connection_id}/execute")
 async def internal_execute(
     connection_id: str,
@@ -240,7 +286,7 @@ async def internal_execute(
     tool_name = str(payload.get("tool") or "")
     if not tool_name:
         raise AppError("connector.mcp_tool_missing", "缺少 tool 参数")
-    return await connections_service.execute_tool(
+    return await mcp_execution.execute_tool(
         session,
         account_id,
         connection_id,

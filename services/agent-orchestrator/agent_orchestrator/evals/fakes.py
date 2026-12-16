@@ -301,7 +301,6 @@ def eval_settings(db_path: Path) -> Settings:
         artifact_download_enabled=False,
         mcp_enabled=False,
         mcp_server_enabled=False,
-        mcp_oauth_enabled=False,
     )
 
 

@@ -53,13 +53,16 @@
 
 - 用户接口:`/v1/mcp/servers` CRUD、`/test`、`/oauth/start`、`/oauth/callback`、
   `/oauth/disconnect`;
-- 内部目录:`GET /v1/internal/mcp/tools`;
+- 预设:`/v1/mcp/presets` 清单与 `/v1/mcp/presets/{key}` 幂等创建 HTTP 连接;
+- 内部目录:`GET /v1/internal/mcp/connections`(Host 装配/引用校验)与
+  `GET /v1/internal/mcp/tools`(工具服务聚合);
 - 内部执行:`POST /v1/internal/mcp/connections/{id}/execute`;
 - 无状态协议执行:`POST /v1/internal/mcp/runtime/list-tools`、`/call`。
 
-`agent-orchestrator` 通过 `AGENT_ORCHESTRATOR__MCP_RUNTIME_BACKEND=connector`
-（或 `auto` + 内部密钥）把 HTTP MCP 的执行面切到本服务;stdio MCP 仍由
-workspace-service 沙箱执行。
+`agent-orchestrator` 配置本服务的 `CONNECTOR_BASE_URL` 与内部密钥后,从本服务的
+连接目录装配 HTTP MCP 工具并转发调用;Web 的 HTTP MCP 管理与预设连接直接走
+`/api/connector/v1/mcp/*`;tool-service 把本服务的 MCP 工具并入统一工具目录。
+stdio MCP 仍由 orchestrator 在 workspace-service 沙箱执行。
 
 ## 配置（`CONNECTOR__` 前缀）
 

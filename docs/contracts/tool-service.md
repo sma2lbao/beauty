@@ -49,7 +49,7 @@ services/tool-service/tool_service/services/catalog/
 ```
 
 - **15 个内置工具**：`read` `glob` `grep` `list_dir`（read）、`write` `edit`（write）、`exec` `run_code` `job_start`（destructive）、`job_output`（read）、`job_kill`（write）、`search_knowledge` `fetch` `web_search` `ask_question`（read）。
-- **连接器工具动态并入**：`GET /v1/tools` 与 `GET /v1/tools/{name}` 在请求带账号凭据时，从 connector-service 拉取该账号已连接的工具（`executor=connector`，TTL 缓存 30s）；匿名请求只返回内置目录。
+- **连接器工具动态并入**：`GET /v1/tools` 与 `GET /v1/tools/{name}` 在请求带账号凭据时，从 connector-service 拉取该账号已连接的工具（GitHub provider 与已启用的 MCP 连接，`executor=connector`，TTL 缓存 30s）；MCP 描述符的 `connector` 携带 `connection_id` 与 `tool_name`，执行转发到 `/v1/internal/mcp/connections/{id}/execute`；匿名请求只返回内置目录。
 - **风险三档**：`read` 自动执行；`write` 走审批策略（默认自动、账号可配确认、chat 模式不装配）；`destructive` 逐次人工确认。风险写在 catalog，审批决策仍在 orchestrator。
 - **kind**：`function` 返回结果；`interaction`（当前仅 `ask_question`）由 orchestrator 图内中断执行。
 - **executor**：`sandbox`（文件与执行类）、`http`（检索/抓取/搜索类）、`connector`（连接器转发）、`none`（interaction 校验）。

@@ -1,18 +1,6 @@
 """远程 MCP 的浏览器 OAuth 授权(PRM → AS 元数据 → DCR → PKCE → token 刷新)。
 
-云端 agent 不能自己开浏览器,所以授权码流程这样分工:
-
-1. 前端点「去授权」→ 本模块发现资源元数据(RFC 9728)与授权服务器元数据
-   (RFC 8414 / OIDC),必要时动态注册客户端(RFC 7591),生成带 PKCE S256
-   与一次性加密 state 的授权链接;
-2. 用户在浏览器完成授权,授权服务器 302 到 API 网关的同源回调;
-3. API 网关把 code+state 交给本服务的 MCP 回调端点,本模块换 token、加密落库
-   (mcp_connection_auth),再让浏览器跳回发起页;
-4. 之后每次调用前解析 token;过期用 refresh_token 单飞刷新,失败即标记
-   needs_reauth(由调用方回 401 语义),不阻塞 run。
-
-安全口径:access/refresh token 与 client_secret 只存密文(mcp/crypto),
-永不出现在 API 响应、日志与沙箱里;state 用 HMAC 签名并带 TTL。
+token/client_secret 只存密文,state 用 HMAC 签名并带 TTL;失败映射由调用方处理。
 """
 
 from __future__ import annotations

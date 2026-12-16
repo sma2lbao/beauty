@@ -1,5 +1,6 @@
 /**
- * MCP 预设连接器:后端内置的可一键接入清单(GET /api/v1/mcp/presets)。
+ * MCP 预设连接器:后端内置的可一键接入清单
+ * (GET /api/connector/v1/mcp/presets,connector-service)。
  *
  * 与旧 connector-service 目录的区别:预设不是「每个 provider 配应用凭证」,
  * 而是「幂等创建一个 MCP server(POST /mcp/presets/{key})再走该 server 的
@@ -23,7 +24,7 @@ export type McpPreset = {
 /** GET /mcp/presets 的两种可能形状(裸数组 / 包体),前端都兼容。 */
 type McpPresetListResponse = McpPreset[] | { presets?: McpPreset[] };
 
-const http = createHttpClient('/api/v1/mcp/presets');
+const http = createHttpClient('/api/connector/v1/mcp/presets');
 
 /** 授权完成后的回跳路径:后端按白名单校验,只允许站内页面。 */
 export const CONNECTORS_RETURN_PATH = '/connectors';

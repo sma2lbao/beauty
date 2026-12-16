@@ -1,15 +1,10 @@
-"""MCP Client 注册表(M1 本地版):账号配置第三方 MCP server。
+"""stdio MCP Client 注册表:账号配置由沙箱拉起的本地 MCP 进程。
 
-P2 增加 **stdio** 传输:命令在沙箱(workspace-service /v1/sandboxes)里拉起,
-经 stdin/stdout JSON-RPC 调用。两种传输共用一张表:
-
-- `transport` 选 `http`(默认,进程内 httpx)或 `stdio`(沙箱内进程);
-- stdio 用 `command`/`args`/`encrypted_env`/`runtime`/`image`,**url 存空字符串**
-  (列保持非空是历史契约,不为一次新增字段改列可空性);
-- `encrypted_env` 与 token 同口径:只存密文,读端永不返回值;
-- `auto_approve` 是**可信标记**:默认 False(每次调用都进确认闸);置 True 后
-  该 server 的工具在对话里可直接执行、任务里也不再逐次确认——对齐
-  docs/architecture.md §6.4"操作策略是配置,不是硬编码"。
+HTTP MCP 的连接/OAuth/工具目录已归 connector-service,不在本表管理。stdio 用
+`command`/`args`/`encrypted_env`/`runtime`/`image`,`url` 存空字符串(列保持
+非空的既有契约);`encrypted_env` 只存密文,读端永不返回值。
+`auto_approve` 是可信标记:默认 False,置 True 后该 server 的工具在对话里可
+直接执行、任务里也不再逐次确认。
 """
 
 from __future__ import annotations
@@ -51,37 +46,4 @@ class MCPServer(UUIDMixin, AccountMixin, TimestampMixin, Base):
     last_checked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class MCPServerAuth(UUIDMixin, AccountMixin, TimestampMixin, Base):
-    """远程 MCP server 的浏览器 OAuth 授权(P1,与 mcp_servers 一对一)。
-
-    云端 agent 不能自己开浏览器:用户在浏览器里完成授权码流程,服务端只保存
-    "授权服务器 + 动态注册的 client + 加密后的 access/refresh token"。
-    token 与 client_secret 一律只存密文(见 services/mcp_crypto.py);
-    读端只回 has_oauth/oauth_authorized/scopes/过期时间,**永不回明文**。
-    """
-
-    __tablename__ = "mcp_server_auth"
-    __table_args__ = (UniqueConstraint("account_id", "server_id"),)
-
-    #: 关联 mcp_servers.id(不建 FK:删除 server 时由服务层同事务清理)
-    server_id: Mapped[str] = mapped_column(String(32))
-    #: PRM(RFC 9728)指向的授权服务器 issuer
-    authorization_server: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    token_endpoint: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    #: DCR(RFC 7591)注册结果:client_id 明文,secret 密文
-    client_id: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    encrypted_client_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: 注册时声明的回调(经 API 网关同源),换 token 时必须原样回传
-    redirect_uri: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    encrypted_access_token: Mapped[str | None] = mapped_column(Text, nullable=True)
-    encrypted_refresh_token: Mapped[str | None] = mapped_column(Text, nullable=True)
-    token_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
-    expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    #: 最近一次授权/刷新失败原因(展示用,不含 token)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)

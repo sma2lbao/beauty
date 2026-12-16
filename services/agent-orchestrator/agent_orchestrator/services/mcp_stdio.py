@@ -25,7 +25,6 @@ from common.errors import UpstreamError
 from common.logging import get_logger
 
 from agent_orchestrator.models.mcp import MCPServer
-from agent_orchestrator.services.mcp_client import MCPError
 from agent_orchestrator.services.mcp_stdio_probe import PROBE_JS as PROBE_JS
 from agent_orchestrator.services.mcp_stdio_probe import PROBE_PY as PROBE_PY
 from agent_orchestrator.services.sandbox import Sandbox, SandboxExecResult
@@ -33,6 +32,12 @@ from agent_orchestrator.services.sandbox import Sandbox, SandboxExecResult
 logger = get_logger(__name__)
 
 #: probe 输出标记:stdout 里以它开头的最后一行是结果(其余是 MCP 进程自己的日志)
+
+
+class MCPError(Exception):
+    """stdio MCP 协议/进程错误。"""
+
+
 MARKER = "BEAUTY_MCP_RESULT:"
 #: probe 在沙箱内的落地目录(workspace-service 写文件会自动建父目录)
 PROBE_DIR = "/workspace/.mcp"

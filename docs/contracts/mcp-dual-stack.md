@@ -3,10 +3,11 @@
 > 状态：已落地（2026-11-10）。本文是 P1-H 的唯一实现契约；出站 SSRF/地址校验见
 > [mcp-security.md](mcp-security.md)，两者正交。
 >
-> 2026-12-16：博客 MCP 已迁到 `services/mcp-service`（官方 MCP SDK、Streamable HTTP、
-> OAuth 资源服务），不再使用本文的双栈手写实现；本文仍约束 `agent-orchestrator` 的
-> 公开 MCP 与出站 MCP 客户端。出站 HTTP MCP 的协议执行面可由
-> `connector-service` 承载，见 [mcp-client-runtime.md](mcp-client-runtime.md)。
+> 2026-12-17：博客 MCP 已迁到 `services/mcp-service`（官方 MCP SDK、Streamable HTTP、
+> OAuth 资源服务），不再使用本文的双栈手写实现；HTTP 出站 MCP 的协议执行面已由
+> `connector-service` 承载（工具装配与 Web 数据源同步切换），见
+> [mcp-client-runtime.md](mcp-client-runtime.md)。本文仍约束 `agent-orchestrator` 的
+> 公开 MCP 与本地兼容/stdio 路径。
 
 ## 1. 目标与范围
 
@@ -67,39 +68,18 @@
 - `initialize` 返回 `protocolVersion:"2025-03-26"` + 现有 `capabilities`；会话、SSE、scope 行为全部保持。
 - 该栈不新增 `server/discover`（旧客户端不会调；若调用回 `-32601`）。
 
-## 4. 客户端（`services/mcp_client.py`）
+## 4. 客户端（connector-service）
 
-### 4.1 构造与配置
+HTTP 出站 MCP 的协议客户端在 `connector_service/mcp/client.py`（官方 MCP Python
+SDK）；orchestrator 旧 `services/mcp_client.py` 已删除。
 
-- `MCPClient(..., protocol_version: str | None = None)`：`None` = 自动协商；`"2025-03-26"`、
-  `"2026-07-28"` = 强制。
-- `mcp_runtime.build_client` 透传 `settings.mcp_protocol_version`；stdio 路径不受影响
-  （stdio 只用旧版语义，见 `mcp_stdio.py`）。
-
-### 4.2 自动协商（`protocol_version is None`）
-
-首个请求前（SSRF 校验之后）用 `POST server/discover`、头
-`MCP-Protocol-Version: 2026-07-28` 探测：
-
-- 2xx 且 `result.protocolVersions` 或 `result.protocolVersion` 含 `2026-07-28`
-  → 锁定无状态栈，`logger.info("mcp.protocol.negotiated", protocol_version=...) ` 一次。
-- HTTP 400/404/405、JSON-RPC `error`、空 `result`、连接失败或超时 → 回落 legacy：
-  `logger.warning("mcp.protocol.discover_failed", ...)` 后走原有 `initialize`。
-- HTTP 401 → 仍抛 `MCPAuthRequired`（授权问题不当作版本不兼容）。
-- 协商结果在 client 生命周期内 memo；不重试 discover（下次新建 client 再探）。
-
-### 4.3 无状态请求
-
-- 不发 `initialize` / `notifications/initialized` / `Mcp-Session-Id`；`aclose` 不发 `DELETE`。
-- 每个请求都带 `MCP-Protocol-Version: 2026-07-28`；`Accept: application/json, text/event-stream`
-  与单帧 SSE 解析保持现状（宽容兼容）。
-- 不做「会话失效 → 重连」分支（无会话）。
-
-### 4.4 强制版本
-
-- `"2025-03-26"`：跳过 discover，直接 legacy `initialize`。
-- `"2026-07-28"`：不回落。discover 失败即抛 `MCPError`（消息含 server 返回详情），
-  避免把配置错误静默掩盖。
+- `MCPTarget.protocol_version` 取 `auto` / `2025-03-26` / `2026-07-28`，由
+  `normalize_protocol_version` 校验；
+- SDK `Client(mode=...)` 按策略选择 `auto`、`legacy`（2025-03-26）或
+  `2026-07-28` 无状态栈；
+- 401 统一翻译为 `MCPAuthRequired`（`connector.mcp_auth_required`），由
+  connector-service 刷新 token 后重试一次；
+- 连接关闭 `follow_redirects=False`，出站地址在握手前经 `assert_url_allowed` 校验。
 
 ## 5. 配置
 

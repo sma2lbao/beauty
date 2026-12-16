@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 
 from tests.conftest import ACCOUNT, FakeLLM, verifier
 from tests.conftest import _settings as base_settings
+from tests.support.mcp_stdio import FakePool
 
 _ECHO_TOOL = {"name": "echo", "description": "回显", "inputSchema": {}}
 _PING_TOOL = {"name": "ping", "description": "探活", "inputSchema": {}}
@@ -56,8 +57,9 @@ def _seed_servers(settings, rows: list[dict[str, Any]]) -> list[str]:
                     server = MCPServer(
                         account_id="t-1",
                         name=row["name"],
-                        url=row.get("url", "http://mcp.local/mcp"),
-                        transport="http",
+                        url="",
+                        transport="stdio",
+                        command="uvx",
                         enabled=row.get("enabled", True),
                         auto_approve=row.get("auto_approve", True),
                         timeout_seconds=5,
@@ -75,12 +77,15 @@ def _seed_servers(settings, rows: list[dict[str, Any]]) -> list[str]:
     return asyncio.run(run())
 
 
-def _client(settings, fake: FakeLLM | None = None) -> TestClient:
+def _client(
+    settings, fake: FakeLLM | None = None, pool: FakePool | None = None
+) -> TestClient:
     return TestClient(
         create_app(
             settings,
             llm_client=fake,
             token_verifier=verifier(),
+            mcp_stdio_pool=pool or FakePool(),
         )
     )
 
@@ -165,7 +170,7 @@ def test_resolve_selected_dedupes_keeps_order_and_rejects_bad_refs(tmp_path) -> 
 
 def test_reference_note_names_servers_and_matches_tool_namespace() -> None:
     def server(name: str) -> MCPServer:
-        return MCPServer(account_id="t-1", name=name, url="http://mcp.local/mcp")
+        return MCPServer(account_id="t-1", name=name, url="")
 
     # 空引用 = 不加任何提示词(不选就是现状)
     assert mcp_service.reference_note([]) == ""
@@ -183,7 +188,9 @@ def test_tool_specs_only_builds_selected_servers(monkeypatch) -> None:
         id="srv-alpha",
         account_id="t-1",
         name="Alpha",
-        url="http://mcp.local/mcp",
+        url="",
+        transport="stdio",
+        command="uvx",
         enabled=True,
         auto_approve=True,
         tools_cache=[_ECHO_TOOL],
@@ -192,7 +199,9 @@ def test_tool_specs_only_builds_selected_servers(monkeypatch) -> None:
         id="srv-beta",
         account_id="t-1",
         name="Beta",
-        url="http://mcp.local/mcp",
+        url="",
+        transport="stdio",
+        command="uvx",
         enabled=True,
         auto_approve=True,
         tools_cache=[_PING_TOOL],
@@ -208,14 +217,17 @@ def test_tool_specs_only_builds_selected_servers(monkeypatch) -> None:
     monkeypatch.setattr(mcp_service, "MCPServerRepository", FakeRepo)
 
     async def scenario() -> None:
-        all_specs = await mcp_service.tool_specs(None, "t", secret="x")  # type: ignore[arg-type]
+        pool = FakePool()
+        all_specs = await mcp_service.tool_specs(  # type: ignore[arg-type]
+            None, "t", secret="x", pool=pool
+        )
         assert sorted(spec.name for spec in all_specs) == [
             "mcp__alpha__echo",
             "mcp__beta__ping",
         ]
 
         only_beta = await mcp_service.tool_specs(  # type: ignore[arg-type]
-            None, "t", secret="x", server_ids=["srv-beta"]
+            None, "t", secret="x", pool=pool, server_ids=["srv-beta"]
         )
         assert [spec.name for spec in only_beta] == ["mcp__beta__ping"]
 

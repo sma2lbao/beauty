@@ -117,16 +117,11 @@ class Settings(ServiceSettings):
     stop_timeout_seconds: float = 5.0
     # Skill manifest 目录(M0 本地:仓库 skills/;为空时自动定位仓库根)
     skills_dir: str = ""
-    # MCP Client(M1 本地版):允许账号配置第三方 MCP server
+    # MCP Client:允许账号使用 MCP 工具(HTTP 目录来自 connector-service,stdio 本地沙箱)
     mcp_enabled: bool = True
     mcp_secret: str = "dev-mcp-secret-change-me"
-    # 出站 SSRF 校验(P0-6):MCP server 的 host 解析到私网/回环/链路本地/元数据
-    # 地址一律拒绝;这里按 host 精确放行(小写比较),给自建内网 MCP 开口子。
+    # 出站 SSRF 校验:应用级 hooks 的 webhook 目标允许的精确主机(小写比较)
     mcp_allowed_hosts: list[str] = []
-    # MCP 协议版本策略(P1-H,见 docs/contracts/mcp-dual-stack.md):auto = 先探测
-    # 2026-07-28 无状态栈,不可用则回落 2025-03-26 有状态栈;也可强制
-    # "2025-03-26"/"2026-07-28"(强制 stateless 时探测失败直接报错)。
-    mcp_protocol_version: str = "auto"
     # stdio 型 MCP(P2):在沙箱内拉起 MCP 进程,经 stdio JSON-RPC 调工具。
     # 需要 sandbox_enabled 同时为真(没有沙箱客户端时 test 端点明确报错、
     # tool_specs 跳过 stdio server);network=public 是 P2 的临时口径,
@@ -141,19 +136,7 @@ class Settings(ServiceSettings):
     mcp_server_enabled: bool = True
     account_service_url: str = "http://127.0.0.1:8001"
     mcp_resource_url: str = "http://127.0.0.1:8002/mcp"
-    # 远程 MCP 的浏览器 OAuth 授权(P1):云端 agent 不能自己开浏览器——用户在
-    # 浏览器里完成授权码 + PKCE,服务端只在 API 网关同源回调里换 token(加密落库)。
-    # redirect_uri 必须与 API 网关实际回调地址一致(DCR 注册时原样声明)。
-    mcp_oauth_enabled: bool = True
-    mcp_oauth_redirect_uri: str = "http://127.0.0.1:8007/api/mcp/oauth/callback"
-    # state 签名密钥:留空回退 mcp_secret;独立配置便于轮换/多环境隔离
-    mcp_oauth_state_secret: str = ""
-    mcp_oauth_state_ttl_seconds: int = 600
-    mcp_oauth_timeout_seconds: float = 10.0
-    mcp_oauth_client_name: str = "beauty-moon agent"
-    # MCP 出站执行面:local 留在本进程;connector 转到 connector-service。
-    # auto = 配了 connector_internal_secret 就走 connector,否则 local。
-    mcp_runtime_backend: str = "auto"
+    # HTTP MCP 连接目录与执行面(connector-service);stdio 不经这里。
     connector_base_url: str = "http://127.0.0.1:8004"
     connector_internal_secret: str = ""
     connector_mcp_timeout_seconds: float = 15.0

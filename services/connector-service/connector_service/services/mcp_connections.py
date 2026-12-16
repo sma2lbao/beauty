@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -15,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from connector_service.core.config import Settings
 from connector_service.mcp import client as mcp_client
 from connector_service.mcp import oauth as mcp_oauth
-from connector_service.mcp.client import MCPAuthRequired, MCPClientError, MCPTarget
+from connector_service.mcp.client import MCPAuthRequired, MCPTarget
 from connector_service.mcp.crypto import decrypt_token, encrypt_token
+from connector_service.mcp.presets import preset_for_url
 from connector_service.models.mcp import MCPConnection, MCPConnectionAuth
 from connector_service.repositories import (
     MCPConnectionAuthRepository,
@@ -313,79 +313,6 @@ async def test_connection(
     )
 
 
-def _content_text(result: dict[str, Any]) -> str:
-    if result.get("is_error"):
-        return json.dumps(
-            {"error": "MCP 工具返回错误", "content": result.get("content_blocks")},
-            ensure_ascii=False,
-        )
-    return str(result.get("text") or "")
-
-
-async def execute_tool(
-    session: AsyncSession,
-    account_id: str,
-    connection_id: str,
-    tool_name: str,
-    arguments: dict[str, Any],
-    *,
-    settings: Settings,
-    transport: Any = None,
-) -> dict[str, Any]:
-    connection = await MCPConnectionRepository(session).require_for_account(
-        account_id, connection_id
-    )
-    if not connection.enabled:
-        raise ConflictError("connector.mcp_connection_disabled", "MCP 连接已停用")
-    allowlist = list(connection.tools_allowlist or [])
-    if allowlist and tool_name not in allowlist:
-        raise AppError(
-            "connector.mcp_tool_denied",
-            f"MCP 工具不在允许列表内:{tool_name}",
-        )
-    token = await resolve_token(session, connection, settings, transport=transport)
-    try:
-        result = await mcp_client.call_tool(
-            _target(connection, token),
-            tool_name=tool_name,
-            arguments=arguments,
-            http_transport=transport,
-            allowed_hosts=settings.mcp_allowed_host_list,
-        )
-        connection.last_status = "ok"
-        connection.last_error = None
-        connection.last_checked_at = _now()
-        return {
-            "ok": True,
-            "data": result,
-            "text": _content_text(result),
-        }
-    except MCPAuthRequired as exc:
-        connection.last_status = "auth_required"
-        connection.last_error = str(exc)
-        connection.last_checked_at = _now()
-        return {
-            "ok": False,
-            "error": {
-                "code": exc.code,
-                "message": exc.message,
-                "retryable": False,
-            },
-        }
-    except (MCPClientError, AppError) as exc:
-        connection.last_status = "error"
-        connection.last_error = exc.message[:500]
-        connection.last_checked_at = _now()
-        return {
-            "ok": False,
-            "error": {
-                "code": exc.code,
-                "message": exc.message,
-                "retryable": True,
-            },
-        }
-
-
 def tool_descriptors(connections: list[MCPConnection]) -> list[dict[str, Any]]:
     """把账号内启用的 MCP 工具映射成 Host 可消费的目录项。"""
     descriptors: list[dict[str, Any]] = []
@@ -394,12 +321,18 @@ def tool_descriptors(connections: list[MCPConnection]) -> list[dict[str, Any]]:
             continue
         namespace = _slug(connection.name)
         allowlist = list(connection.tools_allowlist or [])
+        preset = preset_for_url(connection.url)
         for tool in connection.tools_cache or []:
             if not isinstance(tool, dict):
                 continue
             name = str(tool.get("name") or "")
             if not name or (allowlist and name not in allowlist):
                 continue
+            annotations = tool.get("annotations") or {}
+            preset_read_only = bool(
+                preset is not None
+                and any(name.startswith(prefix) for prefix in preset.read_prefixes)
+            )
             descriptors.append(
                 {
                     "name": f"mcp__{namespace}__{name}",
@@ -410,7 +343,10 @@ def tool_descriptors(connections: list[MCPConnection]) -> list[dict[str, Any]]:
                     "description": str(tool.get("description") or ""),
                     "input_schema": tool.get("input_schema") or {},
                     "output_schema": tool.get("output_schema"),
-                    "annotations": tool.get("annotations") or {},
+                    "annotations": annotations,
+                    "auto_approve": bool(connection.auto_approve),
+                    "timeout_seconds": float(connection.timeout_seconds or 10),
+                    "preset_read_only": preset_read_only,
                 }
             )
     return descriptors

@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 11 个服务与 4 个共享库，共 **760** 个配置项。
+覆盖 11 个服务与 4 个共享库，共 **752** 个配置项。
 
 ## account-service
 
@@ -72,7 +72,7 @@
 
 ## agent-orchestrator
 
-环境变量前缀：`AGENT_ORCHESTRATOR__`，共 213 项。
+环境变量前缀：`AGENT_ORCHESTRATOR__`，共 205 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -152,7 +152,6 @@
 | `mcp_enabled` | bool | `True` |
 | `mcp_secret`* | str | — |
 | `mcp_allowed_hosts` | list | `[]` |
-| `mcp_protocol_version` | str | `auto` |
 | `mcp_stdio_enabled` | bool | `False` |
 | `mcp_stdio_network` | str | `public` |
 | `mcp_stdio_sandbox_ttl_seconds` | int | `1800` |
@@ -162,13 +161,6 @@
 | `mcp_server_enabled` | bool | `True` |
 | `account_service_url` | str | `http://127.0.0.1:8001` |
 | `mcp_resource_url` | str | `http://127.0.0.1:8002/mcp` |
-| `mcp_oauth_enabled` | bool | `True` |
-| `mcp_oauth_redirect_uri` | str | `http://127.0.0.1:8007/api/mcp/oauth/callback` |
-| `mcp_oauth_state_secret`* | str | — |
-| `mcp_oauth_state_ttl_seconds` | int | `600` |
-| `mcp_oauth_timeout_seconds` | float | `10.0` |
-| `mcp_oauth_client_name` | str | `beauty-moon agent` |
-| `mcp_runtime_backend` | str | `auto` |
 | `connector_base_url` | str | `http://127.0.0.1:8004` |
 | `connector_internal_secret`* | str | — |
 | `connector_mcp_timeout_seconds` | float | `15.0` |

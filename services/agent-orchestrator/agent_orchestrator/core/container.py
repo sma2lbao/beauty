@@ -61,7 +61,7 @@ from agent_orchestrator.services.interrupts import start_sweeper
 from agent_orchestrator.services.jobs_worker import start_worker
 from agent_orchestrator.services.knowledge import KnowledgeClient
 from agent_orchestrator.services.llm import LLMClient
-from agent_orchestrator.services.mcp_client import reset_url_guard
+from agent_orchestrator.services.mcp_connector import reset_connector_mcp
 from agent_orchestrator.services.mcp_server import (
     ApiKeyVerifier,
     OAuthTokenIntrospector,
@@ -363,8 +363,8 @@ class AppContainer(
 
     async def stop(self) -> None:
         """严格逆序关闭:worker → 中断/超时 sweeper → outbox → 客户端 → DB。"""
-        # MCP 出站校验配置是进程级全局:关停复位,避免同进程的下个容器继承
-        reset_url_guard()
+        # MCP 连接目录配置是进程级全局:关停复位,避免同进程的下个容器继承
+        reset_connector_mcp()
         hooks_service.reset_hooks()
         for attr in _STOP_TASKS:
             task = getattr(self, attr)
