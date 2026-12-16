@@ -24,7 +24,7 @@
 - 博客域名 `blog.beautymoon.cn`（子域），官网 `site.beautymoon.cn` 导航保留「博客」入口。
 - **浏览器与 Next 服务端都不直连 blog-service**：统一经 api-gateway 的 `/api/blog/*`（匿名只读），管理写与 MCP 经网关认证后转发。
 - 写入是「编辑动作」而非「部署动作」：写库成功即可见（受 ISR 缓存窗口影响），不需要 git 提交或重新构建。
-- `labs/` 源码纳入版本管理并进入主仓工具链，只忽略 `labs/*/artifacts/` 等产物；案例截图复制到博客自己的 `public/` 后再发布。
+- `labs/` 源码纳入版本管理并进入主仓工具链，只忽略 `labs/*/artifacts/` 等产物；定位为实验与学习区，生命周期（转正/归档/清理）见 §8.3；案例截图复制到博客自己的 `public/` 后再发布。
 - 评论保留设计摘要（§8），但标记「未排期」。
 
 ## 2. 目标与非目标
@@ -394,29 +394,32 @@ uv run python -m blog_service.cli export --output-dir /tmp/blog-export
 
 ### 8.1 定位与单向依赖
 
-`labs/` 是主仓内的实验/孵化区，不再是本地一次性草稿：
+`labs/` 是主仓内的实验与学习区（实验孵化与学习留档并重），不再是本地一次性草稿：
 
 - **源码入库**：`.gitignore` 不再忽略 `labs/`，只继续忽略 `labs/*/artifacts/` 等产物；
 - **纳入工具链**：`labs/` 纳入 npm workspaces、uv workspace、Nx 项目图与主 CI 门禁；
 - **单向依赖**：labs 项目可以引用主仓包（`@beauty/*`、`common` 等），主仓 `apps/`、`packages/`、`services/`、`tools/`、`evals/` 不得引用 labs 的包、路径或模块；
 - **目录约定**：`labs/<slug>/`，不按语言拆分；TS 包名 `@beauty/lab-<slug>`，Python 分发名 `lab-<slug>`、模块名 `lab_<slug>`；
+- **学习产出**：每个 lab 必须有 `README.md`（状态行 + 目标/运行/结论/遗留），并在 `labs/README.md` 索引登记；
 - **不发布**：`nx.json` 的 `release.projects` 排除 `!@beauty/lab-*` 与 `!lab-*`；labs 不部署、不写生产迁移。
 
-新建 TS / Python labs 项目的步骤与模板见 `labs/README.md`。
+新建 TS / Python labs 项目的步骤、README 模板与完整生命周期见 `labs/README.md`。
 
 ### 8.2 接入与门禁
 
 1. 根 `package.json` 的 `workspaces` 包含 `labs/*`；TS lab 的 `package.json` 必须 `private: true`、`nx.tags` 含 `scope:labs`，并在根 `tsconfig.json` 的 `references` 登记（`npx nx sync` 可补齐）；
 2. Python lab 在根 `pyproject.toml` 三处显式登记：`[project].dependencies`、`[tool.uv.workspace].members`、`[tool.uv.sources]`；
 3. 根 ESLint/Prettier/ruff 不再忽略 `labs`；CI 的 `affected-js` 覆盖 TS labs 的 lint/typecheck/build 与 test，`python-lint`/`python-test` 动态矩阵覆盖 Python labs，`format-check` 覆盖全仓；
-4. `scripts/checks/workspace.mjs` 校验：labs README 存在、源码未被忽略、artifacts 仍忽略、主仓源码/依赖清单无 labs 引用、Nx 图无主仓 → labs 依赖边、labs 命名与 workspace 登记、release 排除 labs。
+4. `scripts/checks/workspace.mjs` 校验：labs README 存在、每个 lab 有 README 且声明状态行、在 `labs/README.md` 索引登记、源码未被忽略、artifacts 仍忽略、主仓源码/依赖清单无 labs 引用、Nx 图无主仓 → labs 依赖边、labs 命名与 workspace 登记、release 排除 labs。
 
 ### 8.3 生命周期
 
-- **创建**：按 `labs/README.md` 新建 `labs/<slug>/`，写 README，登记 workspace 并更新锁文件；
-- **记录**：文章 frontmatter 的 `demo.path` 写 `labs/<slug>`、运行命令、端口、`status`；截图复制到 `apps/blog/public/blog/<slug>/`（`labs/*/artifacts/` 不提交）；
-- **转正**：迁入 `apps/`、`packages/` 或 `services/`，清理根登记与 labs 目录；
-- **退役**：删除 `labs/<slug>/` 并同步移除根 `package.json` / `pyproject.toml` / 锁文件登记，文章 `demo.status` 改 `archived`。
+- **创建**：在 `labs/README.md` 索引登记，按 `labs/README.md` 新建 `labs/<slug>/` 与项目 README（状态 `active`），登记 workspace 并更新锁文件；
+- **实验/学习**：正常迭代与 PR，结论持续补进 README；阶段性停手标 `paused`；
+- **复盘与记录**：文章 frontmatter 的 `demo.path` 写 `labs/<slug>`、运行命令、端口、`status`；截图复制到 `apps/blog/public/blog/<slug>/`（`labs/*/artifacts/` 不提交）；
+- **转正（graduated）**：迁入 `apps/`、`packages/` 或 `services/`，清理根登记与 labs 目录，索引留记录，文章 `demo.path` 更新；
+- **归档（archived）**：学习完成但不转正的项目保留源码与结论，README 状态改 `archived`、文章 `demo.status` 改 `archived`，不再承诺跟进主仓升级（门禁失败时修复或清理）；
+- **清理（removed）**：误建/重复/无价值或归档后长期损坏的项目，删除 `labs/<slug>/` 并同步移除根 `package.json` / `pyproject.toml` / 锁文件 / `tsconfig.json` 登记，索引与文章引用一并更新。
 
 ## 9. 评论（后置，未排期）
 
