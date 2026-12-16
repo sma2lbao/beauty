@@ -13,7 +13,7 @@
 | `packages/design`             | `@beauty/design`        | React 组件库      | 纯 CSS + `bd-` 前缀 BEM 类名 + `--bd-*` 设计令牌;rspress 文档站                                                                                                                                                                                    |
 | `packages/common`             | `common`                | Python 库         | 服务基础设施:统一错误模型、配置基类、结构化日志、JWT 鉴权基座(JWKS)、交付物存储抽象;hatchling + pytest + ruff                                                                                                                                      |
 | `packages/database`           | `database`              | Python 库         | 数据库基座:命名约定、Base/mixin、session_scope、Repository(账号隔离+统一 404)、AccountMixin(账号私有表)、UnitOfWork、Postgres 集成夹具;hatchling + pytest + ruff                                                                                   |
-| `packages/events`             | `events`                | Python 库         | 事件信封(含账号)、进程内总线、事务性 outbox(仓储/dispatcher)、消费幂等;hatchling + pytest + ruff                                                                                   |
+| `packages/events`             | `events`                | Python 库         | 事件信封(含账号)、进程内总线、事务性 outbox(仓储/dispatcher)、消费幂等;hatchling + pytest + ruff                                                                                                                                                   |
 | `packages/evalkit`            | `evalkit`               | Python 库         | 统一评测平台:数据集 schema、adapter/grader 分层、基线漂移门禁、JSON/JUnit/Markdown/HTML 报告;仅标准库 + pytest/ruff                                                                                                                                |
 | `services/agent-orchestrator` | `agent-orchestrator`    | Python 服务       | FastAPI + uvicorn(:8002):run 编排/事件溯源/LangGraph 执行图(阶段 A);对话内写操作确认(pending 落库 + confirm/cancel 端点);MCP 预设(Notion 一键授权,入口并入 `/connectors`,侧栏不再单列、`/mcp` 仅兼容直链)与工具 annotations 风险分级(读/写/DANGER) |
 | `services/llm-gateway`        | `llm-gateway`           | Python 服务       | FastAPI + litellm(:8003):全平台唯一模型出口,统一路由与 502 错误契约                                                                                                                                                                                |
@@ -52,7 +52,7 @@ npm run dev:reset           # 重置本地 Postgres 库(8 个)与 SQLite/产物
 
 ### TypeScript / React
 
-`nx.json` 配置了 `testMode: "watch"`,因此 **`npx nx test <项目>` 是 vitest watch 模式，会挂住不退出**。脚本/agent 场景务必追加 `-- --run`:
+`nx.json` 配置了 `testMode: "watch"`,因此 **`npx nx test <项目>` 是 vitest watch 模式,会挂住不退出**。脚本/agent 场景务必追加 `-- --run`:
 
 ```sh
 npx nx test @beauty/web -- --run       # 一次性运行测试(推荐)
@@ -189,7 +189,7 @@ npx nx run common:sync                              # 变更后同步 .venv
 | 类型   | 位置                 | 写什么                                 | 不写什么                                          |
 | ------ | -------------------- | -------------------------------------- | ------------------------------------------------- |
 | 生成物 | `docs/reference/`    | 工具目录、配置项、HTTP 端点、迁移清单  | **禁止手改**；由 `scripts/gen-docs.py` 从源码产出 |
-| 契约   | `docs/contracts/`     | 状态机、不变量、错误码、边界与残余风险 | 不写「落地位置」「实施记录」「实测 N passed」     |
+| 契约   | `docs/contracts/`    | 状态机、不变量、错误码、边界与残余风险 | 不写「落地位置」「实施记录」「实测 N passed」     |
 | 指南   | `docs/guides/`       | 怎么加一个服务/工具/迁移（可照做）     | 不写设计权衡                                      |
 | 运维   | `docs/operations/`   | 部署/观测/安全/发版/排障               | 不写产品设计                                      |
 | 决策   | `docs/decisions/`    | 一个 ADR 一条：背景/选项/结论/后果     | 不写实现细节                                      |
