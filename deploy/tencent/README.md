@@ -121,7 +121,7 @@ bash deploy/tencent/scripts/verify.sh
 **正常发布**（GitHub Actions，唯一常规入口）：
 
 1. PR 合并到 `main` → CI 全绿 → `Release` workflow 出现在 Actions 页，停在 `production` 环境等审批；
-2. 审批通过：构建镜像 → 推 TCR → SSH 应用机执行 `release.sh`（拉镜像 → 迁移 → 切版本 → 公网自检）；
+2. 审批通过：构建镜像 → 推 TCR → SSH 同步受控部署配置（compose / `env.manifest` / `env.enc`，强制命令 `sync-config`）→ 执行 `release.sh`（拉镜像 → 迁移 → 切版本 → 公网自检）；
 3. 结果看 workflow 的 Step Summary 与 `/srv/beauty/releases.log`。
 
 **回滚 / 重发**：Actions → Release → Run workflow，`tag` 填上一个已发布 sha7（如 `7818c60`），
@@ -151,6 +151,8 @@ bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不
 
 服务器侧（`deploy` 用户、`/srv/beauty`、强制命令 `authorized_keys`、`release.env`）的完整命令见
 [docs/operations/github-cd.md](../../docs/operations/github-cd.md) §7.3。
+`authorized_keys` 的 `command=` 指向 `scripts/deploy-gate.sh`（分发 `release` / `sync-config`）；
+`scripts/*.sh` 变更仍需人工拷贝，compose、`env.manifest` 与 `env.enc/**` 由 CI 自动同步。
 
 ### 5.2 环境变量（P1 分层已启用）
 
