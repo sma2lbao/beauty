@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**beauty-moon** 是基于 [Nx](https://nx.dev) 的 polyglot monorepo:JS/TS 走 npm workspaces(`packages/*`、`apps/*`、`tools/*`),Python 走 [uv](https://docs.astral.sh/uv/) workspace(经 [@nxlv/python](https://github.com/lucasvieirasilva/nx-plugins) 插件编排)。所有命令默认在仓库根目录执行。
+**beauty-moon** 是基于 [Nx](https://nx.dev) 的 polyglot monorepo:JS/TS 走 npm workspaces(`packages/*`、`apps/*`、`tools/*`、`labs/*`),Python 走 [uv](https://docs.astral.sh/uv/) workspace(经 [@nxlv/python](https://github.com/lucasvieirasilva/nx-plugins) 插件编排)。所有命令默认在仓库根目录执行。
 
 ## 项目结构
 
@@ -28,6 +28,8 @@
 | `tools/eslint-config`         | `@beauty/eslint-config` | 共享工具包        | ESLint 10 flat config(`base`/`react` 工厂);eslint 插件依赖收敛于此                                                                                                                                                                                 |
 
 微服务架构设计(定稿)见 `docs/architecture.md`:微服务放 `services/`(部署单元),共享库实名命名(不用 `py-` 前缀),新 Python 项目必须在根 `pyproject.toml` 登记 uv workspace members。
+
+`labs/<slug>/` 是入库的实验/孵化区(源码入库、纳入 workspace 与 CI;`labs/*/artifacts/` 仍忽略),遵循单向依赖:labs 可引用主仓包,主仓不得引用 labs;新建 TS/Python 项目见 `labs/README.md`。
 
 环境要求:Node.js >= 22.22.2(jsdom 30 与 undici 8 的下限);Python 3.12(根 `.python-version` 锁定);uv >= 0.5;Docker(可选,本地数据库默认用 compose 的 postgres:16,不用时可把 `<PREFIX>__DATABASE_URL` 改回 SQLite,见 `docs/local-dev.md` §7.1)。
 
@@ -78,7 +80,7 @@ bash scripts/refactor-gate.sh @beauty/web   # 单项目全门禁:lint/typecheck/
 bash scripts/refactor-gate.sh --affected    # 只跑受影响项目(不收集覆盖率)
 node scripts/checks/docs.mjs                  # docs prettier + 相对链接/锚点 + 文档漂移(端口/覆盖率/CI/业务域/版本/已删除路径)
 node scripts/checks/docs-drift.cjs            # 单独跑文档漂移门禁（被 docs.mjs 调用）
-node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 围栏(忽略/跟踪/Nx/锁文件/workspaces)
+node scripts/checks/workspace.mjs           # 归档/索引/生成物/labs 边界(入库/单向依赖/命名登记/release 排除)
 node scripts/checks/versions.mjs            # 23 处版本字段 + Python 下限 + CHANGELOG + release 配置一致性
 bash scripts/golden-run/golden-run.sh       # 黄金 run 冒烟(进程内 ASGI,零网络,9 阶段)
 node scripts/checks/audit-allowlist.mjs --check      # 安全豁免到期校验(allowlist 必须带 owner+expires)
@@ -121,7 +123,7 @@ npx nx run evalkit:eval-baseline     # 人工更新 evals/baselines/*.json
 
 **注意**:`npx nx sync <项目>` 会被 Nx 内置的 sync-generators 命令抢占而不执行 uv sync,必须用 `npx nx run <项目>:sync` 显式形式。
 
-**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/operations/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/checks/workspace.mjs` 收敛为四查（含 labs 围栏）。
+**Vercel 部署注意**:当前部署主线是 hybrid(见 `docs/operations/hybrid-deployment.md`):Vercel 承载 `apps/web` / `apps/site` 静态层、`apps/blog` 的 SSR/ISR 与 `/api` rewrite,10 个 Python 服务在腾讯云轻量(首尔)上用 Docker Compose 部署;PostgreSQL 15 / Redis / sandboxd(gVisor+Docker)在同 VPC 的另一台基础设施机上,通过内网访问(当前生产暂经公网 IP 连接,PG/Redis 尚未启用 TLS,建议尽快切内网或加固)。仓库根有 `nx.json`,Vercel 会把仓库识别为 Nx monorepo 并改写 install/build 命令,新建 Vercel 项目时需显式覆盖(JS 项目由各自的 `vercel.json` 处理)。`apps/web/vercel.json`(`/api/:path*` → `https://api.beautymoon.cn/api/:path*`)与 `packages/design/vercel.json`(文档站)保留;`services/*` 已不再有 `vercel.json` / `.python-version` / `[tool.vercel]`,`scripts/check-vercel-config.py` 已于 2026-11-12 删除,`scripts/checks/workspace.mjs` 覆盖归档/索引/生成物与 labs 边界检查。
 
 ### 依赖管理
 

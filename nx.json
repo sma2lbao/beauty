@@ -70,7 +70,9 @@
       "!tool-service",
       "!eval-service",
       "!api-gateway",
-      "!blog-service"
+      "!blog-service",
+      "!@beauty/lab-*",
+      "!lab-*"
     ],
     "conventionalCommits": true,
     "git": {

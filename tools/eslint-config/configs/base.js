@@ -81,6 +81,25 @@ export function base() {
         ],
       },
     },
+    // labs 单向依赖边界:主仓代码不得引用 labs 中的包或源码;labs 可引用主仓包。
+    {
+      files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+      ignores: ['labs/**', '**/labs/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['@beauty/lab-*', 'labs', 'labs/**', '**/labs/**'],
+                message:
+                  'labs 单向依赖边界: 主仓不得引用 labs 中的包或源码(labs 可以引用主仓)',
+              },
+            ],
+          },
+        ],
+      },
+    },
     prettier,
   ];
 }
