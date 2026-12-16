@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 扫各服务 `migrations/versions/` 生成，**不要手改**。
 > 每服务独立库、独立迁移链，head 由 `alembic heads` 决定；CI 的 `alembic-check` 会校验可升级。
 
-共 **87** 个迁移文件，分布在 11 个服务。
+共 **88** 个迁移文件，分布在 11 个服务。
 
 ## account-service
 
@@ -72,7 +72,7 @@
 
 ## connector-service
 
-共 7 个迁移。
+共 8 个迁移。
 
 | 迁移文件 |
 | --- |
@@ -83,6 +83,7 @@
 | `b2e4c7a91d33_revoke_imap_connections.py` |
 | `c4f7b1e93a52_connector_outbox.py` |
 | `cd993640a7eb_connections_table.py` |
+| `d4b8e2f6a1c3_mcp_connection_comments.py` |
 
 ## workspace-service
 
