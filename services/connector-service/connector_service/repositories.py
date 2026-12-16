@@ -12,6 +12,7 @@ from sqlalchemy import Select, or_, select
 
 from connector_service.models.account_apps import AccountApp
 from connector_service.models.connections import Connection
+from connector_service.models.mcp import MCPConnection, MCPConnectionAuth
 from connector_service.models.oauth import OAuthSession
 
 
@@ -110,6 +111,32 @@ class OAuthSessionRepository(AccountRepository[OAuthSession]):
         """回调按 nonce 查会话(此时还没有用户身份,只能全局查)。"""
         return await self.session.scalar(
             self.select(OAuthSession.state_nonce == state_nonce)
+        )
+
+
+class MCPConnectionRepository(AccountRepository[MCPConnection]):
+    model = MCPConnection
+    not_found_code = "connector.mcp_connection_not_found"
+    not_found_message = "MCP 连接不存在"
+    id_detail_key = "connection_id"
+
+    async def find_by_name(self, account_id: str, name: str) -> MCPConnection | None:
+        return await self.session.scalar(
+            self.scoped(account_id, MCPConnection.name == name)
+        )
+
+
+class MCPConnectionAuthRepository(AccountRepository[MCPConnectionAuth]):
+    model = MCPConnectionAuth
+    not_found_code = "connector.mcp_auth_not_found"
+    not_found_message = "MCP 授权不存在"
+    id_detail_key = "connection_id"
+
+    async def get_for_connection(
+        self, account_id: str, connection_id: str
+    ) -> MCPConnectionAuth | None:
+        return await self.session.scalar(
+            self.scoped(account_id, MCPConnectionAuth.connection_id == connection_id)
         )
 
 

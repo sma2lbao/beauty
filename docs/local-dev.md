@@ -122,6 +122,13 @@ OAuth 按钮只有在 account-service 配了 client id/secret 时才可用;本�
 
 ## 3.3 MCP Client（第三方工具）
 
+- 2026-12-16 起出站 HTTP MCP 的协议执行面可切到 `connector-service`：配置
+  `AGENT_ORCHESTRATOR__MCP_RUNTIME_BACKEND=connector`（或 `auto` 并给
+  `AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET`，值与
+  `CONNECTOR__INTERNAL_SECRET` 一致）后，`tools/list`/`tools/call` 经其
+  `/v1/internal/mcp/runtime/*` 执行；`connector-service` 同时提供独立的 MCP
+  连接注册与 OAuth 接口（`/v1/mcp/servers`）。stdio 仍走 orchestrator 沙箱。
+
 - 连接器页「我的 MCP 服务」区（`/connectors#mcp-servers`，左列标题「我的 MCP」+ 添加按钮）：注册 MCP server、测试/刷新工具、启用/停用、删除；`/mcp` 只是兼容直链页（旧书签与 OAuth `state` 验签失败兜底回跳），内容相同。交互是左侧列表 + 右侧定义详情（传输方式、地址/命令、参数、环境变量键名、超时、工具清单）。
 - 传输二选一：`http` 是远程 Streamable HTTP（Server URL + 可选 Token）；`stdio` 由 orchestrator 沙箱拉起本地进程（命令/参数/环境变量/运行时/镜像都在页面里定义，命令须命中 allowlist）。沙箱不可用时测试会如实报错。
 - 工具命名空间：`mcp__<server>__<tool>`；统一注入执行图。风险按**工具粒度**分级：`annotations.destructiveHint=true` → DANGER、`annotations.readOnlyHint=true` 或命中内置预设(Notion)的只读前缀 → READ、账号开启「免确认执行」→ WRITE、其余 → DANGER(见 [design/connector.md](contracts/connector.md) §7)。

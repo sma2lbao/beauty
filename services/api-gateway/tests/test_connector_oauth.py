@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import settings
 
 CALLBACK = "/api/connector/v1/oauth/notion/callback"
+MCP_CALLBACK = "/api/connector/v1/mcp/oauth/callback"
 SUCCESS = "http://localhost:5173/connectors?provider=notion&status=connected"
 
 
@@ -114,3 +115,36 @@ def test_callback_rejects_unknown_provider_without_calling_upstream() -> None:
         "http://localhost:5173/connectors?status=error&code=connector.oauth_failed"
     )
     assert called is False
+
+
+def test_mcp_callback_forwards_public_redirect() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(
+            302,
+            headers={"location": "http://localhost:5173/connectors?oauth=success"},
+        )
+
+    with _client(handler) as client:
+        response = client.get(
+            MCP_CALLBACK,
+            params={"code": "c-1", "state": "s-1"},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 302
+    assert response.headers["location"].endswith("oauth=success")
+    assert seen == ["http://connector/v1/mcp/oauth/callback?code=c-1&state=s-1"]
+
+
+def test_mcp_callback_upstream_failure_redirects_to_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("boom")
+
+    with _client(handler) as client:
+        response = client.get(MCP_CALLBACK, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert "code=connector.upstream_unavailable" in response.headers["location"]

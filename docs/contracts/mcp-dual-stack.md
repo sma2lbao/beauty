@@ -5,7 +5,8 @@
 >
 > 2026-12-16：博客 MCP 已迁到 `services/mcp-service`（官方 MCP SDK、Streamable HTTP、
 > OAuth 资源服务），不再使用本文的双栈手写实现；本文仍约束 `agent-orchestrator` 的
-> 公开 MCP 与出站 MCP 客户端。
+> 公开 MCP 与出站 MCP 客户端。出站 HTTP MCP 的协议执行面可由
+> `connector-service` 承载，见 [mcp-client-runtime.md](mcp-client-runtime.md)。
 
 ## 1. 目标与范围
 

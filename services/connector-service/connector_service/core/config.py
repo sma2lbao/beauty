@@ -50,6 +50,26 @@ class Settings(ServiceSettings):
     refresh_margin_seconds: int = 300
     request_timeout_seconds: float = 10.0
 
+    # ── 出站 MCP runtime ────────────────────────────────────────────────
+    # MCP 出站地址白名单(逗号分隔)。为空时只允许公网地址;私网/回环/元数据
+    # 地址一律拒绝。确需访问内网 MCP server 时按主机名精确放行。
+    mcp_allowed_hosts: str = ""
+    # 出站 MCP 默认协议策略:auto / 2025-03-26 / 2026-07-28
+    mcp_protocol_version: str = "auto"
+    # 单次 MCP 请求默认超时(秒)
+    mcp_timeout_seconds: float = 10.0
+    # MCP token 与 OAuth client secret 的应用层加密密钥。
+    mcp_secret: str = "dev-mcp-secret-change-me"
+    # 浏览器 OAuth 开关与回调地址(回调由 API 网关同源路径转到本服务)。
+    mcp_oauth_enabled: bool = True
+    mcp_oauth_redirect_uri: str = (
+        "http://127.0.0.1:8007/api/connector/v1/mcp/oauth/callback"
+    )
+    mcp_oauth_state_secret: str = ""
+    mcp_oauth_state_ttl_seconds: int = 600
+    mcp_oauth_timeout_seconds: float = 10.0
+    mcp_oauth_client_name: str = "beauty-moon agent"
+
     # ── 事务性 outbox(C1.10)────────────────────────────────────────────
     # 开启后连接生命周期事件与状态变更同事务写入 outbox_events,再由后台
     # dispatcher 投递;关闭时降级为结构化日志(单进程/本地开发默认)。
@@ -69,4 +89,10 @@ class Settings(ServiceSettings):
     def provider_names(self) -> tuple[str, ...]:
         """启用的 provider 名(去空、去重、保序)。"""
         parts = (part.strip().lower() for part in self.providers_enabled.split(","))
+        return tuple(dict.fromkeys(part for part in parts if part))
+
+    @property
+    def mcp_allowed_host_list(self) -> tuple[str, ...]:
+        """MCP 出站白名单(去空、小写、保序去重)。"""
+        parts = (part.strip().lower() for part in self.mcp_allowed_hosts.split(","))
         return tuple(dict.fromkeys(part for part in parts if part))

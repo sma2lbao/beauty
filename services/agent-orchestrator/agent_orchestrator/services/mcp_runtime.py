@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 from common.errors import AppError
 from common.logging import get_logger
+from common.security import SECRET_HEADER
 
 from agent_orchestrator.models.mcp import MCPServer
 from agent_orchestrator.schemas.mcp import (
@@ -25,6 +26,7 @@ from agent_orchestrator.schemas.mcp import (
 from agent_orchestrator.services.mcp_client import (
     MCPAuthRequired,
     MCPClient,
+    MCPError,
     normalize_protocol_version,
 )
 from agent_orchestrator.services.mcp_crypto import decrypt_token, encrypt_token
@@ -42,11 +44,77 @@ TRANSPORT_STDIO = "stdio"
 #: MCP 协议版本策略(None=auto 协商):由容器按配置注入,进程级生效
 _PROTOCOL_VERSION: str | None = None
 
+#: 出站执行面配置:None 表示留在本进程(测试/本地默认)
+_CONNECTOR_BASE_URL: str | None = None
+_CONNECTOR_SECRET: str = ""
+_CONNECTOR_TRANSPORT: httpx.AsyncBaseTransport | None = None
+_CONNECTOR_TIMEOUT: float = 15.0
+
 
 def configure_protocol_version(value: str | None) -> None:
     """设置远程 MCP 客户端的协议版本策略(见 docs/contracts/mcp-dual-stack.md)。"""
     global _PROTOCOL_VERSION
     _PROTOCOL_VERSION = normalize_protocol_version(value)
+
+
+def configure_connector_runtime(
+    *,
+    base_url: str | None,
+    internal_secret: str | None,
+    backend: str = "auto",
+    timeout_seconds: float = 15.0,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> None:
+    """配置出站 MCP 的执行位置(local / connector-service)。"""
+    global _CONNECTOR_BASE_URL, _CONNECTOR_SECRET, _CONNECTOR_TRANSPORT
+    global _CONNECTOR_TIMEOUT
+    mode = (backend or "auto").strip().lower()
+    use_connector = mode == "connector" or (
+        mode == "auto" and bool(internal_secret and base_url)
+    )
+    _CONNECTOR_BASE_URL = base_url.rstrip("/") if use_connector and base_url else None
+    _CONNECTOR_SECRET = internal_secret or ""
+    _CONNECTOR_TRANSPORT = transport
+    _CONNECTOR_TIMEOUT = timeout_seconds
+
+
+def _connector_enabled() -> bool:
+    return bool(_CONNECTOR_BASE_URL and _CONNECTOR_SECRET)
+
+
+async def _connector_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    assert _CONNECTOR_BASE_URL is not None
+    async with httpx.AsyncClient(
+        base_url=_CONNECTOR_BASE_URL,
+        timeout=_CONNECTOR_TIMEOUT,
+        headers={SECRET_HEADER: _CONNECTOR_SECRET},
+        transport=_CONNECTOR_TRANSPORT,
+    ) as client:
+        response = await client.post(path, json=payload)
+    if response.status_code == 401:
+        raise MCPAuthRequired("MCP 出站服务要求重新授权")
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code >= 400 or not isinstance(body, dict):
+        code = body.get("code") if isinstance(body, dict) else None
+        message = (
+            body.get("message") if isinstance(body, dict) else None
+        ) or response.text[:200]
+        if code == "connector.mcp_auth_required":
+            raise MCPAuthRequired(str(message))
+        raise MCPError(str(message), code=response.status_code)
+    return body
+
+
+def _connector_target(server: MCPServer, token: str | None) -> dict[str, Any]:
+    return {
+        "url": server.url,
+        "token": token,
+        "protocol_version": _PROTOCOL_VERSION or "auto",
+        "timeout_seconds": float(server.timeout_seconds or 10),
+    }
 
 
 #: 调用前解析 OAuth token 的回调:第二参为 True 表示强制刷新(401 后重试)
@@ -69,6 +137,15 @@ def _wrap_tool(tool: dict[str, Any]) -> MCPToolRead:
         # 只保留对象形状:非 dict 的 annotations 一律忽略(MCP 契约是对象)
         annotations=annotations if isinstance(annotations, dict) else {},
     )
+
+
+def _http_token(server: MCPServer, secret: str, token: str | None) -> str | None:
+    """connector runtime 分支使用的 token:显式 token 优先,否则解静态密文。"""
+    if token is not None:
+        return token
+    if server.encrypted_token:
+        return decrypt_token(secret, server.encrypted_token)
+    return None
 
 
 def _encrypt_env(secret: str, env: dict[str, str]) -> str | None:
@@ -141,6 +218,15 @@ async def refresh_tools(
     浏览器授权成功后用它把工具立刻灌进缓存(否则要等用户手动「测试连接」);
     这里只做机制,不落状态——异常原样抛给调用方,由调用方决定"尽力"边界。
     """
+    if _connector_enabled():
+        body = await _connector_post(
+            "/v1/internal/mcp/runtime/list-tools",
+            {"target": _connector_target(server, _http_token(server, secret, token))},
+        )
+        raw_tools = body.get("tools")
+        tools = [_wrap_tool(tool) for tool in raw_tools or [] if isinstance(tool, dict)]
+        _cache_tools(server, tools)
+        return tools
     client = _client_with_token(server, secret, token, transport)
     try:
         await client.initialize()
@@ -252,6 +338,22 @@ async def _call_tool_once(
     tool_name: str,
     arguments: dict[str, Any],
 ) -> str:
+    if _connector_enabled():
+        body = await _connector_post(
+            "/v1/internal/mcp/runtime/call",
+            {
+                "target": _connector_target(server, _http_token(server, secret, token)),
+                "tool": tool_name,
+                "arguments": arguments,
+            },
+        )
+        text = str(body.get("text") or "")
+        if body.get("is_error"):
+            return json.dumps(
+                {"error": "MCP 工具返回错误", "content": body.get("content_blocks")},
+                ensure_ascii=False,
+            )
+        return text
     client = _client_with_token(server, secret, token)
     try:
         await client.initialize()

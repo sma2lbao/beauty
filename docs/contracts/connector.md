@@ -353,6 +353,11 @@ class BaseProvider:
 
 **结论**：Notion 不再由 `connector-service` 内置 provider 承接，改为 **Notion 官方 MCP server**（`https://mcp.notion.com/mcp`），由 **agent-orchestrator** 的 MCP client 统一接入；`/connectors` 页改为「MCP 预设连接器」，内置 `notion` 预设提供一键授权。连接器页是 MCP 的唯一入口：预设卡片在上，页内「我的 MCP 服务」区（锚点 `#mcp-servers`）管理自定义 server；侧栏不再单列「MCP」，`/mcp` 路由仅保留给旧书签与 OAuth `state` 验签失败的兜底回跳。内置 provider 的代码（`connector/providers/notion.py`）、`CONNECTOR__NOTION_*` 配置、`account_apps` 的 Notion 用法与相关测试均已删除。
 
+> 2026-12-16 更新：连接器服务已新增出站 MCP 连接、OAuth 与执行能力，作为 MCP Client
+> 的长期归属；当前 HTTP 协议执行面可通过 `AGENT_ORCHESTRATOR__MCP_RUNTIME_BACKEND`
+> 灰度切到 connector-service，连接表与前端数据源的最终切换仍在迁移中。契约见
+> [mcp-client-runtime.md](mcp-client-runtime.md)。
+
 **为什么改**：官方 MCP 已具备完整授权链路——`/.well-known/oauth-protected-resource` 发现（RFC 9728）、AS 元数据、**DCR**（RFC 7591）、**PKCE S256**、`refresh_token`——orchestrator 的 `mcp_oauth` 可直接复用；工具面由 Notion 维护（当前 `tools/list` 约 70 个），平台不需要再为每个能力写 provider 代码与分页/限流/版本适配。`connector-service` 的平台能力保留给**没有官方 MCP**、或需要平台托管凭证/执行面的 SaaS。
 
 **端点与协议能力**：

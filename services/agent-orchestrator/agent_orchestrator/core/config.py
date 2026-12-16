@@ -151,6 +151,12 @@ class Settings(ServiceSettings):
     mcp_oauth_state_ttl_seconds: int = 600
     mcp_oauth_timeout_seconds: float = 10.0
     mcp_oauth_client_name: str = "beauty-moon agent"
+    # MCP 出站执行面:local 留在本进程;connector 转到 connector-service。
+    # auto = 配了 connector_internal_secret 就走 connector,否则 local。
+    mcp_runtime_backend: str = "auto"
+    connector_base_url: str = "http://127.0.0.1:8004"
+    connector_internal_secret: str = ""
+    connector_mcp_timeout_seconds: float = 15.0
     # 模型网关(架构 §5 唯一出口):enabled=false 时 plan/execute 走确定性桩
     llm_enabled: bool = False
     llm_gateway_url: str = "http://127.0.0.1:8003"

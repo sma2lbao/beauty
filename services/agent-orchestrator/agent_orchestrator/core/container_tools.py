@@ -33,6 +33,12 @@ class ToolsAssemblyMixin:
         # MCP 协议版本策略(P1-H):auto = 先探测 2026-07-28 无状态栈,失败回落
         # 2025-03-26;也可强制其中一档(见 docs/contracts/mcp-dual-stack.md)
         mcp_runtime.configure_protocol_version(settings.mcp_protocol_version)
+        mcp_runtime.configure_connector_runtime(
+            base_url=settings.connector_base_url,
+            internal_secret=settings.connector_internal_secret,
+            backend=settings.mcp_runtime_backend,
+            timeout_seconds=settings.connector_mcp_timeout_seconds,
+        )
         # 应用级 hooks(P1-B):进程级配置(总开关/超时/失败语义/上限/白名单),
         # runner 每次调用时读取——GraphPorts 是模块常量,不能按容器参数化
         hooks_service.configure_hooks(settings)

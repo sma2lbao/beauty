@@ -227,6 +227,7 @@ _settings = settings_factory(
         "internal_secret": INTERNAL_SECRET,
         "oauth_redirect_base": "http://testserver",
         "oauth_success_redirect": "http://web.test/connectors",
+        "mcp_allowed_hosts": "mcp.example",
         # 默认关闭外部副作用:不写 outbox(降级日志)、不起后台巡检任务
         "outbox_enabled": False,
         "refresh_patrol_enabled": False,
