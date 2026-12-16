@@ -66,6 +66,7 @@ beauty-moon/
 │   ├── evalkit/                # Python 共享库：统一评测平台（数据集/adapter/grader/基线/报告）
 │   └── design/                 # React 组件库：BEM 类名 + 设计令牌，rspress 文档站
 ├── services/                   # Python 微服务（FastAPI）：account / orchestrator / gateway ...
+├── labs/                       # 实验与学习区：源码入库、单向依赖（可引用主仓，主仓不可反向引用），生命周期见 labs/README.md
 ├── tools/
 │   └── eslint-config/          # 共享 ESLint flat config(@beauty/eslint-config)
 │       ├── configs/            # base.js / react.js 配置工厂
@@ -76,7 +77,7 @@ beauty-moon/
 ├── uv.lock                     # uv 锁文件（所有 Python 项目共享，提交到 git）
 ├── nx.json                     # Nx 配置
 ├── tsconfig.base.json          # TS 基础配置（customConditions: @beauty/source）
-└── package.json                # JS 依赖 + npm workspaces(packages/*、apps/* 与 tools/*)
+└── package.json                # JS 依赖 + npm workspaces(packages/*、apps/*、tools/* 与 labs/*)
 ```
 
 ## 常用命令

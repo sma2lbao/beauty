@@ -6,7 +6,8 @@
  *   1. 过期文档：不再保留 docs/archive/（归档即删，playbook §12.3）;
  *   2. 文档索引：docs/README.md 必须索引 docs 下所有非归档 md;
  *   3. tracked 生成物：git ls-files 不得出现 dist/out/coverage/reports/.nx/test-output;
- *   4. labs 目录与 README 存在，源码不被 git 忽略（artifacts 仍忽略）;
+ *   4. labs 目录与 README 存在（含状态行），每个 lab 在 labs/README.md 索引登记，
+ *      源码不被 git 忽略（artifacts 仍忽略）;
  *   5. labs 单向依赖边界：主仓源码/manifest 不得引用 labs（TS/Python/依赖清单）;
  *   6. Nx 项目图边界：主仓项目不得依赖 labs 项目;
  *   7. labs 项目登记：TS 命名/private、Python 在根 pyproject 三处登记;
@@ -99,11 +100,37 @@ if (leaks.length > 0) {
 }
 
 // ── 4. labs 目录与 README ──────────────────────────────────────────────────
-console.log('== 检查 4/8: labs 目录 / README / 忽略规则 ==');
+console.log('== 检查 4/8: labs 目录 / README / 状态 / 索引 / 忽略规则 ==');
 if (!existsSync('labs/README.md')) {
-  fail('缺少 labs/README.md（labs 新建项目指南）');
+  fail('缺少 labs/README.md（labs 新建项目与生命周期指南）');
 } else {
   console.log('  [PASS] labs/README.md 存在');
+}
+const labsIndexText = existsSync('labs/README.md')
+  ? readFileSync('labs/README.md', 'utf8')
+  : '';
+const labDirNames = readdirSync('labs', { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+for (const slug of labDirNames) {
+  const readmePath = join('labs', slug, 'README.md');
+  if (!existsSync(readmePath)) {
+    fail(`labs/${slug}/ 缺少 README.md（目标/状态/结论/运行方式）`);
+    continue;
+  }
+  const readmeText = readFileSync(readmePath, 'utf8');
+  if (!/(?:状态|status)\s*[:：]\s*(active|paused|archived)/i.test(readmeText)) {
+    fail(`labs/${slug}/README.md 缺少状态行（状态：active|paused|archived）`);
+  }
+  if (!labsIndexText.includes('`' + slug + '`')) {
+    fail(`labs/README.md 索引缺少 ${slug}（补一行：slug/主题/状态/文章/去向）`);
+  }
+}
+if (labDirNames.length > 0) {
+  console.log(
+    `  [PASS] 已检查 ${labDirNames.length} 个 lab 的 README/状态/索引`,
+  );
 }
 const isIgnored = (path) => {
   try {
