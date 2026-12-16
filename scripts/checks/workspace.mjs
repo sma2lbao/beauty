@@ -9,9 +9,10 @@
  *   4. labs 目录与 README 存在（含状态行），每个 lab 在 labs/README.md 索引登记，
  *      源码不被 git 忽略（artifacts 仍忽略）;
  *   5. labs 单向依赖边界：主仓源码/manifest 不得引用 labs（TS/Python/依赖清单）;
- *   6. Nx 项目图边界：主仓项目不得依赖 labs 项目;
- *   7. labs 项目登记：TS 命名/private、Python 在根 pyproject 三处登记;
- *   8. release 排除 labs，根 workspaces 包含 labs/*。
+ *   6. Nx 项目图边界：labs 退出主仓 Nx，图中不得出现 labs 项目;
+ *   7. labs 独立依赖：每个 lab 自带锁文件，根 workspaces/tsconfig/
+ *      pyproject/锁文件不得登记 labs;
+ *   8. release 排除 labs。
  *
  * 纯 Node + git；任一失败退出 1。
  */
@@ -232,9 +233,9 @@ for (const file of [...new Set(manifestJsonFiles)]) {
   }
 }
 
-// 根 pyproject.toml 是 uv workspace 容器，必须登记 labs 成员；
-// 单向边界约束的是各业务项目/包自身的依赖清单。
+// 根 pyproject.toml 与各业务项目/包的依赖清单都不得引用 labs。
 const manifestPyFiles = [
+  'pyproject.toml',
   ...sourceFiles.filter((file) => file.endsWith('pyproject.toml')),
 ];
 const pyLabRefRe = /(?:^|[^A-Za-z0-9_-])(?:["']?lab-[a-z0-9][a-z0-9-]*|labs\/)/;
@@ -252,7 +253,7 @@ for (const file of [...new Set(manifestPyFiles)]) {
 console.log('  [PASS] 主仓源码与依赖清单未引用 labs');
 
 // ── 6. Nx 项目图边界 ───────────────────────────────────────────────────────
-console.log('== 检查 6/8: Nx 项目图不得出现主仓 -> labs 依赖 ==');
+console.log('== 检查 6/8: Nx 项目图不得包含 labs 项目 ==');
 const nxBin = join(root, 'node_modules', 'nx', 'dist', 'bin', 'nx.js');
 if (!existsSync(nxBin)) {
   fail('缺少 node_modules/nx；请先执行 npm install 再运行本检查');
@@ -277,6 +278,14 @@ if (!existsSync(nxBin)) {
       const nodeRoot = roots.get(name) ?? '';
       return nodeRoot === 'labs' || nodeRoot.startsWith('labs/');
     };
+    const labsNodes = [...roots.entries()].filter(
+      ([, nodeRoot]) => nodeRoot === 'labs' || nodeRoot.startsWith('labs/'),
+    );
+    for (const [name, nodeRoot] of labsNodes) {
+      fail(
+        `Nx 项目图包含 labs 项目 ${name}（${nodeRoot}）；labs 应退出主仓 Nx 图`,
+      );
+    }
     const allDeps = Object.values(graph.dependencies ?? {}).flat();
     const bad = allDeps.filter(
       (dep) => !inLabs(dep.source) && inLabs(dep.target),
@@ -285,22 +294,38 @@ if (!existsSync(nxBin)) {
       for (const dep of bad) {
         fail(`主仓项目 ${dep.source} 依赖了 labs 项目 ${dep.target}`);
       }
-    } else {
-      console.log('  [PASS] Nx 项目图无主仓 -> labs 依赖边');
+    } else if (labsNodes.length === 0) {
+      console.log('  [PASS] Nx 项目图无 labs 项目');
     }
   } catch {
-    fail(
-      'Nx 图生成失败；检查 labs/ 下 package.json/tsconfig.json/project.json',
-    );
+    fail('Nx 图生成失败；检查根 nx.json 与各主仓项目的 project 配置');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-// ── 7. labs 项目登记规范 ───────────────────────────────────────────────────
-console.log('== 检查 7/8: labs 项目命名与 workspace 登记 ==');
+// ── 7. labs 独立依赖与根登记隔离 ───────────────────────────────────────────
+console.log('== 检查 7/8: labs 独立依赖（自带锁文件）与根登记隔离 ==');
 const rootPkg = readJson('package.json');
 const rootPyText = readFileSync('pyproject.toml', 'utf8');
+const rootTsconfig = readJson('tsconfig.json');
+
+const rootWorkspaces = rootPkg.workspaces ?? [];
+if (rootWorkspaces.some((pattern) => /(^|\/)labs(\/\*)?$/.test(pattern))) {
+  fail(
+    `根 package.json workspaces 不得包含 labs: ${rootWorkspaces.join(', ')}`,
+  );
+}
+
+const rootTsRefs = (rootTsconfig.references ?? []).map((ref) =>
+  String(ref.path ?? ''),
+);
+for (const ref of rootTsRefs) {
+  if (/(^|\/)labs(\/|$)/.test(ref)) {
+    fail(`根 tsconfig.json references 不得包含 labs: ${ref}`);
+  }
+}
+
 const membersBlock =
   /\[tool\.uv\.workspace\][\s\S]*?members\s*=\s*\[([\s\S]*?)\]/;
 const pyMembers = [
@@ -310,13 +335,62 @@ const depsBlock = /\[project\][\s\S]*?dependencies\s*=\s*\[([\s\S]*?)\]/;
 const pyDeps = [
   ...(depsBlock.exec(rootPyText)?.[1] ?? '').matchAll(/"([^"]+)"/g),
 ].map((match) => match[1]);
+const pySources = [
+  ...rootPyText.matchAll(/^\[tool\.uv\.sources\.([A-Za-z0-9_-]+)\]\s*$/gm),
+].map((match) => match[1]);
+for (const entry of [...pyMembers, ...pyDeps, ...pySources]) {
+  if (entry.includes('labs') || /^lab-/.test(entry)) {
+    fail(`根 pyproject.toml 不得登记 labs: ${entry}`);
+  }
+}
+
+const nxIgnoreText = existsSync('.nxignore')
+  ? readFileSync('.nxignore', 'utf8')
+  : '';
+if (!/^\s*labs(?:\/\*\*)?\s*$/m.test(nxIgnoreText)) {
+  fail('.nxignore 缺少 labs/**（labs 不进入 Nx 项目图）');
+}
+
+// 根锁文件不得混入 labs 依赖
+if (existsSync('package-lock.json')) {
+  const lock = readJson('package-lock.json');
+  const badKeys = Object.entries(lock.packages ?? {})
+    .filter(
+      ([key, value]) =>
+        key.startsWith('labs/') ||
+        key.includes('@beauty/lab-') ||
+        String(value?.name ?? '').startsWith('@beauty/lab-'),
+    )
+    .map(([key]) => key);
+  const badDeps = Object.keys(lock.dependencies ?? {}).filter((name) =>
+    name.startsWith('@beauty/lab-'),
+  );
+  for (const key of [...new Set([...badKeys, ...badDeps])]) {
+    fail(`根 package-lock.json 不得包含 labs 依赖: ${key}`);
+  }
+}
+if (existsSync('uv.lock')) {
+  const uvLockText = readFileSync('uv.lock', 'utf8');
+  if (/^name = "lab-[a-z0-9][a-z0-9-]*"/m.test(uvLockText)) {
+    fail('根 uv.lock 不得包含 lab-* 包');
+  }
+  if (/labs\//.test(uvLockText)) {
+    fail('根 uv.lock 不得包含 labs/ 路径来源');
+  }
+}
 
 const labDirs = readdirSync('labs', { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
-const rootTsconfig = readJson('tsconfig.json');
-const rootTsRefs = (rootTsconfig.references ?? []).map((ref) => ref.path);
+const lockIgnored = (path) => {
+  try {
+    git(['check-ignore', '-q', '--', path]);
+    return true;
+  } catch {
+    return false;
+  }
+};
 for (const slug of labDirs) {
   const dir = join('labs', slug);
   if (existsSync(join(dir, 'package.json'))) {
@@ -325,13 +399,25 @@ for (const slug of labDirs) {
     if (!/^@beauty\/lab-[a-z0-9][a-z0-9-]*$/.test(String(pkg.name ?? ''))) {
       fail(`${dir}/package.json name 必须为 @beauty/lab-<slug>`);
     }
-    if (!(pkg.nx?.tags ?? []).includes('scope:labs')) {
-      fail(`${dir}/package.json nx.tags 必须包含 scope:labs`);
-    }
-    if (!rootTsRefs.includes(`./${dir}`)) {
+    if ((pkg.nx?.tags ?? []).includes('scope:labs')) {
       fail(
-        `根 tsconfig.json references 缺少 ./${dir}（运行 npx nx sync 补齐）`,
+        `${dir}/package.json 不得再声明 nx.tags scope:labs（labs 已退出 Nx）`,
       );
+    }
+    if (!existsSync(join(dir, 'package-lock.json'))) {
+      fail(
+        `${dir}/ 缺少独立锁文件 package-lock.json（在 lab 目录执行 npm install）`,
+      );
+    } else if (lockIgnored(join(dir, 'package-lock.json'))) {
+      fail(`${dir}/package-lock.json 被忽略，锁文件必须入库`);
+    }
+    if (!existsSync(join(dir, 'tsconfig.json'))) {
+      fail(`${dir}/ 缺少独立 tsconfig.json`);
+    } else {
+      const tsText = readFileSync(join(dir, 'tsconfig.json'), 'utf8');
+      if (/"extends"\s*:\s*"[^"]*tsconfig\.base\.json"/.test(tsText)) {
+        fail(`${dir}/tsconfig.json 不得 extends 根 tsconfig.base.json`);
+      }
     }
   }
   if (existsSync(join(dir, 'pyproject.toml'))) {
@@ -340,21 +426,18 @@ for (const slug of labDirs) {
     if (!/^lab-[a-z0-9][a-z0-9-]*$/.test(name)) {
       fail(`${dir}/pyproject.toml name 必须为 lab-<slug>`);
     }
-    if (!pyMembers.includes(dir)) {
-      fail(`根 pyproject.toml [tool.uv.workspace].members 缺少 ${dir}`);
-    }
-    if (!pyDeps.includes(name)) {
-      fail(`根 pyproject.toml [project].dependencies 缺少 ${name}`);
-    }
-    if (!new RegExp(`^${name}\\s*=`, 'm').test(rootPyText)) {
-      fail(`根 pyproject.toml [tool.uv.sources] 缺少 ${name}`);
+    if (!existsSync(join(dir, 'uv.lock'))) {
+      fail(
+        `${dir}/ 缺少独立锁文件 uv.lock（在 lab 目录执行 uv lock / uv sync）`,
+      );
+    } else if (lockIgnored(join(dir, 'uv.lock'))) {
+      fail(`${dir}/uv.lock 被忽略，锁文件必须入库`);
     }
   }
 }
-if (!(rootPkg.workspaces ?? []).includes('labs/*')) {
-  fail('根 package.json workspaces 缺少 labs/*');
-}
-console.log(`  [PASS] 已检查 ${labDirs.length} 个 labs 项目目录`);
+console.log(
+  `  [PASS] 已检查 ${labDirs.length} 个 labs 项目目录的独立依赖与根隔离`,
+);
 
 // ── 8. release 排除 labs ───────────────────────────────────────────────────
 console.log('== 检查 8/8: release 配置排除 labs ==');
