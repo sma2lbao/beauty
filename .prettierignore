@@ -36,8 +36,6 @@ apps/*/next-env.d.ts
 /.claude
 # 第三方生成物:格式以工具为准,不做二次排版
 package-lock.json
-# 一次性案例实验室:独立工具链,不参与主仓格式化
-/labs
 # 生成物:由 scripts/gen-docs.py 从源码产出,格式由生成器决定(表格列宽不按 prettier 对齐)
 # 新鲜度用 python scripts/gen-docs.py --check 校验,不要用 prettier 重排
 docs/reference/

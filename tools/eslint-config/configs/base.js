@@ -81,6 +81,25 @@ export function base() {
         ],
       },
     },
+    // labs 单向依赖边界:主仓代码不得引用 labs 中的包或源码;labs 可引用主仓包。
+    {
+      files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+      ignores: ['labs/**', '**/labs/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['@beauty/lab-*', 'labs', 'labs/**', '**/labs/**'],
+                message:
+                  'labs 单向依赖边界: 主仓不得引用 labs 中的包或源码(labs 可以引用主仓)',
+              },
+            ],
+          },
+        ],
+      },
+    },
     prettier,
   ];
 }
@@ -147,7 +166,8 @@ const WEB_LAYER_BOUNDARIES = [
       '../pages',
       '../pages/**',
     ],
-    message: 'W1 分层边界: components 不得 import pages(页面在组件之上组装)',
+    message:
+      'W1 分层边界: components 不得 import pages(页面在组件之上组装)',
   },
   {
     layer: 'stores',
@@ -165,7 +185,8 @@ const WEB_LAYER_BOUNDARIES = [
       '../pages',
       '../pages/**',
     ],
-    message: 'W1 分层边界: stores 不得 import pages(状态层不感知路由页面)',
+    message:
+      'W1 分层边界: stores 不得 import pages(状态层不感知路由页面)',
   },
 ];
 
