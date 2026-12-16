@@ -133,7 +133,7 @@ export function LandingPage() {
           <div className="mx-auto flex max-w-[960px] flex-col items-center gap-7 text-center">
             <span className="inline-flex h-7 items-center gap-2 rounded-[14px] border border-ha-border-strong bg-ha-panel px-3 text-[12px] text-ha-text-3">
               <span className="h-1.5 w-1.5 rounded-full bg-ha-info" />
-              公开内测进行中 · 已支持 GitHub / GitLab
+              公开内测进行中 · 已支持 GitHub
             </span>
 
             <h1 className="text-[38px] font-bold leading-[1.18] tracking-[-0.02em] text-ha-text sm:text-[48px] lg:text-[56px] lg:leading-[66px]">
@@ -168,7 +168,7 @@ export function LandingPage() {
             </div>
 
             <p className="font-mono text-[12px] text-ha-faint">
-              无需信用卡 · 5 分钟接入现有仓库 · 代码不出私有网络
+              5 分钟接入现有仓库 · 代码不出私有网络
             </p>
           </div>
 
@@ -345,7 +345,7 @@ export function LandingPage() {
               Copyright 2026 beauty moon
             </p>
             <p className="font-mono text-[12px] text-ha-faint">
-              服务状态 · 隐私政策 · 沪ICP备2026001234号
+              服务状态 · 隐私政策
             </p>
           </div>
         </div>
