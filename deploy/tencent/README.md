@@ -80,12 +80,19 @@ docker push "$IMAGE:$TAG"
 ```bash
 # 1) 代码/编排上机（拷仓库或只拷 deploy/tencent + deploy/docker）
 cd /srv/beauty
-cp deploy/tencent/.env.example deploy/tencent/.env
-vi deploy/tencent/.env          # 填 8 个 PG URL（基础设施机）、Redis、sandboxd、域名、密钥；镜像地址不写这里
+# 分层模板与 env.enc/ 同构（platform.env / migrate.env / hosts/node.env / services/*.env / alloy.env）
+cp -R deploy/tencent/.env.example deploy/tencent/env
+chmod -R go-rwx deploy/tencent/env
+vi deploy/tencent/env/services/*.env deploy/tencent/env/platform.env deploy/tencent/env/migrate.env
+# 填 8 个 PG URL（基础设施机，services/*.env 与 migrate.env 保持一致）、Redis、sandboxd、域名、密钥；镜像地址不写这里
 
-# 1.5) 拆成分层配置（生成 env/platform.env、env/services/*.env、env/hosts/node.env、env/migrate.env；启用日志外送时另有 env/alloy.env）
-#      别名校验、归属审计通过才落盘；旧 env/ 会备份为 env.bak.<ts>；确认后可归档 .env
-bash deploy/tencent/scripts/split-deploy-env.sh
+# 1.5) 归属审计（通过后再按 §5.3 用 env-bootstrap.sh --import 加密成 env.enc/）
+#      不需要日志外送时删除 env/alloy.env，并从下面的文件列表去掉它
+bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
+  deploy/tencent/env/platform.env deploy/tencent/env/migrate.env \
+  deploy/tencent/env/hosts/node.env deploy/tencent/env/alloy.env \
+  deploy/tencent/env/services/*.env
+# 存量机器若仍是平铺 deploy/tencent/.env：跑 split-deploy-env.sh 拆层（别名收敛 + 审计后落盘，旧 env/ 备份为 env.bak.<ts>）
 
 # 2) 密码/密钥（全部 32 字节 hex）
 openssl rand -hex 32             # ACCOUNT__INTERNAL_SECRET / SESSION_SECRET / INTERNAL_SECRET 等
@@ -162,9 +169,12 @@ bash scripts/deploy.sh            # 旧路径：只 pull + 起，不迁移、不
 - 共享字段（manifest 的 `common`：`ENV`/`LOG_LEVEL`/`LOG_JSON`/`SENTRY_*`/`LANGFUSE_*` 等）**按服务前缀下发**
   （`ACCOUNT__ENV=prod`，不是 `ENV=prod`）：服务的 pydantic-settings 设了 `env_prefix`，无前缀写法会被静默忽略；
   服务层文件里出现无前缀共享键时 `env-audit` 直接判红。
-- 分层由 `scripts/split-deploy-env.sh` 从平铺 `.env` 生成（别名 `SANDBOXD_URL` → `WORKSPACE__SANDBOX_SANDBOXD_URL`），
+- 模板、运行时、密文三层同构：`.env.example/`（分层样例）、`env/`（运行时渲染目标）、`env.enc/`（SOPS 密文）
+  共用同一份文件清单；新机器直接 `cp -R .env.example env`，按层修改。CI 校验模板与 `env.enc/` 文件清单一致。
+- 存量平铺 `.env` 仍可由 `scripts/split-deploy-env.sh` 拆层（别名 `SANDBOXD_URL` → `WORKSPACE__SANDBOX_SANDBOXD_URL`），
   生成后自动跑 `env-audit`，通过才落盘；旧目录备份为 `env.bak.<ts>`。
-- `release.sh` 发布前用同一个 audit 校验 `env/`（失败 exit 2，不碰线上）；CI 用 `.env.example` 跑 splitter + `compose config`。
+- `release.sh` 发布前用同一个 audit 校验 `env/`（失败 exit 2，不碰线上）；CI 直接审计 `.env.example/` 并用
+  `env-bootstrap.sh --provider dir` 渲染后跑 `compose config`。
 - 配置源演进（SOPS+age 加密入库 + 启动渲染，零成本；SSM 可选）见 [cd-env-management.md](../../docs/operations/cd-env-management.md) §4.2。
 - 手工审计：
 
@@ -200,8 +210,8 @@ connector-service 承载后，`services/agent-orchestrator.env` 必须补齐
 5. **改配置**：`cd deploy/tencent && sops edit env.enc/services/<svc>.env` → commit → 发布。
 6. **轮换**：新公钥加入 `.sops.yaml` → `sops updatekeys` 所有密文 → 各节点换私钥 → 移除旧公钥。
 
-- 没有 `env.enc/` 时行为不变（P1 splitter 流程）；`BEAUTY_ENV_BOOTSTRAP=0` 可临时跳过渲染。
-- CI 只用 `.env.example` 的 `dir` provider 做 split→render→compose 校验，不接触密钥。
+- 没有 `env.enc/` 时行为不变（P1 分层 `env/` 流程）；`BEAUTY_ENV_BOOTSTRAP=0` 可临时跳过渲染。
+- CI 只用 `.env.example/` 的 `dir` provider 做 render→compose 校验，不接触密钥。
 - 失败语义：解密/审计失败保留上一份 `env/`，发布失败（fail closed）。
 
 ## 6. 数据库与 Redis（基础设施机）
@@ -301,7 +311,8 @@ bash scripts/verify.sh        # 「日志外送」段：容器状态 + 最近日
 要点：
 
 - 启用条件是**渲染后 `env/alloy.env` 存在**；没有它 Alloy 完全不启动，不影响发布与 `up --wait`；
-- 首次迁移也可把三行写进 `deploy/tencent/.env`：`split-deploy-env.sh` 按 manifest 的 `alloy` 归属单独写 `env/alloy.env`；
+- 分层模板已含 `.env.example/alloy.env`（占位值）；不需要日志外送时从模板与渲染目录删除它，`env.enc/` 中也不要保留；
+- 存量平铺 `.env` 迁移时也可把三行写进 `deploy/tencent/.env`：`split-deploy-env.sh` 按 manifest 的 `alloy` 归属单独写 `env/alloy.env`；
 - 轮换 token：改 `env/alloy.env` → 单文件 sops 加密提交 → `env-bootstrap.sh --provider sops` → `--profile logs up -d alloy`；
 - 停用：删除 `env.enc/alloy.env` 并提交（只删明文会被下次渲染还原），再 `--profile logs rm -sf alloy`；
 - 采集只覆盖 compose 项目 `beauty-prod`，排除 `alloy` 自身与 `caddy`；Alloy UI 只绑 `127.0.0.1:12345`。

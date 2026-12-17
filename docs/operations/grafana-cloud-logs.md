@@ -72,6 +72,7 @@ bash scripts/deploy.sh && bash scripts/verify.sh
 > 首次也可以直接 `bash scripts/env-bootstrap.sh --import --force`（加密整组 `env/*.env`，旧密文不删），
 > 但日常新增/轮换建议用上面的单文件命令，PR diff 只出现一个密文文件。
 
+分层模板已含 `.env.example/alloy.env`（占位值；不需要日志外送时删除它，`env.enc/` 中也不要保留）。
 如果走**平铺 `.env` → `split-deploy-env.sh`** 的首次迁移路径，把三行直接写进 `deploy/tencent/.env` 即可：
 manifest 里的归属类型是 `alloy`，splitter 会把它们单独写进 `env/alloy.env`（不会注入业务容器，
 也不像 `deploy` 键那样被跳过）。

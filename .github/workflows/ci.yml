@@ -379,48 +379,63 @@ jobs:
           test "$(grep -c 'CREATE DATABASE' deploy/postgres/initdb/01-create-databases.sql)" -eq 8
 
       - name: Deploy env manifest (audit + drift)
-        # 环境变量归属清单：.env.example 的每个键必须可归属（前缀/别名/共享/发布项），
-        # manifest 的 prefix 必须与各服务 core/config.py 的 env_prefix 一致。
+        # 环境变量归属清单：.env.example/ 分层模板的每个键必须可归属（前缀/别名/共享/发布项），
+        # manifest 的 prefix 必须与各服务 core/config.py 的 env_prefix 一致；
+        # 模板与 env.enc/ 保持同构（同一份 *.env 文件清单），便于逐层治理。
         # 发布侧 release.sh 调的是同一个 env-audit.sh（服务器无 node/Python，纯 bash 3.2+）。
         run: |
           bash scripts/check-env-manifest.sh
-          bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest deploy/tencent/.env.example
+          diff -u \
+            <(cd deploy/tencent/env.enc && find . -type f -name '*.env' | sort) \
+            <(cd deploy/tencent/.env.example && find . -type f -name '*.env' | sort)
+          bash deploy/tencent/scripts/env-audit.sh deploy/tencent/env.manifest \
+            deploy/tencent/.env.example/platform.env \
+            deploy/tencent/.env.example/migrate.env \
+            deploy/tencent/.env.example/hosts/node.env \
+            deploy/tencent/.env.example/alloy.env \
+            deploy/tencent/.env.example/services/*.env
 
-      - name: Deploy env layers (split + bootstrap + compose validation)
-        # 用 .env.example 在临时目录跑：splitter 拆层 → env-bootstrap dir 渲染 → compose 解析。
-        # 覆盖 splitter/bootstrap 的路径漂移；dir provider 不需要 sops/age，CI 不接触密钥。
+      - name: Deploy env layers (bootstrap + compose validation)
+        # .env.example/ 自身即分层模板：env-bootstrap dir 渲染 → compose 解析。
+        # dir provider 不需要 sops/age，CI 不接触密钥。
         run: |
-          tmp="$(mktemp -d)"
-          cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$tmp/"
-          cp deploy/tencent/.env.example "$tmp/.env"
-          # 日志外送可选层：用假值覆盖 manifest 的 alloy 归属、拆层、渲染与 compose 挂载路径
-          printf '%s\n' \
-            'GRAFANA_LOGS_URL=https://logs-prod-000.grafana.net/loki/api/v1/push' \
-            'GRAFANA_LOGS_USER=123456' \
-            'GRAFANA_LOGS_TOKEN=glc_ci_fixture' >> "$tmp/.env"
-          bash deploy/tencent/scripts/split-deploy-env.sh \
-            --source "$tmp/.env" --out "$tmp" \
-            --manifest "$tmp/env.manifest" \
-            --audit deploy/tencent/scripts/env-audit.sh
-          test -f "$tmp/env/alloy.env" || { echo "env/alloy.env 未生成（检查 manifest 的 alloy 归属）"; exit 1; }
-          # 共享字段必须按服务前缀展开到服务层，platform.env 不再承载业务配置
-          grep -qx 'ACCOUNT__ENV=prod' "$tmp/env/services/account-service.env" \
-            || { echo "ENV 没有展开成 ACCOUNT__ENV（common 归属回归）"; exit 1; }
-          ! grep -q '^ENV=' "$tmp/env/platform.env" \
-            || { echo "platform.env 不应再含 ENV（服务读不到无前缀键）"; exit 1; }
-          printf 'IMAGE=example.invalid/ns/repo\nTAG=0000000\n' > "$tmp/release.env"
           boot="$(mktemp -d)"
           cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$boot/"
           bash deploy/tencent/scripts/env-bootstrap.sh \
-            --provider dir --in "$tmp/env" --out "$boot" \
+            --provider dir --in deploy/tencent/.env.example --out "$boot" \
             --manifest "$boot/env.manifest" \
             --audit deploy/tencent/scripts/env-audit.sh
+          test -f "$boot/env/alloy.env" || { echo "env/alloy.env 未渲染（检查模板的 alloy 层）"; exit 1; }
+          # 共享字段必须按服务前缀展开到服务层，platform.env 不再承载业务配置
+          grep -qx 'ACCOUNT__ENV=prod' "$boot/env/services/account-service.env" \
+            || { echo "模板缺少 ACCOUNT__ENV（common 归属回归）"; exit 1; }
+          ! grep -q '^ENV=' "$boot/env/platform.env" \
+            || { echo "platform.env 不应再含 ENV（服务读不到无前缀键）"; exit 1; }
+          printf 'IMAGE=example.invalid/ns/repo\nTAG=0000000\n' > "$boot/release.env"
           bash deploy/tencent/scripts/env-bootstrap.sh \
-            --provider dir --in "$tmp/env" --out "$boot" --check \
+            --provider dir --in deploy/tencent/.env.example --out "$boot" --check \
             --manifest "$boot/env.manifest" \
             --audit deploy/tencent/scripts/env-audit.sh
           docker compose -f "$boot/docker-compose.cvm.yml" \
-            --env-file "$boot/env/platform.env" --env-file "$tmp/release.env" config -q
+            --env-file "$boot/env/platform.env" --env-file "$boot/release.env" config -q
+
+          # 兼容回归：旧平铺 .env 仍可经 splitter 拆成同一套分层（含别名收敛）。
+          flat="$(mktemp -d)"
+          cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$flat/"
+          {
+            cat deploy/tencent/.env.example/platform.env
+            sed -e 's/^WORKSPACE__SANDBOX_SANDBOXD_URL=/SANDBOXD_URL=/' \
+                -e 's/^WORKSPACE__SANDBOX_SANDBOXD_TOKEN=/SANDBOXD_TOKEN=/' \
+                deploy/tencent/.env.example/services/*.env
+            cat deploy/tencent/.env.example/alloy.env
+          } > "$flat/.env"
+          bash deploy/tencent/scripts/split-deploy-env.sh \
+            --source "$flat/.env" --out "$flat" \
+            --manifest "$flat/env.manifest" \
+            --audit deploy/tencent/scripts/env-audit.sh
+          grep -qx 'WORKSPACE__SANDBOX_SANDBOXD_URL=http://10.8.0.14:8088' \
+            "$flat/env/services/workspace-service.env" \
+            || { echo "splitter 未把 SANDBOXD_URL 收敛为前缀键"; exit 1; }
 
       - uses: docker/setup-buildx-action@v4
 
