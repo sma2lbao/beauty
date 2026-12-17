@@ -96,8 +96,9 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     sandbox_sandboxd_image: str = "python:3.11-slim"
     # 控制面普通请求(创建/列目录/续期)超时;文件与 exec 另有更宽松的超时
     sandbox_sandboxd_request_timeout_seconds: float = 30.0
-    # sandboxd 侧 egress proxy 是否已能执行 allowlist。false 时 allowlist 创建
-    # 直接 400 sandbox.egress_unsupported,绝不退化成 public。
+    # sandboxd 侧 egress proxy 是否已能执行 allowlist(创建时下发策略、本地判定;
+    # 同时开始接受 sandbox_id)。false 时 allowlist 创建直接 400
+    # sandbox.egress_unsupported,绝不退化成 public。
     sandbox_sandboxd_egress_supported: bool = False
     # 内部判定端点(/internal/egress/check)是否解析域名并校验解析结果;
     # 解析失败/命中私网一律拒绝。测试/离线可关。
@@ -105,7 +106,11 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     sandbox_egress_dns_timeout_seconds: float = 2.0
     # 允许连接是否也写 sandbox.egress 审计(默认只记拒绝,控制审计体量)
     sandbox_egress_audit_allowed: bool = False
-    # 内部调用密钥(sandboxd 调 /internal/egress/check 时带 X-Internal-Secret)
+    # 出网审计事件拉取(跨节点模型):后台按游标从 sandboxd 拉取事件写入审计
+    sandbox_egress_pull_enabled: bool = True
+    sandbox_egress_pull_interval_seconds: int = Field(default=30, ge=1)
+    sandbox_egress_pull_limit: int = Field(default=200, ge=1, le=500)
+    # 内部调用密钥(可选判定端点 /internal/egress/check 用 X-Internal-Secret)
     internal_secret: str = ""
     # local provider 的沙箱根目录:每个沙箱一个 <root>/<name>/ 目录,
     # /workspace 映射到其中的 workspace/;默认落在服务目录下并被 gitignore

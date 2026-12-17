@@ -32,7 +32,7 @@ from workspace_service.schemas.sandbox import (
     SandboxFileWrite,
     ensure_workspace_path,
 )
-from workspace_service.services import sandbox_usage
+from workspace_service.services import sandbox_egress, sandbox_usage
 from workspace_service.services.sandbox_lifecycle import (
     ENSURE_ATTEMPTS,
     ERROR_MAX_LEN,
@@ -270,11 +270,9 @@ async def destroy_sandbox(
     sandbox_id: str,
     provider: SandboxProvider,
 ) -> SandboxInstance:
-    """删除沙箱:先销毁运行时再删记录;provider 失败保留记录并 502。
-
-    返回被删除的行(仍可读属性),供 API 层写销毁审计。
-    """
+    """删除沙箱:先销毁运行时再删记录;返回被删除的行供 API 写审计。"""
     record = await require_sandbox(session, account_id, sandbox_id)
+    await sandbox_egress.sync_before_destroy(session, record, provider)
     try:
         await provider.destroy(record.external_name)
     except AppError as exc:
@@ -465,6 +463,7 @@ async def reap_expired(
     succeeded: list[tuple[str, str]] = []
     failed: list[tuple[str, str]] = []
     for sandbox_id, account_id, sandbox_name in claimed:
+        await sandbox_egress.pull_before_destroy(factory, provider, sandbox_id)
         try:
             await provider.destroy(sandbox_name)
         except Exception as exc:

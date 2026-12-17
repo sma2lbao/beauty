@@ -280,6 +280,16 @@ class CrossAccountSandboxRepository:
         """按 id 取沙箱(内部 egress 判定用;调用方已由内部密钥鉴权)。"""
         return await self.session.get(SandboxInstance, sandbox_id)
 
+    async def list_running(self, *, limit: int = 100) -> list[SandboxInstance]:
+        """后台出网事件拉取用:跨账号列出运行中的沙箱。"""
+        statement = (
+            select(SandboxInstance)
+            .where(SandboxInstance.status == "running")
+            .order_by(SandboxInstance.created_at, SandboxInstance.id)
+            .limit(limit)
+        )
+        return list(await self.session.scalars(statement))
+
     async def list_expired(
         self, now: datetime, *, limit: int = 100
     ) -> list[SandboxInstance]:

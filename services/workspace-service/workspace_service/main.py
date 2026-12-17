@@ -27,6 +27,7 @@ from workspace_service.models import snapshot as snapshot_models  # noqa: F401  
 from workspace_service.models import usage as usage_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import workspace as workspace_models  # noqa: F401
 from workspace_service.services.sandbox import reap_expired
+from workspace_service.services.sandbox_egress import pull_running
 from workspace_service.services.sandbox_provider import (
     SandboxProvider,
     build_sandbox_provider,
@@ -47,6 +48,7 @@ logger = structlog.get_logger(__name__)
 _REAPER_TASK = "sandbox_reaper_task"
 _SWEEPER_TASK = "shell_sweeper_task"
 _SNAPSHOT_SWEEPER_TASK = "snapshot_sweeper_task"
+_EGRESS_PULL_TASK = "sandbox_egress_pull_task"
 
 
 async def _sandbox_reaper_loop(app: FastAPI) -> None:
@@ -68,6 +70,23 @@ async def _sandbox_reaper_loop(app: FastAPI) -> None:
         except Exception:  # noqa: BLE001 - 回收循环不能因单次异常退出
             logger.exception("sandbox reaper loop error")
         await asyncio.sleep(settings.sandbox_reaper_interval_seconds)
+
+
+async def _sandbox_egress_pull_loop(app: FastAPI) -> None:
+    """出网审计事件拉取循环:单次失败只记日志,不退出、不阻塞其他任务。"""
+    settings: Settings = app.state.settings
+    provider: SandboxProvider = app.state.sandbox_provider
+    factory = app.state.session_factory
+    while True:
+        try:
+            pulled = await pull_running(
+                factory, provider, limit=settings.sandbox_egress_pull_limit
+            )
+            if pulled:
+                logger.info("sandbox egress events pulled", count=pulled)
+        except Exception:  # noqa: BLE001 - 拉取循环不能因单次异常退出
+            logger.exception("sandbox egress pull loop error")
+        await asyncio.sleep(settings.sandbox_egress_pull_interval_seconds)
 
 
 async def _sandbox_shell_sweeper_loop(app: FastAPI) -> None:
@@ -164,6 +183,16 @@ async def _startup(app: FastAPI) -> None:
             _sandbox_shell_sweeper_loop(app), name="workspace-shell-sweeper"
         ),
     )
+    if settings.sandbox_egress_pull_enabled and getattr(
+        provider, "supports_egress_events", False
+    ):
+        setattr(
+            app.state,
+            _EGRESS_PULL_TASK,
+            asyncio.create_task(
+                _sandbox_egress_pull_loop(app), name="workspace-sandbox-egress-pull"
+            ),
+        )
     if settings.snapshot_retention_days > 0:
         setattr(
             app.state,
@@ -193,6 +222,11 @@ async def _shutdown_before_verifier(app: FastAPI) -> None:
         snapshot_task.cancel()
         with suppress(asyncio.CancelledError):
             await snapshot_task
+    egress_task: asyncio.Task[None] | None = getattr(app.state, _EGRESS_PULL_TASK, None)
+    if egress_task is not None:
+        egress_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await egress_task
     # 进程退出兜底:关掉所有还活着的 shell 会话
     shell_sessions: ShellSessionManager | None = getattr(
         app.state, "shell_sessions", None

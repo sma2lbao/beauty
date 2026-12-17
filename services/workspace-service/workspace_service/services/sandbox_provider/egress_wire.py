@@ -41,3 +41,14 @@ def egress_payload(spec: SandboxSpec, *, supported: bool) -> dict[str, Any]:
             ],
         }
     }
+
+
+def egress_fields(spec: SandboxSpec, *, supported: bool) -> dict[str, Any]:
+    """构造创建 body 的出网字段:策略 + 升级后 sandboxd 关联用的 sandbox_id。
+
+    sandbox_id 仅在已声明支持的 sandboxd 上携带,避免旧控制面拒收未知字段。
+    """
+    fields = egress_payload(spec, supported=supported)
+    if supported and spec.sandbox_id:
+        fields["sandbox_id"] = spec.sandbox_id
+    return fields

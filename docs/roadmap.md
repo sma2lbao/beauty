@@ -12,8 +12,9 @@
 - **沙箱出网与计量**（2026-12-07 更新：策略/审计/计量已落地，执行面仍待 sandboxd）：
   - ✅ `deny | allowlist | public` 策略模型、规则校验与持久化（`sandboxes.egress_policy`）、sandboxd 下发、fail-closed 能力门禁（未声明支持的 provider 直接 400，不退化成 public）、内部判定端点 `/internal/egress/check` 与 `sandbox.egress` 审计已落地，契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
   - ✅ `sandboxMs` 计量已落地：销毁/过期/回收/重建四条路径写 `sandbox_usage_events`，`GET /v1/sandbox-usage` 按账号/工作区/网络模式汇总。
-  - ⏳ 仍缺：sandboxd 侧 egress proxy（真实流量拦截）、凭据代理/surrogate token、出网体量计量。
-  - 恢复条件=sandboxd 升级并启用 `WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true`；对外多租户开放前必须完成。
+  - ✅ 跨节点执行模型（2026-12-17）：创建时下发完整 `egress` 策略与 `sandbox_id`，sandboxd 侧本地判定/隔离网络/egress proxy 已在独立节点实现；workspace-service 已接入按游标拉取 `egress-events` 写入 `sandbox.egress` 审计（后台轮询 + 销毁/回收/重建前收尾），生命周期结束时拉取 `egress-stats` 累计 allow/deny/bytes 写入 `sandbox_usage_events` 并由 `GET /v1/sandbox-usage` 汇总。
+  - ⏳ 仍缺：出网配额（含按 host 限额/超限降级）、凭据代理/surrogate token。
+  - 恢复条件=生产启用 `WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true`；对外多租户开放前必须补齐凭据代理与配额。
 - **step 级 token 成本**（2026-12-02 承接）：`run.step.v1` 的 payload 只有 node/phase/时间/状态，无 tokens 与 `checkpoint_id`，成本只能到 run 粒度；恢复条件=需要按节点看成本或按 checkpoint 归因时。
 - **编排器内写工具的幂等台账**（2026-12-10）：`ToolRegistry.execute` 会丢掉 `idempotency_key`，MCP / `skill_run` / 记忆工具的写仍没有结果级幂等；已用「一条写一个超步」把重放窗口从整个 `tool_exec` 节点缩到单次调用，但语义仍是至少一次。验收=按 `(account_id, idempotency_key)` 落执行台账（claim + 结果快照 + 租约），同键重放回原结果；落点=`agent-orchestrator` 新表与 `ToolRegistry` 包装，契约同步 [recovery.md](contracts/recovery.md) §10。对话直答的 auto 写已补 `tool_call_id`，但客户端重发整条消息仍会重新生成 id（缺消息级幂等）。
 

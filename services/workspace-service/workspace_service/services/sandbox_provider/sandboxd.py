@@ -36,7 +36,7 @@ from uuid import uuid4
 import httpx
 from common.errors import NotFoundError, UpstreamError
 
-from workspace_service.services.sandbox_provider.egress_wire import egress_payload
+from workspace_service.services.sandbox_provider.egress_wire import egress_fields
 from workspace_service.services.sandbox_provider.protocols import (
     DEFAULT_EXEC_TIMEOUT_SECONDS,
     DEFAULT_MAX_OUTPUT_BYTES,
@@ -55,6 +55,8 @@ from workspace_service.services.sandbox_provider.utils import (
     _error_details,
     _truncate_text,
 )
+
+from .sandboxd_egress import SandboxdEgressMixin
 
 logger = logging.getLogger(__name__)
 
@@ -238,7 +240,7 @@ def _entry_modified(item: dict[str, Any]) -> float | None:
     return None
 
 
-class SandboxdProvider:
+class SandboxdProvider(SandboxdEgressMixin):
     """sandboxd REST provider(gVisor + Docker,运行在另一台云服务器)。"""
 
     provider = "sandboxd"
@@ -444,7 +446,7 @@ class SandboxdProvider:
             "memory_mb": int(spec.memory_mb),
             "cpus": float(spec.cpus),
         }
-        body.update(egress_payload(spec, supported=self.supports_egress_allowlist))
+        body.update(egress_fields(spec, supported=self.supports_egress_allowlist))
         response = await self._request(
             "POST",
             "/v1/sandboxes",

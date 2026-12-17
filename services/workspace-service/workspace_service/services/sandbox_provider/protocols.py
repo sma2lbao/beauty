@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 DEFAULT_MAX_OUTPUT_BYTES = 256 * 1024
 DEFAULT_EXEC_TIMEOUT_SECONDS = 60
@@ -53,6 +53,8 @@ class SandboxSpec:
     memory_mb: int
     network: str
     ttl_seconds: int
+    #: 控制面沙箱 id(workspace-service 的行 id);用于 sandboxd 侧策略/审计关联
+    sandbox_id: str = ""
     #: 运行时绝对寿命上限(空=等同 ttl_seconds);滑动续期不能超过它
     max_ttl_seconds: int | None = None
     #: 仅 network=allowlist 时非空;具体是否执行由 provider 能力决定
@@ -119,9 +121,17 @@ class SandboxProvider(Protocol):
     #: 是否能执行 allowlist(由 provider 侧 egress proxy 落实);不能时业务层
     #: 必须在创建前拒绝,不能退化成 public。
     supports_egress_allowlist: bool
+    #: 是否能拉取沙箱侧记录的出网审计事件(实现可选,缺省视为不支持)
+    supports_egress_events: bool
 
     async def create(self, spec: SandboxSpec) -> None:
         """按 spec 创建沙箱(已存在视为失败,由业务层生成唯一名)。"""
+        ...
+
+    async def egress_events(
+        self, name: str, *, since: int = 0, limit: int = 200
+    ) -> dict[str, Any]:
+        """拉取一页沙箱出网事件;不支持时调用方按 supports_egress_events 跳过。"""
         ...
 
     async def exec(

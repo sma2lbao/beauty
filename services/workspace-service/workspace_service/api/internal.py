@@ -1,4 +1,7 @@
-"""内部出网判定端点:sandboxd 的 egress proxy 在每次连接前询问。
+"""内部出网判定端点:可选的中心化判定入口(同内网/测试/排障)。
+
+跨节点默认模型是创建时下发策略、sandboxd 本地判定;只有 sandboxd 能访问本服务
+内部地址时才使用此端点。
 
 - 鉴权只认 `X-Internal-Secret`(不用账号 JWT;调用方是基础设施);
 - 按 `sandbox_id` 取策略,`running` 之外一律 409;

@@ -176,6 +176,7 @@ def test_allowlist_persisted_and_passed_to_provider(
     assert body["egress_policy"]["rules"][0]["host"] == "api.example.com"
     spec = sandbox_provider.created[0]
     assert spec.network == "allowlist"
+    assert spec.sandbox_id == body["id"]
     assert spec.egress is not None
     assert spec.egress.rules[0].host == "api.example.com"
 

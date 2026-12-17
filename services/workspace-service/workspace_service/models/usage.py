@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
-from sqlalchemy import DateTime, Index, Integer, String
+from sqlalchemy import DateTime, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 #: 生命周期结束原因(与写入口径一一对应;replaced = ensure 原地重建旧运行时)
@@ -43,3 +43,16 @@ class SandboxUsageEvent(UUIDMixin, AccountMixin, TimestampMixin, Base):
     duration_ms: Mapped[int] = mapped_column(Integer)
     #: destroyed / expired / reaped;失败创建不计入
     reason: Mapped[str] = mapped_column(String(16))
+    #: 运行时结束前从 sandboxd egress-stats 拉取的累计出网统计
+    egress_allow: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
+    egress_deny: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
+    egress_bytes_in: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
+    egress_bytes_out: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
