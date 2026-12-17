@@ -46,8 +46,12 @@
 - 目录与文件权限：`env/` 0700，含密钥的层 0600，属主 `deploy`。
 - 注入方式：compose 每个服务显式 `env_file: [platform, services/<svc>, hosts/node]`；`migrate` 只拿 `platform + migrate.env + hosts/node`；`caddy` 只拿 `API_HOST`；`alloy` 只拿 `alloy.env`（存在时）。不再有 `x-common` 的全量注入。
 - 共享字段**不带无前缀形式**：服务的 pydantic-settings 设了 `env_prefix="<PREFIX>__"`，只认 `<PREFIX>__<KEY>`；
-  `common` 键在 `.env` 模板里无前缀，拆层时按每个服务展开成 `<PREFIX>__<KEY>` 写进 L2。无前缀写法会被静默忽略
+  存量平铺 `.env` 里的 `common` 键在拆层时按每个服务展开成 `<PREFIX>__<KEY>` 写进 L2；分层模板、运行时 `env/` 与
+  `env.enc/` 里都已是展开后的写法。无前缀写法会被静默忽略
   （曾导致生产 `ENV` 落到默认 `dev`，日志退化成 Console 文本而非 JSON）。
+- 配置模板与运行时、密文同构：`deploy/tencent/.env.example/` 直接按 `platform.env` / `migrate.env` /
+  `hosts/node.env` / `services/<svc>.env` / `alloy.env` 分层，新机器复制为 `env/` 即可；CI 校验模板与
+  `env.enc/` 的文件清单一致。
 - 存量部署迁移（2026-12）：把 `env/platform.env` 的 `ENV=` 搬到各 `env/services/<svc>.env` 的 `<PREFIX>__ENV=`，
   删掉平台层那行，再 `env-bootstrap.sh --import --force` 重新加密 `env.enc/`；`env-audit` 会把服务层里的
   无前缀共享键判红，防止再写错。
@@ -70,7 +74,10 @@
 - 未知 `<P>__` 前缀 → **FAIL**（拼错会被 pydantic `extra="ignore"` 静默忽略）；
 - 未归属的无前缀键 → **WARN**（可能是拼写错，也可能是新共享键）；
 - 缺必填 → **FAIL**；同文件重复键 → **FAIL**；
-- CI 用同一脚本审计 `.env.example`（`ci.yml` 的 `docker-build` job），发布侧 `release.sh` 审计服务器 `env/` 分层——**同一实现，判据不漂移**。
+- CI 用同一脚本审计 `.env.example/` 分层模板（`ci.yml` 的 `docker-build` job），发布侧 `release.sh` 审计服务器 `env/` 分层——**同一实现，判据不漂移**。
+- 各服务 `services/<svc>/.env.example` 由 `scripts/check-env-examples.py` 与 `Settings` 字段对账（CI `e2e` job）：
+  活跃键不得是死键、每个 `Settings` 字段必须有记录（活跃或注释示例）、生产分层模板不得含死键，
+  且默认值为回环地址（`127.0.0.1`/`localhost`）的字段必须在生产模板显式配置（`LANGFUSE_HOST` 豁免）。
 
 ### 3.3 别名收敛（已落库）
 
@@ -97,12 +104,16 @@ CI: IMAGE=krccr.ccs.tencentyun.com/beauty/python-service  TAG=<sha7>
 
 ```bash
 cd /srv/beauty/deploy/tencent
-bash scripts/split-deploy-env.sh          # .env -> env/（别名收敛、审计通过才落盘，旧目录备份）
+# 新机器：直接复制分层模板（与 env.enc/ 同构）
+cp -R .env.example env && chmod -R go-rwx env
+# 存量平铺 .env：拆层（别名收敛、审计通过才落盘，旧目录备份）
+bash scripts/split-deploy-env.sh
 docker compose -f docker-compose.cvm.yml --env-file env/platform.env --env-file release.env config -q
 ```
 
 - 生成的 `env/services/<svc>.env` 只含该服务的键；`migrate.env` 只含 DB URL 与版本表。
-- CI 用 `.env.example` 在临时目录跑同一套（split → audit → `compose config`），splitter 或 `env_file` 路径漂移会直接红。
+- CI 直接审计 `.env.example/` 并用 `dir` provider 在临时目录跑 `env-bootstrap` 渲染 → `compose config`，
+  同时校验模板与 `env.enc/` 文件清单一致；存量 splitter 路径有别名收敛的兼容回归。
 - 发布侧 `release.sh` 用同一 `env-audit` 校验整棵 `env/`，失败在 `pull` 前 exit 2。
 
 ## 4. 为分布式部署（P2）
@@ -138,7 +149,7 @@ Compose 原生的 `secrets`/`configs` 只解决「文件挂载」：值仍要落
 - 轮换：改配置 → `sops` 重新加密提交 → 发布/重启；轮换 age key 用 `sops updatekeys`；`.sops.yaml` 可按路径加密，例如 `hosts/<node>.env` 只给该节点解密。
 - 多节点：同一份 `env.enc/`，host 层按节点加密；新节点 = 下发私钥 + 跑一次 bootstrap。
 - 可选层：`env/alloy.env` 只放 Grafana Cloud 日志外送的三项凭据（Alloy 的 `env_file`，manifest 归属类型 `alloy`），仍走同一加密/渲染流程；见 [grafana-cloud-logs.md](./grafana-cloud-logs.md)。
-- CI 不接触生产密钥：CI 用 `dir` provider 的 fixture（`.env.example` 拆分）跑 `compose config`，与现在一致。
+- CI 不接触生产密钥：CI 用 `dir` provider 的 fixture（`.env.example/` 分层模板）跑 `compose config`，与现在一致。
 - 失败语义：解密/审计失败保留上一份 `env/` 并让发布失败（fail closed），不降级到空配置。
 
 **落地命令（2026-12-01 已落库）**
@@ -196,14 +207,14 @@ CI 只持有「推镜像」与「触发发布」两类凭据（TCR/SSH）；业�
 | P2a  | SOPS+age 加密入库 + `env-bootstrap.sh`（sops/dir、`--import`/`--check`、systemd）        | ✅ 2026-12-01 |
 | P2b  | `inventory.yml` + 角色 profile + 多节点发布；staging；SSM 可选；digest；漂移告警         | 待做          |
 
-P1 已按上述步骤落库：`deploy/tencent/scripts/split-deploy-env.sh` 读旧 `.env` → 生成 `env/`（0600）→ `env-audit` 通过才落盘（旧目录备份为 `env.bak.<ts>`）→ compose 切到 `env_file` 分层。staging 环境留到 P2（需要第二台节点）。
+P1 已按上述步骤落库：`deploy/tencent/scripts/split-deploy-env.sh` 读旧 `.env` → 生成 `env/`（0600）→ `env-audit` 通过才落盘（旧目录备份为 `env.bak.<ts>`）→ compose 切到 `env_file` 分层；`.env.example/` 也已改为与 `env.enc/` 同构的分层模板，新机器直接复制即可。staging 环境留到 P2（需要第二台节点）。
 
 ## 7. 验收
 
-- [x] `env-audit.sh` 对 `.env.example`、拆分后的 `env/` 均通过；故意拼错前缀时 `release.sh` 在 `pull` 前 exit 2、线上不变。
+- [x] `env-audit.sh` 对 `.env.example/`、拆分后的 `env/` 均通过；故意拼错前缀时 `release.sh` 在 `pull` 前 exit 2、线上不变。
 - [x] `scripts/check-env-manifest.sh` 在 CI 拦截「新增服务/改前缀但没更新清单」。
 - [x] 换镜像地址只改 `.github/workflows/release.yml` 的 `IMAGE_NAME` 一处，服务器无感。
 - [x] 每次发布 `releases.log` 出现 `image/tag/compose/env` 四项，回滚同时恢复 image 与 tag。
 - [x] P1 后：每个服务容器只出现自己的前缀 + `ENV`/`API_HOST`（实测 14–38 键，原 170）。
-- [x] SOPS：`env-bootstrap.sh --provider dir` 在 CI 跑 split→render→compose；`--provider sops`（stub）验证 import/render/check/失败保留。
+- [x] SOPS：`env-bootstrap.sh --provider dir` 在 CI 跑 render→compose（模板与 `env.enc/` 同构）；`--provider sops`（stub）验证 import/render/check/失败保留。
 - [ ] P2 后：两台节点发布同一 digest，`env` 指纹一致。

@@ -251,7 +251,8 @@ printf 'IMAGE=krccr.ccs.tencentyun.com/beauty/python-service\nTAG=7818c60\n' \
   > /srv/beauty/deploy/tencent/release.env && chmod 600 /srv/beauty/deploy/tencent/release.env
 chown -R deploy:deploy /srv/beauty
 
-# 2.1) 首次/升级：把平铺 .env 拆成 env/ 分层（别名收敛、审计通过才落盘）
+# 2.1) 首次/升级：新机器直接复制 .env.example/ 为 env/；存量平铺 .env 用 split-deploy-env.sh 拆层
+#      （别名收敛、审计通过才落盘）
 cd /srv/beauty/deploy/tencent
 sudo -u deploy bash scripts/split-deploy-env.sh
 
@@ -343,26 +344,26 @@ SSH_ORIGINAL_COMMAND="sync-config <bundle_sha256> <actor>"  stdin=<tar>
 
 ## 12. 与现有文档的关系
 
-| 文件                                         | 变更                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------- |
-| `.github/workflows/release.yml`              | 新增（P0）：触发 / 构建 / 审批 / SSH / 摘要；镜像地址随发布传给 release.sh |
-| `deploy/tencent/scripts/release.sh`          | 新增（P0）：唯一发布入口、env 审计、迁移、自检、自动回滚                   |
-| `deploy/tencent/scripts/env-audit.sh`        | 新增（P0）：变量归属/必填校验（CI 与发布侧共用）                           |
-| `deploy/tencent/env.manifest`                | 新增（P0）：变量归属清单                                                   |
-| `scripts/check-env-manifest.sh`              | 新增（P0）：manifest 与各服务 env_prefix 的漂移门禁                        |
-| `docs/operations/cd-env-management.md`       | 新增：环境变量分层、归属校验与多节点演进                                   |
-| `docs/operations/hybrid-deployment.md`       | P1#10 标记落地并引用本文；补 §6.3 的迁移纪律与回滚口径                     |
-| `deploy/tencent/README.md`                   | §2 改为 CI 构建镜像；§5 改为 CI 发布/回滚 + 人工兜底；新增 §5.1 接入表     |
-| `deploy/tencent/scripts/split-deploy-env.sh` | 新增（P1）：平铺 .env → env/ 分层、别名收敛、审计后落盘                    |
-| `deploy/tencent/scripts/env-bootstrap.sh`    | 新增（P2a）：SOPS/dir 渲染、`--import`/`--check`、原子替换                 |
-| `deploy/tencent/.sops.yaml.example`          | 新增：age 接收方规则模板（实际 `.sops.yaml` 由运维填公钥）                 |
-| `deploy/tencent/systemd/beauty-env.service`  | 新增：启动时渲染 env/ 的 systemd oneshot                                   |
-| `deploy/tencent/docker-compose.cvm.yml`      | 每服务显式 `env_file`：平台 + 本服务 + 主机覆盖；migrate 只拿 DB URL       |
-| `deploy/tencent/release.env.example`         | 新增：发布指针模板（IMAGE/TAG；实际 `release.env` 被 git 忽略）            |
-| `deploy/tencent/.env.example`                | 移除镜像段；改为 splitter 的迁移输入模板                                   |
-| `deploy/README.md`                           | 增加 Release workflow 入口链接                                             |
-| `docs/operations/release.md`                 | §2 增加「生产部署 = Release workflow」入口说明                             |
-| `docs/README.md`                             | 索引已含本文与 cd-env-management.md                                        |
-| `.github/workflows/ci.yml`                   | `docker-build` 增加 env manifest 审计 + splitter/bootstrap/compose 冒烟    |
+| 文件                                         | 变更                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `.github/workflows/release.yml`              | 新增（P0）：触发 / 构建 / 审批 / SSH / 摘要；镜像地址随发布传给 release.sh            |
+| `deploy/tencent/scripts/release.sh`          | 新增（P0）：唯一发布入口、env 审计、迁移、自检、自动回滚                              |
+| `deploy/tencent/scripts/env-audit.sh`        | 新增（P0）：变量归属/必填校验（CI 与发布侧共用）                                      |
+| `deploy/tencent/env.manifest`                | 新增（P0）：变量归属清单                                                              |
+| `scripts/check-env-manifest.sh`              | 新增（P0）：manifest 与各服务 env_prefix 的漂移门禁                                   |
+| `docs/operations/cd-env-management.md`       | 新增：环境变量分层、归属校验与多节点演进                                              |
+| `docs/operations/hybrid-deployment.md`       | P1#10 标记落地并引用本文；补 §6.3 的迁移纪律与回滚口径                                |
+| `deploy/tencent/README.md`                   | §2 改为 CI 构建镜像；§5 改为 CI 发布/回滚 + 人工兜底；新增 §5.1 接入表                |
+| `deploy/tencent/scripts/split-deploy-env.sh` | 新增（P1）：平铺 .env → env/ 分层、别名收敛、审计后落盘                               |
+| `deploy/tencent/scripts/env-bootstrap.sh`    | 新增（P2a）：SOPS/dir 渲染、`--import`/`--check`、原子替换                            |
+| `deploy/tencent/.sops.yaml.example`          | 新增：age 接收方规则模板（实际 `.sops.yaml` 由运维填公钥）                            |
+| `deploy/tencent/systemd/beauty-env.service`  | 新增：启动时渲染 env/ 的 systemd oneshot                                              |
+| `deploy/tencent/docker-compose.cvm.yml`      | 每服务显式 `env_file`：平台 + 本服务 + 主机覆盖；migrate 只拿 DB URL                  |
+| `deploy/tencent/release.env.example`         | 新增：发布指针模板（IMAGE/TAG；实际 `release.env` 被 git 忽略）                       |
+| `deploy/tencent/.env.example/`               | 移除镜像段；改为与 `env.enc/` 同构的分层模板（platform/migrate/hosts/services/alloy） |
+| `deploy/README.md`                           | 增加 Release workflow 入口链接                                                        |
+| `docs/operations/release.md`                 | §2 增加「生产部署 = Release workflow」入口说明                                        |
+| `docs/README.md`                             | 索引已含本文与 cd-env-management.md                                                   |
+| `.github/workflows/ci.yml`                   | `docker-build` 增加 env manifest 审计 + splitter/bootstrap/compose 冒烟               |
 
 P0/P1 不引入新的运行时依赖；P2a 的 SOPS 渲染需要节点安装 `sops`/`age`（可选，不启用时行为不变）。所有状态变更仍收敛在 `release.sh` 一个入口。

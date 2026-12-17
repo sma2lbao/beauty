@@ -54,10 +54,6 @@ class Settings(ServiceSettings):
     # MCP 出站地址白名单(逗号分隔)。为空时只允许公网地址;私网/回环/元数据
     # 地址一律拒绝。确需访问内网 MCP server 时按主机名精确放行。
     mcp_allowed_hosts: str = ""
-    # 出站 MCP 默认协议策略:auto / 2025-03-26 / 2026-07-28
-    mcp_protocol_version: str = "auto"
-    # 单次 MCP 请求默认超时(秒)
-    mcp_timeout_seconds: float = 10.0
     # MCP token 与 OAuth client secret 的应用层加密密钥。
     mcp_secret: str = "dev-mcp-secret-change-me"
     # 浏览器 OAuth 开关与回调地址(回调由 API 网关同源路径转到本服务)。

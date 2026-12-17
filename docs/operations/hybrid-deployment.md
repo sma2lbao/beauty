@@ -148,7 +148,7 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 | knowledge-service  | `EMBEDDING_PROVIDER=gateway`、`EMBEDDING_MODEL`、`RERANK_PROVIDER`、`RERANK_MODEL`、`LLM_GATEWAY_URL`、`INTERNAL_SECRET`                                       |
 | llm-gateway        | `API_KEY`、`API_BASE`、`DEFAULT_MODEL`、`DEFAULT_EMBEDDING_MODEL`、`EMBEDDING_API_KEY/API_BASE`、`DEFAULT_RERANK_MODEL`、`ACCOUNT_BASE_URL`、`INTERNAL_SECRET` |
 
-完整样例见 `deploy/tencent/.env.example`。
+完整样例见 `deploy/tencent/.env.example/`（与 `env.enc/` 同构的分层模板）。
 
 ## 6. 上线路径（4–6 人日）
 

@@ -20,6 +20,7 @@
     "prepare": "node scripts/install-hooks.mjs --ignore-errors",
     "docs:check": "node scripts/checks/docs.mjs",
     "docs:gen": "node scripts/run-with-uv-env.mjs uv run python scripts/gen-docs.py",
+    "env:check": "node scripts/run-with-uv-env.mjs uv run python scripts/check-env-examples.py",
     "gate": "bash scripts/refactor-gate.sh",
     "golden": "bash scripts/golden-run/golden-run.sh",
     "eval": "nx run evalkit:eval",

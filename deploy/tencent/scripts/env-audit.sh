@@ -47,7 +47,7 @@ if [ ! -s "$tmp/keys.all" ]; then
 fi
 
 # 归属：前缀变量必须在清单里；deploy/alias/common/alloy 直接放行；其余只告警。
-# 注意：无前缀 common 键只在平铺模板（.env / .env.example）里合法；服务层文件见下一段。
+# 注意：无前缀 common 键只在存量平铺 .env 里合法；分层模板（.env.example/）、env/、env.enc/ 的服务层文件见下一段。
 while read -r key; do
   [ -n "$key" ] || continue
   case "$key" in

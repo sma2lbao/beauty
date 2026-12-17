@@ -83,9 +83,7 @@ SDK）；orchestrator 旧 `services/mcp_client.py` 已删除。
 
 ## 5. 配置
 
-| 位置               | 键                     | 默认     | 说明                                                                                 |
-| ------------------ | ---------------------- | -------- | ------------------------------------------------------------------------------------ |
-| agent-orchestrator | `mcp_protocol_version` | `"auto"` | `auto` / `2025-03-26` / `2026-07-28`；env `AGENT_ORCHESTRATOR__MCP_PROTOCOL_VERSION` |
+协议版本与超时按连接配置（`MCPConnectionCreate.protocol_version` 默认 `auto`，`timeout_seconds` 默认 10），connector-service 无服务级配置项。
 
 服务端无开关：按请求头分流；旧客户端不带头，天然落 legacy。
 

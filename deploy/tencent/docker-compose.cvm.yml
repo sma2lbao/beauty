@@ -9,7 +9,7 @@
 #   env/services/<svc>.env  仅该服务注入（<PREFIX>__*、第三方密钥、按前缀展开的共享字段）
 #   env/hosts/node.env      本节点覆盖层（最后注入，优先级最高）
 #   release.env             发布标识 IMAGE/TAG（release.sh 原子写）
-# 每个服务显式列 env_file，不再用 x-common 全量注入；env/ 由 scripts/split-deploy-env.sh 生成。
+# 每个服务显式列 env_file，不再用 x-common 全量注入；env/ 由 .env.example/ 复制或 scripts/split-deploy-env.sh 生成。
 #
 # 设计要点：
 # - 10 个 Python 服务复用同一个镜像（deploy/docker/python-service.Dockerfile，靠 SERVICE 选入口），
@@ -158,7 +158,6 @@ services:
       - ./env/hosts/node.env
     environment:
       SERVICE: api-gateway
-      API_GATEWAY__MCP_SERVICE_BASE_URL: http://mcp-service:8011
     mem_limit: 380m
     ports:
       - '127.0.0.1:8007:8007'
