@@ -43,6 +43,18 @@ class UsageSnapshot:
     provider: str
     network: str
     started_at: datetime
+    egress_allow: int = 0
+    egress_deny: int = 0
+    egress_bytes_in: int = 0
+    egress_bytes_out: int = 0
+
+
+def _egress_int(meta: Any, key: str) -> int:
+    stats = meta.get("egress_stats") if isinstance(meta, dict) else None
+    raw = stats.get(key) if isinstance(stats, dict) else None
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return 0
+    return max(0, int(raw))
 
 
 def _runtime_started(record: SandboxInstance) -> datetime:
@@ -57,6 +69,7 @@ def _runtime_started(record: SandboxInstance) -> datetime:
 
 
 def snapshot(record: SandboxInstance) -> UsageSnapshot:
+    meta = record.meta or {}
     return UsageSnapshot(
         sandbox_id=record.id,
         runtime_name=record.external_name,
@@ -66,6 +79,10 @@ def snapshot(record: SandboxInstance) -> UsageSnapshot:
         provider=record.provider,
         network=record.network,
         started_at=_runtime_started(record),
+        egress_allow=_egress_int(meta, "allow"),
+        egress_deny=_egress_int(meta, "deny"),
+        egress_bytes_in=_egress_int(meta, "bytes_in"),
+        egress_bytes_out=_egress_int(meta, "bytes_out"),
     )
 
 
@@ -100,6 +117,10 @@ async def record_from_snapshot(
         ended_at=ended,
         duration_ms=int((ended - started).total_seconds() * 1000),
         reason=reason,
+        egress_allow=data.egress_allow,
+        egress_deny=data.egress_deny,
+        egress_bytes_in=data.egress_bytes_in,
+        egress_bytes_out=data.egress_bytes_out,
     )
     try:
         # 唯一键兜底并发(销毁与回收同时收尾):冲突只回滚这个 SAVEPOINT
@@ -145,9 +166,20 @@ async def summarize(
         select(
             func.coalesce(func.sum(SandboxUsageEvent.duration_ms), 0),
             func.count(),
+            func.coalesce(func.sum(SandboxUsageEvent.egress_allow), 0),
+            func.coalesce(func.sum(SandboxUsageEvent.egress_deny), 0),
+            func.coalesce(func.sum(SandboxUsageEvent.egress_bytes_in), 0),
+            func.coalesce(func.sum(SandboxUsageEvent.egress_bytes_out), 0),
         ).where(*conditions)
     )
-    total_ms, sandbox_count = total.one()
+    (
+        total_ms,
+        sandbox_count,
+        egress_allow,
+        egress_deny,
+        egress_bytes_in,
+        egress_bytes_out,
+    ) = total.one()
 
     async def grouped(column: Any) -> list[dict[str, Any]]:
         rows = await session.execute(
@@ -168,6 +200,10 @@ async def summarize(
     return {
         "total_ms": int(total_ms or 0),
         "sandbox_count": int(sandbox_count or 0),
+        "egress_allow": int(egress_allow or 0),
+        "egress_deny": int(egress_deny or 0),
+        "egress_bytes_in": int(egress_bytes_in or 0),
+        "egress_bytes_out": int(egress_bytes_out or 0),
         "by_workspace": await grouped(SandboxUsageEvent.workspace_id),
         "by_network": await grouped(SandboxUsageEvent.network),
     }

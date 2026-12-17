@@ -113,9 +113,11 @@ dev 显式失败)。
 接口:
 
 - `POST /v1/sandboxes`(201):创建沙箱。body 支持 `kind`(skill|mcp|generic)、
-  `image`、`ttl_seconds`、`cpus`、`memory_mb`、`network`(deny|public)、
-  `workspace_id`、`run_id`;不传资源时用服务端默认值。`deny` 完全断网;
-  `public` 只放公网(走 microsandbox `NetworkProfile.PUBLIC`),**不包含宿主/私网**;
+  `image`、`ttl_seconds`、`cpus`、`memory_mb`、`network`(deny|allowlist|public)、
+  `egress_policy`(仅 `network=allowlist`)、`workspace_id`、`run_id`;不传资源时用服务端默认值。
+  `deny` 完全断网;`public` 只放公网(走 microsandbox `NetworkProfile.PUBLIC`),**不包含宿主/私网**;
+  `allowlist` 要求 provider 支持并在创建时把规则下发给 sandboxd,本地判定与审计拉取模型见
+  [sandbox-egress 契约](../../docs/contracts/sandbox-egress.md);
 - `GET /v1/sandboxes?scope_key=`:沙箱列表(仅本账号,新建在前);`scope_key`
   精确过滤到某个会话/run(例如工具调用按 `conv:<id>` 找回执行现场);
 - `GET /v1/sandboxes/{id}`:实例详情;
@@ -175,34 +177,37 @@ dev 显式失败)。
 
 配置(env 前缀 `WORKSPACE__`,括号内为默认值):
 
-| 配置项                                                                  | 说明                                                                                                                                                                                                    |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SANDBOX_PROVIDER`(microsandbox)                                        | `microsandbox`(**默认**,生产/多账号唯一推荐)真 microVM;`e2b` 外置 microVM 控制面(官方云/阿里云极速版);`sandboxd` 远端 gVisor + Docker(见下);`local` 宿主执行、**无隔离**(见下);`unavailable` 调用即 502 |
-| `SANDBOX_LOCAL_ROOT`(./.sandboxes)                                      | 仅 `provider=local`:宿主根目录,每个沙箱 `<root>/<name>/{workspace,home,tmp}`,相对**服务进程工作目录**                                                                                                   |
-| `SANDBOX_DEFAULT_IMAGE`(python)                                         | microsandbox 镜像别名                                                                                                                                                                                   |
-| `SANDBOX_DEFAULT_TTL_SECONDS`(1800) / `SANDBOX_MAX_TTL_SECONDS`(7200)   | 默认/上限 TTL                                                                                                                                                                                           |
-| `SANDBOX_DEFAULT_CPUS`(1.0) / `SANDBOX_DEFAULT_MEMORY_MB`(512)          | 默认配额                                                                                                                                                                                                |
-| `SANDBOX_NETWORK`(deny)                                                 | 默认网络策略(`deny`/`public`)                                                                                                                                                                           |
-| `SANDBOX_EXEC_TIMEOUT_SECONDS`(60) / `SANDBOX_MAX_OUTPUT_BYTES`(262144) | 执行超时与输出截断上限                                                                                                                                                                                  |
-| `SANDBOX_MAX_PER_ACCOUNT`(10)                                           | 账号同时占用(creating/running)的沙箱上限;`0` = 不限制;超限创建/ensure 返回 429 `sandbox.quota_exceeded`                                                                                                 |
-| `SANDBOX_REAPER_ENABLED`(true) / `SANDBOX_REAPER_INTERVAL_SECONDS`(60)  | 过期回收开关/间隔                                                                                                                                                                                       |
-| `SANDBOX_MSB_HOME`("")                                                  | microsandbox runtime home(空=SDK 默认 `~/.microsandbox`)                                                                                                                                                |
-| `SANDBOX_WORKSPACE_ROOT`("")                                            | 每沙箱私有 `/workspace` 的宿主根目录(空= `<MSB_HOME>/workspaces`);每个沙箱一个 `<root>/<name>/`,destroy/过期回收时删除                                                                                  |
-| `SANDBOX_E2B_API_KEY`(None)                                             | 仅 `provider=e2b`:控制面 Key(留空回退环境变量 `E2B_API_KEY`;不要写进仓库)                                                                                                                               |
-| `SANDBOX_E2B_DOMAIN`(None)                                              | 仅 `provider=e2b`:控制面域名(留空回退 `E2B_DOMAIN`;阿里云极速版填 `<region>.sandbox.aliyuncs.com`)                                                                                                      |
-| `SANDBOX_E2B_TEMPLATE`("")                                              | 仅 `provider=e2b`:默认模板名(空= `base`;`image` 非 `python` 时优先用 `image` 当模板名)                                                                                                                  |
-| `SANDBOX_SANDBOXD_URL`("")                                              | 仅 `provider=sandboxd`:控制面地址(`http://host:port`;留空回退环境变量 `SANDBOXD_URL`;必填)                                                                                                              |
-| `SANDBOX_SANDBOXD_TOKEN`(None)                                          | 仅 `provider=sandboxd`:控制面 Bearer token(留空回退 `SANDBOXD_TOKEN`;不要写进仓库)                                                                                                                      |
-| `SANDBOX_SANDBOXD_IMAGE`(python:3.11-slim)                              | 仅 `provider=sandboxd`:请求 `image` 为 `python` 别名时使用的 Docker 镜像                                                                                                                                |
-| `SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS`(30)                          | 仅 `provider=sandboxd`:创建/列目录/续期等普通请求超时(文件与 exec 另放宽)                                                                                                                               |
-| `INSTANCE_ID`("") / `SANDBOX_SHELL_LEASE_SECONDS`(120)                  | 实例身份(空= 主机名:pid)与 shell 会话租约;跨实例归属/接管见 [design/persistent-shell.md](../../docs/contracts/persistent-shell.md)                                                                      |
-| `SANDBOX_SHELL_IDLE_SECONDS`(1800)                                      | 持久 shell 会话空闲回收 TTL(无输入/输出/订阅满该时长即关)                                                                                                                                               |
-| `SANDBOX_SHELL_SWEEP_INTERVAL_SECONDS`(30)                              | 空闲回收 sweeper 周期                                                                                                                                                                                   |
-| `SANDBOX_SHELL_CLOSED_RETENTION_SECONDS`(300)                           | 已关闭会话在内存里保留多久,供断线重连回放(之后按 404 处理)                                                                                                                                              |
-| `SANDBOX_SHELL_RING_BYTES`(65536)                                       | 每会话输出环形缓冲上限(最近 64KB,断线回放用)                                                                                                                                                            |
-| `SANDBOX_SHELL_HEARTBEAT_SECONDS`(15)                                   | SSE 心跳注释行间隔(也决定 API 网关/代理的读超时下限)                                                                                                                                                    |
-| `SANDBOX_SHELL_MAX_PER_SANDBOX`(8)                                      | 单沙箱活跃会话上限,超出 409 `sandbox.session_limit`                                                                                                                                                     |
-| `SANDBOX_SHELL_MAX_SUBSCRIBERS`(32)                                     | 单会话 SSE 订阅者上限,超出 409 `sandbox.session_busy`                                                                                                                                                   |
+| 配置项                                                                           | 说明                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SANDBOX_PROVIDER`(microsandbox)                                                 | `microsandbox`(**默认**,生产/多账号唯一推荐)真 microVM;`e2b` 外置 microVM 控制面(官方云/阿里云极速版);`sandboxd` 远端 gVisor + Docker(见下);`local` 宿主执行、**无隔离**(见下);`unavailable` 调用即 502 |
+| `SANDBOX_LOCAL_ROOT`(./.sandboxes)                                               | 仅 `provider=local`:宿主根目录,每个沙箱 `<root>/<name>/{workspace,home,tmp}`,相对**服务进程工作目录**                                                                                                   |
+| `SANDBOX_DEFAULT_IMAGE`(python)                                                  | microsandbox 镜像别名                                                                                                                                                                                   |
+| `SANDBOX_DEFAULT_TTL_SECONDS`(1800) / `SANDBOX_MAX_TTL_SECONDS`(7200)            | 默认/上限 TTL                                                                                                                                                                                           |
+| `SANDBOX_DEFAULT_CPUS`(1.0) / `SANDBOX_DEFAULT_MEMORY_MB`(512)                   | 默认配额                                                                                                                                                                                                |
+| `SANDBOX_NETWORK`(deny)                                                          | 默认网络策略(`deny`/`public`;`allowlist` 需随请求提供 `egress_policy`)                                                                                                                                  |
+| `SANDBOX_EXEC_TIMEOUT_SECONDS`(60) / `SANDBOX_MAX_OUTPUT_BYTES`(262144)          | 执行超时与输出截断上限                                                                                                                                                                                  |
+| `SANDBOX_MAX_PER_ACCOUNT`(10)                                                    | 账号同时占用(creating/running)的沙箱上限;`0` = 不限制;超限创建/ensure 返回 429 `sandbox.quota_exceeded`                                                                                                 |
+| `SANDBOX_REAPER_ENABLED`(true) / `SANDBOX_REAPER_INTERVAL_SECONDS`(60)           | 过期回收开关/间隔                                                                                                                                                                                       |
+| `SANDBOX_MSB_HOME`("")                                                           | microsandbox runtime home(空=SDK 默认 `~/.microsandbox`)                                                                                                                                                |
+| `SANDBOX_WORKSPACE_ROOT`("")                                                     | 每沙箱私有 `/workspace` 的宿主根目录(空= `<MSB_HOME>/workspaces`);每个沙箱一个 `<root>/<name>/`,destroy/过期回收时删除                                                                                  |
+| `SANDBOX_E2B_API_KEY`(None)                                                      | 仅 `provider=e2b`:控制面 Key(留空回退环境变量 `E2B_API_KEY`;不要写进仓库)                                                                                                                               |
+| `SANDBOX_E2B_DOMAIN`(None)                                                       | 仅 `provider=e2b`:控制面域名(留空回退 `E2B_DOMAIN`;阿里云极速版填 `<region>.sandbox.aliyuncs.com`)                                                                                                      |
+| `SANDBOX_E2B_TEMPLATE`("")                                                       | 仅 `provider=e2b`:默认模板名(空= `base`;`image` 非 `python` 时优先用 `image` 当模板名)                                                                                                                  |
+| `SANDBOX_SANDBOXD_URL`("")                                                       | 仅 `provider=sandboxd`:控制面地址(`http://host:port`;留空回退环境变量 `SANDBOXD_URL`;必填)                                                                                                              |
+| `SANDBOX_SANDBOXD_TOKEN`(None)                                                   | 仅 `provider=sandboxd`:控制面 Bearer token(留空回退 `SANDBOXD_TOKEN`;不要写进仓库)                                                                                                                      |
+| `SANDBOX_SANDBOXD_IMAGE`(python:3.11-slim)                                       | 仅 `provider=sandboxd`:请求 `image` 为 `python` 别名时使用的 Docker 镜像                                                                                                                                |
+| `SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS`(30)                                   | 仅 `provider=sandboxd`:创建/列目录/续期等普通请求超时(文件与 exec 另放宽)                                                                                                                               |
+| `SANDBOX_SANDBOXD_EGRESS_SUPPORTED`(false)                                       | 仅 `provider=sandboxd`:声明 sandboxd 已支持 allowlist 本地判定与审计拉取;false 时 allowlist 创建 400 `sandbox.egress_unsupported`;为 true 时创建请求额外携带 `sandbox_id`,后台开始拉取 `egress-events`  |
+| `SANDBOX_EGRESS_PULL_ENABLED`(true) / `SANDBOX_EGRESS_PULL_INTERVAL_SECONDS`(30) | 后台拉取 sandboxd 出网事件写入 `sandbox.egress` 审计的开关/周期;销毁/回收/重建前另会尽力收尾一次                                                                                                        |
+| `SANDBOX_EGRESS_PULL_LIMIT`(200)                                                 | 拉取单页条数(1..500);按事件 `seq` 游标持久化在 `sandboxes.meta.egress_cursor`,重复拉取幂等                                                                                                              |
+| `INSTANCE_ID`("") / `SANDBOX_SHELL_LEASE_SECONDS`(120)                           | 实例身份(空= 主机名:pid)与 shell 会话租约;跨实例归属/接管见 [design/persistent-shell.md](../../docs/contracts/persistent-shell.md)                                                                      |
+| `SANDBOX_SHELL_IDLE_SECONDS`(1800)                                               | 持久 shell 会话空闲回收 TTL(无输入/输出/订阅满该时长即关)                                                                                                                                               |
+| `SANDBOX_SHELL_SWEEP_INTERVAL_SECONDS`(30)                                       | 空闲回收 sweeper 周期                                                                                                                                                                                   |
+| `SANDBOX_SHELL_CLOSED_RETENTION_SECONDS`(300)                                    | 已关闭会话在内存里保留多久,供断线重连回放(之后按 404 处理)                                                                                                                                              |
+| `SANDBOX_SHELL_RING_BYTES`(65536)                                                | 每会话输出环形缓冲上限(最近 64KB,断线回放用)                                                                                                                                                            |
+| `SANDBOX_SHELL_HEARTBEAT_SECONDS`(15)                                            | SSE 心跳注释行间隔(也决定 API 网关/代理的读超时下限)                                                                                                                                                    |
+| `SANDBOX_SHELL_MAX_PER_SANDBOX`(8)                                               | 单沙箱活跃会话上限,超出 409 `sandbox.session_limit`                                                                                                                                                     |
+| `SANDBOX_SHELL_MAX_SUBSCRIBERS`(32)                                              | 单会话 SSE 订阅者上限,超出 409 `sandbox.session_busy`                                                                                                                                                   |
 
 ### 持久 shell 会话(#2)
 
@@ -394,7 +399,13 @@ sandboxd 用 gVisor(runsc)+ Docker 提供隔离,本服务通过 REST 控制面�
   `GET /v1/sandboxes` 查回 id;`destroy` 在控制面已无该沙箱时幂等;
 - 镜像:请求里的 `image` 原样传给 sandboxd;`python` 是 microsandbox 的别名,会被换成
   `SANDBOX_SANDBOXD_IMAGE`(默认 `python:3.11-slim`)。CPU/内存/TTL 透传;
-- 网络:`deny` → `network=false`,`public` → `true`(与 E2B 的映射一致);
+- 网络:`deny`/`allowlist` → `network=false`,`public` → `true`(与 E2B 的映射一致);
+  `allowlist` 在启用 `SANDBOX_SANDBOXD_EGRESS_SUPPORTED` 时把完整 `egress` 策略与
+  `sandbox_id` 随创建请求下发,由 sandboxd 本地判定并拦截流量(sandboxd 与应用机内网
+  不互通时不依赖反向回调;`/internal/egress/check` 仅作同内网时可选的判定入口);
+  出网事件由后台按游标从 `GET /v1/sandboxes/{id}/egress-events` 拉取并写入
+  `sandbox.egress` 审计;生命周期结束(销毁/过期/回收/重建)前另拉取 `egress-stats`
+  累计 allow/deny/bytes 写入 `sandbox_usage_events`,由 `GET /v1/sandbox-usage` 汇总;
 - exec 的 `argv` 以数组透传,不经 shell;`cwd` 默认 `/workspace`。sandboxd 没有
   stdin 字段:带 stdin 的执行(如 `run_code`)会先把内容上传到
   `/tmp/.beauty-stdin-<uuid>`,再用 `/bin/sh -c 'exec "$@" < "$BEAUTY_SANDBOX_STDIN"'`

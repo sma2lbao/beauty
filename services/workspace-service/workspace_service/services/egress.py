@@ -1,14 +1,15 @@
 """沙箱出网策略求值:纯规则匹配 + 可选的解析后地址校验。
 
 单一职责:给定 network 模式、归一化策略、目标 host/port,返回 allow/deny 与原因。
-真正的流量拦截在 sandboxd 侧 egress proxy;这里同时服务两个调用方:
+真正的流量拦截在 sandboxd 侧 egress proxy;跨节点部署默认在创建时把完整策略下发,
+由 sandboxd 本地按同一语义求值(不强制反向回调);这里同时服务:
 
-- 内部判定端点 `/internal/egress/check`(sandboxd 每次连接前询问);
+- 内部判定端点 `/internal/egress/check`(同内网或测试/排障时的可选判定入口);
 - 业务层创建沙箱前的 fail-closed 能力检查。
 
 私网/回环/链路本地/保留/组播/CGNAT/元数据地址的判定与 agent-orchestrator 的
 `net_guard` 保持同一语义;两个服务不能互相 import,故在此保留一份最小实现
-(后续可抽到 common)。
+(后续可抽到 common)。sandboxd 侧本地判定需使用同一套语义与测试向量。
 """
 
 from __future__ import annotations

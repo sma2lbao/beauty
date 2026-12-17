@@ -127,6 +127,14 @@ class SandboxdStub:
         self.file_list_status = 200
         self.file_lists: dict[str, Any] = {}
         self.chunks: list[bytes] = []
+        self.egress_events_status = 200
+        self.egress_events_payload: Any = {
+            "events": [],
+            "next_cursor": 0,
+            "has_more": False,
+        }
+        self.egress_stats_status = 200
+        self.egress_stats_payload: Any = {}
 
     # -- helpers -----------------------------------------------------------
     def calls(self, method: str, path: str | None = None) -> list[httpx.Request]:
@@ -191,6 +199,14 @@ class SandboxdStub:
                 return httpx.Response(self.download_status, content=self.download_body)
             if method == "DELETE":
                 return httpx.Response(204, content=b"")
+        if method == "GET" and path.endswith("/egress-events"):
+            return httpx.Response(
+                self.egress_events_status, json=self.egress_events_payload
+            )
+        if method == "GET" and path.endswith("/egress-stats"):
+            return httpx.Response(
+                self.egress_stats_status, json=self.egress_stats_payload
+            )
         if method == "DELETE" and path.startswith("/v1/sandboxes/"):
             return httpx.Response(self.delete_status, content=b"")
         return httpx.Response(404, json={"detail": f"unhandled {method} {path}"})

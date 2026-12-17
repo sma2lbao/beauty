@@ -25,7 +25,7 @@ from workspace_service.repositories import (
 )
 from workspace_service.schemas.sandbox import SandboxCreate
 from workspace_service.services import egress as egress_service
-from workspace_service.services import sandbox_usage
+from workspace_service.services import sandbox_egress, sandbox_usage
 from workspace_service.services.sandbox_provider import SandboxProvider, SandboxSpec
 
 # 拆分前就在 sandbox 模块顶层的日志器:名字显式钉住,不随本模块改名
@@ -217,6 +217,7 @@ def _spec_from(record: SandboxInstance, settings: Settings) -> SandboxSpec:
         memory_mb=record.memory_mb,
         network=record.network,
         ttl_seconds=_ttl_seconds(record, settings),
+        sandbox_id=record.id,
         max_ttl_seconds=settings.sandbox_max_ttl_seconds,
         egress=egress_service.policy_spec_from_payload(record.egress_policy),
     )
@@ -293,6 +294,8 @@ async def _claim_rebuild(
     WHERE 带上旧 status/name,若行已被别的副本改掉则 rowcount=0;
     调用方 rollback 后重新查询(此时通常已是 running)。
     """
+    # 旧运行时被替换前尽力收齐出网审计与统计(快照要在统计写入后取)
+    await sandbox_egress.sync_before_destroy(session, record, provider)
     usage = (
         sandbox_usage.snapshot(record)
         if record.status in ("running", "stopped")
@@ -436,6 +439,7 @@ async def _ensure_usable(
         )
     if _as_utc(record.expires_at) > _now():
         return
+    await sandbox_egress.sync_before_destroy(session, record, provider)
     await sandbox_usage.record_usage(session, record, ended_at=_now(), reason="expired")
     record.status = "stopped"
     record.last_error = "沙箱已过期,已触发回收"

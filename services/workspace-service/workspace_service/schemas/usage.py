@@ -22,5 +22,9 @@ class SandboxUsageRead(BaseModel):
     end: datetime
     total_ms: int
     sandbox_count: int
+    egress_allow: int = 0
+    egress_deny: int = 0
+    egress_bytes_in: int = 0
+    egress_bytes_out: int = 0
     by_workspace: list[SandboxUsageGroup]
     by_network: list[SandboxUsageGroup]

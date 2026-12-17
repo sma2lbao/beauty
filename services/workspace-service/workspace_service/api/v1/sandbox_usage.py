@@ -46,6 +46,10 @@ async def get_sandbox_usage(
         end=window_end,
         total_ms=data["total_ms"],
         sandbox_count=data["sandbox_count"],
+        egress_allow=data["egress_allow"],
+        egress_deny=data["egress_deny"],
+        egress_bytes_in=data["egress_bytes_in"],
+        egress_bytes_out=data["egress_bytes_out"],
         by_workspace=[
             SandboxUsageGroup(
                 key=item["key"],
