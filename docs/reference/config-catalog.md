@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 11 个服务与 4 个共享库，共 **752** 个配置项。
+覆盖 11 个服务与 4 个共享库，共 **750** 个配置项。
 
 ## account-service
 
@@ -336,7 +336,7 @@
 
 ## connector-service
 
-环境变量前缀：`CONNECTOR__`，共 55 项。
+环境变量前缀：`CONNECTOR__`，共 53 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -379,8 +379,6 @@
 | `refresh_margin_seconds` | int | `300` |
 | `request_timeout_seconds` | float | `10.0` |
 | `mcp_allowed_hosts` | str | — |
-| `mcp_protocol_version` | str | `auto` |
-| `mcp_timeout_seconds` | float | `10.0` |
 | `mcp_secret`* | str | — |
 | `mcp_oauth_enabled` | bool | `True` |
 | `mcp_oauth_redirect_uri` | str | `http://127.0.0.1:8007/api/connector/v1/mcp/oauth/callback` |

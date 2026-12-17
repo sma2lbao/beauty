@@ -75,6 +75,9 @@
 - 未归属的无前缀键 → **WARN**（可能是拼写错，也可能是新共享键）；
 - 缺必填 → **FAIL**；同文件重复键 → **FAIL**；
 - CI 用同一脚本审计 `.env.example/` 分层模板（`ci.yml` 的 `docker-build` job），发布侧 `release.sh` 审计服务器 `env/` 分层——**同一实现，判据不漂移**。
+- 各服务 `services/<svc>/.env.example` 由 `scripts/check-env-examples.py` 与 `Settings` 字段对账（CI `e2e` job）：
+  活跃键不得是死键、每个 `Settings` 字段必须有记录（活跃或注释示例）、生产分层模板不得含死键，
+  且默认值为回环地址（`127.0.0.1`/`localhost`）的字段必须在生产模板显式配置（`LANGFUSE_HOST` 豁免）。
 
 ### 3.3 别名收敛（已落库）
 

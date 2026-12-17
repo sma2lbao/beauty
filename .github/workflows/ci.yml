@@ -424,8 +424,8 @@ jobs:
           cp deploy/tencent/docker-compose.cvm.yml deploy/tencent/env.manifest "$flat/"
           {
             cat deploy/tencent/.env.example/platform.env
-            sed -e 's/^WORKSPACE__SANDBOX_SANDBOXD_URL=/SANDBOXD_URL=/' \
-                -e 's/^WORKSPACE__SANDBOX_SANDBOXD_TOKEN=/SANDBOXD_TOKEN=/' \
+            sed -e 's/^WORKSPACE__SANDBOX_SANDBOXD_URL=.*/SANDBOXD_URL=http:\/\/sandboxd.test:8088/' \
+                -e 's/^WORKSPACE__SANDBOX_SANDBOXD_TOKEN=.*/SANDBOXD_TOKEN=test-sandboxd-token/' \
                 deploy/tencent/.env.example/services/*.env
             cat deploy/tencent/.env.example/alloy.env
           } > "$flat/.env"
@@ -433,7 +433,7 @@ jobs:
             --source "$flat/.env" --out "$flat" \
             --manifest "$flat/env.manifest" \
             --audit deploy/tencent/scripts/env-audit.sh
-          grep -qx 'WORKSPACE__SANDBOX_SANDBOXD_URL=http://10.8.0.14:8088' \
+          grep -qx 'WORKSPACE__SANDBOX_SANDBOXD_URL=http://sandboxd.test:8088' \
             "$flat/env/services/workspace-service.env" \
             || { echo "splitter 未把 SANDBOXD_URL 收敛为前缀键"; exit 1; }
 
@@ -498,6 +498,11 @@ jobs:
         # docs-check job 无 Python 环境，生成物新鲜度在这里强制；与本地等价：
         # python scripts/gen-docs.py --check（check-docs.sh 第 6 项在无 .venv 时 SKIP）。
         run: uv run python scripts/gen-docs.py --check
+
+      - name: Python env examples audit
+        # 各服务 .env.example 与 deploy 生产分层模板的活跃键必须是 Settings 字段；
+        # 每个 Settings 字段必须在 .env.example 有记录（活跃或注释示例）。
+        run: uv run python scripts/check-env-examples.py
 
       - name: Golden run (R-33)
         # 失败时脚本打印 9 阶段表并以 1 退出；--keep 只在本地排障时用。

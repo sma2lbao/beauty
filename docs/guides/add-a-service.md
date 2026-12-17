@@ -60,6 +60,7 @@ npx nx run <项目名>:sync
 
 ```sh
 python scripts/gen-docs.py
+python scripts/check-env-examples.py   # 校验 .env.example 与 Settings 字段对齐
 ```
 
 `reference/api-endpoints.md`、`reference/config-catalog.md`、`reference/migrations.md` 会自动带上新服务。**不要手改这三份**。

@@ -174,7 +174,6 @@ services:
       AGENT_ORCHESTRATOR__OUTBOX_ENABLED: 'false'
       AGENT_ORCHESTRATOR__MCP_SECRET: ${MCP_SECRET:-compose-demo-mcp-secret-change-me}
       AGENT_ORCHESTRATOR__MCP_RESOURCE_URL: http://localhost:8080/mcp
-      AGENT_ORCHESTRATOR__MCP_OAUTH_REDIRECT_URI: http://localhost:8080/api/mcp/oauth/callback
       # 出站 MCP 协议执行面交给 connector-service(要求上游 MCP 为 HTTP)
       AGENT_ORCHESTRATOR__CONNECTOR_BASE_URL: http://connector-service:8004
       AGENT_ORCHESTRATOR__CONNECTOR_INTERNAL_SECRET: ${CONNECTOR_INTERNAL_SECRET:-compose-demo-connector-internal-secret}
@@ -257,6 +256,9 @@ services:
       # 浏览器回跳经同源网关 → connector-service;须与 provider 后台登记的重定向 URL 一致。
       CONNECTOR__OAUTH_REDIRECT_BASE: ${CONNECTOR_OAUTH_REDIRECT_BASE:-http://localhost:8080/api/connector}
       CONNECTOR__OAUTH_SUCCESS_REDIRECT: ${CONNECTOR_OAUTH_SUCCESS_REDIRECT:-http://localhost:8080/connectors}
+      # 出站 MCP 的 OAuth 回调经同源网关转到本服务。
+      CONNECTOR__MCP_SECRET: ${CONNECTOR_MCP_SECRET:-compose-demo-mcp-secret-change-me}
+      CONNECTOR__MCP_OAUTH_REDIRECT_URI: ${CONNECTOR_MCP_OAUTH_REDIRECT_URI:-http://localhost:8080/api/connector/v1/mcp/oauth/callback}
     depends_on: *db-depends
     restart: unless-stopped
 

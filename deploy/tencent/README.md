@@ -294,7 +294,7 @@ WORKSPACE__SANDBOX_MAX_TTL_SECONDS=3600
 cd /srv/beauty/deploy/tencent
 
 # 1) 明文写入渲染目录（env/ 已被 git 忽略）
-cp alloy/alloy.env.example env/alloy.env
+cp .env.example/alloy.env env/alloy.env
 vi env/alloy.env && chmod 600 env/alloy.env   # URL / 实例 ID / logs:write token
 
 # 2) 单文件加密入库（.sops.yaml 已含 alloy.env 规则）

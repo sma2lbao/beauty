@@ -158,7 +158,6 @@ services:
       - ./env/hosts/node.env
     environment:
       SERVICE: api-gateway
-      API_GATEWAY__MCP_SERVICE_BASE_URL: http://mcp-service:8011
     mem_limit: 380m
     ports:
       - '127.0.0.1:8007:8007'

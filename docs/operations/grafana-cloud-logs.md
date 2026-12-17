@@ -55,7 +55,7 @@ Grafana Cloud Loki（首尔区 aws-ap-northeast-2）→ Explore / Logs Drilldown
 cd /srv/beauty/deploy/tencent   # 需要 sops 与 .sops.yaml（有 age 私钥的机器即可）
 
 # 1) 明文写到渲染目录（0600；env/ 已被 git 忽略）
-cp alloy/alloy.env.example env/alloy.env
+cp .env.example/alloy.env env/alloy.env
 vi env/alloy.env                # 填真实 URL / 实例 ID / token
 chmod 600 env/alloy.env
 
