@@ -259,8 +259,8 @@ function matrixCount(startMarker, endMarker, what) {
 }
 
 // Python 项目数 = 服务清单 + packages 下有 pyproject 的共享库。
-// python-lint/test 已改为 fromJSON(setup.python_projects) 动态矩阵，
-// 硬编码列表不存在时用这个口径与文档里的 ×N 对齐。
+// python-lint 合并为单 job run-many，python-test 仍为 fromJSON(setup.python_projects)
+// 动态矩阵；硬编码列表不存在时用这个口径与文档里的 ×N 对齐。
 function pythonProjectCount() {
   const services = JSON.parse(read('scripts/services.json')).services.length;
   const packages = listDirs('packages').filter((name) =>
@@ -287,14 +287,20 @@ function matrixSize(seg) {
   return -1;
 }
 
-const lint = matrixCount('python-lint:', 'python-test:', 'python-lint matrix');
+const lint = matrixCount('python-lint:', 'python-test:', 'python-lint job');
 if (lint) {
-  const n = matrixSize(lint.seg);
-  const doc = /python-lint×(\d+)/.exec(agentsMd);
-  if (n < 0) fail('ci.yml 的 python-lint matrix 解析失败');
-  else if (doc && Number(doc[1]) !== n)
-    fail('AGENTS.md 说 python-lint×' + doc[1] + '，ci.yml 实际 ' + n);
-  if (process.env.DOC_DRIFT_VERBOSE) console.log('python-lint matrix =', n);
+  if (/^\s+matrix:$/m.test(lint.seg)) {
+    fail('ci.yml 的 python-lint 已合并为单 job run-many，不应再声明 matrix');
+  }
+  if (!/run-many -t lint/.test(lint.seg)) {
+    fail(
+      'ci.yml 的 python-lint 缺少 nx run-many -t lint（合并 job 的唯一执行方式）',
+    );
+  }
+  if (/python-lint×\d+/.test(agentsMd)) {
+    fail('AGENTS.md 仍把 python-lint 写成 ×N 矩阵，但 ci.yml 已合并为单 job');
+  }
+  if (process.env.DOC_DRIFT_VERBOSE) console.log('python-lint merged = true');
 }
 
 const test = matrixCount('python-test:', 'lock-check:', 'python-test matrix');
@@ -309,13 +315,30 @@ if (test) {
 const alembic = matrixCount(
   'alembic-check:',
   'docker-build:',
-  'alembic-check matrix',
+  'alembic-check services',
 );
 if (alembic) {
-  const n = (alembic.seg.match(/- service:/g) || []).length;
-  const doc = /alembic-check×(\d+)/.exec(agentsMd);
-  if (doc && Number(doc[1]) !== n)
-    fail('AGENTS.md 说 alembic-check×' + doc[1] + '，ci.yml 实际 ' + n);
+  if (/^\s+matrix:$/m.test(alembic.seg)) {
+    fail('ci.yml 的 alembic-check 已合并为单 job，不应再声明 matrix');
+  }
+  const n = (
+    alembic.seg.match(/^\s+[a-z][a-z0-9-]+:[A-Z0-9_]+__DATABASE_URL\s*$/gm) ||
+    []
+  ).length;
+  const doc = /alembic-check(?:×(\d+)|\(单 job 并行 (\d+) 服务)/.exec(agentsMd);
+  if (n < 1) fail('ci.yml 的 alembic-check 服务清单解析失败');
+  else if (!doc)
+    fail('AGENTS.md 缺少 alembic-check 的服务数描述（单 job 并行 N 服务）');
+  else {
+    const documented = Number(doc[1] ?? doc[2]);
+    if (documented !== n)
+      fail(
+        'AGENTS.md 说 alembic-check 覆盖 ' +
+          documented +
+          ' 个服务，ci.yml 实际 ' +
+          n,
+      );
+  }
 }
 
 // ── 4. 前端业务域数量 ─────────────────────────────────────────────────────

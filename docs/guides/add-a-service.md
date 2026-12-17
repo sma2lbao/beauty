@@ -47,14 +47,14 @@ npx nx run <项目名>:sync
 
 ## 5. 同步这 6 处（逐个核对）
 
-| 位置                                      | 要改什么                                         | 不改的后果                 |
-| ----------------------------------------- | ------------------------------------------------ | -------------------------- |
-| `scripts/dev.sh` 的 `SERVICES`            | 加一行 `<名>                                     | <端口>                     | /healthz` | 本地 `npm run dev` 起不来；`check-doc-drift` 报端口不一致 |
-| `scripts/dev.sh` 端口段                   | 选一个未占用端口                                 | 同上                       |
-| `.github/workflows/ci.yml`                | `python-lint` / `python-test` 的 matrix 各加一项 | CI 不测你的新服务          |
-| `deploy/docker/python-service.Dockerfile` | `SERVICE` 的 case 分支加一项                     | 镜像起不来                 |
-| `deploy/docker-compose.yml`               | 加服务定义 + 健康检查                            | 本地全栈编排缺服务         |
-| `AGENTS.md` 项目结构表                    | 加一行（路径/项目名/类型/技术栈）                | `check-doc-drift` 报缺服务 |
+| 位置                                      | 要改什么                                                                                                                                                           | 不改的后果                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `scripts/dev.sh` 的 `SERVICES`            | 加一行 `<名>                                                                                                                                                       | <端口>                     | /healthz` | 本地 `npm run dev` 起不来；`check-doc-drift` 报端口不一致 |
+| `scripts/dev.sh` 端口段                   | 选一个未占用端口                                                                                                                                                   | 同上                       |
+| `.github/workflows/ci.yml`                | 有迁移的服务在 `alembic-check` 的 `ALEMBIC_SERVICES` 加一行 `<名>:<前缀>__DATABASE_URL`（`python-lint`/`python-test` 矩阵由 uv members 自动覆盖，无需改 workflow） | CI 不检查你的迁移          |
+| `deploy/docker/python-service.Dockerfile` | `SERVICE` 的 case 分支加一项                                                                                                                                       | 镜像起不来                 |
+| `deploy/docker-compose.yml`               | 加服务定义 + 健康检查                                                                                                                                              | 本地全栈编排缺服务         |
+| `AGENTS.md` 项目结构表                    | 加一行（路径/项目名/类型/技术栈）                                                                                                                                  | `check-doc-drift` 报缺服务 |
 
 ## 6. 刷新生成物
 

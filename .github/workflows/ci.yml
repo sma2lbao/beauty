@@ -8,6 +8,9 @@
 #     CI 必须真正带 --coverage 才会校验，否则阈值是假门禁）；
 #     Python 用各项目 pyproject.toml [tool.pytest.ini_options].addopts 的 --cov-fail-under
 #     （pytest 自动读取，CI 不重复传参，避免阈值出现第二份真源）。
+# 并发预算：个人账号 GitHub Actions 并发 job 上限 20，因此短任务合并成单 job（python-lint /
+# alembic-check）、独立可并行的拆开（docker 双镜像 / affected-js 与 web 测试），
+# 且非矩阵 job 不再串行等待 setup。
 name: CI
 
 on:
@@ -31,36 +34,30 @@ env:
 
 jobs:
   # ------------------------------------------------------------------
-  # Job 1/13：setup——安装依赖并预热 uv/npm 缓存（其余 job 依赖本 job）
+  # Job 1/16：setup——只解析 Python 项目动态矩阵（纯 Node，不装依赖）
+  # 其余 job 不再 needs 本 job：Python venv 缓存由 setup-repo 在未精确命中时自愈。
   # ------------------------------------------------------------------
   setup:
-    name: setup (deps + caches)
+    name: setup (python matrix)
     runs-on: ubuntu-latest
     outputs:
-      # Python 项目 = 带 sync target 的项目（4 个共享库 + 10 个服务），
-      # 避免 workflow 里再维护一份 14 项硬编码清单。
+      # Python 项目 = 根 pyproject.toml 的 uv workspace members（与 uv 同一真源），
+      # 新项目登记 members 即自动进矩阵，workflow 不再维护硬编码清单。
       python_projects: ${{ steps.python_projects.outputs.list }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # nx affected 需要完整历史
-
-      - uses: ./.github/actions/setup-repo
-        with:
-          sync: 'true'
 
       - name: Resolve Python projects (dynamic matrix)
         id: python_projects
-        run: echo "list=$(npx nx show projects --with-target sync --json)" >> "$GITHUB_OUTPUT"
+        run: echo "list=$(node scripts/ci-python-projects.mjs)" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------
-  # Job 2/13：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
-  # 与本地等价：node scripts/checks/docs.mjs（纯 bash+node，无 Python 依赖，可与 setup 并行）
+  # Job 2/16：docs-check——W1 R-16 文档门禁（prettier 格式 + 相对链接 + 锚点 + 归档误引）
+  # 与本地等价：node scripts/checks/docs.mjs（纯 bash+node，无 Python 依赖）
   # ------------------------------------------------------------------
   docs-check:
     name: docs-check (prettier + links + drift)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,13 +88,12 @@ jobs:
         run: node scripts/checks/versions.mjs
 
   # ------------------------------------------------------------------
-  # Job 3/13：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
+  # Job 3/16：security-audit——W4 R-35 安全扫描（生产面阻断 + 全量非阻断 + 清单校验）
   # 生产依赖必须 0 high；dev 工具链漏洞非阻断留报告；允许清单到期即失败。
   # ------------------------------------------------------------------
   security-audit:
     name: security-audit (npm + pip)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,44 +137,35 @@ jobs:
           uvx pip-audit -r /tmp/requirements.txt --no-deps $(node scripts/checks/audit-allowlist.mjs --pip-flags)
 
   # ------------------------------------------------------------------
-  # Job 4/13：affected-js——JS/TS affected lint + typecheck + build，再逐项目跑 test + coverage
+  # Job 4/16：affected-js——JS/TS affected lint + typecheck + build，再跑除 web 外的测试 + coverage
+  # web 测试（最长 ~2 分钟）拆到 Job 5 并行。
   # ------------------------------------------------------------------
   affected-js:
     name: affected-js (lint+typecheck+build+test)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-repo
         with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Node dependencies
-        run: npm ci
+          python: 'false'
 
       - name: Lint / typecheck / build (affected)
         # 与本地等价：npx nx affected -t lint,typecheck,build --base=origin/main
         # nx 只对存在该 target 的项目执行（无对应 target 的项目自动跳过）。
-        # Python 项目的 lint 由 python-lint job 覆盖，
-        # 本 job 不装 uv，按 setup 输出的动态清单整体排除，避免硬编码名单漏掉新项目。
-        env:
-          PY_PROJECTS: ${{ needs.setup.outputs.python_projects }}
+        # Python 项目的 lint 由 python-lint job 覆盖，本 job 不装 uv，
+        # 排除清单同样取根 pyproject.toml 的 uv workspace members，避免硬编码漏掉新项目。
         run: |
-          EXCLUDE=$(echo "$PY_PROJECTS" | jq -r 'join(",")')
+          EXCLUDE=$(node scripts/ci-python-projects.mjs | jq -r 'join(",")')
           npx nx affected -t lint,typecheck,build --base=origin/main --exclude="$EXCLUDE"
 
       # 覆盖率门禁（R-31b）：阈值唯一数字来源是根 vitest.config.mts 的 `thresholds`，
       # 各项目 vitest 配置 import 后挂到自身 coverage.thresholds；这里必须带 --coverage。
-      # 不用 `nx affected -t test`：该 target 集合包含 14 个 Python 项目，`--` 后的
+      # 不用 `nx affected -t test`：该 target 集合包含 15 个 Python 项目，`--` 后的
       # --run/--coverage 会被透传给 pytest（unrecognized arguments）而挂掉；
       # 因此 TS 测试仍逐项目显式执行，与本地门禁逐条等价。
-      - name: Test + coverage @beauty/web
-        # 与本地等价：npx nx test @beauty/web -- --run（加 --coverage 后走 R-31b 阈值）
-        run: npx nx test @beauty/web -- --run --coverage
       - name: Test + coverage @beauty/design
         run: npx nx test @beauty/design -- --run --coverage
       - name: Test + coverage @beauty/app-utils
@@ -197,29 +184,43 @@ jobs:
         run: npx vitest run --config vitest.node.config.mts --coverage
 
   # ------------------------------------------------------------------
-  # Job 5/13：python-lint——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx lint
+  # Job 5/16：affected-js-web——@beauty/web 测试 + 覆盖率，与 Job 4 并行
   # ------------------------------------------------------------------
-  python-lint:
-    name: python-lint (${{ matrix.project }})
+  affected-js-web:
+    name: affected-js (@beauty/web test)
     runs-on: ubuntu-latest
-    needs: setup
-    strategy:
-      fail-fast: false
-      matrix:
-        project: ${{ fromJSON(needs.setup.outputs.python_projects) }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - uses: ./.github/actions/setup-repo
+        with:
+          python: 'false'
 
-      - name: Lint ${{ matrix.project }}
-        # 与本地等价：npx nx lint <项目>（底层 uv run ruff check；缓存已固化）
-        run: npx nx lint ${{ matrix.project }}
+      - name: Test + coverage @beauty/web
+        # 与本地等价：npx nx test @beauty/web -- --run（加 --coverage 后走 R-31b 阈值）
+        run: npx nx test @beauty/web -- --run --coverage
 
   # ------------------------------------------------------------------
-  # Job 6/13：python-test——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
+  # Job 6/16：python-lint——单 job 覆盖全部 Python 项目
+  # 每个项目 ruff check 实测 3~5s，拆 15 个矩阵 job 每个都要付一遍 npm ci + 缓存恢复，
+  # 还会占满账号 20 并发名额拖慢其它 job；run-many 与逐项目 npx nx lint 等价。
+  # ------------------------------------------------------------------
+  python-lint:
+    name: python-lint (all python projects)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-repo
+
+      - name: Lint all Python projects
+        # 与本地等价：npx nx lint <项目>（底层 uv run ruff check；缓存已固化）
+        run: npx nx run-many -t lint -p "$(node scripts/ci-python-projects.mjs | jq -r 'join(",")')"
+
+  # ------------------------------------------------------------------
+  # Job 7/16：python-test——动态矩阵（带 sync target 的 Python 项目）逐个 npx nx test（覆盖率阈值见各项目 pyproject addopts）
   # ------------------------------------------------------------------
   python-test:
     name: python-test (${{ matrix.project }})
@@ -231,8 +232,6 @@ jobs:
         project: ${{ fromJSON(needs.setup.outputs.python_projects) }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: ./.github/actions/setup-repo
 
@@ -244,12 +243,11 @@ jobs:
         run: npx nx test ${{ matrix.project }}
 
   # ------------------------------------------------------------------
-  # Job 7/13：lock-check——uv.lock 与 package-lock.json 与清单一致
+  # Job 8/16：lock-check——uv.lock 与 package-lock.json 与清单一致
   # ------------------------------------------------------------------
   lock-check:
     name: lock-check (uv + npm)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -285,36 +283,15 @@ jobs:
         run: npm ci --dry-run --ignore-scripts
 
   # ------------------------------------------------------------------
-  # ------------------------------------------------------------------
-  # Job 8/13：alembic-check——8 个有迁移的服务模型与迁移一致
+  # Job 9/16：alembic-check——8 个有迁移的服务模型与迁移一致
   # ------------------------------------------------------------------
   alembic-check:
-    name: alembic-check (${{ matrix.service }})
+    name: alembic-check (all services, postgres)
     runs-on: ubuntu-latest
-    needs: setup
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: agent-orchestrator
-            db_env: AGENT_ORCHESTRATOR__DATABASE_URL
-          - service: connector-service
-            db_env: CONNECTOR__DATABASE_URL
-          - service: knowledge-service
-            db_env: KNOWLEDGE__DATABASE_URL
-          - service: account-service
-            db_env: ACCOUNT__DATABASE_URL
-          - service: workspace-service
-            db_env: WORKSPACE__DATABASE_URL
-          - service: tool-service
-            db_env: TOOL__DATABASE_URL
-          - service: eval-service
-            db_env: EVAL__DATABASE_URL
-          - service: blog-service
-            db_env: BLOG__DATABASE_URL
     # 用真 Postgres 而不是 sqlite：AO/account 的迁移含 PG 专有 DDL（ALTER ... USING 等），
     # 在 sqlite 上 upgrade 直接 SyntaxError（W2 实测）；生产也跑 PG，这里才是最权威的门。
-    # 每个 matrix job 各自一个容器，因此 8 个服务共用一个库名不会互相污染。
+    # 8 个服务在同一容器里各建一个独立库并行跑：比 8 个矩阵 job 各起一遍容器 + 各付一遍 setup 快得多，
+    # 也不再占用 8 个并发名额。
     services:
       postgres:
         # pgvector 官方镜像 = postgres:16 + vector/pg_trgm;
@@ -333,32 +310,102 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: ./.github/actions/setup-repo
+        with:
+          node: 'false'
 
-      - name: Alembic check (${{ matrix.service }})
+      - name: Alembic upgrade head + check (all services)
         # alembic check 会连接数据库比对版本，空库直接跑必红
         # （"Target database is not up to date." EXIT 255，W2 R-24 实测），
         # 因此先在一次性空库上 upgrade head，再 check 模型与迁移一致。
         # 不读服务自己的 .env / 本地库，避免污染与"看起来绿"的假象（playbook §6.1）。
-        working-directory: services/${{ matrix.service }}
         env:
-          DB_ENV: ${{ matrix.db_env }}
+          ALEMBIC_SERVICES: |
+            agent-orchestrator:AGENT_ORCHESTRATOR__DATABASE_URL
+            connector-service:CONNECTOR__DATABASE_URL
+            knowledge-service:KNOWLEDGE__DATABASE_URL
+            account-service:ACCOUNT__DATABASE_URL
+            workspace-service:WORKSPACE__DATABASE_URL
+            tool-service:TOOL__DATABASE_URL
+            eval-service:EVAL__DATABASE_URL
+            blog-service:BLOG__DATABASE_URL
         run: |
-          export "${DB_ENV}=postgresql+asyncpg://beauty:beauty@localhost:5432/beauty"
-          uv run alembic upgrade head
-          uv run alembic check
+          set -euo pipefail
+          # 先把共享 venv 一次装齐（cache 命中时秒级校验），随后各服务用 --no-sync 并行跑，
+          # 避免 8 个 uv run 并发去 sync/裁剪同一个 .venv。
+          uv sync --all-packages --all-groups
+
+          entries=()
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then entries+=("$line"); fi
+          done <<< "$ALEMBIC_SERVICES"
+
+          db_names=""
+          for entry in "${entries[@]}"; do
+            svc="${entry%%:*}"
+            db_names+="beauty_check_${svc//-/_} "
+          done
+          DB_NAMES="$db_names" uv run --no-sync python - <<'PY'
+          import asyncio
+          import os
+
+          import asyncpg
+
+
+          async def main() -> None:
+              conn = await asyncpg.connect(
+                  user="beauty",
+                  password="beauty",
+                  host="localhost",
+                  port=5432,
+                  database="beauty",
+              )
+              for name in os.environ["DB_NAMES"].split():
+                  await conn.execute(f'CREATE DATABASE "{name}"')
+              await conn.close()
+
+
+          asyncio.run(main())
+          PY
+
+          log_dir="$(mktemp -d)"
+          pids=()
+          names=()
+          for entry in "${entries[@]}"; do
+            svc="${entry%%:*}"
+            db_var="${entry#*:}"
+            db_name="beauty_check_${svc//-/_}"
+            (
+              cd "services/$svc"
+              export "${db_var}=postgresql+asyncpg://beauty:beauty@localhost:5432/$db_name"
+              uv run --no-sync alembic upgrade head
+              uv run --no-sync alembic check
+            ) >"$log_dir/$svc.log" 2>&1 &
+            pids+=("$!")
+            names+=("$svc")
+          done
+
+          status=0
+          for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then
+              status=1
+              echo "::error::alembic-check failed: ${names[$i]}"
+            fi
+          done
+          for svc in "${names[@]}"; do
+            echo "===== $svc ====="
+            cat "$log_dir/$svc.log"
+          done
+          exit "$status"
 
   # ------------------------------------------------------------------
-  # Job 9/13：docker-build——W4 R-36 镜像可构建性（本机 docker daemon 不可用，构建正确性只能 CI 验）
+  # Job 10/16：docker-build——W4 R-36 部署面静态校验（不需要 docker daemon）
   # 等价本地：docker compose -f deploy/docker-compose.yml config -q
   # ------------------------------------------------------------------
   docker-build:
-    name: docker-build (compose 校验 + py/web 镜像)
+    name: docker-build (compose 静态校验)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -437,6 +484,19 @@ jobs:
             "$flat/env/services/workspace-service.env" \
             || { echo "splitter 未把 SANDBOXD_URL 收敛为前缀键"; exit 1; }
 
+  # ------------------------------------------------------------------
+  # Job 11/16：docker-image-python——Python 服务统一镜像可构建性（push: false）
+  # 与 Job 12 并行，不再串行排队；cache-to 用 mode=min（只导出最终镜像层，
+  # 避免每轮导出 builder 里的 node_modules/.venv 整层，实测省 60~90s）。
+  # ------------------------------------------------------------------
+  docker-image-python:
+    name: docker-image (python-service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - uses: docker/setup-buildx-action@v4
 
       - name: Build python-service image (SERVICE=api-gateway)
@@ -449,7 +509,20 @@ jobs:
           push: false
           tags: beauty-moon/api-gateway:ci
           cache-from: type=gha,scope=py
-          cache-to: type=gha,mode=max,scope=py
+          cache-to: type=gha,mode=min,scope=py
+
+  # ------------------------------------------------------------------
+  # Job 12/16：docker-image-web——Web 镜像可构建性（push: false）
+  # ------------------------------------------------------------------
+  docker-image-web:
+    name: docker-image (web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build web image
         uses: docker/build-push-action@v6
@@ -459,10 +532,10 @@ jobs:
           push: false
           tags: beauty-moon/web:ci
           cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          cache-to: type=gha,mode=min,scope=web
 
   # ------------------------------------------------------------------
-  # Job 10/13：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
+  # Job 13/16：e2e——黄金 run 端到端冒烟（R-33）+ eval 行为回归 + 统一评测平台
   # 本地等价：bash scripts/golden-run/golden-run.sh / bash scripts/eval/eval.sh /
   # bash scripts/eval/platform.sh / node scripts/eval/upload.mjs。第一步断言 REST/SSE 契约、run 状态机、交付物字节与
   # sqlite 落库；第二步跑 AO 内置 3 个评测套件并与 evals/baseline.json 比对；第三步跑 evalkit
@@ -473,7 +546,6 @@ jobs:
   e2e:
     name: e2e (golden-run + eval + platform + upload)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -485,6 +557,7 @@ jobs:
           python-version: '3.12'
 
       - name: Cache local uv dirs
+        id: uv_cache
         uses: actions/cache@v6
         with:
           path: |
@@ -493,6 +566,11 @@ jobs:
             .venv
           key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
           restore-keys: uv-${{ runner.os }}-
+
+      - name: Sync shared venv (cache miss)
+        # 不再等 setup 预热：缓存未精确命中时本 job 自己同步（命中时 0 开销）。
+        if: steps.uv_cache.outputs.cache-hit != 'true'
+        run: uv sync --all-packages --all-groups
 
       - name: Docs reference freshness (gen-docs)
         # docs-check job 无 Python 环境，生成物新鲜度在这里强制；与本地等价：
@@ -537,13 +615,12 @@ jobs:
           node scripts/eval/upload.mjs
 
   # ------------------------------------------------------------------
-  # Job 11/13：format-check——全仓格式门禁（Prettier + ruff format）
+  # Job 14/16：format-check——全仓格式门禁（Prettier + ruff format）
   # 本地等价：npm run format:check。格式不参与 code review 讨论，CI 直接判红。
   # ------------------------------------------------------------------
   format-check:
     name: format-check (prettier + ruff format)
     runs-on: ubuntu-latest
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -586,7 +663,7 @@ jobs:
         run: uv run ruff format --check .
 
   # ------------------------------------------------------------------
-  # Job 12/13：commit-lint——Conventional Commits（PR 标题 + 提交序列）
+  # Job 15/16：commit-lint——Conventional Commits（PR 标题 + 提交序列）
   # 本地等价：npm run hooks:install 后的 commit-msg hook。
   # ------------------------------------------------------------------
   commit-lint:
@@ -616,11 +693,11 @@ jobs:
         run: node scripts/check-commit-message.mjs --range "origin/${{ github.base_ref }}..HEAD"
 
   # ------------------------------------------------------------------
-  # Job 13/13：ci-gate——聚合门（GitHub 分支规则集唯一的必需检查）
-  # 为什么需要聚合：python-lint/python-test/alembic-check 是动态矩阵（由 nx 项目
-  # 清单推导），逐个名字列进 ruleset 会在增删或改名项目后永久卡住 PR——消失的
-  # 检查永不再上报，GitHub 就一直等它。这里用 needs 汇总全部 job：矩阵 job 的
-  # result 是全部分片聚合后的整体值，ruleset 只挂 ci-gate 一个名字即可自动覆盖。
+  # Job 16/16：ci-gate——聚合门（GitHub 分支规则集唯一的必需检查）
+  # 为什么需要聚合：python-test 是动态矩阵（由 pyproject members 推导），逐个名字列进
+  # ruleset 会在增删或改名项目后永久卡住 PR——消失的检查永不再上报，GitHub 就一直等它。
+  # 这里用 needs 汇总全部 job：矩阵 job 的 result 是各分片聚合后的整体值，
+  # ruleset 只挂 ci-gate 一个名字即可自动覆盖。
   # 「Require workflows」这类 ruleset 规则只对组织拥有的仓库开放，个人仓库没有，
   # 所以只能在 workflow 侧做这层聚合。
   # 判定：任何 job 为 failure/cancelled 即失败；skipped 放行（commit-lint 只在
@@ -634,11 +711,14 @@ jobs:
       - docs-check
       - security-audit
       - affected-js
+      - affected-js-web
       - python-lint
       - python-test
       - lock-check
       - alembic-check
       - docker-build
+      - docker-image-python
+      - docker-image-web
       - e2e
       - format-check
       - commit-lint
