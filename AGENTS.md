@@ -95,7 +95,7 @@ npx nx release --dry-run                    # 发布流程预演(不落改动;�
 
 覆盖率阈值:Python 15 个项目在各自 `pyproject.toml` 的 addopts 里带 `--cov-fail-under`(common 84 / database 88 / events 96 / evalkit 85 / agent-orchestrator 82 / llm-gateway 95 / connector 91 / knowledge 90 / account 77 / workspace 81 / tool-service 82 / api-gateway 81 / eval-service 80 / blog-service 85 / mcp-service 80);TS 5 个包的 v8 thresholds 单源在根 `vitest.config.mts` 的 `export const thresholds`。改门禁数字时两处一起改。
 
-CI(`.github/workflows/ci.yml`)共 13 job:setup / docs-check / security-audit / affected-js / python-lint×15 / python-test×15 / lock-check / alembic-check×8(真 Postgres)/ docker-build / e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)/ format-check(Prettier + ruff format)/ commit-lint(Conventional Commits)/ ci-gate(聚合全部 job,main 分支规则集唯一的必需检查)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
+CI(`.github/workflows/ci.yml`)共 16 job:setup(轻量:只解析 Python 项目矩阵)/ docs-check / security-audit / affected-js / affected-js-web / python-lint(单 job run-many 全部 Python 项目)/ python-test×15 / lock-check / alembic-check(单 job 并行 8 服务,真 Postgres)/ docker-build(compose 静态校验)/ docker-image-python / docker-image-web(双镜像并行构建)/ e2e(golden-run R-33 端到端冒烟 + eval 行为回归 + 平台评测 + 评测上报)/ format-check(Prettier + ruff format)/ commit-lint(Conventional Commits)/ ci-gate(聚合全部 job,main 分支规则集唯一的必需检查)。改完 workflow 必须 `js-yaml` 解析 + 校验 `${{` 与 `}}` 成对。
 
 ### Python(common / database / events / evalkit / agent-orchestrator / llm-gateway / connector-service / knowledge-service / account-service / workspace-service / tool-service / eval-service / blog-service / mcp-service / api-gateway)
 
