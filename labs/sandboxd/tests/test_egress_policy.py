@@ -4,6 +4,7 @@ import threading
 import time
 
 import pytest
+from lab_sandboxd import egress_network
 from lab_sandboxd import egress_proxy as e
 
 
@@ -409,8 +410,8 @@ def test_proxy_dns_rebinding_and_pinned_ip(tmp_path):
         threading.Thread(target=respond, daemon=True).start()
         return server_side
 
-    original = e.connect_pinned
-    e.connect_pinned = fake_connect
+    original = egress_network.connect_pinned
+    egress_network.connect_pinned = fake_connect
     policy = e.normalize_runtime_policy({"mode": "public", "default": "deny"})
     server, port, _ = _start_server(policy, tmp_path, resolver=resolver)
     try:
@@ -435,7 +436,7 @@ def test_proxy_dns_rebinding_and_pinned_ip(tmp_path):
         assert events[1]["reason"] == "blocked_address"
         assert events[1]["resolved_ip"] == "10.0.0.5"
     finally:
-        e.connect_pinned = original
+        egress_network.connect_pinned = original
         server.shutdown()
         server.server_close()
 
