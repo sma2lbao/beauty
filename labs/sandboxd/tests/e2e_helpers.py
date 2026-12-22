@@ -24,6 +24,12 @@ BASE = os.environ.get("SANDBOXD_URL", "http://127.0.0.1:8088").rstrip("/")
 TOKEN = os.environ.get("SANDBOXD_TOKEN", "")
 HOST_PRIVATE_IP = os.environ.get("SANDBOXD_HOST_PRIVATE_IP", "10.8.0.14")
 HOST_PUBLIC_IP = os.environ.get("SANDBOXD_HOST_PUBLIC_IP", "101.33.78.123")
+REQUIRE_E2E = os.environ.get("SANDBOXD_REQUIRE_E2E", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
 
 TOOLS = r"""
 import os, socket, sys, urllib.parse, urllib.request
@@ -180,11 +186,16 @@ class Api:
 @pytest.fixture(scope="module")
 def api():
     if not TOKEN:
+        if REQUIRE_E2E:
+            pytest.fail("SANDBOXD_REQUIRE_E2E=1 but SANDBOXD_TOKEN is not set")
         pytest.skip("SANDBOXD_TOKEN is not set")
     try:
         urllib.request.urlopen(BASE + "/healthz", timeout=3).read()
     except Exception as exc:  # noqa: BLE001
-        pytest.skip(f"sandboxd is not reachable at {BASE}: {exc}")
+        message = f"sandboxd is not reachable at {BASE}: {exc}"
+        if REQUIRE_E2E:
+            pytest.fail(f"SANDBOXD_REQUIRE_E2E=1 but {message}")
+        pytest.skip(message)
     return Api(BASE, TOKEN)
 
 
@@ -230,5 +241,7 @@ def _docker():
         import docker
 
         return docker.from_env()
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        if REQUIRE_E2E:
+            pytest.fail(f"SANDBOXD_REQUIRE_E2E=1 but docker access failed: {exc}")
         pytest.skip("docker access is required for cleanup tests")

@@ -24,11 +24,12 @@ uv run pytest                          # 策略单测；e2e 在未设置 SANDBOX
 
 ### 部署节点前置条件（Ubuntu 24.04）
 
-- Python 3.12、`uv`、`git`、`curl`、`flock`（util-linux）与 systemd；`uv` 可装在 `/root/.local/bin`（update unit 的 PATH 已包含）。
+- Python 3.12、`uv`、`git`、`curl`、`flock`（util-linux）与 systemd；`uv` 推荐安装到 `/usr/local/bin/uv`（update unit 的 PATH 已包含），也可在 `/etc/sandboxd/sandboxd-update.env` 中用 `SANDBOXD_UV_BIN=/absolute/path/to/uv` 指定绝对路径。更新脚本启动时会检查 `git`、`uv`（或 `SANDBOXD_UV_BIN`）、`curl`、`flock`、`systemctl`，缺失时给出明确错误并退出。
 - 运行 sandboxd 的机器需要可用的 Docker daemon，并注册 gVisor `runsc` runtime（`docker info --format '{{json .Runtimes}}'` 能看到 `runsc`）；`iptables` 可用；服务以 root 运行以访问 Docker socket 与 iptables。
 - 预拉白名单镜像：`docker pull python:3.11-slim node:20-slim ubuntu:24.04`（egress proxy 复用 `python:3.11-slim`）。
 - 复制 `deploy/sandboxd.env.example` 到 `/etc/sandboxd/sandboxd.env`，至少修改 `SANDBOXD_TOKEN`、监听地址与出网开关；不设置 `SANDBOXD_TOKEN` 时进程会直接退出。`SANDBOXD_BIND` 默认 `127.0.0.1`，跨机访问 workspace-service 时设为 `0.0.0.0` 或内网 IP，并限制防火墙来源。
-- 若 `SANDBOXD_BIND` 不是回环地址，update 脚本默认的 `http://127.0.0.1:8088/healthz` 需通过 `/etc/sandboxd/sandboxd-update.env` 的 `SANDBOXD_HEALTH_URL` 改到实际可达地址，否则自动更新会误判失败并回滚。
+- 修改 `SANDBOXD_BIND` 或 `SANDBOXD_PORT` 后，必须同步设置 `/etc/sandboxd/sandboxd-update.env` 的 `SANDBOXD_HEALTH_URL`，使其指向实际可达的监听地址与端口（例如独立实例监听 `127.0.0.1:18088` 时设为 `http://127.0.0.1:18088/healthz`），否则自动更新会误判健康检查失败并回滚。
+- 如果覆盖了 `SANDBOXD_WORKSPACE_ROOT`、`SANDBOXD_STATE_FILE`、`SANDBOXD_AUDIT_ROOT` 或 `SANDBOXD_RESOLV_CONF`，必须同步调整 systemd unit 的 `ReadWritePaths`（把对应目录/文件加进去），否则在 `ProtectSystem=full` 下服务写入会失败。独立部署/多实例应使用独立 unit、独立 root/数据目录、独立端口与 Token，以及与生产区分的 Docker 网络/桥名/网段。
 
 ### 对接 workspace-service
 
@@ -387,9 +388,9 @@ systemctl enable --now sandboxd-update.timer
 systemctl start sandboxd-update.service   # 立即拉取首个版本并启动 sandboxd
 ```
 
-脚本行为：`flock` 串行 → `git ls-remote` 比较当前 `.sha` → 稀疏克隆 `labs/sandboxd` → 新 release 执行 `uv sync --frozen --no-dev` → 原子切换 `current` → `systemctl restart sandboxd` → 轮询 `/healthz`（要求 `status=ok`）→ 失败切回上一个 release 并重启。可用 `/etc/sandboxd/sandboxd-update.env` 覆盖仓库、分支、子目录、服务名、健康检查地址与保留版本数；私有仓库可改用 SSH 地址并配置只读 deploy key（脚本默认禁止交互式凭据提示）。
+脚本行为：检查前置命令（`git`/`uv`/`curl`/`flock`/`systemctl`）→ `flock` 串行（已有更新运行时记录 `skip` 并以 0 退出，不修改 `current`/release，适合 timer 周期调用）→ `git ls-remote` 比较当前 `.sha`（相同则记录已是最新并退出）→ 稀疏克隆 `labs/sandboxd` → 在临时目录构建新 release 并执行 `uv sync --frozen --no-dev` → 拒绝删除 `current` 或回滚候选 `prev` 指向的 release → 原子切换 `current` → `systemctl restart sandboxd` → 轮询 `/healthz`（要求 `status=ok`）→ 失败切回上一个 release、重启并再次用同一健康检查逻辑确认回滚版本恢复健康，输出回滚成功/失败日志并返回非 0。可用 `/etc/sandboxd/sandboxd-update.env` 覆盖仓库、分支、子目录、服务名、健康检查地址、uv 路径与保留版本数；私有仓库可改用 SSH 地址并配置只读 deploy key（脚本默认禁止交互式凭据提示）。
 
-注意：默认 `SANDBOXD_KEEP_RELEASES=0` 保留所有历史 release。已有沙箱的 egress proxy 容器可能仍挂载旧 release 下的 `egress_proxy.py`，确认旧沙箱全部过期/删除后再清理历史目录。sandboxd 运行时仍依赖本机 Docker + `runsc`，这里只是不使用 Docker 作为部署方式。
+注意：默认 `SANDBOXD_KEEP_RELEASES=0` 表示保留所有历史 release（每个 release 约 20+ MB，包含独立 `.venv`）。启用清理（`KEEP>0`）时，脚本会先检查所有运行中或已停止的 Docker 容器的 Mount Source：仍挂载旧 release 下 `lab_sandboxd/` 的 egress proxy 容器会阻止删除对应 release；Docker 查询失败时整体跳过清理，避免误删；`current` 与回滚候选 `prev` 永远跳过。磁盘空间有限时建议监控 `df -h /opt/sandboxd` 与 `du -sh /opt/sandboxd/releases/*`，确认旧沙箱全部过期/删除后再设置 `KEEP>0` 或手工清理无引用目录。sandboxd 运行时仍依赖本机 Docker + `runsc`，这里只是不使用 Docker 作为部署方式。
 
 ## 安全边界与已知限制
 
@@ -415,5 +416,11 @@ uv run pytest -q tests/test_egress_policy.py
 # 端到端（需服务运行且 EGRESS_PROXY_ENABLED=1）
 SANDBOXD_URL=http://127.0.0.1:8088 \
 SANDBOXD_TOKEN=$(grep '^SANDBOXD_TOKEN=' /etc/sandboxd/sandboxd.env | cut -d= -f2) \
+SANDBOXD_AUDIT_ROOT=/var/lib/sandboxd/audit \
+SANDBOXD_HOST_PRIVATE_IP=<当前主机私网 IP> \
+SANDBOXD_HOST_PUBLIC_IP=<当前主机公网 IP> \
+SANDBOXD_REQUIRE_E2E=1 \
 uv run pytest -q tests/test_egress_e2e*.py
 ```
+
+`SANDBOXD_AUDIT_ROOT` 必须与服务端配置一致（默认 `/var/lib/sandboxd/audit`），测试进程会直接读取该环境变量定位审计目录，独立部署时无需修改测试文件。设置 `SANDBOXD_REQUIRE_E2E=1` 后，缺少 `SANDBOXD_TOKEN`、服务不可达或 Docker 不可用时测试会直接失败而不是 skip。

@@ -17,6 +17,12 @@ from tests.e2e_helpers import (
     run_tool,
 )
 
+AUDIT_ROOT = os.environ.get("SANDBOXD_AUDIT_ROOT", "/var/lib/sandboxd/audit")
+
+
+def audit_dir(sid: str) -> str:
+    return os.path.join(AUDIT_ROOT, sid)
+
 
 # --------------------------------------------------------------------------
 def test_ttl_expiry_cleans_resources(api, make_sandbox):
@@ -51,7 +57,7 @@ def test_ttl_expiry_cleans_resources(api, make_sandbox):
     cleanup_deadline = time.time() + 5
     while time.time() < cleanup_deadline:
         no_proxy = dc.containers.list(all=True, filters=labels) == []
-        no_audit = not os.path.isdir(f"/var/lib/sandboxd/audit/{sid}")
+        no_audit = not os.path.isdir(audit_dir(sid))
         no_chain = (
             subprocess.run(
                 ["iptables", "-S", f"SDX-{sid[:8]}"], capture_output=True
@@ -64,7 +70,7 @@ def test_ttl_expiry_cleans_resources(api, make_sandbox):
     assert dc.containers.list(all=True, filters=labels) == []
     with pytest.raises(NotFound):
         dc.networks.get(f"sandboxd-sbx-{sid[:12]}")
-    assert not os.path.isdir(f"/var/lib/sandboxd/audit/{sid}")
+    assert not os.path.isdir(audit_dir(sid))
     assert (
         subprocess.run(
             ["iptables", "-S", f"SDX-{sid[:8]}"], capture_output=True
@@ -94,7 +100,7 @@ def test_delete_cleans_all_resources(api, make_sandbox):
     net_name = f"sandboxd-sbx-{sid[:12]}"
     chain = f"SDX-{sid[:8]}"
     assert dc.networks.get(net_name)
-    assert os.path.isdir(f"/var/lib/sandboxd/audit/{sid}")
+    assert os.path.isdir(audit_dir(sid))
     assert (
         subprocess.run(["iptables", "-S", chain], capture_output=True).returncode == 0
     )
@@ -103,7 +109,7 @@ def test_delete_cleans_all_resources(api, make_sandbox):
     assert dc.containers.list(all=True, filters=labels) == []
     with pytest.raises(NotFound):
         dc.networks.get(net_name)
-    assert not os.path.isdir(f"/var/lib/sandboxd/audit/{sid}")
+    assert not os.path.isdir(audit_dir(sid))
     assert (
         subprocess.run(["iptables", "-S", chain], capture_output=True).returncode != 0
     )

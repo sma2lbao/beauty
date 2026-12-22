@@ -6,6 +6,8 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=-/etc/sandboxd/sandboxd-update.env
+# PATH 已包含 /usr/local/bin（推荐的 uv 安装路径）与 /root/.local/bin；
+# 其他安装位置请在 sandboxd-update.env 中用 SANDBOXD_UV_BIN 配置绝对路径。
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/.local/bin
 ExecStart=/opt/sandboxd/update-sandboxd.sh
 TimeoutStartSec=300

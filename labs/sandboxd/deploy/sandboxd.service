@@ -21,6 +21,9 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=full
 ProtectHome=yes
+# 覆盖 SANDBOXD_WORKSPACE_ROOT / SANDBOXD_STATE_FILE / SANDBOXD_AUDIT_ROOT /
+# SANDBOXD_RESOLV_CONF 时，必须把对应目录/文件同步加入 ReadWritePaths，
+# 否则在 ProtectSystem=full 下服务写入会失败（独立部署/多实例尤其注意）。
 ReadWritePaths=/var/lib/sandboxd
 
 [Install]

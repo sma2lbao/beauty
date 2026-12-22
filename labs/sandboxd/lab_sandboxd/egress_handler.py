@@ -149,19 +149,17 @@ class EgressProxyHandler(socketserver.BaseRequestHandler):
         head, _, rest = buf.partition(b"\r\n\r\n")
         return head, rest
 
-    def _send_error(self, conn, status: int, reason: str, detail: str = "") -> int:
+    @staticmethod
+    def _error_response(status: int, reason: str, detail: str = "") -> bytes:
         body = json.dumps({"error": reason, "detail": detail}).encode("utf-8")
         text = _STATUS_TEXT.get(status, "Error")
-        resp = (
+        return (
             f"HTTP/1.1 {status} {text}\r\n"
             "Content-Type: application/json\r\n"
             f"Content-Length: {len(body)}\r\n"
             "Connection: close\r\n"
             "\r\n"
         ).encode("ascii") + body
-        with contextlib.suppress(OSError):
-            conn.sendall(resp)
-        return len(resp)
 
     def _audit(
         self,
@@ -206,7 +204,8 @@ class EgressProxyHandler(socketserver.BaseRequestHandler):
         started,
         detail="",
     ):
-        written = self._send_error(conn, status, reason, detail)
+        resp = self._error_response(status, reason, detail)
+        written = len(resp)
         self._audit(
             host=host,
             port=port,
@@ -220,6 +219,10 @@ class EgressProxyHandler(socketserver.BaseRequestHandler):
             bytes_out=written,
             started=started,
         )
+        # Persist the deny event before the client can observe the response,
+        # so an immediate audit query sees the event deterministically.
+        with contextlib.suppress(OSError):
+            conn.sendall(resp)
 
     def _check_and_connect(self, conn, host, port, method, started, allow_reason, rule):
         """Policy check, DNS pinning and TCP connect. Returns upstream or None."""
