@@ -18,9 +18,33 @@ uv run ruff check .
 uv run pytest                          # 策略单测；e2e 在未设置 SANDBOXD_TOKEN 时自动跳过
 ```
 
-- 模块在 `lab_sandboxd/`：`app.py` 是 FastAPI 服务入口，`egress_proxy.py` 同时作为可独立执行的出网代理脚本（容器内挂载为 `/sandboxd/egress_proxy.py`）。
-- 部署样例在 `deploy/`（systemd unit 用 `python -m lab_sandboxd.app` 启动）；客户端在 `clients/python/sandbox_client.py` 与 `examples/agent_client.py`。
-- 默认端口 8088，沿用原服务运维约定，与主仓服务端口不冲突；labs 本身不部署。
+- 模块在 `lab_sandboxd/`：`app.py` 是 FastAPI 服务入口，路由/网络/出网代理按领域拆分；`egress_proxy.py` 是兼容入口与门面，容器内挂载整个 `lab_sandboxd/` 包并用 `python -m lab_sandboxd.egress_proxy` 启动。
+- 部署样例在 `deploy/`（systemd unit 用 `python -m lab_sandboxd.app` 启动）；持续更新脚本、timer 与环境样例也在该目录。
+- 默认端口 8088，沿用原服务运维约定，与主仓服务端口不冲突；部署前确认节点满足下方前置条件。
+
+### 部署节点前置条件（Ubuntu 24.04）
+
+- Python 3.12、`uv`、`git`、`curl`、`flock`（util-linux）与 systemd；`uv` 可装在 `/root/.local/bin`（update unit 的 PATH 已包含）。
+- 运行 sandboxd 的机器需要可用的 Docker daemon，并注册 gVisor `runsc` runtime（`docker info --format '{{json .Runtimes}}'` 能看到 `runsc`）；`iptables` 可用；服务以 root 运行以访问 Docker socket 与 iptables。
+- 预拉白名单镜像：`docker pull python:3.11-slim node:20-slim ubuntu:24.04`（egress proxy 复用 `python:3.11-slim`）。
+- 复制 `deploy/sandboxd.env.example` 到 `/etc/sandboxd/sandboxd.env`，至少修改 `SANDBOXD_TOKEN`、监听地址与出网开关；不设置 `SANDBOXD_TOKEN` 时进程会直接退出。`SANDBOXD_BIND` 默认 `127.0.0.1`，跨机访问 workspace-service 时设为 `0.0.0.0` 或内网 IP，并限制防火墙来源。
+- 若 `SANDBOXD_BIND` 不是回环地址，update 脚本默认的 `http://127.0.0.1:8088/healthz` 需通过 `/etc/sandboxd/sandboxd-update.env` 的 `SANDBOXD_HEALTH_URL` 改到实际可达地址，否则自动更新会误判失败并回滚。
+
+### 对接 workspace-service
+
+workspace-service 的 `sandboxd` provider 直接调用同一套 `/v1/sandboxes` REST API，无需额外注册；配置：
+
+```dotenv
+WORKSPACE__SANDBOX_PROVIDER=sandboxd
+WORKSPACE__SANDBOX_SANDBOXD_URL=http://<sandboxd-node>:8088
+WORKSPACE__SANDBOX_SANDBOXD_TOKEN=<与 SANDBOXD_TOKEN 相同>
+WORKSPACE__SANDBOX_SANDBOXD_IMAGE=python:3.11-slim
+WORKSPACE__SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS=30
+# 使用 allowlist 出网时必须同时打开 sandboxd 侧 SANDBOXD_EGRESS_PROXY_ENABLED=1
+WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true
+```
+
+`WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=false` 时 allowlist 创建会被拒绝，不会退化成 public；deny/public 模式可直接使用。
 
 ## 结论
 
@@ -391,9 +415,5 @@ uv run pytest -q tests/test_egress_policy.py
 # 端到端（需服务运行且 EGRESS_PROXY_ENABLED=1）
 SANDBOXD_URL=http://127.0.0.1:8088 \
 SANDBOXD_TOKEN=$(grep '^SANDBOXD_TOKEN=' /etc/sandboxd/sandboxd.env | cut -d= -f2) \
-uv run pytest -q tests/test_egress_e2e.py
+uv run pytest -q tests/test_egress_e2e*.py
 ```
-
-## 示例客户端
-
-见 `examples/agent_client.py`（仅用 Python 标准库）与 `clients/python/sandbox_client.py`。
