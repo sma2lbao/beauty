@@ -1,0 +1,27 @@
+[Unit]
+Description=sandboxd - gVisor sandbox API for agents
+Documentation=file:/opt/sandboxd/README.md
+After=network-online.target docker.service
+Requires=docker.service
+PartOf=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/sandboxd/sandboxd.env
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WorkingDirectory=/opt/sandboxd
+ExecStart=/opt/sandboxd/venv/bin/python -m lab_sandboxd.app
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+KillMode=mixed
+LimitNOFILE=65536
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/var/lib/sandboxd
+
+[Install]
+WantedBy=multi-user.target
