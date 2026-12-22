@@ -1,0 +1,22 @@
+[project]
+name = "lab-sandboxd"
+version = "0.1.0"
+description = "gVisor-backed sandbox service for AI agents (labs migration)"
+requires-python = ">=3.12,<4"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "websockets",
+    "docker",
+    "pydantic",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "ruff>=0.17.4"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.uv]
+package = false
