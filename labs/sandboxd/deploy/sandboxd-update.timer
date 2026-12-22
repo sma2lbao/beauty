@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check for sandboxd updates
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+Persistent=true
+Unit=sandboxd-update.service
+
+[Install]
+WantedBy=timers.target

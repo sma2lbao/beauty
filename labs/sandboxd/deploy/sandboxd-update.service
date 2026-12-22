@@ -1,0 +1,11 @@
+[Unit]
+Description=Update sandboxd from source and restart it
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/sandboxd/sandboxd-update.env
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/.local/bin
+ExecStart=/opt/sandboxd/update-sandboxd.sh
+TimeoutStartSec=300

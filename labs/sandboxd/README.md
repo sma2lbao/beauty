@@ -339,6 +339,34 @@ docker ps --filter label=sandboxd.managed=true
 
 **磁盘**：工作区没有硬配额，受 50 GiB 系统盘约束。删除沙箱会删除对应工作区；长期使用建议定期检查 `du -sh /var/lib/sandboxd/workspaces/*`。
 
+### 持续更新（无 Docker 部署通道）
+
+部署节点不需要 Docker 镜像/registry；只要 `git`、`uv`、`curl`、Python 3.12 与 systemd。脚本按 `main` 最新 commit 更新，版本目录隔离：
+
+```text
+ /opt/sandboxd/
+   update-sandboxd.sh
+   releases/<git-sha>/       # 源码 + 独立 .venv（uv sync --frozen --no-dev）
+   current -> releases/<git-sha>
+```
+
+首次接入：
+
+```bash
+install -d -m 755 /opt/sandboxd/releases
+install -m 755 deploy/update-sandboxd.sh /opt/sandboxd/update-sandboxd.sh
+install -m 644 deploy/sandboxd.service deploy/sandboxd-update.service \
+  deploy/sandboxd-update.timer /etc/systemd/system/
+install -m 600 deploy/sandboxd-update.env.example /etc/sandboxd/sandboxd-update.env
+systemctl daemon-reload
+systemctl enable --now sandboxd-update.timer
+systemctl start sandboxd-update.service   # 立即拉取首个版本并启动 sandboxd
+```
+
+脚本行为：`flock` 串行 → `git ls-remote` 比较当前 `.sha` → 稀疏克隆 `labs/sandboxd` → 新 release 执行 `uv sync --frozen --no-dev` → 原子切换 `current` → `systemctl restart sandboxd` → 轮询 `/healthz`（要求 `status=ok`）→ 失败切回上一个 release 并重启。可用 `/etc/sandboxd/sandboxd-update.env` 覆盖仓库、分支、子目录、服务名、健康检查地址与保留版本数；私有仓库可改用 SSH 地址并配置只读 deploy key（脚本默认禁止交互式凭据提示）。
+
+注意：默认 `SANDBOXD_KEEP_RELEASES=0` 保留所有历史 release。已有沙箱的 egress proxy 容器可能仍挂载旧 release 下的 `egress_proxy.py`，确认旧沙箱全部过期/删除后再清理历史目录。sandboxd 运行时仍依赖本机 Docker + `runsc`，这里只是不使用 Docker 作为部署方式。
+
 ## 安全边界与已知限制
 
 - 出网隔离规则按每个沙箱的 bridge（`brs...`）在 `INPUT`/`FORWARD` 链上生效；服务启动和每 60 秒重新下发，也可 `systemctl restart sandboxd` 立即恢复。Docker 重启后建议重启 sandboxd。
