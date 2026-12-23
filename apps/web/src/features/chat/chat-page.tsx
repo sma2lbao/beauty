@@ -7,6 +7,7 @@ import type { SandboxViewerTab } from '@/features/sandbox/sandbox-file-viewer';
 import { ConsoleStatusBar } from '@/components/console/status-bar';
 import { ConsoleTopbar } from '@/components/console/topbar';
 import type { SendMode } from '@/lib/conversations-api';
+import type { RepoRef } from '@/lib/git-repo-api';
 import { isRunTerminal } from '@/lib/presentation';
 import { isUnauthorized } from '@/lib/runs-api';
 import type { RunStatus } from '@/lib/runs-api';
@@ -64,6 +65,12 @@ export function ChatPage() {
     conversationId: string | null;
     modelId: string;
   } | null>(null);
+  // 新会话的仓库/分支绑定先留在本地,首条消息建会话时随 repo_ref 落库;
+  // 已有会话以服务端返回的 repo_ref 为准(只读展示)。
+  const [repoOverride, setRepoOverride] = useState<{
+    conversationId: string | null;
+    repo: RepoRef | null;
+  } | null>(null);
   const [artifactPanel, setArtifactPanel] = useState<ArtifactPanel | null>(
     null,
   );
@@ -103,6 +110,14 @@ export function ChatPage() {
       actions.updateModel(activeConversationId, modelId || null);
     }
   };
+  const selectedRepoRef = activeConversationId
+    ? (queries.conversation?.repo_ref ?? null)
+    : repoOverride?.conversationId === null
+      ? repoOverride.repo
+      : null;
+  const changeRepo = (repo: RepoRef | null) => {
+    setRepoOverride({ conversationId: activeConversationId, repo });
+  };
   const stream = useChatStream({
     activeConversationId,
     activeWorkspaceId: queries.activeWorkspaceId,
@@ -112,6 +127,7 @@ export function ChatPage() {
     selectedSkill,
     selectedMcp,
     selectedModel,
+    repoRef: selectedRepoRef,
     selectedConnectors,
     mcpServerName: queries.mcpServerName,
     connectorName: queries.connectorName,
@@ -264,6 +280,9 @@ export function ChatPage() {
               onMcpChange={setMcpOverride}
               selectedModel={selectedModel}
               onModelChange={changeModel}
+              repoRef={selectedRepoRef}
+              onRepoChange={changeRepo}
+              repoLocked={Boolean(activeConversationId)}
               selectedConnectors={selectedConnectors}
               onToggleConnector={toggleConnector}
               connectorName={queries.connectorName}

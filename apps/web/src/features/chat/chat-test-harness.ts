@@ -310,6 +310,16 @@ export function connectorModuleMock() {
   return { connectorApi: { listProviders: vi.fn(async () => []) } };
 }
 
+/** 仓库/分支选择器目录:默认空清单,用例需要时再 mockResolvedValue。 */
+export function gitRepoModuleMock() {
+  return {
+    gitRepoApi: {
+      listRepositories: vi.fn(async () => []),
+      listBranches: vi.fn(async () => []),
+    },
+  };
+}
+
 /** 输入区 @ 记忆:默认空清单。 */
 export function memoryModuleMock() {
   return { memoryApi: { list: vi.fn(async () => []) } };

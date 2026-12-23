@@ -131,3 +131,27 @@ class GitLeaseRead(BaseModel):
     base_commit: str | None = None
     fetch_refs: list[str] = Field(default_factory=list)
     hosts: list[str] = Field(default_factory=list)
+
+
+class GitRepositoryRead(BaseModel):
+    """连接器可访问的 Git 仓库摘要(仅展示用,不含凭据)。"""
+
+    full_name: str
+    default_branch: str = "main"
+    private: bool = False
+    description: str | None = None
+
+
+class GitRepositoryList(BaseModel):
+    repositories: list[GitRepositoryRead] = Field(default_factory=list)
+
+
+class GitBranchRead(BaseModel):
+    """仓库分支摘要:name + 指向的提交。"""
+
+    name: str
+    commit: str | None = None
+
+
+class GitBranchList(BaseModel):
+    branches: list[GitBranchRead] = Field(default_factory=list)

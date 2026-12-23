@@ -215,6 +215,14 @@ class GithubMock:
             )
         if normalized == "/repos/octo/hello":
             return httpx.Response(200, json=REPO)
+        if normalized == "/repos/octo/hello/branches":
+            return httpx.Response(
+                200,
+                json=[
+                    {"name": "main", "commit": {"sha": "a" * 40}},
+                    {"name": "feature/demo", "commit": {"sha": "c" * 40}},
+                ],
+            )
         if normalized == "/repos/octo/hello/readme":
             return httpx.Response(
                 200,

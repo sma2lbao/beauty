@@ -2,6 +2,7 @@ import { ArrowUp, Paperclip, Plug, Sparkles } from 'lucide-react';
 import { useRef } from 'react';
 
 import type { SendMode } from '@/lib/conversations-api';
+import type { RepoRef } from '@/lib/git-repo-api';
 import { ApiError } from '@/lib/http';
 
 import { AttachmentRail } from './composer/attachment-rail';
@@ -9,6 +10,7 @@ import { ComposerSuggestions } from './composer/composer-suggestions';
 import { useComposerContextSources } from './composer/context-providers';
 import { refKey } from './composer/context-kinds';
 import { RefRail, type RailCapability } from './composer/ref-rail';
+import { RepoSelector } from './repo-selector';
 import { SUGGESTIONS_ID, suggestionOptionId } from './composer/suggestion-ids';
 import { useComposerMenu } from './composer/use-composer-menu';
 import {
@@ -32,6 +34,10 @@ export type ChatComposerProps = {
   /** 本轮使用的模型 id;空串 = 默认模型(不指定,由网关路由)。 */
   selectedModel: string;
   onModelChange: (modelId: string) => void;
+  /** 新会话要绑定的仓库/分支;已有会话为服务端冻结值(只读展示)。 */
+  repoRef: RepoRef | null;
+  onRepoChange: (repo: RepoRef | null) => void;
+  repoLocked: boolean;
   /** 本轮显式引用的连接器 provider(多选,能力绑定)。 */
   selectedConnectors: string[];
   onToggleConnector: (provider: string) => void;
@@ -61,6 +67,9 @@ export function ChatComposer({
   onMcpChange,
   selectedModel,
   onModelChange,
+  repoRef,
+  onRepoChange,
+  repoLocked,
   selectedConnectors,
   onToggleConnector,
   connectorName,
@@ -316,6 +325,15 @@ export function ChatComposer({
                 <option value={selectedModel}>{selectedModel}</option>
               ) : null}
             </select>
+            <RepoSelector
+              repoRef={repoRef}
+              onChange={onRepoChange}
+              locked={repoLocked}
+              githubConnected={connectorProviders.some(
+                (provider) =>
+                  provider.provider === 'github' && Boolean(provider.connected),
+              )}
+            />
             {inFlight ? (
               <span className="hidden truncate font-mono text-[11px] text-ha-info sm:inline">
                 任务进行中 · 发送会并入追加指令

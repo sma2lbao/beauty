@@ -201,6 +201,33 @@ class BaseProvider(ABC):
             f"{self.display_name} 不支持 Git 仓库拉取",
         )
 
+    async def list_git_repositories(
+        self,
+        credentials: Credentials,
+        query: str | None,
+        client: httpx.AsyncClient,
+    ) -> list[dict[str, Any]]:
+        """列出当前连接可访问的 Git 仓库(仓库/分支选择器用)。"""
+        del credentials, query, client
+        raise ProviderError(
+            "connector.git_unsupported",
+            f"{self.display_name} 不支持 Git 仓库列表",
+        )
+
+    async def list_git_branches(
+        self,
+        credentials: Credentials,
+        repository: str,
+        query: str | None,
+        client: httpx.AsyncClient,
+    ) -> list[dict[str, Any]]:
+        """列出指定仓库的分支(仓库/分支选择器用)。"""
+        del credentials, repository, query, client
+        raise ProviderError(
+            "connector.git_unsupported",
+            f"{self.display_name} 不支持 Git 分支列表",
+        )
+
     # ---- 工具 ----
 
     @abstractmethod
