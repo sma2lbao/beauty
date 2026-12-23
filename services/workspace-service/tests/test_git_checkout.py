@@ -66,7 +66,7 @@ def _seed_mirror(settings, source: Path, commit: str) -> None:
             "fetch",
             "-q",
             str(source),
-            "+refs/heads/main:refs/remotes/origin/main",
+            "+refs/heads/*:refs/remotes/origin/*",
         )
 
 
