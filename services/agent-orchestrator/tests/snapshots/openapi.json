@@ -565,6 +565,16 @@
             ],
             "title": "Model"
           },
+          "repo_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "anyOf": [
               {
@@ -638,6 +648,18 @@
               }
             ],
             "title": "Model"
+          },
+          "repo_ref": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Ref"
           },
           "title": {
             "title": "Title",
@@ -729,6 +751,18 @@
               }
             ],
             "title": "Model"
+          },
+          "repo_ref": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Ref"
           },
           "title": {
             "title": "Title",
@@ -3128,6 +3162,44 @@
         "title": "RejectRequest",
         "type": "object"
       },
+      "RepoRef": {
+        "properties": {
+          "path": {
+            "default": "/workspace",
+            "maxLength": 256,
+            "title": "Path",
+            "type": "string"
+          },
+          "provider": {
+            "default": "github",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "repository": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": ["repository"],
+        "title": "RepoRef",
+        "type": "object"
+      },
       "RequeueResultRead": {
         "description": "人工重放结果:重放了几条。",
         "properties": {
@@ -3296,6 +3368,16 @@
             "minimum": -100.0,
             "title": "Priority",
             "type": "integer"
+          },
+          "repo_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "skill_id": {
             "anyOf": [
@@ -3636,6 +3718,18 @@
             "default": 0,
             "title": "Priority",
             "type": "integer"
+          },
+          "repo_ref": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Ref"
           },
           "rounds": {
             "title": "Rounds",

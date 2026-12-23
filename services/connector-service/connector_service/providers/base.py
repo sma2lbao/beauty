@@ -16,6 +16,7 @@ from common.tools import ToolRisk
 
 from connector_service.core.clock import as_utc
 from connector_service.core.config import Settings
+from connector_service.providers.errors import ProviderError
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +184,22 @@ class BaseProvider(ABC):
         provider 走 token_connectable=False,由服务层直接拒绝。
         """
         raise NotImplementedError(f"{self.name} 不支持令牌连接")
+
+    # ---- Git 仓库租约 ----
+
+    async def resolve_git_ref(
+        self,
+        credentials: Credentials,
+        repository: str,
+        ref: str | None,
+        client: httpx.AsyncClient,
+    ) -> dict[str, Any]:
+        """解析 Git 仓库/ref 并返回宿主机拉取所需元数据(仅支持 Git provider)。"""
+        del credentials, repository, ref, client
+        raise ProviderError(
+            "connector.git_unsupported",
+            f"{self.display_name} 不支持 Git 仓库拉取",
+        )
 
     # ---- 工具 ----
 

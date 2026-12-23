@@ -9,12 +9,14 @@ from common.service_kit import get_session
 from fastapi import Request
 
 from workspace_service.core.config import Settings
+from workspace_service.services.git_lease import GitLeaseClient
 from workspace_service.services.sandbox_provider import SandboxProvider
 from workspace_service.services.shell_sessions import ShellSessionManager
 
 __all__ = [
     "get_account_id",
     "get_artifact_store",
+    "get_git_lease_client",
     "get_sandbox_provider",
     "get_session",
     "get_settings",
@@ -49,3 +51,8 @@ def get_shell_sessions(request: Request) -> ShellSessionManager:
     if manager is None:
         raise UpstreamError("sandbox.provider_unavailable", "shell 会话管理器尚未装配")
     return manager
+
+
+def get_git_lease_client(request: Request) -> GitLeaseClient | None:
+    """lifespan 装配的 connector Git 租约客户端(测试可注入替身)。"""
+    return getattr(request.app.state, "git_lease_client", None)

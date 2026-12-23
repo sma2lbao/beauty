@@ -22,6 +22,7 @@ REPO = {
     "private": False,
     "description": "demo repo",
     "default_branch": "main",
+    "clone_url": "https://github.com/octo/hello.git",
     "language": "Python",
     "stargazers_count": 3,
     "open_issues_count": 2,
@@ -59,7 +60,7 @@ PULL = {
     "draft": False,
     "user": {"login": "octocat"},
     "head": {"ref": "feature", "sha": "abc123"},
-    "base": {"ref": "main"},
+    "base": {"ref": "main", "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
     "created_at": "2026-01-01T00:00:00Z",
     "updated_at": "2026-01-02T00:00:00Z",
     "html_url": "https://github.com/octo/hello/pull/3",
@@ -310,6 +311,8 @@ class GithubMock:
                     },
                 ],
             )
+        if normalized.startswith("/repos/octo/hello/commits/"):
+            return httpx.Response(200, json={"sha": "a" * 40})
         if normalized == "/repos/octo/hello/pulls":
             return httpx.Response(200, json=[PULL])
         if normalized == "/repos/octo/hello/pulls/3":

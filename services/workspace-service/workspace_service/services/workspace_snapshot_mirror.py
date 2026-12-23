@@ -17,6 +17,7 @@ import hashlib
 import os
 import re
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -75,36 +76,61 @@ def is_remote_allowed(remote: str | None) -> bool:
     return bool(host) and not is_blocked_host(host)
 
 
-async def _run_git(args: list[str], *, timeout_seconds: float) -> tuple[int, str, str]:
+async def _run_git(
+    args: list[str],
+    *,
+    timeout_seconds: float,
+    username: str | None = None,
+    password: str | None = None,
+) -> tuple[int, str, str]:
     env = {
         **os.environ,
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_ASKPASS": "true",
     }
-    try:
-        process = await asyncio.create_subprocess_exec(
-            "git",
-            *args,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env=env,
+    with ExitStack() as stack:
+        if username and password:
+            tmp = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+            script = tmp / "askpass.sh"
+            script.write_text(
+                "#!/bin/sh\n"
+                'case "$1" in\n'
+                '  *sername*) printf "%s\\n" "$GIT_USERNAME" ;;\n'
+                '  *) printf "%s\\n" "$GIT_PASSWORD" ;;\n'
+                "esac\n"
+            )
+            script.chmod(0o700)
+            env.update(
+                {
+                    "GIT_ASKPASS": str(script),
+                    "GIT_USERNAME": username,
+                    "GIT_PASSWORD": password,
+                }
+            )
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "git",
+                *args,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=env,
+            )
+        except OSError as exc:
+            return 127, "", str(exc)
+        try:
+            stdout, stderr = await asyncio.wait_for(
+                process.communicate(), timeout=timeout_seconds
+            )
+        except TimeoutError:
+            process.kill()
+            await process.wait()
+            return 124, "", "git timeout"
+        return (
+            int(process.returncode or 0),
+            stdout.decode("utf-8", "replace"),
+            stderr.decode("utf-8", "replace"),
         )
-    except OSError as exc:
-        return 127, "", str(exc)
-    try:
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(), timeout=timeout_seconds
-        )
-    except TimeoutError:
-        process.kill()
-        await process.wait()
-        return 124, "", "git timeout"
-    return (
-        int(process.returncode or 0),
-        stdout.decode("utf-8", "replace"),
-        stderr.decode("utf-8", "replace"),
-    )
 
 
 async def _has_commit(repo_dir: Path, commit: str, *, timeout_seconds: float) -> bool:
@@ -124,6 +150,9 @@ async def ensure_mirror_repo(
     commit: str,
     branch: str | None = None,
     settings: Settings,
+    username: str | None = None,
+    password: str | None = None,
+    fetch_refs: list[str] | None = None,
 ) -> Path | None:
     """取(必要时 fetch)含 ``commit`` 的宿主机 bare mirror;不可用返回 None。"""
     if not settings.snapshot_mirror_enabled or not remote:
@@ -168,31 +197,31 @@ async def ensure_mirror_repo(
                 )
                 return None
 
-        refspec = (
-            f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
-            if branch and branch != "HEAD"
-            else "+refs/heads/*:refs/remotes/origin/*"
-        )
-        code, _, stderr = await _run_git(
-            ["-C", str(path), "fetch", "--no-tags", "--force", remote, refspec],
-            timeout_seconds=timeout,
-        )
-        if code != 0:
-            logger.warning(
-                "workspace mirror fetch failed",
-                path=str(path),
-                error=stderr[:300],
+        specs = [item for item in (fetch_refs or []) if item]
+        if branch and branch != "HEAD":
+            specs.append(f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        specs.append("+refs/heads/*:refs/remotes/origin/*")
+        stderr = ""
+        for spec in dict.fromkeys(specs):
+            code, _, stderr = await _run_git(
+                ["-C", str(path), "fetch", "--no-tags", "--force", remote, spec],
+                timeout_seconds=timeout,
+                username=username,
+                password=password,
             )
-            return None
-        if await _has_commit(path, commit, timeout_seconds=timeout):
-            return path
-        # 分支不是目标 commit 所在分支时再按 commit 精确 fetch 一次
+            if code == 0 and await _has_commit(path, commit, timeout_seconds=timeout):
+                return path
         await _run_git(
             ["-C", str(path), "fetch", "--no-tags", "--force", remote, commit],
             timeout_seconds=timeout,
+            username=username,
+            password=password,
         )
         if await _has_commit(path, commit, timeout_seconds=timeout):
             return path
+        logger.warning(
+            "workspace mirror fetch failed", path=str(path), error=stderr[:300]
+        )
         return None
 
 

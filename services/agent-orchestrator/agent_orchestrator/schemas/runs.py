@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from agent_orchestrator.schemas.repo import RepoRef
+
 
 class RunStatus(StrEnum):
     """run 状态机(架构 §6.2):goal 语义,blocked 可 resume。"""
@@ -39,6 +41,7 @@ class RunCreate(BaseModel):
     conversation_id: str | None = Field(default=None, min_length=1, max_length=32)
     # 工作区归属:不传则从所属对话继承(直建 run 为空)
     workspace_id: str | None = Field(default=None, min_length=1, max_length=32)
+    repo_ref: RepoRef | None = None
     # 可选 Skill(M1):创建时快照 manifest,plan/execute 注入约束与工具白名单
     skill_id: str | None = Field(default=None, max_length=80)
     # 显式引用的 MCP server:非空时只装配这些 server 的工具(空 = 全部已启用)
@@ -82,6 +85,7 @@ class RunRead(BaseModel):
     agent_name: str | None = None
     conversation_id: str | None = None
     workspace_id: str | None = None
+    repo_ref: dict[str, Any] | None = None
     skill_id: str | None = None
     mcp_server_ids: list[str] = Field(default_factory=list)
     connector_providers: list[str] = Field(default_factory=list)

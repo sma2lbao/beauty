@@ -48,6 +48,23 @@ class _DelegatingWorkspacePort:
             return None
         return await files.read_bytes(account_id, scope_key, path)
 
+    async def ensure_repo(
+        self,
+        account_id: str,
+        scope_key: str,
+        repo_ref: dict[str, Any],
+        workspace_id: str | None,
+    ) -> dict[str, Any] | None:
+        files = _workspace_files
+        if files is None:
+            return None
+        return await files.ensure_repo(
+            account_id,
+            scope_key=scope_key,
+            workspace_id=workspace_id,
+            **repo_ref,
+        )
+
 
 _workspace_files: SandboxWorkspaceFiles | None = None
 _port = _DelegatingWorkspacePort()

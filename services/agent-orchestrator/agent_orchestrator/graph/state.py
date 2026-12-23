@@ -16,6 +16,8 @@ class RunGraphState(TypedDict, total=False):
     account_id: str
     #: 触发该 run 的会话(可空):hooks 请求体需要 conversation_id(§4.1)。
     conversation_id: str
+    repo_ref: dict[str, Any]
+    workspace_id: str | None
     title: str
     goal: str
     acceptance_criteria: list[str]

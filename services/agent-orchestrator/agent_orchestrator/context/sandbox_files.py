@@ -124,6 +124,29 @@ class SandboxWorkspaceFiles:
             self._ids.pop(cache_key, None)
         return await self._sandbox_id(account_id, scope_key)
 
+    async def ensure_repo(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        repository: str,
+        provider: str = "github",
+        ref: str | None = None,
+        path: str = "/workspace",
+        workspace_id: str | None = None,
+    ) -> dict[str, object]:
+        """在作用域沙箱中准备仓库;失败向上抛出,由 prepare 节点显式失败。"""
+        await self.ensure_workspace(account_id, scope_key)
+        return await self.sandbox.put_git_repo(
+            account_id,
+            scope_key=scope_key,
+            repository=repository,
+            provider=provider,
+            ref=ref,
+            path=path,
+            workspace_id=workspace_id,
+        )
+
     async def manifest(
         self, account_id: str, scope_key: str
     ) -> tuple[list[dict[str, object]], bool] | None:

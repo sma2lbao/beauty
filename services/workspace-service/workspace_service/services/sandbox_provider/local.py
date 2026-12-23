@@ -128,6 +128,16 @@ class LocalSandboxProvider:
 
     def _host_path(self, name: str, path: str) -> Path:
         """把沙箱内 `/workspace/...` 映射成宿主路径,并挡住符号链接逃逸。"""
+        if path == "/tmp" or path.startswith("/tmp/"):
+            relative = PurePosixPath(path).relative_to("/tmp")
+            if ".." in relative.parts:
+                raise AppError("sandbox.path_invalid", f"路径非法:{path}")
+            tmp_base = (self._sandbox_dir(name) / LOCAL_TMP_SUBDIR).resolve()
+            candidate = tmp_base.joinpath(*relative.parts)
+            resolved = candidate.resolve()
+            if resolved != tmp_base and tmp_base not in resolved.parents:
+                raise AppError("sandbox.path_invalid", f"路径越出沙箱临时目录:{path}")
+            return candidate
         safe = ensure_workspace_path(path)
         base = self._workspace_dir(name).resolve()
         relative = PurePosixPath(safe).relative_to(WORKSPACE_ROOT)

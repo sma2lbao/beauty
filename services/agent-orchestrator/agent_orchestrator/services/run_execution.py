@@ -191,6 +191,7 @@ async def retry_run(
         parent_kind=PARENT_KIND_RETRY,
         conversation_id=parent.conversation_id,
         workspace_id=parent.workspace_id,
+        repo_ref=dict(parent.repo_ref) if parent.repo_ref else None,
         # 重试沿用父 run 的模型快照(P1-G):换模型重试不是这里的目标
         model=parent.model,
     )

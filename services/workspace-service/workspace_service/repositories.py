@@ -19,6 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.models.audit import SandboxAuditEvent
+from workspace_service.models.git import ScopeGitRepo
 from workspace_service.models.sandbox import SandboxInstance
 from workspace_service.models.snapshot import WorkspaceSnapshot
 from workspace_service.models.usage import SandboxUsageEvent
@@ -322,3 +323,28 @@ class CrossAccountSandboxRepository:
             record.expires_at = lease_until
         await self.session.flush()
         return records
+
+
+class ScopeGitRepoRepository(AccountRepository[ScopeGitRepo]):
+    """作用域 Git 仓库绑定:按账号隔离,按 scope_key/path 幂等。"""
+
+    model = ScopeGitRepo
+    not_found_code = "workspace.git_repo_not_found"
+    not_found_message = "仓库绑定不存在"
+    id_detail_key = "path"
+
+    async def find_by_scope_path(
+        self, account_id: str, scope_key: str, path: str
+    ) -> ScopeGitRepo | None:
+        stmt = self.scoped(
+            account_id,
+            ScopeGitRepo.scope_key == scope_key,
+            ScopeGitRepo.path == path,
+        )
+        return await self.session.scalar(stmt)
+
+    async def list_by_scope(
+        self, account_id: str, scope_key: str
+    ) -> list[ScopeGitRepo]:
+        stmt = self.scoped(account_id, ScopeGitRepo.scope_key == scope_key)
+        return list(await self.session.scalars(stmt.order_by(ScopeGitRepo.path)))

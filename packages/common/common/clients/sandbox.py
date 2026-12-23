@@ -107,6 +107,31 @@ class Sandbox(Protocol):
         workspace_id: str | None = None,
     ) -> dict[str, Any]: ...
 
+    async def put_git_repo(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        repository: str,
+        provider: str = "github",
+        ref: str | None = None,
+        path: str = "/workspace",
+        workspace_id: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def sync_git_repo(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        path: str = "/workspace",
+        ref: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def list_git_repos(
+        self, account_id: str, *, scope_key: str
+    ) -> list[dict[str, Any]]: ...
+
     async def touch(self, account_id: str, sandbox_id: str) -> SandboxInfo: ...
 
     async def destroy(self, account_id: str, sandbox_id: str) -> None: ...
@@ -341,6 +366,63 @@ class SandboxClient:
             expected=200,
         )
         return self._decode(response)
+
+    async def put_git_repo(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        repository: str,
+        provider: str = "github",
+        ref: str | None = None,
+        path: str = "/workspace",
+        workspace_id: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "scope_key": scope_key,
+            "provider": provider,
+            "repository": repository,
+            "path": path,
+        }
+        if ref is not None:
+            payload["ref"] = ref
+        if workspace_id is not None:
+            payload["workspace_id"] = workspace_id
+        response = await self._request(
+            "PUT", "/v1/git-repos", account_id, json=payload, expected=200
+        )
+        return self._decode(response)
+
+    async def sync_git_repo(
+        self,
+        account_id: str,
+        *,
+        scope_key: str,
+        path: str = "/workspace",
+        ref: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"scope_key": scope_key, "path": path}
+        if ref is not None:
+            payload["ref"] = ref
+        response = await self._request(
+            "POST", "/v1/git-repos:sync", account_id, json=payload, expected=200
+        )
+        return self._decode(response)
+
+    async def list_git_repos(
+        self, account_id: str, *, scope_key: str
+    ) -> list[dict[str, Any]]:
+        response = await self._request(
+            "GET",
+            "/v1/git-repos",
+            account_id,
+            params={"scope_key": scope_key},
+            expected=200,
+        )
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise UpstreamError(UPSTREAM_ERROR_CODE, "沙箱服务仓库列表响应非法")
+        return [dict(item) for item in payload if isinstance(item, dict)]
 
     async def touch(self, account_id: str, sandbox_id: str) -> SandboxInfo:
         """续期(滑动 TTL):返回更新后的沙箱描述。"""

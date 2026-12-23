@@ -28,6 +28,7 @@
 | [mcp-dual-stack.md](./mcp-dual-stack.md)                               | MCP 双栈：2025-03-26 与 2026-07-28 分流、server/discover、自动协商            |
 | [mcp-security.md](./mcp-security.md)                                   | MCP 出站安全：SSRF 校验、白名单、降级可见                                     |
 | [sandbox-egress.md](./sandbox-egress.md)                               | 沙箱出网（草案）：网络策略、凭据代理、审计与计量                              |
+| [git-checkout.md](./git-checkout.md)                                   | 沙箱 Git 仓库拉取（v1）：宿主机 mirror、凭据边界、绑定与恢复                  |
 | [connector.md](./connector.md)                                         | 连接器平台：OAuth/静态令牌、凭证托管、刷新单飞、内置 GitHub                   |
 | [byok.md](./byok.md)                                                   | BYOK：信任边界、解析与回退、信封 v2 与 KMS、轮换                              |
 | [cost-attribution.md](./cost-attribution.md)                           | 成本归因：网关价目表单源、缓存价、未计价语义、`billing_source`                |

@@ -44,6 +44,7 @@ class FakeWorkspacePort:
         self.files = files or {}
         self.manifest_calls: list[tuple[str, str]] = []
         self.read_calls: list[tuple[str, str, str]] = []
+        self.repo_calls: list[tuple[str, str, dict[str, Any], str | None]] = []
         self.available = True
 
     async def manifest(
@@ -59,6 +60,16 @@ class FakeWorkspacePort:
     ) -> bytes | None:
         self.read_calls.append((account_id, scope_key, path))
         return self.files.get(path)
+
+    async def ensure_repo(
+        self,
+        account_id: str,
+        scope_key: str,
+        repo_ref: dict[str, Any],
+        workspace_id: str | None,
+    ) -> dict[str, Any] | None:
+        self.repo_calls.append((account_id, scope_key, repo_ref, workspace_id))
+        return {"resolved_commit": "a" * 40, "status": "ready"}
 
 
 def _runtime(port: Any) -> dict[str, Any]:
@@ -442,3 +453,17 @@ def test_assistant_tool_message_sanitizes_invalid_json_arguments() -> None:
     message = _assistant_tool_message(reply)
     args = [call["function"]["arguments"] for call in message["tool_calls"]]
     assert args == ["{}", '{"path":"a.txt"}']
+
+
+async def test_prepare_checks_out_repo_before_baseline() -> None:
+    port = FakeWorkspacePort()
+    repo_ref = {
+        "provider": "github",
+        "repository": "octo/hello",
+        "ref": "main",
+        "path": "/workspace",
+    }
+    state = _state(repo_ref=repo_ref, workspace_id="ws-1")
+    prepared = await make_prepare_node()(state, _runtime(port))
+    assert port.repo_calls == [("t-1", "conversation:c-1", repo_ref, "ws-1")]
+    assert prepared["workspace_snapshot_available"] is True
