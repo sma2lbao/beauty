@@ -298,6 +298,7 @@ async def spawn_subagent(
         agent_tools=agent_tools,
         conversation_id=None,
         workspace_id=parent.workspace_id,
+        repo_ref=dict(parent.repo_ref) if parent.repo_ref else None,
         mcp_server_ids=list(parent.mcp_server_ids or []),
         connector_providers=list(parent.connector_providers or []),
     )

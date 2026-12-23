@@ -302,6 +302,8 @@ services:
       WORKSPACE__ARTIFACT_ROOT: /data/artifacts
       # 演示不启动沙箱回收器(否则会尝试连接 microsandbox 运行时并刷错误日志)
       WORKSPACE__SANDBOX_REAPER_ENABLED: 'false'
+      WORKSPACE__CONNECTOR_BASE_URL: http://connector-service:8004
+      WORKSPACE__CONNECTOR_INTERNAL_SECRET: ${CONNECTOR_INTERNAL_SECRET:-compose-demo-connector-internal-secret}
     volumes:
       - workspace-artifacts:/data/artifacts
     depends_on: *db-depends

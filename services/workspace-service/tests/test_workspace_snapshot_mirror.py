@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import subprocess
 from pathlib import Path
 
@@ -162,6 +163,144 @@ async def test_mirror_disabled_and_unsafe_targets_return_none(
             "https://example.com/o/r.git",
             commit="abcdef1234",
             branch="main",
+            settings=settings,
+        )
+        is None
+    )
+
+
+async def test_mirror_uses_credentials_and_falls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path)
+    source = tmp_path / "source"
+    head, branch = _make_repo(source)
+    remote = source.as_uri()
+    monkeypatch.setattr(mirror_mod, "is_remote_allowed", lambda _remote: True)
+
+    async def _no_blocked(host: str, *, timeout_seconds: float = 2.0):
+        del host, timeout_seconds
+        return ()
+
+    monkeypatch.setattr(mirror_mod, "resolve_blocked_addresses", _no_blocked)
+    refspec = f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
+    path = await mirror_mod.ensure_mirror_repo(
+        "acct-1",
+        remote,
+        commit=head,
+        branch=branch,
+        settings=settings,
+        username="u",
+        password="p",
+        fetch_refs=[refspec],
+    )
+    assert path is not None and path.exists()
+    missing = await mirror_mod.ensure_mirror_repo(
+        "acct-1",
+        remote,
+        commit="deadbeef",
+        branch=None,
+        settings=settings,
+        username="u",
+        password="p",
+        fetch_refs=["refs/heads/missing"],
+    )
+    assert missing is None
+
+
+async def test_run_git_handles_oserror_and_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def boom(*args: object, **kwargs: object):
+        del args, kwargs
+        raise OSError("git missing")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", boom)
+    code, _, _ = await mirror_mod._run_git(["status"], timeout_seconds=1)
+    assert code == 127
+
+    class _SlowProcess:
+        killed = False
+
+        async def communicate(self):
+            await asyncio.sleep(10)
+
+        def kill(self) -> None:
+            self.killed = True
+
+        async def wait(self) -> int:
+            return 0
+
+    async def slow(*args: object, **kwargs: object):
+        del args, kwargs
+        return _SlowProcess()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", slow)
+    code, _, message = await mirror_mod._run_git(["status"], timeout_seconds=0.01)
+    assert code == 124
+    assert message == "git timeout"
+
+
+async def test_ensure_mirror_rejects_invalid_or_failing_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path)
+    assert (
+        await mirror_mod.ensure_mirror_repo(
+            "acct-1", "   ", commit="abcdef1234", settings=settings
+        )
+        is None
+    )
+
+    async def _allowed(host: str, *, timeout_seconds: float = 2.0):
+        del host, timeout_seconds
+        return ()
+
+    monkeypatch.setattr(mirror_mod, "resolve_blocked_addresses", _allowed)
+    original_hash = mirror_mod.remote_hash
+    monkeypatch.setattr(mirror_mod, "remote_hash", lambda _remote: "bad")
+    assert (
+        await mirror_mod.ensure_mirror_repo(
+            "acct-1",
+            "https://example.com/o/r.git",
+            commit="abcdef1234",
+            settings=settings,
+        )
+        is None
+    )
+    monkeypatch.setattr(mirror_mod, "remote_hash", original_hash)
+
+    async def _dns_down(host: str, *, timeout_seconds: float = 2.0):
+        del host, timeout_seconds
+        raise OSError("dns down")
+
+    monkeypatch.setattr(mirror_mod, "resolve_blocked_addresses", _dns_down)
+    assert (
+        await mirror_mod.ensure_mirror_repo(
+            "acct-1",
+            "https://example.com/o/r.git",
+            commit="abcdef1234",
+            settings=settings,
+        )
+        is None
+    )
+
+    async def _dns_ok(host: str, *, timeout_seconds: float = 2.0):
+        del host, timeout_seconds
+        return ()
+
+    monkeypatch.setattr(mirror_mod, "resolve_blocked_addresses", _dns_ok)
+
+    async def _init_fail(*args: object, **kwargs: object):
+        del args, kwargs
+        return 1, "", "boom"
+
+    monkeypatch.setattr(mirror_mod, "_run_git", _init_fail)
+    assert (
+        await mirror_mod.ensure_mirror_repo(
+            "acct-1",
+            "https://example.com/o/r.git",
+            commit="abcdef1234",
             settings=settings,
         )
         is None

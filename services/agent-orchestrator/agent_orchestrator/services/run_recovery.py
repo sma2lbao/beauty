@@ -469,6 +469,7 @@ def _fork_child(parent: Run, title: str) -> Run:
         plan_markdown=parent.plan_markdown,
         conversation_id=parent.conversation_id,
         workspace_id=parent.workspace_id,
+        repo_ref=dict(parent.repo_ref) if parent.repo_ref else None,
         skill_id=parent.skill_id,
         skill_system_prompt=parent.skill_system_prompt,
         skill_tools=list(parent.skill_tools or []),

@@ -251,6 +251,7 @@ async def create_conversation(
     *,
     workspace_id: str | None = None,
     model: str | None = None,
+    repo_ref: dict[str, Any] | None = None,
     workspace: Workspace | None = None,
 ) -> Conversation:
     """建对话:标题可空;workspace_id 显式给就校验,不给落账号默认工作区。
@@ -263,6 +264,7 @@ async def create_conversation(
         title=title or DEFAULT_TITLE,
         workspace_id=resolved,
         model=model,
+        repo_ref=repo_ref,
     )
     await ConversationRepository(session).add(conversation)
     # P1-B:SessionStart 在提交后 best-effort(失败只 warning,不影响建会话)

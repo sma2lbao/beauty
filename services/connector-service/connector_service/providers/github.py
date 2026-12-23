@@ -12,9 +12,10 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any, ClassVar
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -189,6 +190,87 @@ class GithubProvider(_ToolsMixin, _HttpMixin, BaseProvider):
             "installations_total": total,
         }
 
+    async def resolve_git_ref(
+        self,
+        credentials: Credentials,
+        repository: str,
+        ref: str | None,
+        client: httpx.AsyncClient,
+    ) -> dict[str, Any]:
+        owner, repo = _repository_parts(repository)
+        base = f"{API_BASE}/repos/{quote(owner)}/{quote(repo)}"
+        try:
+            meta = await self._get_json(client, base, credentials)
+        except ProviderError as exc:
+            if exc.code == "connector.invalid_arguments":
+                raise ProviderError(
+                    "connector.repository_not_found",
+                    "GitHub 仓库不存在或无权访问",
+                ) from exc
+            raise
+        full_name = str(meta.get("full_name") or f"{owner}/{repo}")
+        default = str(meta.get("default_branch") or "main")
+        clone_url = str(meta.get("clone_url") or f"https://github.com/{full_name}.git")
+        requested = _valid_ref(ref or default)
+        branch: str | None = None
+        base_commit: str | None = None
+        fetch_refs: list[str]
+        pr = re.fullmatch(r"(?:pull|pr):(\d+)", requested)
+        if pr:
+            number = int(pr.group(1))
+            pull = await self._get_json(client, f"{base}/pulls/{number}", credentials)
+            head = pull.get("head") if isinstance(pull, dict) else None
+            base_ref = pull.get("base") if isinstance(pull, dict) else None
+            commit = str(head.get("sha") or "") if isinstance(head, dict) else ""
+            if not commit:
+                raise ProviderError(
+                    "connector.ref_not_found", "GitHub PR 缺少 head 提交"
+                )
+            branch = f"pull/{number}"
+            if isinstance(base_ref, dict) and base_ref.get("sha"):
+                base_commit = str(base_ref["sha"])
+            fetch_refs = [f"+refs/pull/{number}/head:refs/remotes/origin/pr/{number}"]
+        elif re.fullmatch(r"[0-9a-fA-F]{40}", requested):
+            commit = requested.lower()
+            base_commit = commit
+            fetch_refs = [commit]
+        else:
+            try:
+                data = await self._get_json(
+                    client,
+                    f"{base}/commits/{quote(requested, safe='')}",
+                    credentials,
+                )
+            except ProviderError as exc:
+                if exc.code == "connector.invalid_arguments":
+                    raise ProviderError(
+                        "connector.ref_not_found",
+                        "GitHub 分支、标签或提交不存在",
+                    ) from exc
+                raise
+            commit = str(data.get("sha") or "") if isinstance(data, dict) else ""
+            if not commit:
+                raise ProviderError(
+                    "connector.ref_not_found", "GitHub ref 未解析到提交"
+                )
+            branch = requested
+            base_commit = commit
+            fetch_refs = [
+                f"+refs/heads/{requested}:refs/remotes/origin/{requested}",
+                f"+refs/tags/{requested}:refs/tags/{requested}",
+                commit,
+            ]
+        return {
+            "provider": self.name,
+            "repository": full_name,
+            "remote_url": clone_url,
+            "resolved_commit": commit,
+            "branch": branch,
+            "base_commit": base_commit or commit,
+            "fetch_refs": fetch_refs,
+            "private": bool(meta.get("private")),
+        }
+
     async def connect_with_token(
         self, token: str, client: httpx.AsyncClient
     ) -> tuple[Credentials, Identity]:
@@ -261,3 +343,33 @@ def _credentials_from(payload: dict[str, Any]) -> Credentials:
         expires_at=now + timedelta(seconds=expires_in),
         refresh_expires_at=now + timedelta(seconds=refresh_expires_in),
     )
+
+
+_OWNER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?$")
+_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def _repository_parts(raw: str) -> tuple[str, str]:
+    text = str(raw or "").strip()
+    if text.count("/") != 1:
+        raise ProviderError(
+            "connector.invalid_arguments", "repository 格式应为 owner/name"
+        )
+    owner, repo = text.split("/")
+    if not _OWNER_RE.match(owner) or not _REPO_RE.match(repo):
+        raise ProviderError(
+            "connector.invalid_arguments", "repository 格式应为 owner/name"
+        )
+    return owner, repo
+
+
+def _valid_ref(raw: str) -> str:
+    text = str(raw or "").strip()
+    if (
+        not text
+        or len(text) > 200
+        or text.startswith("-")
+        or any(char in text for char in "\x00\r\n\t ")
+    ):
+        raise ProviderError("connector.invalid_arguments", "ref 不合法")
+    return text

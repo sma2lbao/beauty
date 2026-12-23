@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 扫各服务 `migrations/versions/` 生成，**不要手改**。
 > 每服务独立库、独立迁移链，head 由 `alembic heads` 决定；CI 的 `alembic-check` 会校验可升级。
 
-共 **89** 个迁移文件，分布在 11 个服务。
+共 **91** 个迁移文件，分布在 11 个服务。
 
 ## account-service
 
@@ -27,7 +27,7 @@
 
 ## agent-orchestrator
 
-共 38 个迁移。
+共 39 个迁移。
 
 | 迁移文件 |
 | --- |
@@ -42,6 +42,7 @@
 | `a8f3c1d6e2b4_mcp_stdio_transport.py` |
 | `a9c4e2f7b8d1_chat_tool_confirmations.py` |
 | `a9d3e5c7b2f4_run_trace_id.py` |
+| `b2d4f6a8c1e3_repo_ref.py` |
 | `b41c7e9a2d10_conversations_chat_messages.py` |
 | `b6f1c8d92a47_multi_artifact_columns.py` |
 | `b7d1e9c3a5f2_memory_store.py` |
@@ -87,7 +88,7 @@
 
 ## workspace-service
 
-共 13 个迁移。
+共 14 个迁移。
 
 | 迁移文件 |
 | --- |
@@ -100,6 +101,7 @@
 | `b9d4e6f1a2c3_workspace_default_flag.py` |
 | `c4d8e6f2a9b1_sandboxes.py` |
 | `c5e7a9b1d3f6_sandbox_usage_events.py` |
+| `c9e1a4f7b2d6_scope_git_repos.py` |
 | `d1e2f3a4b5c6_workspace_snapshots.py` |
 | `e5a7c9b1d3f4_sandbox_scope_key.py` |
 | `e8f1a2b3c4d5_workspace_snapshot_retention.py` |

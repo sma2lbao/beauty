@@ -32,6 +32,13 @@ def make_prepare_node():
             return {}
         runtime = runtime_from_config(config)
         account_id = str(state.get("account_id") or "")
+        repo_ref = state.get("repo_ref")
+        if repo_ref:
+            repo = await runtime.ports.workspace.ensure_repo(
+                account_id, _scope_key(state), repo_ref, state.get("workspace_id")
+            )
+            if repo is None:
+                raise RuntimeError("workspace repo checkout unavailable")
         manifest = await runtime.ports.workspace.manifest(account_id, _scope_key(state))
         if manifest is None:
             return {

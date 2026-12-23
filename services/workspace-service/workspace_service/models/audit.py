@@ -18,6 +18,8 @@ SANDBOX_AUDIT_ACTIONS = (
     "sandbox.exec",
     "sandbox.destroy",
     "sandbox.egress",
+    "sandbox.git.checkout",
+    "sandbox.git.sync",
 )
 
 

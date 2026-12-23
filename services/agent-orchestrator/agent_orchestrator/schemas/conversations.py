@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from agent_orchestrator.schemas.repo import RepoRef
 from agent_orchestrator.schemas.runs import RunRead
 
 
@@ -21,6 +22,7 @@ class ConversationCreate(BaseModel):
     workspace_id: str | None = Field(default=None, max_length=32)
     # 会话级模型偏好(P1-G):消息级显式指定优先于它,都为空走网关默认
     model: str | None = Field(default=None, min_length=1, max_length=120)
+    repo_ref: RepoRef | None = None
 
 
 class ConversationRead(BaseModel):
@@ -30,6 +32,7 @@ class ConversationRead(BaseModel):
     title: str
     workspace_id: str | None = None
     model: str | None = None
+    repo_ref: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None = None

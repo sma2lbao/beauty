@@ -31,10 +31,13 @@ from connector_service.schemas.connectors import (
     ConnectorsRead,
     ExecuteRequest,
     FetchTokenRead,
+    GitLeaseRead,
+    GitLeaseRequest,
 )
 from connector_service.services import catalog as catalog_service
 from connector_service.services import connections as connections_service
 from connector_service.services import execute as execute_service
+from connector_service.services import git_lease as git_lease_service
 from connector_service.services import oauth as oauth_service
 
 router = APIRouter(tags=["connectors"])
@@ -165,3 +168,25 @@ async def internal_fetch_token(
         transport=_transport(request),
     )
     return FetchTokenRead(**payload)
+
+
+@router.post("/internal/git/lease", response_model=GitLeaseRead)
+async def internal_git_lease(
+    body: GitLeaseRequest,
+    request: Request,
+    _internal: InternalAuth,
+    session: AsyncSession = DBSession,
+    account_id: str = InternalAccount,
+) -> GitLeaseRead:
+    """内部 Git 租约:返回解析后的提交与短时只读凭据,不暴露给网关/模型。"""
+    payload = await git_lease_service.issue_git_lease(
+        session,
+        _settings(request),
+        account_id=account_id,
+        provider_name=body.provider,
+        repository=body.repository,
+        ref=body.ref,
+        ttl_seconds=body.ttl_seconds,
+        transport=_transport(request),
+    )
+    return GitLeaseRead(**payload)

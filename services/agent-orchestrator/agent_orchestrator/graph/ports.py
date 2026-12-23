@@ -341,6 +341,14 @@ class WorkspaceSnapshotPort(Protocol):
         self, account_id: str, scope_key: str, path: str
     ) -> bytes | None: ...
 
+    async def ensure_repo(
+        self,
+        account_id: str,
+        scope_key: str,
+        repo_ref: dict[str, Any],
+        workspace_id: str | None,
+    ) -> dict[str, Any] | None: ...
+
 
 class _NullWorkspaceSnapshot:
     """默认实现:无沙箱/单测路径,不参与工作区基线 diff。"""
@@ -355,6 +363,16 @@ class _NullWorkspaceSnapshot:
         self, account_id: str, scope_key: str, path: str
     ) -> bytes | None:
         del account_id, scope_key, path
+        return None
+
+    async def ensure_repo(
+        self,
+        account_id: str,
+        scope_key: str,
+        repo_ref: dict[str, Any],
+        workspace_id: str | None,
+    ) -> dict[str, Any] | None:
+        del account_id, scope_key, repo_ref, workspace_id
         return None
 
 

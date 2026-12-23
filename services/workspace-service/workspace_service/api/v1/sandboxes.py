@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from workspace_service.api.deps import (
     get_account_id,
     get_artifact_store,
+    get_git_lease_client,
     get_sandbox_provider,
     get_session,
     get_settings,
@@ -46,8 +47,9 @@ from workspace_service.schemas.sandbox import (
     SandboxRead,
     SandboxTreeRead,
 )
+from workspace_service.services import git_checkout, sandbox_audit, workspace_snapshots
 from workspace_service.services import sandbox as sandbox_service
-from workspace_service.services import sandbox_audit, workspace_snapshots
+from workspace_service.services.git_lease import GitLeaseClient
 from workspace_service.services.sandbox_provider import SandboxProvider
 from workspace_service.services.shell_sessions import ShellSessionManager
 
@@ -59,6 +61,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 ProviderDep = Annotated[SandboxProvider, Depends(get_sandbox_provider)]
 StoreDep = Annotated[ArtifactStore | None, Depends(get_artifact_store)]
 ShellSessionsDep = Annotated[ShellSessionManager, Depends(get_shell_sessions)]
+LeaseDep = Annotated[GitLeaseClient | None, Depends(get_git_lease_client)]
 
 
 def _error_code(exc: BaseException) -> str:
@@ -166,6 +169,7 @@ async def ensure_sandbox(
     settings: SettingsDep,
     provider: ProviderDep,
     store: StoreDep,
+    lease_client: LeaseDep,
     response: Response,
 ) -> SandboxEnsureRead:
     """幂等 get-or-create:同 (account_id, scope_key) 只有一个沙箱。
@@ -205,6 +209,15 @@ async def ensure_sandbox(
             provider=provider,
             store=store,
             settings=settings,
+        )
+        warnings += await git_checkout.reconcile_scope_repos(
+            session,
+            account_id,
+            body.scope_key,
+            record,
+            provider,
+            settings,
+            lease_client,
         )
         await sandbox_audit.record(
             session,

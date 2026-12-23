@@ -191,6 +191,7 @@ async def _task_path(
             acceptance_criteria=[],
             conversation_id=conversation.id,
             workspace_id=conversation.workspace_id,
+            repo_ref=conversation.repo_ref,
             skill_id=skill.manifest.id if skill else None,
             mcp_server_ids=list(mcp_server_ids or []),
             connector_providers=list(connector_providers or []),

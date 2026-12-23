@@ -122,6 +122,7 @@ async def _invoke_plan(
         "run_id": run.id,
         "account_id": run.account_id,
         "conversation_id": run.conversation_id,
+        "workspace_id": run.workspace_id,
         "title": run.title,
         "goal": run.goal,
         "acceptance_criteria": list(run.acceptance_criteria or []),
@@ -129,6 +130,8 @@ async def _invoke_plan(
     }
     if run.plan_markdown:
         state["plan_markdown"] = run.plan_markdown
+    if run.repo_ref:
+        state["repo_ref"] = dict(run.repo_ref)
     if run.skill_id:
         state["skill_id"] = run.skill_id
     if run.skill_system_prompt:

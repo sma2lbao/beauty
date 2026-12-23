@@ -62,6 +62,11 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     snapshot_mirror_enabled: bool = True
     snapshot_mirror_root: str = ""  # 空 = 服务工作目录下 .cache/workspace-mirrors
     snapshot_git_timeout_seconds: int = Field(default=120, ge=1)
+    git_lease_ttl_seconds: int = Field(default=300, ge=60, le=900)
+    git_checkout_timeout_seconds: int = Field(default=300, ge=1)
+    git_bundle_max_bytes: int = Field(default=50 * 1024 * 1024, ge=1)
+    connector_base_url: str = "http://127.0.0.1:8004"
+    connector_internal_secret: str = ""
     # 账号级沙箱配额:同时处于 creating/running 的沙箱数上限;0 = 不限制。
     # 超限时创建/ensure 新沙箱返回 429 sandbox.quota_exceeded。已过期但回收器
     # 还没处理的行仍计入,防"不断新建等过期"绕开配额。

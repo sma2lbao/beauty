@@ -105,3 +105,29 @@ class ConnectionUpdate(BaseModel):
 
     display_name: str | None = None
     enabled: bool | None = None
+
+
+class GitLeaseRequest(BaseModel):
+    """内部 Git 租约请求:仓库由 provider 解析,不接受任意 remote URL。"""
+
+    provider: str = Field(default="github", min_length=1, max_length=32)
+    repository: str = Field(min_length=3, max_length=200)
+    ref: str | None = Field(default=None, max_length=200)
+    operation: str = Field(default="read", pattern=r"^read$")
+    ttl_seconds: int = Field(default=300, ge=60, le=900)
+
+
+class GitLeaseRead(BaseModel):
+    """内部 Git 租约响应:凭据只回给受信控制面,不能下发沙箱。"""
+
+    provider: str
+    repository: str
+    remote_url: str
+    username: str = "x-access-token"
+    password: str
+    expires_at: datetime | None = None
+    resolved_commit: str
+    branch: str | None = None
+    base_commit: str | None = None
+    fetch_refs: list[str] = Field(default_factory=list)
+    hosts: list[str] = Field(default_factory=list)

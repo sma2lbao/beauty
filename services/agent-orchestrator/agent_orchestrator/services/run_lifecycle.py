@@ -123,7 +123,10 @@ async def create_run(
     # P1-G 模型快照:显式指定优先,否则继承所属会话的模型偏好;
     # 二者都为空即"未指定"(执行走网关默认路由)。
     model = data.model
-    if data.conversation_id and (workspace_id is None or model is None):
+    repo_ref = data.repo_ref.model_dump() if data.repo_ref else None
+    if data.conversation_id and (
+        workspace_id is None or model is None or repo_ref is None
+    ):
         conversation = await ConversationRepository(session).get_for_account(
             account_id, data.conversation_id
         )
@@ -132,6 +135,8 @@ async def create_run(
                 workspace_id = conversation.workspace_id
             if model is None:
                 model = model_for_conversation(conversation)
+            if repo_ref is None:
+                repo_ref = conversation.repo_ref
     run = Run(
         account_id=account_id,
         title=data.title,
@@ -141,6 +146,7 @@ async def create_run(
         expected_deliverables=[],
         conversation_id=data.conversation_id,
         workspace_id=workspace_id,
+        repo_ref=repo_ref,
         skill_id=manifest.id if manifest else data.skill_id,
         skill_system_prompt=manifest.system_prompt if manifest else None,
         # None=技能未声明工具白名单(不限制);[] 是显式"不用工具",原样冻结。

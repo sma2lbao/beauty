@@ -86,6 +86,7 @@ async def create_conversation(
         data.title,
         workspace_id=data.workspace_id,
         model=data.model,
+        repo_ref=data.repo_ref.model_dump() if data.repo_ref else None,
         workspace=workspace,
     )
     return ConversationRead.model_validate(conversation)

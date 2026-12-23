@@ -44,6 +44,7 @@ class Conversation(UUIDMixin, AccountMixin, TimestampMixin, Base):
     # 会话级模型偏好(P1-G,见 docs/contracts/model-routing.md §4):非空时本会话的
     # 直接对话与新建 run 默认用该模型;消息级显式指定优先于它。
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    repo_ref: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

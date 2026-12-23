@@ -30,6 +30,7 @@ from workspace_service.models.sandbox import SandboxInstance
 from workspace_service.models.snapshot import WorkspaceSnapshot
 from workspace_service.repositories import (
     SandboxRepository,
+    ScopeGitRepoRepository,
     WorkspaceSnapshotRepository,
 )
 from workspace_service.services.sandbox_lifecycle import _ensure_usable
@@ -104,6 +105,22 @@ async def checkpoint_workspace_snapshot(
     warnings: list[str] = []
     for root in repos_roots:
         repos.append(await _repo_meta(provider, sandbox_name, root))
+    bindings = {
+        b.path: b
+        for b in await ScopeGitRepoRepository(session).list_by_scope(
+            account_id, scope_key
+        )
+    }
+    for item in repos:
+        binding = bindings.get(str(item.get("root") or ""))
+        if binding is not None:
+            item.update(
+                provider=binding.provider,
+                repository=binding.repository,
+                repository_id=binding.repository_id,
+                requested_ref=binding.requested_ref,
+                resolved_commit=binding.resolved_commit,
+            )
     mode = "git_overlay" if repos else "archive"
 
     items: list[tuple[str, bytes]] = []

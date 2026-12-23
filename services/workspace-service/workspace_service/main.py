@@ -21,11 +21,13 @@ from workspace_service.api.health import health_router
 from workspace_service.api.v1.router import api_router
 from workspace_service.core.config import Settings
 from workspace_service.core.storage import build_store
+from workspace_service.models import git as git_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import sandbox as sandbox_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import shell as shell_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import snapshot as snapshot_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import usage as usage_models  # noqa: F401  注册 ORM 元数据
 from workspace_service.models import workspace as workspace_models  # noqa: F401
+from workspace_service.services.git_lease import GitLeaseClient, HttpGitLeaseClient
 from workspace_service.services.sandbox import reap_expired
 from workspace_service.services.sandbox_egress import pull_running
 from workspace_service.services.sandbox_provider import (
@@ -166,6 +168,10 @@ async def _startup(app: FastAPI) -> None:
             settings, registry=registry, provider=provider
         )
     app.state.shell_sessions = shell_sessions
+    lease_client = getattr(app.state, "git_lease_client", None)
+    if lease_client is None:
+        lease_client = HttpGitLeaseClient(settings)
+    app.state.git_lease_client = lease_client
 
     # 过期回收 + shell 会话回收:后台任务,失败不阻塞启动;shutdown 取消
     if settings.sandbox_reaper_enabled:
@@ -233,6 +239,9 @@ async def _shutdown_before_verifier(app: FastAPI) -> None:
     )
     if shell_sessions is not None:
         await shell_sessions.shutdown()
+    lease_client = getattr(app.state, "git_lease_client", None)
+    if lease_client is not None:
+        await lease_client.aclose()
 
 
 _lifespan = build_lifespan(
@@ -246,6 +255,7 @@ def create_app(
     token_verifier: JwtVerifier | None = None,
     sandbox_provider: SandboxProvider | None = None,
     shell_sessions: ShellSessionManager | None = None,
+    git_lease_client: GitLeaseClient | None = None,
 ) -> FastAPI:
     """测试注入:假存储 / 假 JWKS / provider / shell 会话管理器。"""
     return create_service_app(
@@ -258,6 +268,7 @@ def create_app(
             "token_verifier": token_verifier,
             "sandbox_provider": sandbox_provider,
             "shell_sessions": shell_sessions,
+            "git_lease_client": git_lease_client,
         },
     )
 
