@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatPage } from '@/pages/chat';
 
 import { conversationsApi, streamMessage } from '@/lib/conversations-api';
+import { connectorApi } from '@/lib/connector-api';
+import { gitRepoApi } from '@/lib/git-repo-api';
 import { skillsApi } from '@/lib/skills-api';
 
 import {
@@ -36,6 +38,9 @@ vi.mock('@/lib/models-api', async () =>
 );
 vi.mock('@/lib/connector-api', async () =>
   (await import('./chat-test-harness')).connectorModuleMock(),
+);
+vi.mock('@/lib/git-repo-api', async () =>
+  (await import('./chat-test-harness')).gitRepoModuleMock(),
 );
 vi.mock('@/lib/knowledge-api', async () =>
   (await import('./chat-test-harness')).knowledgeModuleMock(),
@@ -392,6 +397,97 @@ describe('ChatPage 模型路由（C1 §6.3）', () => {
         }),
         expect.anything(),
       ),
+    );
+  });
+});
+
+describe('ChatPage 仓库/分支选择器', () => {
+  const githubProvider = {
+    provider: 'github',
+    display_name: 'GitHub',
+    description: '读写仓库',
+    auth_kind: 'user',
+    scopes: [],
+    tools: [],
+    connected: true,
+  };
+
+  it('新会话选择仓库与分支后,建会话携带 repo_ref', async () => {
+    vi.mocked(connectorApi.listProviders).mockResolvedValue([githubProvider]);
+    vi.mocked(gitRepoApi.listRepositories).mockResolvedValue([
+      {
+        full_name: 'octo/hello',
+        default_branch: 'main',
+        private: false,
+        description: 'demo',
+      },
+    ]);
+    vi.mocked(gitRepoApi.listBranches).mockResolvedValue([
+      { name: 'main', commit: 'a' },
+      { name: 'feature/x', commit: 'b' },
+    ]);
+    renderPage();
+    await screen.findByText('会话将保存在「默认工作区」中。');
+
+    const repoSelect = (await screen.findByTestId(
+      'chat-repo-select',
+    )) as HTMLSelectElement;
+    await waitFor(() =>
+      expect(repoSelect).toContainElement(
+        screen.getByRole('option', { name: 'octo/hello' }),
+      ),
+    );
+    fireEvent.change(repoSelect, { target: { value: 'octo/hello' } });
+
+    const branchSelect = (await screen.findByTestId(
+      'chat-branch-select',
+    )) as HTMLSelectElement;
+    await waitFor(() =>
+      expect(branchSelect).toContainElement(
+        screen.getByRole('option', { name: 'feature/x' }),
+      ),
+    );
+    fireEvent.change(branchSelect, { target: { value: 'feature/x' } });
+
+    typeAndSend('看看这个仓库');
+    await waitFor(() =>
+      expect(conversationsApi.create).toHaveBeenCalledWith({
+        workspace_id: 'ws-1',
+        repo_ref: {
+          provider: 'github',
+          repository: 'octo/hello',
+          ref: 'feature/x',
+        },
+      }),
+    );
+  });
+
+  it('已有会话只读展示绑定的仓库与分支', async () => {
+    vi.mocked(conversationsApi.get).mockResolvedValue(
+      makeConversation({
+        repo_ref: {
+          provider: 'github',
+          repository: 'octo/hello',
+          ref: 'main',
+        },
+      }),
+    );
+    renderPage('/?conversation=c1');
+    await screen.findAllByText('待审批');
+
+    expect(await screen.findByTestId('chat-repo-bound')).toHaveTextContent(
+      'octo/hello@main',
+    );
+    expect(screen.queryByTestId('chat-repo-select')).toBeNull();
+  });
+
+  it('未连接 GitHub 时给出连接入口', async () => {
+    vi.mocked(connectorApi.listProviders).mockResolvedValue([]);
+    renderPage();
+    await screen.findByText('会话将保存在「默认工作区」中。');
+    expect(screen.getByRole('link', { name: '绑定仓库' })).toHaveAttribute(
+      'href',
+      '/connectors',
     );
   });
 });

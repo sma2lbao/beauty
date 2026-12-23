@@ -10,6 +10,9 @@
 import { authHeaders } from '@/lib/auth';
 import { streamTurn } from '@/lib/conversation-stream';
 import { ApiError, createHttpClient } from '@/lib/http';
+import { messageBody } from '@/lib/conversation-message-request';
+import type { SendMessageRequest } from '@/lib/conversation-message-request';
+import type { RepoRef } from '@/lib/git-repo-api';
 import type { Run } from '@/lib/runs-api';
 import type { MessageToolCall, ToolCallMeta } from '@/lib/tool-meta';
 import { runsBase as BASE } from '@/config/env';
@@ -35,6 +38,8 @@ export type Conversation = {
    * 单条消息还能用 `MessageCreate.model` 临时覆盖(优先级更高)。
    */
   model?: string | null;
+  /** 会话绑定的 Git 仓库与 ref(新会话创建时冻结,run 继承)。 */
+  repo_ref?: RepoRef | null;
 };
 
 export type ConversationPage = {
@@ -94,45 +99,7 @@ export type ChatMessage = {
 /** 发送方式:auto = 服务端自动分流(默认);chat = 直接回答;task = 作为任务。 */
 export type SendMode = 'auto' | 'chat' | 'task';
 
-/**
- * 发消息的结构化请求(streamMessage / postMessage 共用)。
- *
- * 技能、MCP、模型是「能力绑定」;正文里的 @token 只是可读回声,
- * 服务端只信这里的 id,不从正文解析。
- */
-export type SendMessageRequest = {
-  content: string;
-  mode: SendMode;
-  attachmentIds?: string[];
-  skillId?: string;
-  mcpServerIds?: string[];
-  model?: string;
-  /** 内容引用:知识库文档 / 交付物 / 沙箱文件(最多 10 条) */
-  contextRefs?: ContextRefInput[];
-  /** 能力引用:连接器 provider(最多 10 个) */
-  connectorProviders?: string[];
-};
-
-function messageBody(request: SendMessageRequest) {
-  return {
-    content: request.content,
-    mode: request.mode,
-    attachment_ids: request.attachmentIds ?? [],
-    skill_id: request.skillId,
-    // 空数组不落进 body:后端默认就是 [],旧契约测试也保持原样
-    mcp_server_ids: request.mcpServerIds?.length
-      ? request.mcpServerIds
-      : undefined,
-    // 未选模型时不落键,沿用会话默认/网关默认(§6.3 优先级)
-    model: request.model || undefined,
-    context_refs: request.contextRefs?.length
-      ? request.contextRefs.map((ref) => ({ kind: ref.kind, id: ref.id }))
-      : undefined,
-    connector_providers: request.connectorProviders?.length
-      ? request.connectorProviders
-      : undefined,
-  };
-}
+export type { SendMessageRequest } from '@/lib/conversation-message-request';
 
 /** 会话附件元数据;正文走 downloadAttachment(不塞进消息 JSON)。 */
 export type Attachment = {
@@ -218,14 +185,21 @@ export const conversationsApi = {
       title?: string;
       workspace_id?: string | null;
       model?: string | null;
+      repo_ref?: RepoRef | null;
     } = {},
   ) => {
-    const body: { title?: string; workspace_id?: string; model?: string } = {};
+    const body: {
+      title?: string;
+      workspace_id?: string;
+      model?: string;
+      repo_ref?: RepoRef;
+    } = {};
     const title = input.title?.trim();
     if (title) body.title = title;
     if (input.workspace_id) body.workspace_id = input.workspace_id;
     // 只在显式选了模型时才带;默认模型不落键,保持旧请求体形状
     if (input.model) body.model = input.model;
+    if (input.repo_ref) body.repo_ref = input.repo_ref;
     return http.request<Conversation>('/api/v1/conversations', {
       method: 'POST',
       body: JSON.stringify(body),

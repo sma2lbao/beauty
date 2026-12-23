@@ -7,6 +7,7 @@ import type {
   ContextRefInput,
   SendMode,
 } from '@/lib/conversations-api';
+import type { RepoRef } from '@/lib/git-repo-api';
 import type { ToolCallMeta } from '@/lib/tool-meta';
 
 import type { ChatToolEvent } from './stream-handlers';
@@ -72,6 +73,8 @@ type UseChatStreamOptions = {
    * 沿用会话默认/网关默认;非空时随建会话与流式消息一起带上。
    */
   selectedModel: string;
+  /** 新会话绑定的 Git 仓库;空 = 不绑定,建会话时随 repo_ref 落库。 */
+  repoRef: RepoRef | null;
   /** 本轮显式引用的连接器 provider(能力绑定,来自页面状态)。 */
   selectedConnectors: string[];
   mcpServerName: (id: string) => string;
@@ -93,6 +96,7 @@ export function useChatStream({
   selectedSkill,
   selectedMcp,
   selectedModel,
+  repoRef,
   selectedConnectors,
   mcpServerName,
   connectorName,
@@ -257,6 +261,7 @@ export function useChatStream({
     selectedSkill,
     selectedMcp,
     selectedModel,
+    repoRef,
     selectedConnectors,
     mcpServerName,
     connectorName,

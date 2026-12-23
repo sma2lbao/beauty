@@ -31,12 +31,15 @@ from connector_service.schemas.connectors import (
     ConnectorsRead,
     ExecuteRequest,
     FetchTokenRead,
+    GitBranchList,
     GitLeaseRead,
     GitLeaseRequest,
+    GitRepositoryList,
 )
 from connector_service.services import catalog as catalog_service
 from connector_service.services import connections as connections_service
 from connector_service.services import execute as execute_service
+from connector_service.services import git_catalog as git_catalog_service
 from connector_service.services import git_lease as git_lease_service
 from connector_service.services import oauth as oauth_service
 
@@ -89,6 +92,51 @@ async def authorize(
         authorize_url=start.authorize_url,
         expires_at=start.expires_at,
     )
+
+
+@router.get("/connectors/{provider}/repositories", response_model=GitRepositoryList)
+async def list_git_repositories(
+    provider: str,
+    request: Request,
+    session: AsyncSession = DBSession,
+    account_id: str = AccountId,
+    q: str | None = None,
+) -> GitRepositoryList:
+    """当前连接可访问的仓库(Web 仓库选择器)。"""
+    repositories = await git_catalog_service.list_repositories(
+        session,
+        _settings(request),
+        account_id=account_id,
+        provider_name=provider,
+        query=q,
+        transport=_transport(request),
+    )
+    return GitRepositoryList(repositories=repositories)
+
+
+@router.get(
+    "/connectors/{provider}/repositories/{repository:path}/branches",
+    response_model=GitBranchList,
+)
+async def list_git_branches(
+    provider: str,
+    repository: str,
+    request: Request,
+    session: AsyncSession = DBSession,
+    account_id: str = AccountId,
+    q: str | None = None,
+) -> GitBranchList:
+    """指定仓库的分支清单(Web 分支选择器)。"""
+    branches = await git_catalog_service.list_branches(
+        session,
+        _settings(request),
+        account_id=account_id,
+        provider_name=provider,
+        repository=repository,
+        query=q,
+        transport=_transport(request),
+    )
+    return GitBranchList(branches=branches)
 
 
 @router.get("/oauth/{provider}/callback", response_model=None)

@@ -37,6 +37,10 @@
 - `GET /v1/git-repos?scope_key=`：列出作用域仓库绑定。
 - `POST /v1/internal/git/lease`（connector 内部）：解析仓库/ref 并返回短时只读凭据，
   只允许内部鉴权调用。
+- `GET /v1/connectors/{provider}/repositories`（connector 公开面）：列出当前连接
+  可访问的仓库，供 Web 仓库选择器使用；`q` 按仓库名/描述过滤。
+- `GET /v1/connectors/{provider}/repositories/{owner}/{repo}/branches`（connector
+  公开面）：列出仓库分支，供 Web 分支选择器使用；`q` 按分支名过滤。
 
 请求字段：`scope_key`、`provider`、`repository`、`ref`、`path`（默认 `/workspace`）、
 可选 `workspace_id`。响应包含 `resolved_commit`、`branch`、`base_commit`、`status`。

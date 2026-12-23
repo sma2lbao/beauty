@@ -183,6 +183,11 @@ export const queryKeys = {
   connectorConnections: ['connector-connections'] as const,
   connectorConnection: (id: string | null | undefined) =>
     ['connector-connection', id] as const,
+  /** Git 仓库/分支目录:按 provider / repository 维度缓存。 */
+  gitRepositories: (provider: string) =>
+    ['git-repositories', provider] as const,
+  gitBranches: (provider: string, repository: string) =>
+    ['git-branches', provider, repository] as const,
 
   /** MCP / Skills 域。 */
   mcpServers: ['mcp-servers'] as const,

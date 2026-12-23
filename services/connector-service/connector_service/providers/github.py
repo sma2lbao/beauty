@@ -271,6 +271,107 @@ class GithubProvider(_ToolsMixin, _HttpMixin, BaseProvider):
             "private": bool(meta.get("private")),
         }
 
+    async def list_git_repositories(
+        self,
+        credentials: Credentials,
+        query: str | None,
+        client: httpx.AsyncClient,
+    ) -> list[dict[str, Any]]:
+        """GET /user/repos:按最近更新列出当前连接可访问的仓库。"""
+        try:
+            data = await self._get_json(
+                client,
+                f"{API_BASE}/user/repos",
+                credentials,
+                params={
+                    "per_page": 100,
+                    "sort": "updated",
+                    "affiliation": "owner,collaborator,organization_member",
+                    "visibility": "all",
+                },
+            )
+        except ProviderError as exc:
+            if exc.code == "connector.invalid_arguments":
+                raise ProviderError(
+                    "connector.repository_not_found",
+                    "无法读取 GitHub 仓库列表",
+                ) from exc
+            raise
+        keyword = (query or "").strip().lower()
+        repositories: list[dict[str, Any]] = []
+        for item in data if isinstance(data, list) else []:
+            if not isinstance(item, dict):
+                continue
+            full_name = item.get("full_name")
+            if not isinstance(full_name, str) or not full_name:
+                continue
+            description = (
+                item.get("description")
+                if isinstance(item.get("description"), str)
+                else None
+            )
+            if (
+                keyword
+                and keyword not in full_name.lower()
+                and (not description or keyword not in description.lower())
+            ):
+                continue
+            default_branch = item.get("default_branch")
+            repositories.append(
+                {
+                    "full_name": full_name,
+                    "default_branch": (
+                        default_branch
+                        if isinstance(default_branch, str) and default_branch
+                        else "main"
+                    ),
+                    "private": bool(item.get("private")),
+                    "description": description,
+                }
+            )
+        return repositories
+
+    async def list_git_branches(
+        self,
+        credentials: Credentials,
+        repository: str,
+        query: str | None,
+        client: httpx.AsyncClient,
+    ) -> list[dict[str, Any]]:
+        """GET /repos/{owner}/{repo}/branches:返回分支名与提交。"""
+        owner, repo = _repository_parts(repository)
+        base = f"{API_BASE}/repos/{quote(owner)}/{quote(repo)}/branches"
+        try:
+            data = await self._get_json(
+                client,
+                base,
+                credentials,
+                params={"per_page": 100},
+            )
+        except ProviderError as exc:
+            if exc.code == "connector.invalid_arguments":
+                raise ProviderError(
+                    "connector.repository_not_found",
+                    "GitHub 仓库不存在或无权访问",
+                ) from exc
+            raise
+        keyword = (query or "").strip().lower()
+        branches: list[dict[str, Any]] = []
+        for item in data if isinstance(data, list) else []:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name")
+            if not isinstance(name, str) or not name:
+                continue
+            if keyword and keyword not in name.lower():
+                continue
+            commit = item.get("commit") if isinstance(item.get("commit"), dict) else {}
+            sha = commit.get("sha")
+            branches.append(
+                {"name": name, "commit": sha if isinstance(sha, str) else None}
+            )
+        return branches
+
     async def connect_with_token(
         self, token: str, client: httpx.AsyncClient
     ) -> tuple[Credentials, Identity]:

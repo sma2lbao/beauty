@@ -32,43 +32,22 @@ async def issue_git_lease(
     ttl_seconds: int,
     transport: httpx.AsyncBaseTransport | None,
 ) -> dict[str, Any]:
-    provider = await provider_for_account(session, settings, account_id, provider_name)
-    conn = await ConnectionRepository(session).latest_active(account_id, provider.name)
-    if conn is None:
-        raise NotFoundError(
-            "connector.connection_missing",
-            f"尚未连接 {provider.display_name}",
-            details={"provider": provider.name},
-        )
-    if not conn.enabled or conn.status != ConnectionStatus.ACTIVE.value:
-        raise _GitLeaseFailure(
-            "connector.invalid_state",
-            f"连接状态 {conn.status} 不可用于 Git 租约",
-            409,
-            {"connection_id": conn.id, "status": conn.status},
-        )
-    try:
-        conn = await connections_service.refresh_if_expiring(
-            session, settings, account_id, conn, transport
-        )
-    except ProviderError as exc:
-        raise _git_failure(exc, conn.id) from exc
-    payload = decrypt_credentials(settings.credential_secret, conn.credentials)
-    credentials = Credentials.from_payload(payload)
+    provider, conn, credentials = await active_git_credentials(
+        session,
+        settings,
+        account_id=account_id,
+        provider_name=provider_name,
+        transport=transport,
+    )
     async with open_client(settings, transport) as client:
         try:
             resolved = await provider.resolve_git_ref(
                 credentials, repository, ref, client
             )
         except ProviderError as exc:
-            raise _git_failure(exc, conn.id) from exc
+            raise git_failure(exc, conn.id) from exc
         except httpx.HTTPError as exc:
-            raise _GitLeaseFailure(
-                "connector.upstream_unavailable",
-                "GitHub 接口不可达",
-                502,
-                {"connection_id": conn.id},
-            ) from exc
+            raise upstream_unavailable(conn.id) from exc
     now = utcnow()
     lease_expires = now + timedelta(seconds=ttl_seconds)
     expires_at = lease_expires
@@ -93,7 +72,42 @@ async def issue_git_lease(
     }
 
 
-def _git_failure(exc: ProviderError, connection_id: str) -> AppError:
+async def active_git_credentials(
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    account_id: str,
+    provider_name: str,
+    transport: httpx.AsyncBaseTransport | None,
+):
+    """解析账号的 active 连接并刷新凭据;失败映射成统一 Git 错误。"""
+    provider = await provider_for_account(session, settings, account_id, provider_name)
+    conn = await ConnectionRepository(session).latest_active(account_id, provider.name)
+    if conn is None:
+        raise NotFoundError(
+            "connector.connection_missing",
+            f"尚未连接 {provider.display_name}",
+            details={"provider": provider.name},
+        )
+    if not conn.enabled or conn.status != ConnectionStatus.ACTIVE.value:
+        raise _GitLeaseFailure(
+            "connector.invalid_state",
+            f"连接状态 {conn.status} 不可用于 Git 租约",
+            409,
+            {"connection_id": conn.id, "status": conn.status},
+        )
+    try:
+        conn = await connections_service.refresh_if_expiring(
+            session, settings, account_id, conn, transport
+        )
+    except ProviderError as exc:
+        raise git_failure(exc, conn.id) from exc
+    payload = decrypt_credentials(settings.credential_secret, conn.credentials)
+    credentials = Credentials.from_payload(payload)
+    return provider, conn, credentials
+
+
+def git_failure(exc: ProviderError, connection_id: str) -> AppError:
     status = 409 if exc.code in REAUTH_ERROR_CODES else 502
     if exc.code == "connector.git_unsupported":
         status = 400
@@ -102,6 +116,15 @@ def _git_failure(exc: ProviderError, connection_id: str) -> AppError:
         exc.message,
         status,
         {"connection_id": connection_id, "hint": exc.hint},
+    )
+
+
+def upstream_unavailable(connection_id: str) -> AppError:
+    return _GitLeaseFailure(
+        "connector.upstream_unavailable",
+        "GitHub 接口不可达",
+        502,
+        {"connection_id": connection_id},
     )
 
 

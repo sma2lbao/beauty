@@ -7,6 +7,7 @@ import {
   type SendMode,
   type StreamMessageHandlers,
 } from '@/lib/conversations-api';
+import type { RepoRef } from '@/lib/git-repo-api';
 import { ApiError } from '@/lib/http';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -33,6 +34,7 @@ type UseChatSendOptions = {
   selectedSkill: string;
   selectedMcp: string;
   selectedModel: string;
+  repoRef: RepoRef | null;
   selectedConnectors: string[];
   mcpServerName: (id: string) => string;
   connectorName: (provider: string) => string;
@@ -66,6 +68,7 @@ export function useChatSend({
   selectedSkill,
   selectedMcp,
   selectedModel,
+  repoRef,
   selectedConnectors,
   mcpServerName,
   connectorName,
@@ -111,6 +114,7 @@ export function useChatSend({
           workspace_id: activeWorkspaceId,
           // 新会话:把输入区选的模型随建会话落库;默认模型不落键
           model: selectedModel || undefined,
+          ...(repoRef ? { repo_ref: repoRef } : {}),
         });
         conversationId = created.id;
         // 新会话 id 由 URL effect 写进 URL(单点负责,避免与工作区写回互相覆盖)
