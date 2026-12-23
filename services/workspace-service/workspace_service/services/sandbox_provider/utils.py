@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from types import ModuleType
 from typing import Any
 
-from common.errors import ConflictError, UpstreamError
+from common.errors import AppError, ConflictError, UpstreamError
 
 from .protocols import MAX_ERROR_DETAIL_CHARS
 
@@ -92,3 +92,15 @@ def _fs_entry_size(entry: Any) -> int:
 def _fs_entry_modified(entry: Any) -> float | None:
     value = getattr(entry, "modified", None)
     return None if value is None else float(value)
+
+
+def _local_tmp_path(tmp_base: Path, path: str) -> Path:
+    """把本地 provider 的 `/tmp/...` 映射到宿主临时目录并阻止逃逸。"""
+    relative = PurePosixPath(path).relative_to("/tmp")
+    if ".." in relative.parts:
+        raise AppError("sandbox.path_invalid", f"路径非法:{path}")
+    candidate = tmp_base.joinpath(*relative.parts)
+    resolved = candidate.resolve()
+    if resolved != tmp_base and tmp_base not in resolved.parents:
+        raise AppError("sandbox.path_invalid", f"路径越出沙箱临时目录:{path}")
+    return candidate

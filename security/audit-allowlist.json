@@ -77,6 +77,15 @@
       "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
       "owner": "lead",
       "expires": "2026-12-31"
+    },
+    {
+      "id": "CVE-2026-141598",
+      "advisory": "wcmatch",
+      "ecosystem": "pip",
+      "range": ">=10.1 <13.0.0",
+      "reason": "e2b 2.68.0 仅允许 wcmatch<13，上游尚无兼容 13.0.0 修复版的发布；跟踪 e2b 升级后移除",
+      "owner": "lead",
+      "expires": "2026-12-31"
     }
   ]
 }
