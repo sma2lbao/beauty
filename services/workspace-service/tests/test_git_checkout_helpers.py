@@ -10,14 +10,13 @@ from typing import Any
 import pytest
 from common.errors import UpstreamError
 from workspace_service.services import git_checkout
-from workspace_service.services.git_checkout import (
+from workspace_service.services.git_checkout import _make_bundle, _materialize
+from workspace_service.services.git_checkout_ops import (
     _checkout_commit,
     _ensure_parent,
     _has_entries,
-    _make_bundle,
-    _materialize,
 )
-from workspace_service.services.git_checkout import _git as _git_cmd
+from workspace_service.services.git_checkout_ops import _git as _git_cmd
 from workspace_service.services.sandbox_provider import ExecResult
 
 from tests.conftest import _settings
