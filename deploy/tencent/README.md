@@ -237,15 +237,24 @@ connector-service 承载后，`services/agent-orchestrator.env` 必须补齐
 WORKSPACE__SANDBOX_PROVIDER=sandboxd
 SANDBOXD_URL=http://10.8.0.14:8088
 SANDBOXD_TOKEN=CHANGE-ME-sandboxd-token
-WORKSPACE__SANDBOX_SANDBOXD_IMAGE=python:3.11-slim
+WORKSPACE__SANDBOX_SANDBOXD_IMAGE=krccr.ccs.tencentyun.com/beauty/sandbox:1
 WORKSPACE__SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS=30
 WORKSPACE__SANDBOX_REAPER_ENABLED=true
+# 仓库拉取在沙箱内完成(控制面镜像不带 git):关闭 mirror,allowlist 只放行 GitHub
+WORKSPACE__SNAPSHOT_MIRROR_ENABLED=false
+WORKSPACE__SANDBOX_NETWORK=allowlist
+WORKSPACE__SANDBOX_DEFAULT_EGRESS_HOSTS=github.com,codeload.github.com
 ```
 
 - 目标机安装 gVisor（runsc）+ Docker 并运行 sandboxd；应用机只需能访问其内网地址，
   不需要本机 Docker/`/dev/kvm`；
 - 保证应用机到 sandboxd 的内网连通，并让 token 只具备创建/执行/删除权限；
-- sandboxd 侧需预拉镜像、给 `/workspace` 可写；CPU/内存/TTL 由本服务透传；
+- sandboxd 侧需预拉镜像、给 `/workspace` 可写；CPU/内存/TTL 由本服务透传；生产默认镜像
+  `krccr.ccs.tencentyun.com/beauty/sandbox:1`（含 git/Node/Python 工具链，Release 流水线推送）
+  需先 `docker pull` 并加入 `/etc/sandboxd/sandboxd.env` 的 `SANDBOXD_IMAGES`，再
+  `systemctl restart sandboxd`；
+- 沙箱出网走 sandboxd egress proxy(`WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true`),
+  默认 allowlist 只放行 GitHub 443;控制面镜像不需要 git / mirror 缓存；
 - **PTY 走 WebSocket**（`/v1/sandboxes/{id}/pty`）：`open_shell` 可用，文本帧即 stdin；
   但 sandboxd 没有可重连的 session id/pid，`attach_shell` 返回 `sandbox.provider_unsupported`，
   服务重启后会话按 `session_lost` 处理；需要跨重启接管时改用 `e2b`；

@@ -100,6 +100,13 @@ services:
       - ./env/hosts/node.env
     environment:
       SERVICE: workspace-service
+      # 执行沙箱镜像:git + Python + Node + 常用工具链(Release 流水线推 :1)。
+      WORKSPACE__SANDBOX_SANDBOXD_IMAGE: ${SANDBOX_IMAGE:-krccr.ccs.tencentyun.com/beauty/sandbox:1}
+      # 仓库拉取改在沙箱内执行:沙箱经 egress proxy 只放行 GitHub(443),
+      # 控制面镜像不再需要 git / mirror 缓存。
+      WORKSPACE__SNAPSHOT_MIRROR_ENABLED: 'false'
+      WORKSPACE__SANDBOX_NETWORK: allowlist
+      WORKSPACE__SANDBOX_DEFAULT_EGRESS_HOSTS: github.com,codeload.github.com
     mem_limit: 450m
     volumes:
       # 过渡期 filesystem artifact store；切 COS 后保留挂载即可（不再写入）

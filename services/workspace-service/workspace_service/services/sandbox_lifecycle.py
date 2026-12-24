@@ -23,7 +23,7 @@ from workspace_service.repositories import (
     CrossAccountSandboxRepository,
     SandboxRepository,
 )
-from workspace_service.schemas.sandbox import SandboxCreate
+from workspace_service.schemas.sandbox import EgressPolicy, EgressRule, SandboxCreate
 from workspace_service.services import egress as egress_service
 from workspace_service.services import sandbox_egress, sandbox_usage
 from workspace_service.services.sandbox_provider import SandboxProvider, SandboxSpec
@@ -144,7 +144,7 @@ def validate_egress_support(
     network = data.network or settings.sandbox_network
     if network != "allowlist":
         return network
-    if data.egress_policy is None:
+    if resolved_egress_policy(data, settings) is None:
         raise AppError(
             "sandbox.egress_policy_required",
             "network=allowlist 时必须提供 egress_policy",
@@ -156,6 +156,31 @@ def validate_egress_support(
             details={"provider": provider.provider},
         )
     return network
+
+
+def _default_egress_policy(settings: Settings) -> EgressPolicy | None:
+    """配置里的默认 allowlist(仅 443);未配置返回 None,保持"必须显式给策略"。"""
+    hosts = [
+        item.strip()
+        for item in settings.sandbox_default_egress_hosts.split(",")
+        if item.strip()
+    ]
+    if not hosts:
+        return None
+    return EgressPolicy(
+        rules=[EgressRule(host=host, ports=[443], decision="allow") for host in hosts]
+    )
+
+
+def resolved_egress_policy(
+    data: SandboxCreate, settings: Settings
+) -> EgressPolicy | None:
+    """请求显式策略优先;allowlist 且未显式给时用服务配置的默认放行域名。"""
+    if data.egress_policy is not None:
+        return data.egress_policy
+    if (data.network or settings.sandbox_network) == "allowlist":
+        return _default_egress_policy(settings)
+    return None
 
 
 def _new_sandbox(
@@ -181,9 +206,8 @@ def _new_sandbox(
         if data.memory_mb is not None
         else settings.sandbox_default_memory_mb
     )
-    egress_policy = (
-        data.egress_policy.model_dump() if data.egress_policy is not None else None
-    )
+    policy = resolved_egress_policy(data, settings)
+    egress_policy = policy.model_dump() if policy is not None else None
     return SandboxInstance(
         id=uuid4().hex,
         account_id=account_id,

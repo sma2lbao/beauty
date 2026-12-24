@@ -1,4 +1,12 @@
-"""控制面 Git checkout:宿主机 mirror 拉取 → bundle 注入 → 沙箱本地 clone。"""
+"""沙箱 Git checkout。
+
+生产路径(``snapshot_mirror_enabled=false``):沙箱镜像自带 git,在沙箱内直接
+``git init/fetch/checkout``;connector 签发的短时只读 token 只经 exec 进程环境变量
+(credential helper)瞬态传入,不落文件/remote URL/argv。
+
+本地/测试路径(``snapshot_mirror_enabled=true``):宿主机 bare mirror 拉取 → bundle
+注入 → 沙箱本地 clone。
+"""
 
 from __future__ import annotations
 
@@ -35,9 +43,19 @@ class _RepoTooLarge(AppError):
     status = 413
 
 
-async def _exec(provider: Any, name: str, argv: list[str], settings: Settings):
+async def _exec(
+    provider: Any,
+    name: str,
+    argv: list[str],
+    settings: Settings,
+    *,
+    env: dict[str, str] | None = None,
+):
     return await provider.exec(
-        name, argv, timeout_seconds=settings.git_checkout_timeout_seconds
+        name,
+        argv,
+        timeout_seconds=settings.git_checkout_timeout_seconds,
+        env=env,
     )
 
 
@@ -164,6 +182,96 @@ async def _configure_repo(
         )
 
 
+#: 通过环境变量读取短时凭据的 git credential helper;argv 里不出现 token。
+_CREDENTIAL_HELPER = (
+    '!f() { echo username="$BEAUTY_GIT_USER"; '
+    'echo "password=$BEAUTY_GIT_PASSWORD"; }; f'
+)
+
+
+def _credential_args() -> list[str]:
+    return [
+        "-c",
+        "credential.helper=",
+        "-c",
+        f"credential.helper={_CREDENTIAL_HELPER}",
+    ]
+
+
+def _credential_env(lease: GitLease) -> dict[str, str]:
+    """凭据只进 exec 的进程环境(沙箱内瞬态),不落文件/remote URL/argv。"""
+    return {
+        "GIT_TERMINAL_PROMPT": "0",
+        "BEAUTY_GIT_USER": lease.username or "x-access-token",
+        "BEAUTY_GIT_PASSWORD": lease.password,
+    }
+
+
+async def _fetch_from_remote(
+    provider: Any,
+    name: str,
+    root: str,
+    lease: GitLease,
+    settings: Settings,
+) -> bool:
+    """在沙箱内用 git 拉取 lease 指定的 refs;凭据经 credential helper 环境变量传入。"""
+    env = _credential_env(lease)
+    specs = [spec for spec in lease.fetch_refs if spec]
+    specs.append(lease.resolved_commit)
+    for spec in dict.fromkeys(specs):
+        result = await _exec(
+            provider,
+            name,
+            [
+                "git",
+                "-C",
+                root,
+                *_credential_args(),
+                "fetch",
+                "--no-tags",
+                "--force",
+                "origin",
+                spec,
+            ],
+            settings,
+            env=env,
+        )
+        if result.exit_code != 0:
+            continue
+        exists = await _git(
+            provider,
+            name,
+            root,
+            ["cat-file", "-e", f"{lease.resolved_commit}^{{commit}}"],
+            settings,
+        )
+        if exists is not None:
+            return True
+    return False
+
+
+async def _materialize_from_remote(
+    provider: Any,
+    name: str,
+    root: str,
+    lease: GitLease,
+    settings: Settings,
+) -> tuple[bool, int]:
+    """沙箱内直接 clone/fetch:控制面不运行 git,镜像也无需带 git。"""
+    await _ensure_parent(provider, name, root, settings)
+    init = await _exec(provider, name, ["git", "init", "-q", root], settings)
+    if init.exit_code != 0:
+        raise UpstreamError("workspace.repo_checkout_failed", "仓库初始化失败")
+    await _configure_repo(provider, name, root, lease.remote_url, settings)
+    if not await _fetch_from_remote(provider, name, root, lease, settings):
+        raise UpstreamError("workspace.repo_fetch_failed", "仓库拉取失败")
+    await _checkout_commit(
+        provider, name, root, lease.resolved_commit, lease.branch, settings
+    )
+    await _configure_repo(provider, name, root, lease.remote_url, settings)
+    return False, 0
+
+
 async def _materialize(
     sandbox: SandboxInstance,
     provider: Any,
@@ -182,6 +290,13 @@ async def _materialize(
             raise ConflictError("workspace.repo_dirty", "仓库有未提交修改")
     elif await _has_entries(provider, name, root, settings):
         raise ConflictError("workspace.repo_path_conflict", "目标路径不是空目录")
+    if not settings.snapshot_mirror_enabled:
+        if getattr(sandbox, "network", None) == "deny":
+            raise UpstreamError(
+                "workspace.repo_fetch_failed",
+                "沙箱网络为 deny,无法在沙箱内拉取仓库;需 allowlist 放行 GitHub",
+            )
+        return await _materialize_from_remote(provider, name, root, lease, settings)
     data = await _make_bundle(account_id, lease, settings)
     temp = f"/workspace/.beauty-checkout-{uuid4().hex}.bundle"
     try:

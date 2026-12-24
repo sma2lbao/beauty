@@ -26,7 +26,8 @@ uv run pytest                          # 策略单测；e2e 在未设置 SANDBOX
 
 - Python 3.12、`uv`、`git`、`curl`、`flock`（util-linux）与 systemd；`uv` 推荐安装到 `/usr/local/bin/uv`（update unit 的 PATH 已包含），也可在 `/etc/sandboxd/sandboxd-update.env` 中用 `SANDBOXD_UV_BIN=/absolute/path/to/uv` 指定绝对路径。更新脚本启动时会检查 `git`、`uv`（或 `SANDBOXD_UV_BIN`）、`curl`、`flock`、`systemctl`，缺失时给出明确错误并退出。
 - 运行 sandboxd 的机器需要可用的 Docker daemon，并注册 gVisor `runsc` runtime（`docker info --format '{{json .Runtimes}}'` 能看到 `runsc`）；`iptables` 可用；服务以 root 运行以访问 Docker socket 与 iptables。
-- 预拉白名单镜像：`docker pull python:3.11-slim node:20-slim ubuntu:24.04`（egress proxy 复用 `python:3.11-slim`）。
+- 预拉白名单镜像：`docker pull krccr.ccs.tencentyun.com/beauty/sandbox:1 python:3.11-slim node:20-slim ubuntu:24.04`（egress proxy 复用 `python:3.11-slim`）。`beauty/sandbox:1` 是生产默认的执行沙箱镜像（含 `git`、Python、Node、uv、pnpm 与编译工具链，见 `deploy/docker/sandbox.Dockerfile`），由 Release 流水线构建推送；节点需先 `docker pull` 并把该镜像写入 `SANDBOXD_IMAGES` 后 `systemctl restart sandboxd`。
+- 仓库拉取在沙箱内执行：workspace-service 生产配置 `WORKSPACE__SNAPSHOT_MIRROR_ENABLED=false`、`WORKSPACE__SANDBOX_NETWORK=allowlist`、`WORKSPACE__SANDBOX_DEFAULT_EGRESS_HOSTS=github.com,codeload.github.com`；sandboxd 侧需保持 `SANDBOXD_EGRESS_PROXY_ENABLED=1`，allowlist 才会真正放行 GitHub 443。
 - 复制 `deploy/sandboxd.env.example` 到 `/etc/sandboxd/sandboxd.env`，至少修改 `SANDBOXD_TOKEN`、监听地址与出网开关；不设置 `SANDBOXD_TOKEN` 时进程会直接退出。`SANDBOXD_BIND` 默认 `127.0.0.1`，跨机访问 workspace-service 时设为 `0.0.0.0` 或内网 IP，并限制防火墙来源。
 - 修改 `SANDBOXD_BIND` 或 `SANDBOXD_PORT` 后，必须同步设置 `/etc/sandboxd/sandboxd-update.env` 的 `SANDBOXD_HEALTH_URL`，使其指向实际可达的监听地址与端口（例如独立实例监听 `127.0.0.1:18088` 时设为 `http://127.0.0.1:18088/healthz`），否则自动更新会误判健康检查失败并回滚。
 - 如果覆盖了 `SANDBOXD_WORKSPACE_ROOT`、`SANDBOXD_STATE_FILE`、`SANDBOXD_AUDIT_ROOT` 或 `SANDBOXD_RESOLV_CONF`，必须同步调整 systemd unit 的 `ReadWritePaths`（把对应目录/文件加进去），否则在 `ProtectSystem=full` 下服务写入会失败。独立部署/多实例应使用独立 unit、独立 root/数据目录、独立端口与 Token，以及与生产区分的 Docker 网络/桥名/网段。
@@ -39,7 +40,7 @@ workspace-service 的 `sandboxd` provider 直接调用同一套 `/v1/sandboxes` 
 WORKSPACE__SANDBOX_PROVIDER=sandboxd
 WORKSPACE__SANDBOX_SANDBOXD_URL=http://<sandboxd-node>:8088
 WORKSPACE__SANDBOX_SANDBOXD_TOKEN=<与 SANDBOXD_TOKEN 相同>
-WORKSPACE__SANDBOX_SANDBOXD_IMAGE=python:3.11-slim
+WORKSPACE__SANDBOX_SANDBOXD_IMAGE=krccr.ccs.tencentyun.com/beauty/sandbox:1
 WORKSPACE__SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS=30
 # 使用 allowlist 出网时必须同时打开 sandboxd 侧 SANDBOXD_EGRESS_PROXY_ENABLED=1
 WORKSPACE__SANDBOX_SANDBOXD_EGRESS_SUPPORTED=true
@@ -80,7 +81,7 @@ Agent --HTTP(Bearer)--> sandboxd (FastAPI, 0.0.0.0:8088; 内网 10.8.0.14 / 公�
                            |
           +----------------+----------------+
           v                v                v
-   python:3.11-slim   node:20-slim     ubuntu:24.04
+   beauty/sandbox:1   python:3.11-slim   node:20-slim   ubuntu:24.04
    每个沙箱: 独立 workspace + 独立网络命名空间
 ```
 
@@ -137,17 +138,17 @@ curl -s -X POST http://10.8.0.14:8088/v1/sandboxes \
 
 请求字段（都可省略）：
 
-| 字段          | 默认               | 说明                                                                      |
-| ------------- | ------------------ | ------------------------------------------------------------------------- |
-| `image`       | `python:3.11-slim` | 白名单：`python:3.11-slim` / `node:20-slim` / `ubuntu:24.04`              |
-| `network`     | `true`             | `false` 时断网或进入 allowlist（由 `egress` 决定）；`true` 为 public 模式 |
-| `memory_mb`   | 384                | 128–1024                                                                  |
-| `cpus`        | 1.0                | 0.1–2.0                                                                   |
-| `ttl_seconds` | 3600               | 10–86400，到期自动删除                                                    |
-| `owner`       | `""`               | 调用方标识，方便排查；`GET /v1/sandboxes?owner=` 可按其查询               |
-| `env`         | `{}`               | 注入容器的环境变量                                                        |
-| `sandbox_id`  | 省略               | 调用方沙箱关联标识，最长 32 字符的不透明字符串，仅用于审计事件关联        |
-| `egress`      | 省略               | allowlist 出网策略；只能与 `network=false` 一起使用                       |
+| 字段          | 默认               | 说明                                                                                                                  |
+| ------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `image`       | `python:3.11-slim` | 白名单：`krccr.ccs.tencentyun.com/beauty/sandbox:1`（生产默认）/ `python:3.11-slim` / `node:20-slim` / `ubuntu:24.04` |
+| `network`     | `true`             | `false` 时断网或进入 allowlist（由 `egress` 决定）；`true` 为 public 模式                                             |
+| `memory_mb`   | 384                | 128–1024                                                                                                              |
+| `cpus`        | 1.0                | 0.1–2.0                                                                                                               |
+| `ttl_seconds` | 3600               | 10–86400，到期自动删除                                                                                                |
+| `owner`       | `""`               | 调用方标识，方便排查；`GET /v1/sandboxes?owner=` 可按其查询                                                           |
+| `env`         | `{}`               | 注入容器的环境变量                                                                                                    |
+| `sandbox_id`  | 省略               | 调用方沙箱关联标识，最长 32 字符的不透明字符串，仅用于审计事件关联                                                    |
+| `egress`      | 省略               | allowlist 出网策略；只能与 `network=false` 一起使用                                                                   |
 
 响应含 `id`、`expires_at`、`status`、`sandbox_id`、`egress_mode`、`egress` 等。
 
@@ -329,30 +330,30 @@ docker ps --filter label=sandboxd.managed=true
 
 配置文件：`/etc/sandboxd/sandboxd.env`。常用项：
 
-| 变量                               | 当前值                          | 说明                                             |
-| ---------------------------------- | ------------------------------- | ------------------------------------------------ |
-| `SANDBOXD_BIND`                    | `0.0.0.0`                       | 监听地址；改回 `10.8.0.14` 即仅内网              |
-| `SANDBOXD_MAX_SANDBOXES`           | 2                               | 并发沙箱上限（内存约束）                         |
-| `SANDBOXD_DEFAULT_MEMORY_MB`       | 384                             | 默认内存                                         |
-| `SANDBOXD_MAX_MEMORY_MB`           | 1024                            | 单沙箱内存上限                                   |
-| `SANDBOXD_DEFAULT_TTL`             | 3600                            | 默认 TTL                                         |
-| `SANDBOXD_IMAGES`                  | 三个镜像                        | 镜像白名单，逗号分隔                             |
-| `SANDBOXD_BLOCK_CIDRS`             | 101.33.78.123/32                | 额外禁止访问的目标网段                           |
-| `SANDBOXD_RESOLV_CONF`             | `/var/lib/sandboxd/resolv.conf` | 沙箱 DNS 配置（旧版/public 直连与 proxy 容器用） |
-| `SANDBOXD_MAX_PTY_SESSIONS`        | 2                               | 并发 PTY 终端上限                                |
-| `SANDBOXD_EGRESS_PROXY_ENABLED`    | `1`                             | 出网策略总开关；`0` 完全回到旧行为               |
-| `SANDBOXD_EGRESS_NETWORK`          | `sandboxd-egress`               | proxy 出网网络名                                 |
-| `SANDBOXD_EGRESS_BRIDGE`           | `bre-egress`                    | proxy 出网桥名                                   |
-| `SANDBOXD_EGRESS_SUBNET`           | `172.29.0.0/16`                 | proxy 出网网段                                   |
-| `SANDBOXD_EGRESS_GATEWAY`          | `172.29.0.1`                    | proxy 出网网关                                   |
-| `SANDBOXD_PROXY_IMAGE`             | `python:3.11-slim`              | egress proxy 容器镜像（需提前 `docker pull`）    |
-| `SANDBOXD_PROXY_PORT`              | 3128                            | 沙箱内部 proxy 端口                              |
-| `SANDBOXD_AUDIT_ROOT`              | `/var/lib/sandboxd/audit`       | 审计目录                                         |
-| `SANDBOXD_EGRESS_CONNECT_TIMEOUT`  | 5                               | proxy 连接上游超时（秒）                         |
-| `SANDBOXD_EGRESS_DNS_TIMEOUT`      | 5                               | proxy 本地 DNS 解析超时（秒）                    |
-| `SANDBOXD_EGRESS_RELAY_TIMEOUT`    | 300                             | CONNECT/HTTP 隧道空闲超时（秒）                  |
-| `SANDBOXD_EGRESS_MAX_AUDIT_BYTES`  | 2097152                         | 单沙箱审计文件大小上限（超出截断最旧一半）       |
-| `SANDBOXD_EGRESS_EVENTS_MAX_LIMIT` | 500                             | 审计拉取单页上限                                 |
+| 变量                               | 当前值                            | 说明                                                                         |
+| ---------------------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
+| `SANDBOXD_BIND`                    | `0.0.0.0`                         | 监听地址；改回 `10.8.0.14` 即仅内网                                          |
+| `SANDBOXD_MAX_SANDBOXES`           | 2                                 | 并发沙箱上限（内存约束）                                                     |
+| `SANDBOXD_DEFAULT_MEMORY_MB`       | 384                               | 默认内存                                                                     |
+| `SANDBOXD_MAX_MEMORY_MB`           | 1024                              | 单沙箱内存上限                                                               |
+| `SANDBOXD_DEFAULT_TTL`             | 3600                              | 默认 TTL                                                                     |
+| `SANDBOXD_IMAGES`                  | `beauty/sandbox:1` + 三个通用镜像 | 镜像白名单，逗号分隔；生产默认含 `krccr.ccs.tencentyun.com/beauty/sandbox:1` |
+| `SANDBOXD_BLOCK_CIDRS`             | 101.33.78.123/32                  | 额外禁止访问的目标网段                                                       |
+| `SANDBOXD_RESOLV_CONF`             | `/var/lib/sandboxd/resolv.conf`   | 沙箱 DNS 配置（旧版/public 直连与 proxy 容器用）                             |
+| `SANDBOXD_MAX_PTY_SESSIONS`        | 2                                 | 并发 PTY 终端上限                                                            |
+| `SANDBOXD_EGRESS_PROXY_ENABLED`    | `1`                               | 出网策略总开关；`0` 完全回到旧行为                                           |
+| `SANDBOXD_EGRESS_NETWORK`          | `sandboxd-egress`                 | proxy 出网网络名                                                             |
+| `SANDBOXD_EGRESS_BRIDGE`           | `bre-egress`                      | proxy 出网桥名                                                               |
+| `SANDBOXD_EGRESS_SUBNET`           | `172.29.0.0/16`                   | proxy 出网网段                                                               |
+| `SANDBOXD_EGRESS_GATEWAY`          | `172.29.0.1`                      | proxy 出网网关                                                               |
+| `SANDBOXD_PROXY_IMAGE`             | `python:3.11-slim`                | egress proxy 容器镜像（需提前 `docker pull`）                                |
+| `SANDBOXD_PROXY_PORT`              | 3128                              | 沙箱内部 proxy 端口                                                          |
+| `SANDBOXD_AUDIT_ROOT`              | `/var/lib/sandboxd/audit`         | 审计目录                                                                     |
+| `SANDBOXD_EGRESS_CONNECT_TIMEOUT`  | 5                                 | proxy 连接上游超时（秒）                                                     |
+| `SANDBOXD_EGRESS_DNS_TIMEOUT`      | 5                                 | proxy 本地 DNS 解析超时（秒）                                                |
+| `SANDBOXD_EGRESS_RELAY_TIMEOUT`    | 300                               | CONNECT/HTTP 隧道空闲超时（秒）                                              |
+| `SANDBOXD_EGRESS_MAX_AUDIT_BYTES`  | 2097152                           | 单沙箱审计文件大小上限（超出截断最旧一半）                                   |
+| `SANDBOXD_EGRESS_EVENTS_MAX_LIMIT` | 500                               | 审计拉取单页上限                                                             |
 
 改完执行 `systemctl restart sandboxd`。
 

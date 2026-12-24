@@ -38,6 +38,9 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     sandbox_default_cpus: float = 1.0
     sandbox_default_memory_mb: int = 512
     sandbox_network: str = "deny"  # deny|public,请求可覆盖
+    # allowlist 且请求未显式给 egress_policy 时的默认放行域名(逗号分隔,仅 443)。
+    # 生产设为 github.com,codeload.github.com,让沙箱内的 git clone/fetch 可用。
+    sandbox_default_egress_hosts: str = ""
     sandbox_exec_timeout_seconds: int = 60
     sandbox_max_output_bytes: int = 262_144  # 单条 stdout/stderr 截断上限
     # 工作区清单(交付物回收/快照基线):默认跳过依赖与构建目录,避免大仓扫描
