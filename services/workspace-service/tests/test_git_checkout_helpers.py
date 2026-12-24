@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -9,14 +10,13 @@ from typing import Any
 import pytest
 from common.errors import UpstreamError
 from workspace_service.services import git_checkout
-from workspace_service.services.git_checkout import (
+from workspace_service.services.git_checkout import _make_bundle, _materialize
+from workspace_service.services.git_checkout_ops import (
     _checkout_commit,
     _ensure_parent,
     _has_entries,
-    _make_bundle,
-    _materialize,
 )
-from workspace_service.services.git_checkout import _git as _git_cmd
+from workspace_service.services.git_checkout_ops import _git as _git_cmd
 from workspace_service.services.sandbox_provider import ExecResult
 
 from tests.conftest import _settings
@@ -123,13 +123,11 @@ async def test_materialize_error_paths(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = _settings(tmp_path)
-    sandbox = SimpleNamespace(external_name="s")
-    monkeypatch.setattr(git_checkout, "_make_bundle", _fake_bundle)
+    sandbox = SimpleNamespace(external_name="s", network="allowlist")
     for mode, code in (
-        ("write", "workspace.repo_transfer_failed"),
         ("init", "workspace.repo_checkout_failed"),
-        ("fetch", "workspace.repo_checkout_failed"),
-        ("missing", "workspace.repo_checkout_failed"),
+        ("fetch", "workspace.repo_fetch_failed"),
+        ("missing", "workspace.repo_fetch_failed"),
     ):
         with pytest.raises(UpstreamError) as excinfo:
             await _materialize(
@@ -141,3 +139,72 @@ async def test_materialize_error_paths(
                 _lease("a" * 40),
             )
         assert excinfo.value.code == code
+
+
+async def test_materialize_mirror_bundle_write_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """mirror 路径(local/测试)仍保留 bundle 写入失败的错误映射。"""
+    settings = _settings(tmp_path, snapshot_mirror_enabled=True)
+    sandbox = SimpleNamespace(external_name="s")
+    monkeypatch.setattr(git_checkout, "_make_bundle", _fake_bundle)
+    with pytest.raises(UpstreamError) as excinfo:
+        await _materialize(
+            sandbox,
+            _MaterializeProvider("write"),
+            settings,
+            "t-1",
+            "/workspace",
+            _lease("a" * 40),
+        )
+    assert excinfo.value.code == "workspace.repo_transfer_failed"
+
+
+class _RemoteProvider:
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[str], dict[str, str] | None]] = []
+
+    async def exec(self, name: str, argv: list[str], **kwargs: Any):
+        del name
+        self.calls.append((argv, kwargs.get("env")))
+        if argv[0] == "find":
+            return ExecResult(0, "", "", 1, False)
+        if "rev-parse" in argv:
+            return ExecResult(128, "", "", 1, False)
+        return ExecResult(0, "", "", 1, False)
+
+
+async def test_materialize_clones_in_sandbox_with_transient_credentials(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    sandbox = SimpleNamespace(external_name="s", network="allowlist")
+    provider = _RemoteProvider()
+    lease = replace(_lease("a" * 40), password="tok-123")
+    already, size = await _materialize(
+        sandbox, provider, settings, "t-1", "/workspace", lease
+    )
+    assert (already, size) == (False, 0)
+    fetches = [(argv, env) for argv, env in provider.calls if "fetch" in argv]
+    assert fetches
+    argv, env = fetches[0]
+    assert "credential.helper=" in argv
+    assert env is not None
+    assert env["BEAUTY_GIT_PASSWORD"] == "tok-123"
+    for call, _env in provider.calls:
+        assert "tok-123" not in " ".join(call)
+
+
+async def test_materialize_remote_rejects_deny_network(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    sandbox = SimpleNamespace(external_name="s", network="deny")
+    with pytest.raises(UpstreamError) as excinfo:
+        await _materialize(
+            sandbox,
+            _RemoteProvider(),
+            settings,
+            "t-1",
+            "/workspace",
+            _lease("a" * 40),
+        )
+    assert excinfo.value.code == "workspace.repo_fetch_failed"

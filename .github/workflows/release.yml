@@ -31,6 +31,9 @@ env:
   # compose 的 image 是 ${IMAGE}:${TAG}，服务器不再各自维护 registry/仓库路径。
   # TCR 个人版仓库名不支持多级路径，路径固定为 <host>/<namespace>/<repo>。
   IMAGE_NAME: krccr.ccs.tencentyun.com/beauty/python-service
+  # 沙箱开发镜像(含 git/Node/Python/工具链);sandboxd 白名单与 workspace-service
+  # 的 WORKSPACE__SANDBOX_SANDBOXD_IMAGE 指向 :1 这个稳定 tag。
+  SANDBOX_IMAGE_NAME: krccr.ccs.tencentyun.com/beauty/sandbox
   TCR_HOST: krccr.ccs.tencentyun.com
 
 jobs:
@@ -116,6 +119,26 @@ jobs:
             org.opencontainers.image.version=${{ needs.gate.outputs.tag }}
           cache-from: type=gha,scope=py-image
           cache-to: type=gha,scope=py-image,mode=max
+
+      - name: Build and push sandbox image
+        # 执行沙箱镜像:git + Python + Node + 工具链。同时推 :1(稳定 tag,供
+        # sandboxd 白名单与 workspace-service 配置引用)和不可变 sha7 tag。
+        if: needs.gate.outputs.build == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/sandbox.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.SANDBOX_IMAGE_NAME }}:1
+            ${{ env.SANDBOX_IMAGE_NAME }}:${{ needs.gate.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.gate.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.gate.outputs.tag }}
+          cache-from: type=gha,scope=sandbox-image
+          cache-to: type=gha,scope=sandbox-image,mode=max
 
       - name: Setup SSH
         run: |

@@ -184,7 +184,9 @@ dev 显式失败)。
 | `SANDBOX_DEFAULT_IMAGE`(python)                                                  | microsandbox 镜像别名                                                                                                                                                                                   |
 | `SANDBOX_DEFAULT_TTL_SECONDS`(1800) / `SANDBOX_MAX_TTL_SECONDS`(7200)            | 默认/上限 TTL                                                                                                                                                                                           |
 | `SANDBOX_DEFAULT_CPUS`(1.0) / `SANDBOX_DEFAULT_MEMORY_MB`(512)                   | 默认配额                                                                                                                                                                                                |
-| `SANDBOX_NETWORK`(deny)                                                          | 默认网络策略(`deny`/`public`;`allowlist` 需随请求提供 `egress_policy`)                                                                                                                                  |
+| `SANDBOX_NETWORK`(deny)                                                          | 默认网络策略(`deny`/`public`/`allowlist`;`allowlist` 需请求给 `egress_policy`,否则用 `SANDBOX_DEFAULT_EGRESS_HOSTS`)                                                                                    |
+| `SANDBOX_DEFAULT_EGRESS_HOSTS`("")                                               | 默认 allowlist 放行域名(逗号分隔,仅 443);生产设 `github.com,codeload.github.com` 供沙箱内 git 拉取                                                                                                      |
+| `SNAPSHOT_MIRROR_ENABLED`(true)                                                  | 宿主机 bare mirror 缓存(需控制面镜像带 git);生产设 `false`,仓库拉取改在沙箱内用沙箱自带 git 执行                                                                                                        |
 | `SANDBOX_EXEC_TIMEOUT_SECONDS`(60) / `SANDBOX_MAX_OUTPUT_BYTES`(262144)          | 执行超时与输出截断上限                                                                                                                                                                                  |
 | `SANDBOX_MAX_PER_ACCOUNT`(10)                                                    | 账号同时占用(creating/running)的沙箱上限;`0` = 不限制;超限创建/ensure 返回 429 `sandbox.quota_exceeded`                                                                                                 |
 | `SANDBOX_REAPER_ENABLED`(true) / `SANDBOX_REAPER_INTERVAL_SECONDS`(60)           | 过期回收开关/间隔                                                                                                                                                                                       |
@@ -195,7 +197,7 @@ dev 显式失败)。
 | `SANDBOX_E2B_TEMPLATE`("")                                                       | 仅 `provider=e2b`:默认模板名(空= `base`;`image` 非 `python` 时优先用 `image` 当模板名)                                                                                                                  |
 | `SANDBOX_SANDBOXD_URL`("")                                                       | 仅 `provider=sandboxd`:控制面地址(`http://host:port`;留空回退环境变量 `SANDBOXD_URL`;必填)                                                                                                              |
 | `SANDBOX_SANDBOXD_TOKEN`(None)                                                   | 仅 `provider=sandboxd`:控制面 Bearer token(留空回退 `SANDBOXD_TOKEN`;不要写进仓库)                                                                                                                      |
-| `SANDBOX_SANDBOXD_IMAGE`(python:3.11-slim)                                       | 仅 `provider=sandboxd`:请求 `image` 为 `python` 别名时使用的 Docker 镜像                                                                                                                                |
+| `SANDBOX_SANDBOXD_IMAGE`(python:3.11-slim)                                       | 仅 `provider=sandboxd`:请求 `image` 为 `python` 别名时使用的 Docker 镜像;生产用带 git/Node/Python 工具链的 `beauty/sandbox:1`                                                                           |
 | `SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS`(30)                                   | 仅 `provider=sandboxd`:创建/列目录/续期等普通请求超时(文件与 exec 另放宽)                                                                                                                               |
 | `SANDBOX_SANDBOXD_EGRESS_SUPPORTED`(false)                                       | 仅 `provider=sandboxd`:声明 sandboxd 已支持 allowlist 本地判定与审计拉取;false 时 allowlist 创建 400 `sandbox.egress_unsupported`;为 true 时创建请求额外携带 `sandbox_id`,后台开始拉取 `egress-events`  |
 | `SANDBOX_EGRESS_PULL_ENABLED`(true) / `SANDBOX_EGRESS_PULL_INTERVAL_SECONDS`(30) | 后台拉取 sandboxd 出网事件写入 `sandbox.egress` 审计的开关/周期;销毁/回收/重建前另会尽力收尾一次                                                                                                        |
@@ -398,7 +400,8 @@ sandboxd 用 gVisor(runsc)+ Docker 提供隔离,本服务通过 REST 控制面�
 - 创建时把沙箱名写进 `owner`(sandboxd 没有 metadata),服务重启后按 `owner` 从
   `GET /v1/sandboxes` 查回 id;`destroy` 在控制面已无该沙箱时幂等;
 - 镜像:请求里的 `image` 原样传给 sandboxd;`python` 是 microsandbox 的别名,会被换成
-  `SANDBOX_SANDBOXD_IMAGE`(默认 `python:3.11-slim`)。CPU/内存/TTL 透传;
+  `SANDBOX_SANDBOXD_IMAGE`(默认 `python:3.11-slim`;生产用带 git/Node/Python 工具链的
+  `beauty/sandbox:1`,见 `deploy/docker/sandbox.Dockerfile`)。CPU/内存/TTL 透传;
 - 网络:`deny`/`allowlist` → `network=false`,`public` → `true`(与 E2B 的映射一致);
   `allowlist` 在启用 `SANDBOX_SANDBOXD_EGRESS_SUPPORTED` 时把完整 `egress` 策略与
   `sandbox_id` 随创建请求下发,由 sandboxd 本地判定并拦截流量(sandboxd 与应用机内网
@@ -434,7 +437,10 @@ SANDBOXD_TOKEN=...
 # 也可以只配服务侧字段(优先级:显式字段 > 环境变量)
 # WORKSPACE__SANDBOX_SANDBOXD_URL=http://sandboxd.example.com:8088
 # WORKSPACE__SANDBOX_SANDBOXD_TOKEN=...
-# WORKSPACE__SANDBOX_SANDBOXD_IMAGE=python:3.11-slim
+# WORKSPACE__SANDBOX_SANDBOXD_IMAGE=krccr.ccs.tencentyun.com/beauty/sandbox:1
+# WORKSPACE__SNAPSHOT_MIRROR_ENABLED=false
+# WORKSPACE__SANDBOX_NETWORK=allowlist
+# WORKSPACE__SANDBOX_DEFAULT_EGRESS_HOSTS=github.com,codeload.github.com
 # WORKSPACE__SANDBOX_SANDBOXD_REQUEST_TIMEOUT_SECONDS=30
 ```
 

@@ -511,6 +511,17 @@ jobs:
           cache-from: type=gha,scope=py
           cache-to: type=gha,mode=min,scope=py
 
+      - name: Build sandbox image
+        # 执行沙箱镜像(git + Python + Node + 工具链)可构建性;push: false。
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/sandbox.Dockerfile
+          push: false
+          tags: beauty-moon/sandbox:ci
+          cache-from: type=gha,scope=sandbox-image
+          cache-to: type=gha,mode=min,scope=sandbox-image
+
   # ------------------------------------------------------------------
   # Job 12/16：docker-image-web——Web 镜像可构建性（push: false）
   # ------------------------------------------------------------------

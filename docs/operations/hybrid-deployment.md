@@ -74,7 +74,8 @@ https://api.beautymoon.cn             （DNS A → 轻量公网 IP）
 ### 3.4 沙箱（外置到基础设施机）
 
 - 应用机是轻量、无 `/dev/kvm`，`microsandbox` 不可用；`local` 等于在宿主机跑用户代码，**禁止生产使用**。
-- 当前生产：**`sandboxd`**（基础设施机上的 gVisor/runsc + Docker）——本服务通过 REST `/v1/sandboxes` 管理，PTY 走 WebSocket；TTL/CPU/内存由本服务透传，镜像默认 `python:3.11-slim`。
+- 当前生产：**`sandboxd`**（基础设施机上的 gVisor/runsc + Docker）——本服务通过 REST `/v1/sandboxes` 管理，PTY 走 WebSocket；TTL/CPU/内存由本服务透传，镜像默认用带 git/Node/Python 工具链的 `krccr.ccs.tencentyun.com/beauty/sandbox:1`（`deploy/docker/sandbox.Dockerfile`，需预拉进 sandboxd 节点并加入 `SANDBOXD_IMAGES`）。
+- 仓库拉取在**沙箱内**执行：生产 `WORKSPACE__SNAPSHOT_MIRROR_ENABLED=false`（控制面镜像不带 git、不做 mirror），沙箱默认网络 `allowlist` 只放行 `github.com` / `codeload.github.com` 的 443；短时只读凭据只经 exec 环境变量瞬态传给 git。
 - 备选：**`e2b`** 托管 microVM（E2B 官方云 / 阿里云极速版），只换 `E2B_API_KEY` 与 endpoint。
 - 两个远端 provider 都不可用时回退 `unavailable`（工具执行返回明确错误，其余功能正常）。
 - 已知限制：sandboxd 没有可重连的 session id/pid，服务重启后 shell 会话按 `session_lost` 处理（`attach_shell` 返回 `sandbox.provider_unsupported`）。

@@ -14,11 +14,8 @@ from database.session import session_scope
 from fastapi.testclient import TestClient
 from workspace_service.main import create_app
 from workspace_service.models.sandbox import SandboxInstance
-from workspace_service.services.git_checkout import (
-    _branch_ok,
-    _validate_lease,
-    reconcile_scope_repos,
-)
+from workspace_service.services.git_checkout import reconcile_scope_repos
+from workspace_service.services.git_checkout_ops import _branch_ok, _validate_lease
 from workspace_service.services.git_lease import GitLease
 from workspace_service.services.sandbox_provider.local import LocalSandboxProvider
 from workspace_service.services.workspace_snapshot_mirror import (

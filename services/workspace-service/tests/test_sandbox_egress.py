@@ -181,6 +181,26 @@ def test_allowlist_persisted_and_passed_to_provider(
     assert spec.egress.rules[0].host == "api.example.com"
 
 
+def test_default_egress_policy_from_settings(
+    client: TestClient, sandbox_provider: FakeSandboxProvider
+) -> None:
+    """请求未给网络/策略时用服务默认值:allowlist + 默认放行域名(仅 443)。"""
+    sandbox_provider.supports_egress_allowlist = True
+    settings = client.app.state.settings
+    settings.sandbox_network = "allowlist"
+    settings.sandbox_default_egress_hosts = "github.com,codeload.github.com"
+    response = client.post("/v1/sandboxes", json={}, headers=ACCOUNT)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["network"] == "allowlist"
+    hosts = [rule["host"] for rule in body["egress_policy"]["rules"]]
+    assert hosts == ["github.com", "codeload.github.com"]
+    assert all(rule["ports"] == [443] for rule in body["egress_policy"]["rules"])
+    spec = sandbox_provider.created[0]
+    assert spec.network == "allowlist"
+    assert spec.egress is not None
+
+
 def test_allowlist_rejected_for_public_egress_policy(client: TestClient) -> None:
     response = client.post(
         "/v1/sandboxes",
