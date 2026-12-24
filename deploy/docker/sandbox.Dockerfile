@@ -49,9 +49,8 @@ COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 # uv(与 Python 服务镜像同版本)
 COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /usr/local/bin/uv
 
-# pnpm 走 corepack 预置;safe.directory 避免挂载工作区 uid 与容器不一致时 git 拒绝操作。
-RUN corepack enable \
- && npm install -g pnpm@9 \
+# pnpm 直接全局安装;safe.directory 避免挂载工作区 uid 与容器不一致时 git 拒绝操作。
+RUN npm install -g pnpm@9 \
  && git config --system --add safe.directory '*' \
  && mkdir -p /workspace
 
