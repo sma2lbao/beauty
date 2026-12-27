@@ -23,7 +23,7 @@
 > 对照对象是 Muse / Manus / Genspark 这类云端通用 Agent 的公共能力面。优先级：**P0** = 缺了不构成通用 Agent；**P1** = 日常使用闭环；**P2** = 体验补强。每项只写现状、验收口径与落点，机制细节进对应契约。
 
 - **P0-1 浏览器/电脑操作**：现状只有 `fetch` / `web_search` / `exec` / `run_code`，没有浏览器依赖，登录态站点与需要点击/填表的流程都做不了。验收=在沙箱内完成「打开 → 读取 → 点按/填表 → 提交 → 下载」全链路，截图与下载登记为 artifact，DANGER 动作走确认闸；orchestrator 与 tool-service 进程内不启动 Chromium。落点=`tool-service` 新增 browser executor、sandboxd 侧 Chromium 镜像、`workspace-service` live-view 通道、Web 接管 UI；契约见 [browser-tool.md](contracts/browser-tool.md)。
-- **P0-2 定时/触发/主动任务**：现状无 automations 表与调度器，run 只能手动发起。验收=cron/单次/事件三类触发、occurrence 幂等、每次触发带预算上限与失败退避、完成/失败进通知。落点=`agent-orchestrator` 新增 automations 表与调度 worker（复用 jobs 表）、`/v1/automations`、Web `/automations` 页。
+- **P0-2 定时/触发/主动任务**：现状无 automations 表与调度器，run 只能手动发起。验收=cron/单次/事件三类触发、occurrence 幂等、每次触发带预算上限与失败退避、完成/失败进通知。落点=`agent-orchestrator` 新增 automations 表与调度 worker（复用 jobs 表）、`/v1/automations`、Web `/automations` 页。方案草案见 [automations.md](contracts/automations.md)。
 - **P0-3 知识库文档链路**：现状是纯文本同步入库 + 定长分块 + 可选重排，契约与边界见 [knowledge.md](contracts/knowledge.md)。缺口与验收：
   - **解析与结构化分块（K3）**：md/html/txt/pdf/docx 直接入库，标题/表格感知分块，子块带标题路径/页码/字符区间；落点 `knowledge-service` 的 parsing 与 chunking。
   - **增量与重嵌入（K5）**：`content_hash` 去重、同文档重建、整库 reembed；验收=同文档重入不产生重复块、换嵌入模型可重建。
