@@ -36,6 +36,7 @@
 | [admin-plane.md](./admin-plane.md)                                     | 管理面：角色源、管理 API、append-only 审计                                    |
 | [interaction-closure.md](./interaction-closure.md)                     | 交互闭环：重生成/编辑重发、计划编辑、代码高亮、错误边界                       |
 | [notifications.md](./notifications.md)                                 | 站内通知：投影表、sweeper、游标分页、SSE 回放                                 |
+| [automations.md](./automations.md)                                     | 自动化任务（草案）：多触发器、事件信封、API 触发、幂等、预算与限流            |
 | [agent-eval-platform.md](./agent-eval-platform.md)                     | 统一评测平台：数据集、adapter/grader、基线门禁、报告                          |
 | [eval-and-cost-dashboard.md](./eval-and-cost-dashboard.md)             | AO 单服务 eval harness + 平台成本看板                                         |
 | [knowledge.md](./knowledge.md)                                         | 文档知识库：入库/分块/嵌入、三种检索模式、RRF 与重排降级                      |
