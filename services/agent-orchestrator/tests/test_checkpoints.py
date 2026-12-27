@@ -30,9 +30,10 @@ def test_lists_checkpoints_newest_first_with_summary(tmp_path) -> None:
         assert resp.status_code == 200
         rows = resp.json()
 
-        # 计划闸前的三次快照:审批闸(step1) → 计划(step0) → 输入(step-1),最新在前
-        assert [row["step"] for row in rows] == [1, 0, -1]
-        latest, planned, seeded = rows
+        # 计划闸前的四次快照:审批闸(step2) → 计划(step1) → 准备(step0)
+        # → 输入(step-1),最新在前
+        assert [row["step"] for row in rows] == [2, 1, 0, -1]
+        latest, planned, prepared, seeded = rows
 
         assert latest["checkpoint_id"]
         assert latest["parent_checkpoint_id"] == planned["checkpoint_id"]
@@ -42,6 +43,7 @@ def test_lists_checkpoints_newest_first_with_summary(tmp_path) -> None:
         assert latest["created_at"]
 
         assert planned["next"] == ["plan"]
+        assert prepared["next"] == ["prepare"]
         assert seeded["next"] == ["__start__"]
 
         summary = latest["summary"]

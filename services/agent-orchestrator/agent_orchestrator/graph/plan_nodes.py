@@ -17,6 +17,10 @@ from agent_orchestrator.graph.ports import (
     ToolCallPort,
     ToolReplyPort,
 )
+from agent_orchestrator.graph.repo_context import (
+    repo_acceptance_criteria,
+    repo_block,
+)
 from agent_orchestrator.graph.runtime import GraphRuntime, runtime_from_config
 from agent_orchestrator.graph.state import RunGraphState
 from agent_orchestrator.graph.todos import render_todo_block
@@ -250,8 +254,9 @@ def _conversation_block(state: RunGraphState) -> str:
 
 
 def _stub_plan(state: RunGraphState) -> dict:
-    criteria = merge_acceptance_criteria(
-        list(state.get("acceptance_criteria") or []), []
+    criteria = repo_acceptance_criteria(
+        merge_acceptance_criteria(list(state.get("acceptance_criteria") or []), []),
+        state,
     )
     checklist = "\n".join(f"- [ ] {c}" for c in criteria) or "- [ ] (无显式验收标准)"
     instructions = state.get("extra_instructions") or []
@@ -321,8 +326,9 @@ def make_plan_node(llm: LLMPort | None):
             return update
         if llm is None:
             return _stub_plan(state)
-        criteria = merge_acceptance_criteria(
-            list(state.get("acceptance_criteria") or []), []
+        criteria = repo_acceptance_criteria(
+            merge_acceptance_criteria(list(state.get("acceptance_criteria") or []), []),
+            state,
         )
         plan_markdown = await _text_reply(
             llm,
@@ -337,6 +343,7 @@ def make_plan_node(llm: LLMPort | None):
                         f"目标:{state.get('goal', '')}\n"
                         f"标题:{state.get('title', '')}\n"
                         f"验收标准:\n{_criteria_block(criteria)}"
+                        f"{repo_block(state)}"
                         f"{_conversation_block(state)}"
                         f"{_instructions_block(state)}"
                     ),
@@ -346,9 +353,13 @@ def make_plan_node(llm: LLMPort | None):
             runtime=runtime,
         )
         parsed_criteria, parsed_deliverables = parse_plan_markdown(plan_markdown)
+        criteria = repo_acceptance_criteria(
+            merge_acceptance_criteria(criteria, parsed_criteria),
+            state,
+        )
         return {
             "plan_markdown": plan_markdown,
-            "acceptance_criteria": merge_acceptance_criteria(criteria, parsed_criteria),
+            "acceptance_criteria": criteria,
             "expected_deliverables": [item.as_dict() for item in parsed_deliverables],
         }
 

@@ -45,7 +45,11 @@ D13 原文(需修订的决策)在 `docs/contracts/tool-service.md` §1.1 决策�
 
 - 不开沙箱网络(`network=deny` 不变):`pip install` / `npm install` 之类需要 egress 的命令会失败,这是有意的边界。
 - 不做持久 shell 会话 / PTY(二期,见 §11);后台任务已作为独立工具落地(`job_*`,见 [background-jobs.md](background-jobs.md))。
-- 不做命令前缀白名单/自动放行(依赖 P1-A policy 引擎);本册所有 exec 调用都要确认。
+- 只读 shell 命令（如 `pwd`/`ls`/`git status`/`git remote -v`/`git ls-remote`/
+  `git fetch`）在任务图里按 `read` 自动放行，不占用人工确认额度；任何重定向、
+  命令替换、写文件参数或未知子命令仍按 `destructive` 走确认闸。
+- 确认额度 `MAX_CONFIRM_CYCLES` 由 `AGENT_ORCHESTRATOR__MAX_CONFIRM_CYCLES`
+  配置（默认 3）；耗尽后不再进入返工重试，直接失败并提示重新授权或新建任务。
 - 不在宿主机执行任何命令;`LocalSandboxProvider`(无隔离)只允许本地单账号开发。
 - 不替换文件工具:读文件优先 `read`(有 sha/行号/读前置),exec 只用于「必须有进程」的场景。
 

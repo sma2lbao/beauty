@@ -41,6 +41,13 @@ CONFIRM_INLINE = "inline"
 CONFIRM_GATE = "gate"
 CONFIRM_NONE = "none"
 
+#: 确认额度耗尽时的统一用户提示:直接引导重新授权或新建任务,停止返工。
+CONFIRM_EXHAUSTED_PROMPT = (
+    "危险操作确认次数已达上限,本次任务已停止返工。"
+    "请重新授权该工具(在会话或账号工具审批策略中设为自动放行),"
+    "或新建任务后重试。"
+)
+
 
 class ConfirmationMode(StrEnum):
     """确认通道的语义档位(不是存储位置)。"""
@@ -69,6 +76,8 @@ class CallPlan:
     output: str | None = None
     explicit_auto: bool = False
     rule: Mapping[str, str] | None = None
+    #: 本次拒绝是因为确认额度已耗尽(调用方据此停止返工并提示重新授权)
+    confirm_exhausted: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,9 +263,12 @@ def _confirm_or_exhausted(
             PlanAction.REFUSE,
             risk,
             DECISION_DENIED,
-            output=tool_error("危险操作确认次数已达上限,本次未执行"),
+            output=tool_error(
+                "危险操作确认次数已达上限,本次未执行;请重新授权该工具或新建任务后重试"
+            ),
             explicit_auto=explicit_auto,
             rule=rule,
+            confirm_exhausted=True,
         )
     return CallPlan(
         PlanAction.CONFIRM,
