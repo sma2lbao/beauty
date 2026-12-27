@@ -1,6 +1,6 @@
 """run 执行图组装(§6):
 
-    plan → 审批闸 → execute(工具循环)
+    prepare(仓库检出+基线) → plan → 审批闸 → execute(工具循环)
       ├─ 有写操作 → 确认闸(interrupt)→ tool_exec → 回 execute
       └─ 无写操作 → verify(返工≤3)→ deliver / fail
 
@@ -47,10 +47,10 @@ MAX_REWORK_ROUNDS = 3
 
 
 def route_after_gate(state: RunGraphState) -> str:
-    """拒绝 → 图终结(blocked);放行 → 先采工作区基线再执行。"""
+    """拒绝 → 图终结(blocked);放行 → 进入执行(仓库与基线已由 prepare 完成)。"""
     if state.get("final_status") == "blocked":
         return END
-    return "prepare"
+    return "execute"
 
 
 def route_after_execute(state: RunGraphState) -> str:
@@ -65,6 +65,8 @@ def route_after_execute(state: RunGraphState) -> str:
     execute 把回执一并写进 pending_subagents,确认闸之后(见
     route_after_confirm / route_after_tool_exec)再去等待节点。
     """
+    if state.get("confirm_exhausted"):
+        return "fail"
     if state.get("pending_question"):
         return "ask_gate"
     if state.get("pending_writes"):
@@ -104,6 +106,8 @@ def route_after_verify(state: RunGraphState) -> str:
     rounds = state.get("rounds", 0)
     if passed:
         return "deliver"
+    if state.get("confirm_exhausted"):
+        return "fail"
     if rounds < MAX_REWORK_ROUNDS:
         return "execute"
     return "fail"
@@ -118,9 +122,11 @@ def build_run_graph(
     plan_auto_approve: bool = True,
     question_timeout_seconds: int = 900,
     offloader: OffloadPort | None = None,
+    max_confirm_cycles: int = 3,
 ) -> CompiledStateGraph:
     checkpointer = checkpointer or InMemorySaver()
     builder = StateGraph(RunGraphState)
+    builder.add_node("prepare", make_prepare_node())
     builder.add_node("plan", instrument_node("plan", "plan", make_plan_node(llm)))
     builder.add_node(
         "approval_gate",
@@ -139,10 +145,10 @@ def build_run_graph(
                 mcp_tools_factory,
                 question_timeout_seconds=question_timeout_seconds,
                 offloader=offloader,
+                max_confirm_cycles=max_confirm_cycles,
             ),
         ),
     )
-    builder.add_node("prepare", make_prepare_node())
     builder.add_node("collect", make_collect_node())
     builder.add_node("ask_gate", make_ask_gate_node())
     # 异步子代理(L2):父 run 在这里 interrupt 等子代理终态,不占 worker
@@ -166,12 +172,12 @@ def build_run_graph(
     )
     builder.add_node("fail", fail_node)
 
-    builder.add_edge(START, "plan")
+    builder.add_edge(START, "prepare")
+    builder.add_edge("prepare", "plan")
     builder.add_edge("plan", "approval_gate")
     builder.add_conditional_edges(
-        "approval_gate", route_after_gate, {"prepare": "prepare", END: END}
+        "approval_gate", route_after_gate, {"execute": "execute", END: END}
     )
-    builder.add_edge("prepare", "execute")
     builder.add_conditional_edges(
         "execute",
         route_after_execute,
@@ -180,6 +186,7 @@ def build_run_graph(
             "confirm_gate": "confirm_gate",
             "subagent_wait": "subagent_wait",
             "collect": "collect",
+            "fail": "fail",
         },
     )
     builder.add_edge("collect", "verify")

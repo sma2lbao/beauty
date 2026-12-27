@@ -14,6 +14,7 @@ from agent_orchestrator.graph.plan_nodes import (
     _todo_block,
 )
 from agent_orchestrator.graph.ports import ToolReplyPort
+from agent_orchestrator.graph.repo_context import repo_block
 from agent_orchestrator.graph.state import RunGraphState
 from agent_orchestrator.graph.todos import TODO_TOOL_NAME, sanitize_todos
 
@@ -68,6 +69,7 @@ def _execute_messages(state: RunGraphState) -> list[dict[str, Any]]:
                 f"目标:{state.get('goal', '')}\n\n"
                 f"计划:\n{state.get('plan_markdown', '')}\n\n"
                 f"已完成的结果:\n{done}\n\n请执行下一步并输出结果小结。"
+                f"{repo_block(state)}"
                 f"{_expected_deliverables_block(state)}"
                 f"{_verify_feedback_block(state)}"
                 f"{_instructions_block(state)}"

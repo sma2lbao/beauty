@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 11 个服务与 4 个共享库，共 **759** 个配置项。
+覆盖 11 个服务与 4 个共享库，共 **760** 个配置项。
 
 ## account-service
 
@@ -72,7 +72,7 @@
 
 ## agent-orchestrator
 
-环境变量前缀：`AGENT_ORCHESTRATOR__`，共 205 项。
+环境变量前缀：`AGENT_ORCHESTRATOR__`，共 206 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -137,6 +137,7 @@
 | `max_attachment_bytes` | int | `10485760` |
 | `jobs_enabled` | bool | `True` |
 | `plan_auto_approve` | bool | `True` |
+| `max_confirm_cycles` | int | `3` |
 | `jobs_poll_interval_seconds` | float | `0.5` |
 | `jobs_lease_seconds` | int | `60` |
 | `approval_timeout_seconds` | int | `0` |

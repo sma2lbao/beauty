@@ -88,6 +88,9 @@ class Settings(ServiceSettings):
     # 计划审批(§6.2):本 run 可用的工具里没有任何 DANGER 级工具时自动放行,
     # 有危险工具才中断等人工审批;执行阶段的危险动作确认闸不受此开关影响。
     plan_auto_approve: bool = True
+    # 危险操作人工确认轮次上限(防确认循环);耗尽后直接提示重新授权/新建任务,
+    # 停止返工中的无效重试。只读 shell 命令降级为 auto,不占用该额度。
+    max_confirm_cycles: int = 3
     jobs_poll_interval_seconds: float = 0.5
     jobs_lease_seconds: int = 60
     # 中断超时(P0-2):awaiting_approval / awaiting_confirmation 停留超过阈值后

@@ -18,12 +18,17 @@ from agent_orchestrator.graph.plan_nodes import (
 from agent_orchestrator.graph.ports import (
     LLMPort,
 )
+from agent_orchestrator.graph.repo_context import (
+    repo_acceptance_criteria,
+    repo_block,
+)
 from agent_orchestrator.graph.runtime import runtime_from_config
 from agent_orchestrator.graph.state import RunGraphState
 from agent_orchestrator.graph.workspace_changes import (
     match_expected_deliverables,
     validate_file_content,
 )
+from agent_orchestrator.services.tool_runtime import CONFIRM_EXHAUSTED_PROMPT
 
 VERIFY_SYSTEM_PROMPT = (
     "你是验收助手。依据目标、计划与执行结果,逐条判定每项验收标准是否通过。"
@@ -189,7 +194,9 @@ def make_verify_node(llm: LLMPort | None):
 
     async def verify_node(state: RunGraphState, config=None) -> dict:
         runtime = runtime_from_config(config)
-        criteria = list(state.get("acceptance_criteria") or [])
+        criteria = repo_acceptance_criteria(
+            list(state.get("acceptance_criteria") or []), state
+        )
         checks = await _deterministic_checks(state, runtime)
         expected = state.get("expected_deliverables") or []
         feedback = [
@@ -199,6 +206,20 @@ def make_verify_node(llm: LLMPort | None):
         ]
         verdicts: dict[str, bool] = {}
         summary = ""
+        if state.get("confirm_exhausted"):
+            prompt = confirm_exhausted_reason()
+            return {
+                "verified": {c: False for c in criteria},
+                "verification": {
+                    "passed": False,
+                    "checks": checks,
+                    "verdicts": {c: False for c in criteria},
+                    "summary": prompt,
+                    "round": state.get("rounds", 0),
+                },
+                "verification_passed": False,
+                "results": [f"验收未通过:{prompt}"],
+            }
         use_llm = bool(criteria) and llm is not None
         if use_llm:
             done = "\n".join(state.get("results") or []) or "(尚无)"
@@ -221,6 +242,7 @@ def make_verify_node(llm: LLMPort | None):
                             f"执行结果:\n{done}\n\n"
                             f"验收标准:\n{_criteria_block(criteria)}"
                             f"{_workspace_block(state)}"
+                            f"{repo_block(state)}"
                             f"{_instructions_block(state)}"
                         ),
                     },
@@ -271,6 +293,11 @@ def make_verify_node(llm: LLMPort | None):
 
 def fail_node(state: RunGraphState) -> dict:
     """返工耗尽仍未验收:诚实终结为 failed(§6.1/§6.2),不伪装 completed。"""
+    if state.get("confirm_exhausted"):
+        return {
+            "final_status": "failed",
+            "status_reason": confirm_exhausted_reason(),
+        }
     verified = state.get("verified") or {}
     failed_items = [c for c, ok in verified.items() if not ok]
     feedback = list(state.get("verify_feedback") or [])
@@ -281,6 +308,10 @@ def fail_node(state: RunGraphState) -> dict:
         failed_items
     )
     return {"final_status": "failed", "status_reason": reason}
+
+
+def confirm_exhausted_reason() -> str:
+    return CONFIRM_EXHAUSTED_PROMPT
 
 
 def _artifact(state: RunGraphState, content: str) -> dict[str, Any]:
@@ -346,6 +377,7 @@ def make_deliver_node(llm: LLMPort | None):
                         f"验收标准:\n"
                         f"{_criteria_block(state.get('acceptance_criteria') or [])}"
                         f"{_workspace_block(state)}"
+                        f"{repo_block(state)}"
                         f"{_instructions_block(state)}"
                     ),
                 },

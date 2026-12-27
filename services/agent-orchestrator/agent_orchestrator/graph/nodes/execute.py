@@ -64,10 +64,12 @@ from agent_orchestrator.graph.reply_clean import strip_tool_markup
 from agent_orchestrator.graph.runtime import runtime_from_config
 from agent_orchestrator.graph.state import RunGraphState
 from agent_orchestrator.services.tool_runtime import (
+    CONFIRM_EXHAUSTED_PROMPT,
     ConfirmationMode,
     HookBase,
     PlanAction,
     ToolCallJudge,
+    effective_tool_risk,
     execute_tool_call,
 )
 
@@ -86,6 +88,7 @@ def make_execute_node(
     *,
     question_timeout_seconds: int = 900,
     offloader: OffloadPort | None = None,
+    max_confirm_cycles: int | None = None,
 ):
     """execute 节点工厂:LLM 执行;有工具时跑 function-calling 循环(§6.1)。
 
@@ -154,6 +157,12 @@ def make_execute_node(
         judge = ToolCallJudge(
             hooks=runtime.ports.hooks, approval=runtime.ports.approval
         )
+        confirm_limit = (
+            MAX_CONFIRM_CYCLES
+            if max_confirm_cycles is None
+            else max(0, int(max_confirm_cycles))
+        )
+        confirm_exhausted_now = bool(state.get("confirm_exhausted"))
 
         def _capture_todos(name: str, text: str) -> None:
             """todo 快照按 offload 前的原始结果解析(与旧顺序一致)。"""
@@ -292,7 +301,9 @@ def make_execute_node(
             for call in reply.tool_calls:
                 if str(getattr(call, "id", "")) in skip_ids:
                     continue
-                risk = str(toolkit.risk(call.name))
+                risk = effective_tool_risk(
+                    call.name, call.arguments, str(toolkit.risk(call.name))
+                )
                 # 判定(PreHook → 策略 → 风险档位)与执行(offload/审计/PostHook)
                 # 都走共享内核;任务图在这里只把"确认"计划收进 pending_writes。
                 plan = await judge.judge(
@@ -303,10 +314,12 @@ def make_execute_node(
                     hooks=hook_snapshot,
                     hook_base=hook_base,
                     confirmation=ConfirmationMode.GATE,
-                    confirm_exhausted=state.get("confirm_cycles", 0)
-                    >= MAX_CONFIRM_CYCLES,
+                    confirm_exhausted=confirm_exhausted_now
+                    or state.get("confirm_cycles", 0) >= confirm_limit,
                 )
                 if plan.action is PlanAction.REFUSE:
+                    if plan.confirm_exhausted:
+                        confirm_exhausted_now = True
                     # 策略禁用/hook 拒绝/确认次数耗尽:不执行,如实回喂模型
                     output = plan.output or _tool_error("工具调用未执行")
                     record = _record(
@@ -408,6 +421,18 @@ def make_execute_node(
                 if ack is not None:
                     pending_subagents.append(ack)
                 messages.append(_tool_message(call.id, outcome.output))
+            if confirm_exhausted_now:
+                # 确认额度已耗尽:不再把同一批危险操作送进确认闸,直接收口,
+                # 由图路由进 fail 并提示重新授权/新建任务,不进入返工循环。
+                return {
+                    "tool_history": messages[len(base) :],
+                    "tool_calls": records,
+                    "pending_writes": [],
+                    "writes_approved": False,
+                    "confirm_exhausted": True,
+                    "results": [CONFIRM_EXHAUSTED_PROMPT],
+                    **_todos_state(latest_todos),
+                }
             if pending:
                 # 写操作确认优先(见 route_after_execute):本回合先把手上的写操作
                 # 问清楚。同回合已入队的子代理回执不能在这里丢——确认闸之后

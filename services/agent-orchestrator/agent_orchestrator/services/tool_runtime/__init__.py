@@ -12,6 +12,7 @@ from agent_orchestrator.services.tool_runtime.audit import (
     tool_error,
 )
 from agent_orchestrator.services.tool_runtime.decision import (
+    CONFIRM_EXHAUSTED_PROMPT,
     CallPlan,
     ConfirmationMode,
     HookBase,
@@ -20,6 +21,10 @@ from agent_orchestrator.services.tool_runtime.decision import (
     ToolCallJudge,
     run_pre_hook,
 )
+from agent_orchestrator.services.tool_runtime.readonly import (
+    effective_tool_risk,
+    is_readonly_shell_command,
+)
 from agent_orchestrator.services.tool_runtime.runner import (
     ToolCallOutcome,
     execute_tool_call,
@@ -27,6 +32,7 @@ from agent_orchestrator.services.tool_runtime.runner import (
 
 __all__ = [
     "CallPlan",
+    "CONFIRM_EXHAUSTED_PROMPT",
     "ConfirmationMode",
     "DECISION_APPROVED",
     "DECISION_AUTO",
@@ -41,6 +47,8 @@ __all__ = [
     "build_record",
     "elapsed_ms",
     "execute_tool_call",
+    "effective_tool_risk",
+    "is_readonly_shell_command",
     "maybe_offload",
     "run_pre_hook",
     "tool_error",

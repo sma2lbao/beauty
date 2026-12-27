@@ -309,6 +309,7 @@ class AppContainer(
                     offloader=self.tool_offloader,
                     plan_auto_approve=settings.plan_auto_approve,
                     question_timeout_seconds=settings.question_timeout_seconds,
+                    max_confirm_cycles=settings.max_confirm_cycles,
                 ),
             )
         else:
@@ -322,6 +323,7 @@ class AppContainer(
                     offloader=self.tool_offloader,
                     plan_auto_approve=settings.plan_auto_approve,
                     question_timeout_seconds=settings.question_timeout_seconds,
+                    max_confirm_cycles=settings.max_confirm_cycles,
                 ),
             )
         if settings.jobs_enabled:

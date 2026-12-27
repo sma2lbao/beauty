@@ -234,7 +234,7 @@ def test_confirm_guard_requires_awaiting_state(tmp_path) -> None:
 
 
 def test_confirmation_cycles_are_capped(tmp_path) -> None:
-    """连续重复请求写操作:确认 ≤3 轮,之后如实告知未执行(防确认死循环)。"""
+    """连续重复请求写操作:确认 ≤3 轮,耗尽后直接失败并提示重新授权/新建任务。"""
     verify_pass = '{"summary": "ok", "verdicts": {"日程已整理": true}}'
     fake = FakeLLM(
         [
@@ -243,7 +243,7 @@ def test_confirmation_cycles_are_capped(tmp_path) -> None:
             _send_call(),
             _send_call(),
             _send_call(),  # 第 4 次:超过上限,不执行
-            "确认次数已达上限,未发布",
+            # 确认耗尽后不再返工/验收/交付,上面的 verify_pass 与交付文本不消费
             verify_pass,
             "# 交付物",
         ]
@@ -260,8 +260,12 @@ def test_confirmation_cycles_are_capped(tmp_path) -> None:
                 json={"action": "approve"},
                 headers=ACCOUNT,
             ).json()
-        assert run["status"] == "completed"
+        assert run["status"] == "failed"
+        assert "重新授权" in run["status_reason"]
+        assert "新建任务" in run["status_reason"]
         assert len(danger.sent) == 3  # 上限 3 次,第 4 次请求被跳过
+        # 不进入验收/返工/交付:模型调用只到第 4 次危险请求
+        assert len(fake.calls) == 5
 
 
 # ---- P1-A:确认时的授权范围(grant) ----

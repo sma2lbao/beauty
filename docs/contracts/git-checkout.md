@@ -52,7 +52,9 @@
 
 ## 4. 流程
 
-1. orchestrator 在 run 中冻结 `repo_ref`，prepare 节点调用 workspace 绑定接口。
+1. orchestrator 在 run 中冻结 `repo_ref`，prepare 节点在 plan 之前调用 workspace
+   绑定接口；检出结果（path/branch/resolved_commit/status）写入图状态
+   `repo_checkout`，随后 plan/execute/verify/deliver 的提示词都注入该预检出状态。
 2. workspace 调 connector 内部租约；connector 校验账号权限并把 ref 解析为 commit。
 3. workspace 在沙箱内执行 `git init` / `git remote add origin <无凭据 URL>` /
    `git fetch` / `git checkout`；fetch 用 `git -c credential.helper=...` 从 exec
@@ -60,7 +62,12 @@
 4. 沙箱镜像必须自带 `git`（生产默认 `krccr.ccs.tencentyun.com/beauty/sandbox:1`，见
    `deploy/docker/sandbox.Dockerfile`）；沙箱网络默认 `allowlist` 放行 GitHub 443。
    控制面镜像不需要 git；`snapshot_mirror_enabled=false` 时控制面不触碰任何 git 命令。
-5. 记录 `scope_git_repos` 与 `sandbox.git.checkout` 审计，再进入 baseline。
+5. 记录 `scope_git_repos` 与 `sandbox.git.checkout` 审计，再进入 baseline；
+   执行顺序为 `ensure → 仓库就绪 → baseline → plan → execute`。
+
+当 `repo_ref.path=/workspace` 时，仓库已检出到工作区根目录，验收对象是
+`/workspace` 本身（有效 Git 仓库、分支与 commit 匹配）；plan/verify 会把
+「存在 `<repo>` 子目录」这类验收项归一为标准仓库验收，避免模型重复 clone。
 
 `sync` 复用同一路径；有未提交修改时拒绝覆盖。`PUT` 失败会让 prepare 失败，不用空
 工作区继续执行。

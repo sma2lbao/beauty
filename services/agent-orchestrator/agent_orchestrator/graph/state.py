@@ -17,6 +17,8 @@ class RunGraphState(TypedDict, total=False):
     #: 触发该 run 的会话(可空):hooks 请求体需要 conversation_id(§4.1)。
     conversation_id: str
     repo_ref: dict[str, Any]
+    #: prepare 节点写入的实际检出结果(path/branch/resolved_commit/status 等)
+    repo_checkout: dict[str, Any]
     workspace_id: str | None
     title: str
     goal: str
@@ -65,6 +67,8 @@ class RunGraphState(TypedDict, total=False):
     subagent_notices: list[dict[str, Any]]  # 最近一次唤醒带回的子代理回执
     writes_approved: bool  # 确认闸的判定结果
     confirm_cycles: Annotated[int, add]  # 确认轮次(上限见 nodes.MAX_CONFIRM_CYCLES)
+    #: 确认额度耗尽:直接终止返工并提示重新授权/新建任务
+    confirm_exhausted: bool
     # 交互提问(docs/contracts/tool-service.md §6.2):execute 遇到 interaction 工具
     # 调用后置待答问题,ask_gate 是唯一 interrupt 点;全部用 .get 读以兼容旧
     # checkpoint(发布说明要求 drain 在途 run,这里是兜底)。
