@@ -129,9 +129,19 @@ Grafana 的 Import（或 `POST /api/dashboards/db`，`folderUid=beauty`）覆盖
 网关上游 5xx 比例与 P95、`job_failures_total`、`llm_upstream_errors_total`、`llm_tokens_total`、
 `llm_request_duration_seconds`、`run_outcomes_total`、`memory_sweeps_total` 与抓取目标 `up`。
 
-Grafana Alerting 规则尚未创建。是否把 `grafana-cloud-logs.md` §7 的 LogQL 告警迁成 PromQL
-（建议优先：5xx 比例 > 1% 持续 5m、`up{cluster="tencent-seoul"} == 0` 持续 2m）待决定；
-未捕获异常这类日志语义告警仍保留 LogQL。
+### 告警（Grafana Alerting）
+
+- 联系点：`beauty-email`（Email → `sma2lbao@qq.com`）；通知策略把文件夹 `Beauty` 的告警路由到该联系点。
+- 规则组：文件夹 `Beauty` / `beauty-prod`，评估周期 60s；规则定义见
+  `deploy/tencent/grafana/beauty-prod-alert-rules.json`（经 Grafana API `/api/v1/provisioning/alert-rules` 维护）。
+
+| 规则                | uid                          | 判定                                                       | 持续 | 严重度   |
+| ------------------- | ---------------------------- | ---------------------------------------------------------- | ---- | -------- |
+| Beauty 5xx 比例过高 | `beauty-prod-5xx-ratio`      | 全站 5xx 比例 > 1%                                         | 5m   | warning  |
+| Beauty 服务抓取失败 | `beauty-prod-target-down`    | `up{cluster="tencent-seoul"} < 1`（按 `service` 逐条触发） | 2m   | critical |
+| Beauty 指标采集断流 | `beauty-prod-metrics-absent` | `absent_over_time(up{cluster="tencent-seoul"}[10m]) > 0`   | 0m   | critical |
+
+未捕获异常这类日志语义告警仍保留 LogQL，见 [grafana-cloud-logs.md](./grafana-cloud-logs.md) §7。
 
 ## 7. 故障排查
 

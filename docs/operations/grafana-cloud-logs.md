@@ -198,16 +198,13 @@ sum by (service) (rate({cluster="tencent-seoul", level="error"} [5m]))
 ## 7. 告警（Grafana Cloud Alerting）
 
 联系点用 Email（Free 套餐可用）；规则建在 Stack 内，不依赖本机进程。
+5xx 比例与采集断流已由 PromQL 规则覆盖（见 [grafana-cloud-metrics.md](./grafana-cloud-metrics.md) §6），
+这里只保留日志语义告警：
 
-| 告警       | LogQL 主体                                                                                                                                                       | 条件              |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| 5xx 比例   | `sum(rate({cluster="tencent-seoul"} \| event="http_request" \| json \| status >= 500 [5m])) / sum(rate({cluster="tencent-seoul"} \| event="http_request" [5m]))` | `> 0.01`，持续 5m |
-| 未捕获异常 | `sum(count_over_time({cluster="tencent-seoul"} \| event="unhandled_exception" [5m]))`                                                                            | `> 3`             |
-| 采集断流   | `absent_over_time({cluster="tencent-seoul"} [6h])`                                                                                                               | `== 1`            |
+| 告警       | LogQL 主体                                                                            | 条件  |
+| ---------- | ------------------------------------------------------------------------------------- | ----- |
+| 未捕获异常 | `sum(count_over_time({cluster="tencent-seoul"} \| event="unhandled_exception" [5m]))` | `> 3` |
 
-第三条最容易被忽略：Alloy 挂掉时日志静默，没有它就无法区分「真的没流量」和「采集坏了」。
-窗口取 6h 而不是 10m——探针日志是 debug（不落库），低峰期几十分钟没有请求日志是合法的。
-验证告警时可临时把窗口改成 10m、停掉 Alloy，确认收到邮件后改回。
 告警阈值先用现状跑一周再收紧（observability.md §12 的草案是同一口径）。
 
 ## 8. 容量与成本
