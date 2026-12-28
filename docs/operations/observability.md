@@ -330,6 +330,8 @@ P3 进展：llm-gateway 的 `chat {model}` generation span（含 ingested cost �
 
 **状态：已落地采集侧**（2026-12-08）。落点：`deploy/tencent/alloy/config.alloy` + `docker-compose.cvm.yml` 的 `alloy` 服务（`logs` profile）。服务侧零改动——本文 §4 的 JSON 契约就是查询契约；Alloy 只做标签收敛（`service`/`env`/`cluster`/`stream`/`level`）与结构化元数据（`event`/`request_id`/`trace_id`/`account_id`/`route`），高基数字段不进标签。Free 套餐 50 GB/月写入、14 天保留；启用、验证、告警与排障见 [grafana-cloud-logs.md](./grafana-cloud-logs.md)。
 
+**指标外送（2026-12-28）**：同一个 Alloy 采集 11 个服务的 `/internal/metrics` → Grafana Cloud Prometheus（remote write），服务侧零改动；查询口径仍是 §9.1，配置、凭据与验收见 [grafana-cloud-metrics.md](./grafana-cloud-metrics.md)。
+
 ---
 
 ## 12. 检索与告警建议

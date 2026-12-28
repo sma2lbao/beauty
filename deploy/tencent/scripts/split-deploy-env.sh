@@ -4,7 +4,7 @@
 #   env/services/<service>.env  仅该服务注入（<PREFIX>__*、第三方密钥，以及
 #                               按前缀展开的共享字段，见下）
 #   env/hosts/node.env          本节点覆盖层（默认空；最后注入，优先级最高）
-#   env/alloy.env               日志外送凭据（仅 Alloy 注入；可选，manifest 的 alloy 归属）
+#   env/alloy.env               观测外送凭据（日志 + 指标；仅 Alloy 注入；可选，manifest 的 alloy 归属）
 #
 # 共享字段（manifest 的 common）按服务前缀展开：服务的 pydantic-settings 设了
 # env_prefix="<PREFIX>__"，只认 <PREFIX>__<KEY>，无前缀写法会被静默忽略
@@ -196,7 +196,7 @@ while IFS= read -r line || [ -n "$line" ]; do
       [ "$a" = "ENV" ] && SAW_ENV=1
       ;;
     alloy)
-      append_key "$OUT_TREE/alloy.env" "日志外送层: 仅 Alloy 注入(Grafana Cloud 凭据)" "$a" "$value"
+      append_key "$OUT_TREE/alloy.env" "观测外送层: 仅 Alloy 注入(Grafana Cloud 日志/指标凭据)" "$a" "$value"
       ;;
     skip)
       warn "跳过 deploy 键 $key (由 release.env 承载, 不进入容器配置)"

@@ -38,7 +38,7 @@
 | -------- | ---------------------------- | --------------------------------------------------------------------- | ------------ |
 | L0 平台  | `env/platform.env`           | `API_HOST`（compose 自用；不进业务进程配置）                          | compose 插值 |
 | L2 服务  | `env/services/<service>.env` | `<PREFIX>__*`、DB/Redis DSN、COS/LLM/OAuth 密钥、按前缀展开的共享字段 | 仅该服务     |
-| 日志外送 | `env/alloy.env`（可选）      | `GRAFANA_LOGS_*`（Grafana Cloud 写入凭据）                            | 仅 alloy     |
+| 观测外送 | `env/alloy.env`（可选）      | `GRAFANA_LOGS_*`、`GRAFANA_METRICS_*`（Grafana Cloud 写入凭据）       | 仅 alloy     |
 | 迁移     | `env/migrate.env`            | 8 个库的 `DATABASE_URL` + `ALEMBIC_VERSION_TABLE`（自动生成）         | 仅 migrate   |
 | L3 主机  | `env/hosts/node.env`         | `instance_id`、本地路径、节点特有开关（默认空）                       | 该节点容器   |
 | L4 发布  | `release.env`                | `IMAGE`、`TAG`（由 `release.sh` 原子写）                              | compose 插值 |
