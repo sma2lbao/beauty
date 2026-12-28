@@ -170,6 +170,13 @@ CURRENT_STEP=migrate
 CURRENT_STEP=switch
 "${COMPOSE_RUN[@]}" up -d --wait --wait-timeout 180
 
+# Alloy 的 config.alloy 是单文件 bind mount，sync-config 用 install + mv 原子替换会换
+# inode；compose up 不会因为挂载文件内容变化而重建容器，且 Alloy 本身不监听配置变化，
+# 所以必须强制重建 alloy，否则容器一直挂载旧配置（新增的抓取/外送不会生效）。
+if [ -f env/alloy.env ]; then
+  "${COMPOSE_RUN[@]}" up -d --wait --wait-timeout 180 --force-recreate alloy
+fi
+
 # 自检只打公网 /healthz：回环健康不代表 Caddy/TLS/安全组通。
 CURRENT_STEP=verify
 VERIFIED=0
