@@ -5,6 +5,9 @@
 
 .bd-dialog {
   box-sizing: border-box;
+  /* Tailwind preflight 会把原生 dialog 的 UA `margin: auto` 重置成 0,
+     显式补回才能保持居中(与 inset: 0 配合)。 */
+  margin: auto;
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100vh - 4rem);
   padding: 0;

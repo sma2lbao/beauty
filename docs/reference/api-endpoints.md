@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 11 个服务，共 **338** 个端点。
+覆盖 11 个服务，共 **354** 个端点。
 
 ## account-service（:8001）
 
@@ -63,7 +63,7 @@
 
 ## agent-orchestrator（:8002）
 
-共 96 个端点。
+共 111 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -72,6 +72,21 @@
 | PUT | `/api/v1/approval-policies` |
 | DELETE | `/api/v1/attachments/{attachment_id}` |
 | GET | `/api/v1/attachments/{attachment_id}` |
+| POST | `/api/v1/automation-triggers/{trigger_id}/fire` |
+| GET | `/api/v1/automations` |
+| POST | `/api/v1/automations` |
+| POST | `/api/v1/automations/preview` |
+| DELETE | `/api/v1/automations/{automation_id}` |
+| GET | `/api/v1/automations/{automation_id}` |
+| PATCH | `/api/v1/automations/{automation_id}` |
+| GET | `/api/v1/automations/{automation_id}/occurrences` |
+| POST | `/api/v1/automations/{automation_id}/pause` |
+| POST | `/api/v1/automations/{automation_id}/resume` |
+| POST | `/api/v1/automations/{automation_id}/run` |
+| POST | `/api/v1/automations/{automation_id}/triggers` |
+| DELETE | `/api/v1/automations/{automation_id}/triggers/{trigger_id}` |
+| PATCH | `/api/v1/automations/{automation_id}/triggers/{trigger_id}` |
+| POST | `/api/v1/automations/{automation_id}/triggers/{trigger_id}/rotate-token` |
 | GET | `/api/v1/conversations` |
 | POST | `/api/v1/conversations` |
 | DELETE | `/api/v1/conversations/{conversation_id}` |
@@ -282,7 +297,7 @@
 
 ## api-gateway（:8007）
 
-共 35 个端点。
+共 36 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -313,6 +328,7 @@
 | GET | `/api/health` |
 | GET | `/api/session` |
 | POST | `/api/stream-token` |
+| POST | `/api/v1/automation-triggers/{trigger_id}/fire` |
 | DELETE | `/api/{path}` |
 | GET | `/api/{path}` |
 | OPTIONS | `/api/{path}` |

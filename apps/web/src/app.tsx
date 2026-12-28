@@ -23,6 +23,11 @@ const ChatPage = lazy(() =>
 const RunsPage = lazy(() =>
   import('@/pages/runs').then((module) => ({ default: module.RunsPage })),
 );
+const AutomationsPage = lazy(() =>
+  import('@/pages/automations').then((module) => ({
+    default: module.AutomationsPage,
+  })),
+);
 const ChangesPage = lazy(() =>
   import('@/pages/changes').then((module) => ({ default: module.ChangesPage })),
 );
@@ -123,6 +128,7 @@ export function App() {
             >
               <Route index element={<ChatPage />} />
               <Route path="runs" element={<RunsPage />} />
+              <Route path="automations" element={<AutomationsPage />} />
               <Route path="changes" element={<ChangesPage />} />
               <Route path="evals" element={<EvalsPage />} />
               <Route path="evals/compare" element={<EvalComparePage />} />

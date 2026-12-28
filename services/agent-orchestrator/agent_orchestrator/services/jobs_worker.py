@@ -21,6 +21,7 @@ from agent_orchestrator import metrics
 from agent_orchestrator.graph.cancellation import RunCancelled
 from agent_orchestrator.models.runs import Job
 from agent_orchestrator.repositories import JobRepository, RunRepository
+from agent_orchestrator.services import jobs as jobs_service
 from agent_orchestrator.services import runs as runs_service
 from agent_orchestrator.services.post_commit import (
     PostCommitRuntime,
@@ -88,7 +89,7 @@ async def _dispatch(container: AppContainer, session, job: Job) -> None:
             "resume": runs_service.resume_run,
             "retry": runs_service.retry_run,
         }[kind]
-        await action(
+        result = await action(
             session,
             graph,
             job.account_id,
@@ -101,6 +102,21 @@ async def _dispatch(container: AppContainer, session, job: Job) -> None:
             context=container.context_pipeline,
             **common,
         )
+        if (
+            kind == "plan"
+            and result is not None
+            and getattr(result, "auto_approve_plan", False)
+            and str(getattr(result, "status", "")) == "awaiting_approval"
+        ):
+            # 自动化创建 run(P0-2):计划闸自动放行,入队既有 approve job;
+            # 与 plan 状态变更同事务提交,不依赖在线用户点击。
+            await jobs_service.enqueue(
+                session,
+                job.account_id,
+                "approve",
+                job.run_id,
+                payload={"auto": True},
+            )
         return
     if kind == "approve":
         await runs_service.approve_run(

@@ -57,6 +57,11 @@ class UsageCollector:
     """一次 run(或一次图调用)内的用量累积器。"""
 
     samples: list[UsageSample] = field(default_factory=list)
+    #: 自动化每次触发的预算快照(0 = 用进程级 global 预算)。
+    budget_tokens: int = 0
+    prior_tokens: int = 0
+    cost_budget_usd: float | None = None
+    prior_cost_usd: float = 0.0
 
     def record(self, sample: UsageSample) -> None:
         self.samples.append(sample)
@@ -64,6 +69,22 @@ class UsageCollector:
     @property
     def total_tokens(self) -> int:
         return sum(sample.total_tokens for sample in self.samples)
+
+    @property
+    def spent_tokens(self) -> int:
+        return max(0, int(self.prior_tokens or 0)) + self.total_tokens
+
+    @property
+    def total_cost_usd(self) -> float:
+        return sum(
+            float(sample.cost_usd)
+            for sample in self.samples
+            if sample.cost_usd is not None
+        )
+
+    @property
+    def spent_cost_usd(self) -> float:
+        return max(0.0, float(self.prior_cost_usd or 0.0)) + self.total_cost_usd
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -335,6 +356,10 @@ class TokenBudgetExceeded(RuntimeError):
     """run 级 token 预算用尽:节点边界中止本次执行(终态 failed,重试=新起 run)。"""
 
 
+class CostBudgetExceeded(TokenBudgetExceeded):
+    """run 级金额预算用尽(继承同一中止路径,异常消息区分)。"""
+
+
 # 进程级预算(0 = 不限制);由 create_app 从 settings.RUN_TOKEN_BUDGET 固定
 _budget_tokens: int = 0
 
@@ -356,15 +381,19 @@ def check_budget() -> None:
     这与 usage_events 的 run 维度上报一致(同 run 多段执行各记各的);
     跨段累计如需更强约束,可后续把已落库用量带回 state。
     """
-    budget = _budget_tokens
-    if budget <= 0:
-        return
     collector = current()
     if collector is None:
         return
-    if collector.total_tokens >= budget:
+    budget = collector.budget_tokens or _budget_tokens
+    if budget > 0 and collector.spent_tokens >= budget:
         raise TokenBudgetExceeded(
-            f"本次执行模型用量已达预算上限:{collector.total_tokens}/{budget} token"
+            f"本次执行模型用量已达预算上限:{collector.spent_tokens}/{budget} token"
+        )
+    cost_budget = collector.cost_budget_usd
+    if cost_budget is not None and collector.spent_cost_usd >= cost_budget:
+        raise CostBudgetExceeded(
+            "本次执行金额已达预算上限:"
+            f"{collector.spent_cost_usd:.4f}/{cost_budget:.4f} USD"
         )
 
 

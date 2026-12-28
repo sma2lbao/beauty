@@ -23,7 +23,6 @@
 > 对照对象是 Muse / Manus / Genspark 这类云端通用 Agent 的公共能力面。优先级：**P0** = 缺了不构成通用 Agent；**P1** = 日常使用闭环；**P2** = 体验补强。每项只写现状、验收口径与落点，机制细节进对应契约。
 
 - **P0-1 浏览器/电脑操作**：现状只有 `fetch` / `web_search` / `exec` / `run_code`，没有浏览器依赖，登录态站点与需要点击/填表的流程都做不了。验收=在沙箱内完成「打开 → 读取 → 点按/填表 → 提交 → 下载」全链路，截图与下载登记为 artifact，DANGER 动作走确认闸；orchestrator 与 tool-service 进程内不启动 Chromium。落点=`tool-service` 新增 browser executor、sandboxd 侧 Chromium 镜像、`workspace-service` live-view 通道、Web 接管 UI；契约见 [browser-tool.md](contracts/browser-tool.md)。
-- **P0-2 定时/触发/主动任务**：现状无 automations 表与调度器，run 只能手动发起。验收=cron/单次/事件三类触发、occurrence 幂等、每次触发带预算上限与失败退避、完成/失败进通知。落点=`agent-orchestrator` 新增 automations 表与调度 worker（复用 jobs 表）、`/v1/automations`、Web `/automations` 页。方案草案见 [automations.md](contracts/automations.md)。
 - **P0-3 知识库文档链路**：现状是纯文本同步入库 + 定长分块 + 可选重排，契约与边界见 [knowledge.md](contracts/knowledge.md)。缺口与验收：
   - **解析与结构化分块（K3）**：md/html/txt/pdf/docx 直接入库，标题/表格感知分块，子块带标题路径/页码/字符区间；落点 `knowledge-service` 的 parsing 与 chunking。
   - **增量与重嵌入（K5）**：`content_hash` 去重、同文档重建、整库 reembed；验收=同文档重入不产生重复块、换嵌入模型可重建。
@@ -46,6 +45,7 @@
 
 ## 已完成（按时间倒序留档）
 
+- **~~P0-2 定时/触发/主动任务~~ ✅ 已落地（2026-12-27）**：`agent-orchestrator` 新增 `automations` / `automation_triggers` / `automation_occurrences` / `automation_events` 表与调度循环，支持多触发器 OR（cron/单次/内部域事件/API 触发）、occurrence 幂等、每次触发 token/金额/墙钟预算、滚动限流、并发溢出队列、失败退避与自动暂停、计划自动批准、站内通知，以及 Web `/automations` 管理页与公开 API trigger 透传；契约见 [automations.md](contracts/automations.md)。残余：Web 触发器完整字段编辑与 cron 预览按钮、外部连接器事件源尚未接入。
 - **~~工作区持久化与交付物~~ ✅ 已完成（2026-12-15）**：计划解析/验收标准与预期交付物持久化、工作区 manifest 与变更 diff、确定性验收门禁 + 返工、execute 无进展纠正、`archive`/`git_overlay` 会话快照及重建自动恢复、快照保留期清理与工作区删除级联、`git_overlay` 宿主机 mirror / 对象存储 bundle 恢复（本地提交与无远端仓库可离线恢复）、正文代码块兜底提取、对话内成品卡片自动展开均已落地。残余风险：远端 clone 兜底的私有仓短时凭据未接入连接器。契约见 [workspace-deliverables.md](contracts/workspace-deliverables.md)。
 - **~~内置工具服务拆分~~ ✅ 已完成（2026-10-25，P0/P1/P2）**：把 tool registry 从 orchestrator 拆成独立 `tool-service`（:8008，catalog/执行/审计，沙箱经 workspace-service），装配开关 `TOOL_SERVICE_ENABLED`。P0 只读工具（`read/glob/grep/list_dir`）、P1 受控写（`write/edit` + 读前置 + per-run 配额 + 审计富字段）、P2 `ask_question` 全栈（`awaiting_input` + `ask_gate` + answer API + 前端提问卡片）与 `search_knowledge` 代理已落地，旧 `code_*` 工具与 alias 已下线；设计与验收见 [工具服务契约](contracts/tool-service.md)(contracts/tool-service.md)。
 - **~~M0-02 服务容器化~~ ✅ 已完成（2026-12-02 更新为 10 服务）**：`deploy/docker/python-service.Dockerfile`（10 个 Python 服务复用，`SERVICE` 选入口）+ `deploy/docker/web.Dockerfile` + `deploy/docker-compose.yml` 全量编排（postgres/redis/migrate/10 服务/web，:8080）；CI 增 `docker-build` job（= 重构 R-36 关闭）。生产编排见 `deploy/tencent/`（2026-11-11）。

@@ -1,6 +1,6 @@
 # 自动化任务契约（P0-2：定时 / 单次 / 事件 / API 触发）
 
-> 状态：**草案（未落地）**。本文定义自动化任务的触发器模型、事件信封、状态机、幂等、预算、限流、退避、通知与 API 边界，作为评审与实现前的契约基线；落地前不得作为已实现能力引用。run 状态机与恢复语义见 [recovery.md](./recovery.md)，通知投影见 [notifications.md](./notifications.md)，审批策略见 [tool-policy.md](./tool-policy.md)，连接器见 [connector.md](./connector.md)。
+> 状态：**部分落地（2026-12-27）**。核心调度、触发器、事件信封、API 触发、预算/限流/队列/退避、通知与 Web `/automations` 页已落地；Web 端触发器完整字段编辑与 cron 预览按钮待补（后端与 API 已支持）。run 状态机与恢复语义见 [recovery.md](./recovery.md)，通知投影见 [notifications.md](./notifications.md)，审批策略见 [tool-policy.md](./tool-policy.md)，连接器见 [connector.md](./connector.md)。
 
 ## 1. 目标与非目标
 
@@ -195,7 +195,7 @@
 | id                | String(32) PK   | 内部事件复用 `RunEvent.id`；api 事件新生成                                    |
 | account_id        | String(32)      | 账号隔离                                                                      |
 | source            | String(16)      | `internal` / `api` / `connector` / `webhook`（后两者预留）                    |
-| provider_event_id | String(160)     | 来源侧去重 id；internal = RunEvent.id；api = `<trigger_id>:<idempotency-key>` |
+| provider_event_id | String(200)     | 来源侧去重 id；internal = RunEvent.id；api = `<trigger_id>:<idempotency-key>` |
 | event_type        | String(100)     | 事件类型；api = `automation.api.trigger`                                      |
 | source_run_id     | String(32) 可空 | internal 事件的来源 run                                                       |
 | target_trigger_id | String(32) 可空 | api 事件的目标 trigger；internal/connector 为 null                            |
@@ -299,23 +299,23 @@
 
 前缀 `/api/v1/automations`，账号隔离，未登录 401；跨账号一律 404。触发器作为 automation 的子资源管理。
 
-| 方法   | 路径                                                   | 语义                                                                                                         |
-| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| POST   | `/automations`                                         | 创建；body 含 `triggers`（1..10 个）或单个 trigger 简写；返回 AutomationRead（含触发器列表与 `next_run_at`） |
-| GET    | `/automations`                                         | 列表，排除归档；`status` 过滤、`limit` 1..100、`cursor` 游标分页                                             |
-| GET    | `/automations/{id}`                                    | 详情（含触发器列表与最近 occurrence 摘要）                                                                   |
-| PATCH  | `/automations/{id}`                                    | 局部更新任务配置与策略；`triggers` 走子资源                                                                  |
-| DELETE | `/automations/{id}`                                    | 归档：取消 pending/queued occurrence，running 保留                                                           |
-| POST   | `/automations/{id}/pause`                              | 置 `paused(user)`，取消 pending/queued                                                                       |
-| POST   | `/automations/{id}/resume`                             | 回到 active；needs_attention 仍有挂起 run 时 409                                                             |
-| POST   | `/automations/{id}/run`                                | 手动生成一条 occurrence（需 active，返回 202 + occurrence）                                                  |
-| POST   | `/automations/{id}/triggers`                           | 新增触发器；返回 TriggerRead；api trigger 额外返回一次性明文 token                                           |
-| PATCH  | `/automations/{id}/triggers/{trigger_id}`              | 更新触发器（启用/停用、时间、条件、misfire、coalesce）；重算 next_run_at                                     |
-| DELETE | `/automations/{id}/triggers/{trigger_id}`              | 删除触发器（至少保留一个，最后一个随 automation 归档一起处理）；取消其 pending/queued                        |
-| POST   | `/automations/{id}/triggers/{trigger_id}/rotate-token` | 轮换 api trigger 的 token，旧 token 立即失效；返回新明文一次                                                 |
-| GET    | `/automations/{id}/occurrences`                        | 触发历史倒序分页，含 status/trigger_id/run_id/error                                                          |
-| POST   | `/automations/preview`                                 | 校验 cron/时区并返回未来 5 次触发时间（UTC），无副作用                                                       |
-| POST   | `/api/v1/automation-triggers/{trigger_id}/fire`        | 公开 API 入口（Bearer trigger token + Idempotency-Key，见 §3.5）                                             |
+| 方法   | 路径                                                   | 语义                                                                                                                                             |
+| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/automations`                                         | 创建；body 含 `triggers`（1..10 个）；返回 AutomationRead（含触发器列表与 `next_run_at`），API trigger 的明文 token 在 `trigger_tokens` 返回一次 |
+| GET    | `/automations`                                         | 列表，排除归档；`status` 过滤、`limit` 1..100、`cursor` 游标分页                                                                                 |
+| GET    | `/automations/{id}`                                    | 详情（含触发器列表与最近 occurrence 摘要）                                                                                                       |
+| PATCH  | `/automations/{id}`                                    | 局部更新任务配置与策略；`triggers` 走子资源                                                                                                      |
+| DELETE | `/automations/{id}`                                    | 归档：取消 pending/queued occurrence，running 保留                                                                                               |
+| POST   | `/automations/{id}/pause`                              | 置 `paused(user)`，取消 pending/queued                                                                                                           |
+| POST   | `/automations/{id}/resume`                             | 回到 active；needs_attention 仍有挂起 run 时 409                                                                                                 |
+| POST   | `/automations/{id}/run`                                | 手动生成一条 occurrence（需 active，返回 202 + occurrence）                                                                                      |
+| POST   | `/automations/{id}/triggers`                           | 新增触发器；返回 TriggerRead；api trigger 额外返回一次性明文 token                                                                               |
+| PATCH  | `/automations/{id}/triggers/{trigger_id}`              | 更新触发器（启用/停用、时间、条件、misfire、coalesce）；重算 next_run_at                                                                         |
+| DELETE | `/automations/{id}/triggers/{trigger_id}`              | 删除触发器（至少保留一个，最后一个随 automation 归档一起处理）；取消其 pending/queued                                                            |
+| POST   | `/automations/{id}/triggers/{trigger_id}/rotate-token` | 轮换 api trigger 的 token，旧 token 立即失效；返回新明文一次                                                                                     |
+| GET    | `/automations/{id}/occurrences`                        | 触发历史倒序分页，含 status/trigger_id/run_id/error                                                                                              |
+| POST   | `/automations/preview`                                 | 校验 cron/时区并返回未来 5 次触发时间（UTC），无副作用                                                                                           |
+| POST   | `/api/v1/automation-triggers/{trigger_id}/fire`        | 公开 API 入口（Bearer trigger token + Idempotency-Key，见 §3.5）                                                                                 |
 
 请求要点：
 
@@ -340,28 +340,28 @@
 
 均在 `AGENT_ORCHESTRATOR__` 前缀下，测试固定钉住所有开关（零网络/零调度副作用）：
 
-| 键                                         | 默认     | 说明                                  |
-| ------------------------------------------ | -------- | ------------------------------------- |
-| `AUTOMATIONS_ENABLED`                      | `false`  | 功能总开关；关闭时路由返回 409        |
-| `AUTOMATION_TICK_INTERVAL_SECONDS`         | `5.0`    | 调度循环间隔；<=0 关闭调度循环        |
-| `AUTOMATION_BATCH_LIMIT`                   | `50`     | 每轮每类处理条数上限                  |
-| `AUTOMATION_MISFIRE_GRACE_SECONDS`         | `300`    | 槽位宽限窗口                          |
-| `AUTOMATION_DISPATCH_MAX_ATTEMPTS`         | `3`      | 派发瞬时失败重试次数                  |
-| `AUTOMATION_DISPATCH_BACKOFF_BASE_SECONDS` | `60`     | 派发重试退避基数                      |
-| `AUTOMATION_DISPATCH_BACKOFF_MAX_SECONDS`  | `1800`   | 派发重试退避上限                      |
-| `AUTOMATION_FAILURE_BACKOFF_BASE_SECONDS`  | `300`    | 连续失败退避基数                      |
-| `AUTOMATION_FAILURE_BACKOFF_MAX_SECONDS`   | `21600`  | 连续失败退避上限（6 小时）            |
-| `AUTOMATION_MAX_CONSECUTIVE_FAILURES`      | `5`      | 自动暂停阈值                          |
-| `AUTOMATION_DEFAULT_TOKEN_BUDGET`          | `100000` | 创建未显式指定时的每次触发 token 预算 |
-| `AUTOMATION_DEFAULT_RATE_LIMIT_MAX`        | `50`     | 滚动窗口调用上限默认值                |
-| `AUTOMATION_DEFAULT_RATE_LIMIT_WINDOW`     | `3600`   | 滚动窗口秒数默认值                    |
-| `AUTOMATION_MAX_CONCURRENT_RUNS_DEFAULT`   | `1`      | 新建默认并发上限                      |
-| `AUTOMATION_MAX_TRIGGERS_PER_AUTOMATION`   | `10`     | 每条自动化触发器数量上限              |
-| `AUTOMATION_MAX_PER_ACCOUNT`               | `50`     | 每账号非归档 automation 上限          |
-| `AUTOMATION_MAX_CHAIN_DEPTH`               | `5`      | 事件触发链深度上限                    |
-| `AUTOMATION_EVENT_PAYLOAD_MAX_BYTES`       | `8192`   | API/外部事件 payload 字节上限         |
-| `AUTOMATION_OCCURRENCE_RETENTION_DAYS`     | `90`     | 终态 occurrence 保留期                |
-| `AUTOMATION_EVENT_RETENTION_DAYS`          | `30`     | 已处理事件保留期                      |
+| 键                                             | 默认     | 说明                                  |
+| ---------------------------------------------- | -------- | ------------------------------------- |
+| `AUTOMATIONS_ENABLED`                          | `true`   | 功能总开关；关闭时路由返回 409        |
+| `AUTOMATION_TICK_INTERVAL_SECONDS`             | `5.0`    | 调度循环间隔；<=0 关闭调度循环        |
+| `AUTOMATION_BATCH_LIMIT`                       | `50`     | 每轮每类处理条数上限                  |
+| `AUTOMATION_MISFIRE_GRACE_SECONDS`             | `300`    | 槽位宽限窗口                          |
+| `AUTOMATION_DISPATCH_MAX_ATTEMPTS`             | `3`      | 派发瞬时失败重试次数                  |
+| `AUTOMATION_DISPATCH_BACKOFF_BASE_SECONDS`     | `60`     | 派发重试退避基数                      |
+| `AUTOMATION_DISPATCH_BACKOFF_MAX_SECONDS`      | `1800`   | 派发重试退避上限                      |
+| `AUTOMATION_FAILURE_BACKOFF_BASE_SECONDS`      | `300`    | 连续失败退避基数                      |
+| `AUTOMATION_FAILURE_BACKOFF_MAX_SECONDS`       | `21600`  | 连续失败退避上限（6 小时）            |
+| `AUTOMATION_MAX_CONSECUTIVE_FAILURES`          | `5`      | 自动暂停阈值                          |
+| `AUTOMATION_DEFAULT_TOKEN_BUDGET`              | `100000` | 创建未显式指定时的每次触发 token 预算 |
+| `AUTOMATION_DEFAULT_RATE_LIMIT_MAX`            | `50`     | 滚动窗口调用上限默认值                |
+| `AUTOMATION_DEFAULT_RATE_LIMIT_WINDOW_SECONDS` | `3600`   | 滚动窗口秒数默认值                    |
+| `AUTOMATION_MAX_CONCURRENT_RUNS_DEFAULT`       | `1`      | 新建默认并发上限                      |
+| `AUTOMATION_MAX_TRIGGERS_PER_AUTOMATION`       | `10`     | 每条自动化触发器数量上限              |
+| `AUTOMATION_MAX_PER_ACCOUNT`                   | `50`     | 每账号非归档 automation 上限          |
+| `AUTOMATION_MAX_CHAIN_DEPTH`                   | `5`      | 事件触发链深度上限                    |
+| `AUTOMATION_EVENT_PAYLOAD_MAX_BYTES`           | `8192`   | API/外部事件 payload 字节上限         |
+| `AUTOMATION_OCCURRENCE_RETENTION_DAYS`         | `90`     | 终态 occurrence 保留期                |
+| `AUTOMATION_EVENT_RETENTION_DAYS`              | `30`     | 已处理事件保留期                      |
 
 ## 12. 不变量
 
@@ -468,3 +468,4 @@
 - 事件突发合流只对未派发 occurrence 生效，窗口边界取决于 tick 粒度。
 - 通知沿用现有投影与 SSE 口径；长时间宕机后 run.status 通知可能缺失（existing lookback），automation.status 由 occurrence 同步重建。
 - 归档为软删；occurrence 审计数据按保留期清理，不提供永久留存。
+- Web 首版触发器管理只支持启停、删除、按默认参数新增与 API token 轮换；触发器完整字段编辑与 cron 预览按钮待补（后端 PATCH/preview 已具备）。

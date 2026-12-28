@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 11 个服务与 4 个共享库，共 **760** 个配置项。
+覆盖 11 个服务与 4 个共享库，共 **780** 个配置项。
 
 ## account-service
 
@@ -72,7 +72,7 @@
 
 ## agent-orchestrator
 
-环境变量前缀：`AGENT_ORCHESTRATOR__`，共 206 项。
+环境变量前缀：`AGENT_ORCHESTRATOR__`，共 226 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -148,6 +148,26 @@
 | `run_timeout_sweep_interval_seconds` | float | `30.0` |
 | `run_recovery_grace_seconds` | int | `60` |
 | `run_recovery_sweep_interval_seconds` | float | `30.0` |
+| `automations_enabled` | bool | `True` |
+| `automation_tick_interval_seconds` | float | `5.0` |
+| `automation_batch_limit` | int | `50` |
+| `automation_misfire_grace_seconds` | int | `300` |
+| `automation_dispatch_max_attempts` | int | `3` |
+| `automation_dispatch_backoff_base_seconds` | int | `60` |
+| `automation_dispatch_backoff_max_seconds` | int | `1800` |
+| `automation_failure_backoff_base_seconds` | int | `300` |
+| `automation_failure_backoff_max_seconds` | int | `21600` |
+| `automation_max_consecutive_failures` | int | `5` |
+| `automation_default_token_budget`* | int | — |
+| `automation_default_rate_limit_max` | int | `50` |
+| `automation_default_rate_limit_window_seconds` | int | `3600` |
+| `automation_max_concurrent_runs_default` | int | `1` |
+| `automation_max_triggers_per_automation` | int | `10` |
+| `automation_max_per_account` | int | `50` |
+| `automation_max_chain_depth` | int | `5` |
+| `automation_event_payload_max_bytes` | int | `8192` |
+| `automation_occurrence_retention_days` | int | `90` |
+| `automation_event_retention_days` | int | `30` |
 | `stop_timeout_seconds` | float | `5.0` |
 | `skills_dir` | str | — |
 | `mcp_enabled` | bool | `True` |

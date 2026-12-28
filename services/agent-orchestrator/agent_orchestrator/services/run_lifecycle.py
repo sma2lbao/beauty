@@ -165,6 +165,9 @@ async def create_run(
         model=model,
         timeout_seconds=data.timeout_seconds,
         priority=data.priority,
+        token_budget=data.token_budget,
+        cost_budget_usd=data.cost_budget_usd,
+        auto_approve_plan=data.auto_approve_plan,
     )
     await RunRepository(session).add(run)
     await append_event(

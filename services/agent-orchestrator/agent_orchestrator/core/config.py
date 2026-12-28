@@ -114,6 +114,28 @@ class Settings(ServiceSettings):
     # 的图 checkpoint 续跑。interval <= 0 关闭 sweeper(默认开启,依赖 jobs_enabled)。
     run_recovery_grace_seconds: int = 60
     run_recovery_sweep_interval_seconds: float = 30.0
+    # 自动化任务(P0-2,见 docs/contracts/automations.md):总开关;关闭时 API 409、
+    # 调度器不启动。调度 tick 与 sweeper 同构,run 执行仍复用 jobs 表。
+    automations_enabled: bool = True
+    automation_tick_interval_seconds: float = 5.0
+    automation_batch_limit: int = 50
+    automation_misfire_grace_seconds: int = 300
+    automation_dispatch_max_attempts: int = 3
+    automation_dispatch_backoff_base_seconds: int = 60
+    automation_dispatch_backoff_max_seconds: int = 1800
+    automation_failure_backoff_base_seconds: int = 300
+    automation_failure_backoff_max_seconds: int = 21600
+    automation_max_consecutive_failures: int = 5
+    automation_default_token_budget: int = 100000
+    automation_default_rate_limit_max: int = 50
+    automation_default_rate_limit_window_seconds: int = 3600
+    automation_max_concurrent_runs_default: int = 1
+    automation_max_triggers_per_automation: int = 10
+    automation_max_per_account: int = 50
+    automation_max_chain_depth: int = 5
+    automation_event_payload_max_bytes: int = 8192
+    automation_occurrence_retention_days: int = 90
+    automation_event_retention_days: int = 30
     # 关闭兜底(AppContainer.stop,见 docs/contracts/recovery.md §11):单个后台任务/
     # 资源关闭最多等这么久。超时只记一条 warning 并放手——避免一个永不完成的
     # await 让进程/测试退出无限挂住;正常关闭远快于此值。

@@ -25,10 +25,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_orchestrator import metrics
 from agent_orchestrator.graph import delta, items, steps
+from agent_orchestrator.models.automation import INTERNAL_EVENT_TYPES
 from agent_orchestrator.models.conversations import ChatMessage
 from agent_orchestrator.models.runs import Run, RunEvent
 from agent_orchestrator.repositories import MessageRepository, RunEventRepository
 from agent_orchestrator.schemas.runs import RunStatus
+from agent_orchestrator.services.automations.events import record_internal_event
 
 logger = structlog.get_logger(__name__)
 
@@ -61,6 +63,17 @@ async def append_event(
         occurred_at=env.occurred_at,
     )
     await events.add(event)
+    # 自动化事件信封(P0-2):run 终态事件与 run_events 同事务落收件表,
+    # 不依赖 outbox 开关;调度 tick 消费后再派生 occurrence。
+    if event.type in INTERNAL_EVENT_TYPES:
+        await record_internal_event(
+            session,
+            account_id=run.account_id,
+            run_id=run.id,
+            event_id=event.id,
+            event_type=event.type,
+            payload=event.payload,
+        )
     # 事务性 outbox(§6.3):与 run_events 同事务登记待投递事件;
     # recorder 由 API 层挂在 session.info 上(见 api/deps.get_session)
     recorder = session.info.get("outbox") if record_outbox else None

@@ -10,6 +10,7 @@ from __future__ import annotations
 from agent_orchestrator.core.config import Settings
 from agent_orchestrator.models import alert as alert_models  # noqa: F401
 from agent_orchestrator.models import approval as approval_models  # noqa: F401
+from agent_orchestrator.models import automation as automation_models  # noqa: F401
 from agent_orchestrator.models import (  # noqa: F401  注册 ORM(含对话表)
     conversations as conversations_models,
 )

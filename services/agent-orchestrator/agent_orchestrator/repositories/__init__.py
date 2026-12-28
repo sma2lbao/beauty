@@ -37,6 +37,18 @@ from agent_orchestrator.repositories.artifacts import (
 from agent_orchestrator.repositories.attachment import (
     AttachmentRepository as AttachmentRepository,
 )
+from agent_orchestrator.repositories.automation import (
+    AutomationEventRepository as AutomationEventRepository,
+)
+from agent_orchestrator.repositories.automation import (
+    AutomationOccurrenceRepository as AutomationOccurrenceRepository,
+)
+from agent_orchestrator.repositories.automation import (
+    AutomationRepository as AutomationRepository,
+)
+from agent_orchestrator.repositories.automation import (
+    AutomationTriggerRepository as AutomationTriggerRepository,
+)
 from agent_orchestrator.repositories.constants import (
     CONSUMED as CONSUMED,
 )

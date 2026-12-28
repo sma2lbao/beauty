@@ -21,6 +21,7 @@ import {
   BookOpen,
   Brain,
   Cable,
+  CalendarClock,
   Columns3,
   FlaskConical,
   FolderKanban,
@@ -64,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/', end: true, icon: <LayoutGrid />, label: '工作台' },
       { to: '/runs', icon: <Columns3 />, label: '任务编排' },
+      { to: '/automations', icon: <CalendarClock />, label: '自动化' },
       { to: '/changes', icon: <GitCompareArrows />, label: '变更' },
     ],
   },
