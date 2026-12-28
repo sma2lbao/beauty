@@ -8,7 +8,9 @@ from typing import Any
 from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from sqlalchemy import (
     JSON,
+    Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -16,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -114,6 +117,18 @@ class Run(UUIDMixin, AccountMixin, TimestampMixin, Base):
     # created_at。只写一次——resume/确认续跑不重置时钟。
     started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # 自动化来源(P0-2):弱引用,可空;用于展示来源与事件链防环。
+    source_automation_id: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, index=True
+    )
+    source_occurrence_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # 每次触发的预算快照(P0-2):空表示用全局 run_token_budget;金额预算可空。
+    token_budget: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_budget_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # 自动化计划自动批准:plan 完成后 worker 自动入队 approve job。
+    auto_approve_plan: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
     )
 
 

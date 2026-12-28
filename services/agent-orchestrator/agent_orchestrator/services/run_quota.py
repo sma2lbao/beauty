@@ -26,7 +26,23 @@ async def _usage_boundary(session: AsyncSession, run: Run) -> AsyncIterator[None
     事件同步写在本会话里(record_outbox=False):调用方随后 commit,用量随 run
     终态一起可见;无采样则不落事件。
     """
-    collector = usage_service.UsageCollector()
+    prior_tokens = 0
+    prior_cost = 0.0
+    if run.token_budget or run.cost_budget_usd is not None:
+        # 自动化每次触发预算按该 run 全生命周期累计:先读已落库的
+        # run.usage.v1,再叠加本次图调用采集器(plan/approve/resume 各段)。
+        try:
+            totals = await usage_events.usage_totals(session, run.account_id, run.id)
+            prior_tokens = int(totals.total_tokens)
+            prior_cost = float(totals.cost_usd)
+        except Exception:  # noqa: BLE001 - 观测读取失败不阻断执行
+            logger.warning("读取 run 历史用量失败(run_id=%s)", run.id, exc_info=True)
+    collector = usage_service.UsageCollector(
+        budget_tokens=int(run.token_budget or 0),
+        prior_tokens=prior_tokens,
+        cost_budget_usd=run.cost_budget_usd,
+        prior_cost_usd=prior_cost,
+    )
     token = usage_service.bind(collector)
     try:
         yield

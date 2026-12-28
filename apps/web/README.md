@@ -109,7 +109,7 @@ apps/web/
     │   ├── layout/             # 官网页头、页脚、站点布局
     │   ├── brand/              # 品牌标识（官方几何内联）
     │   └── auth-guard.tsx 等   # 路由守卫、重定向、route fallback
-    ├── features/               # 业务域（20 个）：组件 + use-<domain>-model.ts 数据层
+    ├── features/               # 业务域（21 个）：组件 + use-<domain>-model.ts 数据层
     │   ├── chat/  runs/  sandbox/  workspace/  settings/  sidebar/  mcp/
     │   ├── command-palette/  knowledge/  outbox/  changes/  usage/  admin/
     │   └── memory/  skills/  artifacts/  auth/  notifications/  connectors/  evals/

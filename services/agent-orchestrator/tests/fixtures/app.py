@@ -120,6 +120,8 @@ _SETTINGS_DEFAULTS: dict[str, Any] = {
     # 通知持久化:默认关——后台 sweeper 会在每个用例的库里空转,把需要关注的
     # run 状态写成通知行,污染既有用例的库状态;通知用例自己显式开启。
     "notifications_enabled": False,
+    # 自动化(P0-2):默认关——调度/API/事件写入都不启用,自动化用例显式开启。
+    "automations_enabled": False,
     "hooks_allow_http": False,
 }
 

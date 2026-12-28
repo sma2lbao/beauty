@@ -56,6 +56,9 @@ from agent_orchestrator.services import hooks as hooks_service
 from agent_orchestrator.services.alerts import (
     start_sweeper as start_alert_sweeper,
 )
+from agent_orchestrator.services.automations.scheduler import (
+    start_scheduler as start_automation_scheduler,
+)
 from agent_orchestrator.services.file_capture import FileDownloader
 from agent_orchestrator.services.interrupts import start_sweeper
 from agent_orchestrator.services.jobs_worker import start_worker
@@ -105,6 +108,7 @@ _STOP_TASKS = (
     "memory_sweep_task",
     "alert_sweep_task",
     "notification_sweep_task",
+    "automation_scheduler_task",
 )
 
 ToolkitFactory = Callable[[str], ToolkitPort]
@@ -194,6 +198,7 @@ class AppContainer(
         self.alert_sweep_task: asyncio.Task[None] | None = None
         # 通知持久化:run 状态变化 → notifications 表(关掉页面也留未读)
         self.notification_sweep_task: asyncio.Task[None] | None = None
+        self.automation_scheduler_task: asyncio.Task[None] | None = None
         self.settings = settings
         self.llm_client = llm_client
         self.toolkit_factory = toolkit_factory
@@ -360,6 +365,12 @@ class AppContainer(
             and settings.notifications_sweep_interval_seconds > 0
         ):
             self.notification_sweep_task = start_notification_sweeper(self)
+        # 自动化任务(P0-2):总开关开启才启动调度循环;run 执行复用 jobs。
+        if (
+            settings.automations_enabled
+            and settings.automation_tick_interval_seconds > 0
+        ):
+            self.automation_scheduler_task = start_automation_scheduler(self)
 
     # ------------------------------------------------------------------ 关闭
 

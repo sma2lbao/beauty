@@ -55,6 +55,10 @@ class RunCreate(BaseModel):
     timeout_seconds: int | None = Field(default=None, ge=0, le=604800)
     # 调度优先级(P1-C):数字越大越先执行,默认 0,允许负数压低。
     priority: int = Field(default=0, ge=-100, le=100)
+    # 自动化每次触发的预算快照(可空):空表示走全局默认/不额外限制。
+    token_budget: int | None = Field(default=None, ge=1000, le=10_000_000)
+    cost_budget_usd: float | None = Field(default=None, gt=0, le=1_000_000)
+    auto_approve_plan: bool = False
 
 
 class ExpectedDeliverableRead(BaseModel):
@@ -98,6 +102,11 @@ class RunRead(BaseModel):
     timeout_seconds: int | None = None
     priority: int = 0
     started_at: datetime | None = None
+    source_automation_id: str | None = None
+    source_occurrence_id: str | None = None
+    token_budget: int | None = None
+    cost_budget_usd: float | None = None
+    auto_approve_plan: bool = False
     created_at: datetime
 
 

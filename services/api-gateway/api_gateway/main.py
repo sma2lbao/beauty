@@ -20,6 +20,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from api_gateway.api.auth import router as auth_router
+from api_gateway.api.automation_triggers import router as automation_triggers_router
 from api_gateway.api.blog_private import router as blog_private_router
 from api_gateway.api.blog_public import router as blog_public_router
 from api_gateway.api.connector_oauth import router as connector_oauth_router
@@ -118,6 +119,7 @@ def create_app(
             (blog_public_router, ""),
             # MCP 透明代理：鉴权与协议都在 mcp-service，先于通用 /api 代理注册
             (mcp_proxy_router, ""),
+            (automation_triggers_router, ""),
             (proxy_router, ""),
         ],
         state={

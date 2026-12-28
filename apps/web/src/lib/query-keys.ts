@@ -222,4 +222,10 @@ export const queryKeys = {
   evalDataset: (name: string) => ['eval-dataset', name] as const,
   /** 已批准基线清单(门禁页)。 */
   evalBaselines: ['eval-baselines'] as const,
+
+  /** 自动化任务域(P0-2):列表前缀 / 详情 / 触发历史。 */
+  automations: ['automations'] as const,
+  automation: (id: string) => ['automation', id] as const,
+  automationOccurrences: (id: string) =>
+    ['automation-occurrences', id] as const,
 } as const;
