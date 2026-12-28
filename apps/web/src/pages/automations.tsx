@@ -49,7 +49,7 @@ export function AutomationsPage() {
       {model.selectedId ? (
         <div className="fixed inset-0 z-30 flex bg-black/40 sm:static sm:z-auto sm:bg-transparent">
           <div className="ml-auto flex h-full w-full max-w-[560px] sm:max-w-none">
-            <AutomationDrawer model={model} />
+            <AutomationDrawer key={model.selectedId} model={model} />
           </div>
         </div>
       ) : null}

@@ -1,11 +1,11 @@
 /** 自动化详情抽屉:触发器管理、一次性 token、触发记录时间线。 */
 import { Alert } from '@beauty/design';
-import { KeyRound, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { KeyRound, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { ConsoleButton, ToneBadge } from '@/components/console/ui';
-import type { TriggerKind, TriggerInput } from '@/lib/automations-api';
+import type { TriggerKind } from '@/lib/automations-api';
 
 import {
   OCCURRENCE_STATUS_LABELS,
@@ -16,33 +16,15 @@ import {
   formatRelative,
   triggerSummary,
 } from './automation-display';
+import { TriggerEditPanel } from './trigger-edit-panel';
+import { draftFromTrigger, emptyTrigger } from './trigger-draft';
 import type { AutomationsModel } from './use-automations-model';
-
-function defaultTrigger(kind: TriggerKind): TriggerInput {
-  if (kind === 'cron') {
-    return {
-      kind,
-      cron_expr: '0 8 * * *',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-      misfire_policy: 'skip',
-    };
-  }
-  if (kind === 'once') {
-    return {
-      kind,
-      run_at: new Date(Date.now() + 3_600_000).toISOString(),
-      misfire_policy: 'skip',
-    };
-  }
-  if (kind === 'event') {
-    return { kind, event_type: 'run.completed.v1' };
-  }
-  return { kind };
-}
 
 export function AutomationDrawer({ model }: { model: AutomationsModel }) {
   const automation = model.selectedAutomation;
   const [newKind, setNewKind] = useState<TriggerKind>('api');
+  const [editingTriggerId, setEditingTriggerId] = useState<string | null>(null);
+  const [addingTrigger, setAddingTrigger] = useState(false);
   if (!automation) return null;
   const token = model.oneTimeToken;
 
@@ -142,90 +124,135 @@ export function AutomationDrawer({ model }: { model: AutomationsModel }) {
               key={trigger.id}
               className="rounded-md border border-ha-border bg-ha-panel/50 px-2.5 py-2"
             >
-              <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1 text-[11px] text-ha-muted">
-                  <input
-                    type="checkbox"
-                    checked={trigger.enabled}
-                    disabled={model.updateTriggerMutation.isPending}
-                    onChange={(event) =>
-                      model.updateTriggerMutation.mutate({
-                        id: automation.id,
-                        triggerId: trigger.id,
-                        body: { enabled: event.target.checked },
-                      })
-                    }
-                  />
-                  启用
-                </label>
-                <ToneBadge tone="neutral">
-                  {TRIGGER_KIND_LABELS[trigger.kind]}
-                </ToneBadge>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-ha-text-2">
-                  {triggerSummary(trigger)}
-                </span>
-                {trigger.kind === 'api' ? (
-                  <button
-                    type="button"
-                    title="轮换 token"
-                    className="text-ha-muted hover:text-ha-text"
-                    disabled={model.rotateTokenMutation.isPending}
-                    onClick={() =>
-                      model.rotateTokenMutation.mutate({
-                        id: automation.id,
-                        triggerId: trigger.id,
-                      })
-                    }
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  title="删除触发器"
-                  className="text-ha-muted hover:text-ha-danger"
-                  onClick={() =>
-                    model.deleteTriggerMutation.mutate({
+              {editingTriggerId === trigger.id ? (
+                <TriggerEditPanel
+                  initial={draftFromTrigger(trigger)}
+                  mode="edit"
+                  pending={model.updateTriggerMutation.isPending}
+                  onCancel={() => setEditingTriggerId(null)}
+                  onSubmit={async (body) => {
+                    await model.updateTriggerMutation.mutateAsync({
                       id: automation.id,
                       triggerId: trigger.id,
-                    })
-                  }
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <p className="mt-1 text-[11px] text-ha-muted">
-                下次:{formatDateTime(trigger.next_run_at)}
-              </p>
+                      body,
+                    });
+                    setEditingTriggerId(null);
+                  }}
+                />
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <label className="flex items-center gap-1 text-[11px] text-ha-muted">
+                      <input
+                        type="checkbox"
+                        checked={trigger.enabled}
+                        disabled={model.updateTriggerMutation.isPending}
+                        onChange={(event) =>
+                          model.updateTriggerMutation.mutate({
+                            id: automation.id,
+                            triggerId: trigger.id,
+                            body: { enabled: event.target.checked },
+                          })
+                        }
+                      />
+                      启用
+                    </label>
+                    <ToneBadge tone="neutral">
+                      {TRIGGER_KIND_LABELS[trigger.kind]}
+                    </ToneBadge>
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-ha-text-2">
+                      {triggerSummary(trigger)}
+                    </span>
+                    <button
+                      type="button"
+                      title="编辑触发器"
+                      className="text-ha-muted hover:text-ha-text"
+                      onClick={() => {
+                        setEditingTriggerId(trigger.id);
+                        setAddingTrigger(false);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    {trigger.kind === 'api' ? (
+                      <button
+                        type="button"
+                        title="轮换 token"
+                        className="text-ha-muted hover:text-ha-text"
+                        disabled={model.rotateTokenMutation.isPending}
+                        onClick={() =>
+                          model.rotateTokenMutation.mutate({
+                            id: automation.id,
+                            triggerId: trigger.id,
+                          })
+                        }
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      title="删除触发器"
+                      className="text-ha-muted hover:text-ha-danger"
+                      onClick={() =>
+                        model.deleteTriggerMutation.mutate({
+                          id: automation.id,
+                          triggerId: trigger.id,
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-ha-muted">
+                    下次:{formatDateTime(trigger.next_run_at)}
+                  </p>
+                </>
+              )}
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex items-center gap-2">
-          <select
-            aria-label="新增触发器类型"
-            className="h-8 rounded-md border border-ha-border bg-ha-panel px-2 text-[12px] text-ha-text"
-            value={newKind}
-            onChange={(event) => setNewKind(event.target.value as TriggerKind)}
-          >
-            <option value="api">API</option>
-            <option value="cron">定时</option>
-            <option value="once">单次</option>
-            <option value="event">事件</option>
-          </select>
-          <ConsoleButton
-            size="sm"
-            disabled={model.addTriggerMutation.isPending}
-            onClick={() =>
-              model.addTriggerMutation.mutate({
-                id: automation.id,
-                body: defaultTrigger(newKind),
-              })
-            }
-          >
-            <Plus className="h-3.5 w-3.5" />
-            添加触发器
-          </ConsoleButton>
-        </div>
+        {addingTrigger ? (
+          <div className="mt-2">
+            <TriggerEditPanel
+              initial={emptyTrigger(newKind)}
+              mode="create"
+              pending={model.addTriggerMutation.isPending}
+              onCancel={() => setAddingTrigger(false)}
+              onSubmit={async (body) => {
+                await model.addTriggerMutation.mutateAsync({
+                  id: automation.id,
+                  body,
+                });
+                setAddingTrigger(false);
+              }}
+            />
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center gap-2">
+            <select
+              aria-label="新增触发器类型"
+              className="h-8 rounded-md border border-ha-border bg-ha-panel px-2 text-[12px] text-ha-text"
+              value={newKind}
+              onChange={(event) =>
+                setNewKind(event.target.value as TriggerKind)
+              }
+            >
+              <option value="api">API</option>
+              <option value="cron">定时</option>
+              <option value="once">单次</option>
+              <option value="event">事件</option>
+            </select>
+            <ConsoleButton
+              size="sm"
+              disabled={model.addTriggerMutation.isPending}
+              onClick={() => setAddingTrigger(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              添加触发器
+            </ConsoleButton>
+          </div>
+        )}
       </section>
 
       <section className="mt-4">
