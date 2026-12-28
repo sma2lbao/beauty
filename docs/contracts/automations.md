@@ -468,4 +468,3 @@
 - 事件突发合流只对未派发 occurrence 生效，窗口边界取决于 tick 粒度。
 - 通知沿用现有投影与 SSE 口径；长时间宕机后 run.status 通知可能缺失（existing lookback），automation.status 由 occurrence 同步重建。
 - 归档为软删；occurrence 审计数据按保留期清理，不提供永久留存。
-- Web 首版触发器管理只支持启停、删除、按默认参数新增与 API token 轮换；触发器完整字段编辑与 cron 预览按钮待补（后端 PATCH/preview 已具备）。
