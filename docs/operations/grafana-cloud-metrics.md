@@ -120,9 +120,18 @@ sum(rate(http_requests_total{cluster="tencent-seoul"}[5m]))
 
 ## 6. 面板与告警
 
-本变更只负责"把指标写入 Grafana Cloud Prometheus"，不自动创建 Dashboard 或 Alerting 规则。
-建议先建一个最小面板（服务 QPS / 5xx 比例 / P95 延迟 / `job_failures_total` / `llm_upstream_errors_total`），
-再决定是否把 `grafana-cloud-logs.md` §7 的 LogQL 告警换成 PromQL（指标口径更稳定，日志告警仍保留用于未捕获异常）。
+最小面板已建在 Grafana Cloud 的 **Beauty** 文件夹：
+**Beauty 生产服务总览**（`/d/beauty-prod-overview`，数据源 `grafanacloud-prom`）。
+JSON 真源入库在 `deploy/tencent/grafana/beauty-prod-overview.json`，改面板时改 JSON 后用
+Grafana 的 Import（或 `POST /api/dashboards/db`，`folderUid=beauty`）覆盖即可。
+
+面板包含：在线服务/总 QPS/5xx 比例/P95 延迟四个概览数，服务 QPS、按服务 P95 与 5xx 比例、
+网关上游 5xx 比例与 P95、`job_failures_total`、`llm_upstream_errors_total`、`llm_tokens_total`、
+`llm_request_duration_seconds`、`run_outcomes_total`、`memory_sweeps_total` 与抓取目标 `up`。
+
+Grafana Alerting 规则尚未创建。是否把 `grafana-cloud-logs.md` §7 的 LogQL 告警迁成 PromQL
+（建议优先：5xx 比例 > 1% 持续 5m、`up{cluster="tencent-seoul"} == 0` 持续 2m）待决定；
+未捕获异常这类日志语义告警仍保留 LogQL。
 
 ## 7. 故障排查
 
@@ -146,4 +155,5 @@ sum(rate(http_requests_total{cluster="tencent-seoul"}[5m]))
 - [ ] 服务器 `env/alloy.env` 已填真实值，`sops` 更新 `env.enc/alloy.env` 并提交
 - [ ] `--profile logs ps alloy` 为 `running`，Alloy UI 两个组件无红色
 - [ ] Explore 查询 `up{cluster="tencent-seoul"}` 返回 11 条且全为 1
+- [ ] Beauty 文件夹下的 **Beauty 生产服务总览** 面板可打开且有数据
 - [ ] Usage → Metrics 记录首日 active series
