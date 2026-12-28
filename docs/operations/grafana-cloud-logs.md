@@ -10,7 +10,7 @@
 | 项         | 结论                                                                                                                               |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | 日志归属   | 服务只写 stdout；采集归部署侧。**不自建 Loki/ELK**（observability.md §1 非目标）                                                   |
-| 采集器     | Grafana Alloy（Promtail 已 EOL；同一 agent 后续可接指标/Trace）                                                                    |
+| 采集器     | Grafana Alloy（Promtail 已 EOL；同一 agent 现已接指标，见 [grafana-cloud-metrics.md](./grafana-cloud-metrics.md)）                 |
 | 存储       | Grafana Cloud Loki，Free 套餐：**50 GB/月写入、14 天保留、3 个用户**                                                               |
 | 与追踪关系 | Trace 仍走 `otel-collector` → Langfuse（[langfuse-observability.md](./langfuse-observability.md)）；日志与 span 用 `trace_id` 对账 |
 | 关闭代价   | 日志只留在本机 `json-file`（20m×3），不跨机、不能告警、重启/换机即丢历史                                                           |

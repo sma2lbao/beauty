@@ -1,5 +1,7 @@
 // Grafana Alloy:把本机 Docker Compose(beauty-prod)各服务 stdout 送到
-// Grafana Cloud Loki。运维与排障见 docs/operations/grafana-cloud-logs.md。
+// Grafana Cloud Loki,并抓取各服务 /internal/metrics 送到 Grafana Cloud
+// Prometheus。运维与排障见 docs/operations/grafana-cloud-logs.md 与
+// docs/operations/grafana-cloud-metrics.md。
 //
 // 边界:只做采集/打标签/外送,不改业务日志格式。服务侧输出已是 structlog
 // 单行 JSON(见 packages/common/common/logging.py 与
@@ -124,5 +126,57 @@ loki.write "grafana_cloud" {
     batch_size     = "1MiB"
     batch_wait     = "1s"
     remote_timeout = "10s"
+  }
+}
+
+// ── 6. 指标:抓各服务 /internal/metrics → Grafana Cloud Prometheus ─────────
+// 服务都在同一个 beauty 网络,按 compose 服务名直连,不经过公网入口。
+// 生产当前未设置 <SERVICE>__METRICS_TOKEN;若之后启用,需要在 alloy.env 配同值
+// 令牌并给 prometheus.scrape 加 bearer_token(见 docs/operations/grafana-cloud-metrics.md §4)。
+prometheus.scrape "services" {
+  targets = [
+    { __address__ = "account-service:8001",    service = "account-service" },
+    { __address__ = "agent-orchestrator:8002", service = "agent-orchestrator" },
+    { __address__ = "llm-gateway:8003",        service = "llm-gateway" },
+    { __address__ = "connector-service:8004",  service = "connector-service" },
+    { __address__ = "workspace-service:8005",  service = "workspace-service" },
+    { __address__ = "knowledge-service:8006",  service = "knowledge-service" },
+    { __address__ = "api-gateway:8007",        service = "api-gateway" },
+    { __address__ = "tool-service:8008",       service = "tool-service" },
+    { __address__ = "eval-service:8009",       service = "eval-service" },
+    { __address__ = "blog-service:8010",       service = "blog-service" },
+    { __address__ = "mcp-service:8011",        service = "mcp-service" },
+  ]
+
+  metrics_path    = "/internal/metrics"
+  scheme          = "http"
+  scrape_interval = "30s"
+  scrape_timeout  = "10s"
+
+  // 指标自身带 service 标签(来自日志上下文);honor_labels=true 让抓到的
+  // service 胜出,目标标签 service 只用于 up 等没有该标签的序列。
+  honor_labels = true
+
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// 写入 Grafana Cloud Prometheus(Mimir)。URL 形如
+// https://prometheus-prod-xx-xxx.grafana.net/api/prom/push;
+// 用户名是 Prometheus 实例 ID(不是 Loki 的数字 ID),token 需 metrics:write。
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_METRICS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_METRICS_USER")
+      password = sys.env("GRAFANA_METRICS_TOKEN")
+    }
+
+    remote_timeout = "10s"
+  }
+
+  external_labels = {
+    cluster = "tencent-seoul",
+    env     = "prod",
   }
 }
