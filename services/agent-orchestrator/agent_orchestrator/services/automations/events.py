@@ -154,29 +154,6 @@ def _render_occurrence(
     return title or automation.name, goal
 
 
-async def record_internal_event(
-    session: AsyncSession,
-    *,
-    account_id: str,
-    run_id: str,
-    event_id: str,
-    event_type: str,
-    payload: dict[str, Any],
-) -> None:
-    """run_events.append_event 调用:白名单终态事件同事务落收件表。"""
-    if event_type not in INTERNAL_EVENT_TYPES:
-        return
-    await AutomationEventRepository(session).insert_if_absent(
-        account_id=account_id,
-        source=EVENT_SOURCE_INTERNAL,
-        provider_event_id=event_id,
-        event_type=event_type,
-        payload=payload,
-        source_run_id=run_id,
-        event_id=event_id,
-    )
-
-
 async def fire_api_trigger(
     session: AsyncSession,
     settings: Settings,

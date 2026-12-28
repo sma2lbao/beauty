@@ -5,7 +5,12 @@ from __future__ import annotations
 from database.repository import AccountRepository
 from sqlalchemy import func, select
 
+from agent_orchestrator.models.automation import (
+    EVENT_SOURCE_INTERNAL,
+    INTERNAL_EVENT_TYPES,
+)
 from agent_orchestrator.models.runs import RunEvent
+from agent_orchestrator.repositories.automation_event import AutomationEventRepository
 
 
 class RunEventRepository(AccountRepository[RunEvent]):
@@ -15,6 +20,21 @@ class RunEventRepository(AccountRepository[RunEvent]):
     not_found_code = "run.not_found"
     not_found_message = "run 不存在"
     id_detail_key = "event_id"
+
+    async def add(self, entity: RunEvent, *, flush: bool = True) -> RunEvent:
+        """追加 run 事件;白名单终态事件同事务落入自动化事件信封。"""
+        await super().add(entity, flush=flush)
+        if entity.type in INTERNAL_EVENT_TYPES:
+            await AutomationEventRepository(self.session).insert_if_absent(
+                account_id=entity.account_id,
+                source=EVENT_SOURCE_INTERNAL,
+                provider_event_id=entity.id,
+                event_type=entity.type,
+                payload=entity.payload or {},
+                source_run_id=entity.run_id,
+                event_id=entity.id,
+            )
+        return entity
 
     async def next_seq(self, run_id: str) -> int:
         """该 run 的下一个 seq(每 run 单调递增)。"""
