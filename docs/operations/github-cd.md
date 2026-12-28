@@ -23,7 +23,7 @@
    修复同时补上 W5 遗留的 Python 体量 ratchet：16 个 500 行以上文件以「基线行数」登入 `scripts/check-python-size.sh` 白名单（只许缩不许涨，见其脚本头注释）。
    自动部署的门禁是「CI success」，这个前提现在已经成立。
 2. **服务器侧已确认**（2026-11-30 由维护者核对）：`docker compose` 为 **v5.7.1**（≥ 2.24，§6.3 的多 `--env-file` 方案可直接用，退化方案不需要）；`/srv/beauty` **不是 git 检出**。
-   `/srv/beauty` 的**脚本**（`scripts/*.sh`）仍由部署机拷贝（§7.3）；`docker-compose.cvm.yml`、`env.manifest`、`env.enc/**`、`alloy/config.alloy` 由 CI 在发布前经强制命令 `sync-config` 自动同步（§7.4），随后 `release.sh` 仍用**编排指纹**（compose 文件的 `sha256`）校验服务器副本与仓库一致（§6.3 步骤 1、§7.2）——没有 git 的服务器上，「线上跑的编排是哪一份」必须能回答，且不一致时宁可不发。
+   `/srv/beauty` 的**脚本**（`scripts/*.sh`）仍由部署机拷贝（§7.3）；`docker-compose.cvm.yml`、`env.manifest`、`env.enc/**` 由 CI 在发布前经强制命令 `sync-config` 自动同步（§7.4），随后 `release.sh` 仍用**编排指纹**（compose 文件的 `sha256`）校验服务器副本与仓库一致（§6.3 步骤 1、§7.2）——没有 git 的服务器上，「线上跑的编排是哪一份」必须能回答，且不一致时宁可不发。
 
 ## 2. 改造前现状（2026-11-30）
 
@@ -203,16 +203,16 @@ on:
 
 已落库，直接读文件；这里只记契约（改 workflow 时对照）：
 
-| 项   | 约定                                                                                                                                                                              |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 触发 | `workflow_run`（CI completed；只认 main、`event=push`、conclusion=success）+ `workflow_dispatch`（可填历史 tag）                                                                  |
-| sha  | 必须检出 `github.event.workflow_run.head_sha`，不能依赖默认 checkout（否则可能构建别人未审过的 HEAD）                                                                             |
-| 审批 | `environment: production` 挂在构建+发布同一个 job 上，审批前不构建                                                                                                                |
-| 串行 | `concurrency.group: production-deploy`、`cancel-in-progress: false`                                                                                                               |
-| 镜像 | `linux/amd64`、单镜像、tag=sha7（不可变）、不推 latest、`type=gha,scope=py-image` 缓存                                                                                            |
-| 指纹 | 把 `docker-compose.cvm.yml` 的 sha256 作为参数传给 `release.sh`，不一致 exit 3                                                                                                    |
-| 配置 | 发布前 `Sync deploy config`：只打包 `docker-compose.cvm.yml`、`env.manifest`、`env.enc/`（密文）、`alloy/config.alloy`，经强制命令 `sync-config <sha> <actor>` 传输，stdin 为 tar |
-| 留痕 | Step Summary 汇总镜像/提交/结果 + `release.log` 尾部（`if: always()`）                                                                                                            |
+| 项   | 约定                                                                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 触发 | `workflow_run`（CI completed；只认 main、`event=push`、conclusion=success）+ `workflow_dispatch`（可填历史 tag）                                            |
+| sha  | 必须检出 `github.event.workflow_run.head_sha`，不能依赖默认 checkout（否则可能构建别人未审过的 HEAD）                                                       |
+| 审批 | `environment: production` 挂在构建+发布同一个 job 上，审批前不构建                                                                                          |
+| 串行 | `concurrency.group: production-deploy`、`cancel-in-progress: false`                                                                                         |
+| 镜像 | `linux/amd64`、单镜像、tag=sha7（不可变）、不推 latest、`type=gha,scope=py-image` 缓存                                                                      |
+| 指纹 | 把 `docker-compose.cvm.yml` 的 sha256 作为参数传给 `release.sh`，不一致 exit 3                                                                              |
+| 配置 | 发布前 `Sync deploy config`：只打包 `docker-compose.cvm.yml`、`env.manifest`、`env.enc/`（密文），经强制命令 `sync-config <sha> <actor>` 传输，stdin 为 tar |
+| 留痕 | Step Summary 汇总镜像/提交/结果 + `release.log` 尾部（`if: always()`）                                                                                      |
 
 回滚走 `workflow_dispatch` + `tag` 输入：跳过构建直接发布旧 tag，因此回滚不需要等镜像构建。
 
@@ -263,7 +263,7 @@ KEY
 chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
-**已有部署机升级**：`scripts/*.sh` 始终人工同步（不在 `sync-config` 白名单内，避免 CI 改写发布入口）；把 `deploy-gate.sh` 与 `sync-config.sh` 拷上机、把 `authorized_keys` 的 `command=` 从 `release.sh` 改为 `deploy-gate.sh` 即可。其余配置（compose、`env.manifest`、`env.enc/services/*.env`、`env.enc/alloy.env`、`alloy/config.alloy`）由下一次 Release workflow 自动同步。已有部署机把白名单扩展到 `alloy/config.alloy` 时，需先人工更新一次 `sync-config.sh`，否则旧脚本会拒绝含该路径的新 bundle。
+**已有部署机升级**：`scripts/*.sh` 始终人工同步（不在 `sync-config` 白名单内，避免 CI 改写发布入口）；把 `deploy-gate.sh` 与 `sync-config.sh` 拷上机、把 `authorized_keys` 的 `command=` 从 `release.sh` 改为 `deploy-gate.sh` 即可。其余配置（compose、`env.manifest`、`env.enc/services/*.env` 与新增的 `env.enc/services/mcp-service.env`）由下一次 Release workflow 自动同步。
 
 **可选（SOPS 配置源）**：把 `deploy/tencent/.sops.yaml`、`deploy/tencent/env.enc/`（目录用 `scp -r`）与
 `deploy/tencent/systemd/beauty-env.service` 一并上机；节点安装 `sops`/`age`，私钥放 `/etc/beauty/age.key`（600）。
@@ -279,16 +279,16 @@ CI 在 `Release on host` 之前执行 `Sync deploy config`：用固定参数打�
 SSH_ORIGINAL_COMMAND="sync-config <bundle_sha256> <actor>"  stdin=<tar>
 ```
 
-| 项     | 约定                                                                                                                                                                      |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 入口   | `deploy-gate.sh` 分发；`SSH_ORIGINAL_COMMAND` 必须匹配 `sync-config <64位hex> <actor>`，多余参数拒绝                                                                      |
-| 锁     | 与 `release.sh` 共用 `$ROOT/.deploy.lock`，同步与发布串行                                                                                                                 |
-| 限流   | stdin 最多 5 MiB；校验 tar 的 sha256 与传入值一致                                                                                                                         |
-| 白名单 | 仅 `docker-compose.cvm.yml`、`env.manifest`、`alloy/config.alloy`，以及 `env.enc/{hosts/,services/}*.env`（顶层含 `platform.env`、`migrate.env`、`alloy.env`）            |
-| 拒绝项 | 绝对路径、`..`、符号/硬链接及设备文件等非普通条目、白名单外路径；任何一项命中即 exit 2 且不改动服务器文件                                                                 |
-| 落盘   | 解包到 `$ROOT/.sync-config.*` 临时目录，校验必需文件后：compose/manifest/alloy 配置 `install` + `mv` 原子替换；`env.enc/` 整目录替换（700/600，保持密文）；内容一致时跳过 |
-| 记录   | `releases.log` 追加 `sync-config ok sha=<sha256> actor=<actor> changed=<0/1> files=<n>`                                                                                   |
-| 不触碰 | `scripts/*.sh`（人工同步）、`env/`（由 `release.sh` 的 `env-bootstrap` 从新的 `env.enc/` 渲染）、`release.env`                                                            |
+| 项     | 约定                                                                                                                                                           |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 入口   | `deploy-gate.sh` 分发；`SSH_ORIGINAL_COMMAND` 必须匹配 `sync-config <64位hex> <actor>`，多余参数拒绝                                                           |
+| 锁     | 与 `release.sh` 共用 `$ROOT/.deploy.lock`，同步与发布串行                                                                                                      |
+| 限流   | stdin 最多 5 MiB；校验 tar 的 sha256 与传入值一致                                                                                                              |
+| 白名单 | 仅 `docker-compose.cvm.yml`、`env.manifest`，以及 `env.enc/{hosts/,services/}*.env`（顶层含 `platform.env`、`migrate.env`、`alloy.env`）                       |
+| 拒绝项 | 绝对路径、`..`、符号/硬链接及设备文件等非普通条目、白名单外路径；任何一项命中即 exit 2 且不改动服务器文件                                                      |
+| 落盘   | 解包到 `$ROOT/.sync-config.*` 临时目录，校验必需文件后：compose/manifest `install` + `mv` 原子替换；`env.enc/` 整目录替换（700/600，保持密文）；内容一致时跳过 |
+| 记录   | `releases.log` 追加 `sync-config ok sha=<sha256> actor=<actor> changed=<0/1> files=<n>`                                                                        |
+| 不触碰 | `scripts/*.sh`（人工同步）、`env/`（由 `release.sh` 的 `env-bootstrap` 从新的 `env.enc/` 渲染）、`release.env`                                                 |
 
 ## 8. 实施计划
 

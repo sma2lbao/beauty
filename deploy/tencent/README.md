@@ -128,7 +128,7 @@ bash deploy/tencent/scripts/verify.sh
 **正常发布**（GitHub Actions，唯一常规入口）：
 
 1. PR 合并到 `main` → CI 全绿 → `Release` workflow 出现在 Actions 页，停在 `production` 环境等审批；
-2. 审批通过：构建镜像 → 推 TCR → SSH 同步受控部署配置（compose / `env.manifest` / `env.enc` / `alloy/config.alloy`，强制命令 `sync-config`）→ 执行 `release.sh`（拉镜像 → 迁移 → 切版本 → 公网自检）；
+2. 审批通过：构建镜像 → 推 TCR → SSH 同步受控部署配置（compose / `env.manifest` / `env.enc`，强制命令 `sync-config`）→ 执行 `release.sh`（拉镜像 → 迁移 → 切版本 → 公网自检）；
 3. 结果看 workflow 的 Step Summary 与 `/srv/beauty/releases.log`。
 
 **回滚 / 重发**：Actions → Release → Run workflow，`tag` 填上一个已发布 sha7（如 `7818c60`），
