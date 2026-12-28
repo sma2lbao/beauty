@@ -60,9 +60,9 @@ bash scripts/deploy.sh && bash scripts/verify.sh
 ```
 
 注意：新 `config.alloy` 通过 `sys.env("GRAFANA_METRICS_*")` 读取凭据，**缺任一变量 Alloy 会启动失败**。
-因此 `env.enc/alloy.env` 与 `alloy/config.alloy` 必须一起发布（Release workflow 会同步
-`compose`、`env.manifest`、`env.enc/`；`alloy/config.alloy` 若不在自动同步清单内，需按现有流程人工同步）。
-先备份可回滚的 `env.enc/alloy.env`。
+因此 `env.enc/alloy.env` 与 `alloy/config.alloy` 必须一起发布；Release workflow 的 `sync-config` 会同时同步
+`docker-compose.cvm.yml`、`env.manifest`、`env.enc/` 与 `alloy/config.alloy`（已有部署机若尚未更新
+`sync-config.sh`，先人工更新一次该脚本，见 [github-cd.md](./github-cd.md) §7.4）。先备份可回滚的 `env.enc/alloy.env`。
 
 ## 4. 采集配置说明（`alloy/config.alloy`）
 
