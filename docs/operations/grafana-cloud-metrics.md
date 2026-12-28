@@ -64,6 +64,11 @@ bash scripts/deploy.sh && bash scripts/verify.sh
 `docker-compose.cvm.yml`、`env.manifest`、`env.enc/` 与 `alloy/config.alloy`（已有部署机若尚未更新
 `sync-config.sh`，先人工更新一次该脚本，见 [github-cd.md](./github-cd.md) §7.4）。先备份可回滚的 `env.enc/alloy.env`。
 
+Alloy 不会自动重载配置，且 `config.alloy` 是单文件 bind mount——`sync-config.sh` 用 `install` + `mv`
+原子替换会换 inode，`docker compose up` 不会因为挂载文件内容变化而重建容器。因此 `release.sh` 在
+`switch` 阶段会对 alloy 执行 `up -d --force-recreate alloy`，确保新配置真正加载（脚本不在 `sync-config`
+白名单内，`release.sh` 更新后仍需人工拷上部署机）。
+
 ## 4. 采集配置说明（`alloy/config.alloy`）
 
 | 阶段      | 行为                                                                                                                                                                                                                                                                  |
