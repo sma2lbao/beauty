@@ -178,6 +178,9 @@ beforeEach(() => {
     ...apiTrigger,
     token: 'atr_rotated',
   });
+  vi.mocked(automationsApi.preview).mockResolvedValue({
+    next_runs: ['2026-12-29T01:30:00+00:00', '2026-12-30T01:30:00+00:00'],
+  });
   vi.mocked(automationsApi.archive).mockResolvedValue(undefined);
 });
 
@@ -224,13 +227,50 @@ describe('AutomationsPage', () => {
       target: { value: 'cron' },
     });
     fireEvent.click(screen.getByRole('button', { name: '添加触发器' }));
+    fireEvent.change(await screen.findByLabelText('cron 表达式'), {
+      target: { value: '15 7 * * *' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() =>
       expect(automationsApi.addTrigger).toHaveBeenCalledWith(
         'a1',
-        expect.objectContaining({ kind: 'cron' }),
+        expect.objectContaining({
+          kind: 'cron',
+          cron_expr: '15 7 * * *',
+          misfire_policy: 'skip',
+        }),
       ),
     );
     await waitFor(() => expect(screen.getByText('atr_newtoken')).toBeTruthy());
+  });
+
+  it('详情抽屉可完整编辑已有触发器字段并预览 cron 触发时间', async () => {
+    await openDetail();
+    fireEvent.click(screen.getAllByTitle('编辑触发器')[0]);
+    const cronInput = await screen.findByLabelText('cron 表达式');
+    fireEvent.change(cronInput, { target: { value: '30 9 * * *' } });
+    fireEvent.change(screen.getByLabelText('时区'), {
+      target: { value: 'UTC' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '预览未来 5 次' }));
+    await waitFor(() =>
+      expect(automationsApi.preview).toHaveBeenCalledWith({
+        kind: 'cron',
+        cron_expr: '30 9 * * *',
+        timezone: 'UTC',
+      }),
+    );
+    const list = await screen.findByLabelText('未来触发时间');
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() =>
+      expect(automationsApi.updateTrigger).toHaveBeenCalledWith('a1', 'tr1', {
+        enabled: true,
+        cron_expr: '30 9 * * *',
+        timezone: 'UTC',
+        misfire_policy: 'skip',
+      }),
+    );
   });
 
   it('新建自动化提交多类型触发器并展示一次性 token', async () => {

@@ -1,6 +1,6 @@
 # 自动化任务契约（P0-2：定时 / 单次 / 事件 / API 触发）
 
-> 状态：**部分落地（2026-12-27）**。核心调度、触发器、事件信封、API 触发、预算/限流/队列/退避、通知与 Web `/automations` 页已落地；Web 端触发器完整字段编辑与 cron 预览按钮待补（后端与 API 已支持）。run 状态机与恢复语义见 [recovery.md](./recovery.md)，通知投影见 [notifications.md](./notifications.md)，审批策略见 [tool-policy.md](./tool-policy.md)，连接器见 [connector.md](./connector.md)。
+> 状态：**核心落地（2026-12-27）**。核心调度、触发器、事件信封、API 触发、预算/限流/队列/退避、通知与 Web `/automations` 页已落地，Web 端支持触发器完整字段编辑与 cron 预览；外部连接器事件源尚未接入（见 §15）。run 状态机与恢复语义见 [recovery.md](./recovery.md)，通知投影见 [notifications.md](./notifications.md)，审批策略见 [tool-policy.md](./tool-policy.md)，连接器见 [connector.md](./connector.md)。
 
 ## 1. 目标与非目标
 

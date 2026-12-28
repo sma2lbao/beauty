@@ -1,5 +1,10 @@
 /** 触发器草稿类型与校验/转换纯函数(供创建表单与编辑器复用)。 */
-import type { TriggerInput, TriggerKind } from '@/lib/automations-api';
+import type {
+  AutomationTrigger,
+  TriggerInput,
+  TriggerKind,
+  TriggerPatch,
+} from '@/lib/automations-api';
 
 export type TriggerDraft = {
   kind: TriggerKind;
@@ -21,22 +26,50 @@ export const EVENT_TYPES = [
   'run.cancelled.v1',
 ];
 
+function localDateInput(date: Date): string {
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return shifted.toISOString().slice(0, 16);
+}
+
+export function localTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
 export function emptyTrigger(kind: TriggerKind): TriggerDraft {
   const inHour = new Date(Date.now() + 3_600_000);
   inHour.setMinutes(0, 0, 0);
-  const local = new Date(inHour.getTime() - inHour.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
   return {
     kind,
     enabled: true,
     cron_expr: kind === 'cron' ? '0 8 * * *' : '',
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    run_at: local,
+    timezone: localTimezone(),
+    run_at: localDateInput(inHour),
     event_type: EVENT_TYPES[0],
     event_filter: '',
     misfire_policy: 'skip',
     coalesce_window_seconds: '0',
+  };
+}
+
+/** 把已有触发器还原成可编辑草稿(datetime-local 按本地时区显示)。 */
+export function draftFromTrigger(trigger: AutomationTrigger): TriggerDraft {
+  const date = trigger.run_at ? new Date(trigger.run_at) : null;
+  const runAt =
+    date && !Number.isNaN(date.getTime())
+      ? localDateInput(date)
+      : emptyTrigger('once').run_at;
+  const filter = trigger.event_filter ?? {};
+  return {
+    kind: trigger.kind,
+    enabled: trigger.enabled,
+    cron_expr: trigger.cron_expr ?? '',
+    timezone: trigger.timezone || localTimezone(),
+    run_at: runAt,
+    event_type: trigger.event_type ?? EVENT_TYPES[0],
+    event_filter: Object.keys(filter).length > 0 ? JSON.stringify(filter) : '',
+    misfire_policy:
+      trigger.misfire_policy === 'fire_once' ? 'fire_once' : 'skip',
+    coalesce_window_seconds: String(trigger.coalesce_window_seconds ?? 0),
   };
 }
 
@@ -74,6 +107,12 @@ export function parseTrigger(draft: TriggerDraft): TriggerInput {
     };
   }
   return base;
+}
+
+/** 编辑已有触发器时的局部更新体(kind 不可改)。 */
+export function triggerPatchFromDraft(draft: TriggerDraft): TriggerPatch {
+  const { kind: _kind, ...patch } = parseTrigger(draft);
+  return patch;
 }
 
 export const inputClass =
