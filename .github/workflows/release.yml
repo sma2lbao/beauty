@@ -150,7 +150,7 @@ jobs:
 
       - name: Sync deploy config
         # 把 deploy/tencent 下的受控配置推给服务器（docker-compose.cvm.yml、env.manifest、
-        # env.enc/**.env，保持密文）。服务器端 sync-config.sh 走强制命令，校验 sha 与白名单后
+        # env.enc/**.env，保持密文；alloy/config.alloy）。服务器端 sync-config.sh 走强制命令，校验 sha 与白名单后
         # 原子替换；scripts/*.sh 不在同步范围内，仍由人工上机更新。
         env:
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
@@ -162,7 +162,7 @@ jobs:
           trap 'rm -f "$BUNDLE"' EXIT
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='UTC 1970-01-01' \
             -cf "$BUNDLE" -C deploy/tencent \
-            docker-compose.cvm.yml env.manifest env.enc
+            docker-compose.cvm.yml env.manifest env.enc alloy/config.alloy
           SYNC_SHA="$(sha256sum "$BUNDLE" | awk '{print $1}')"
           echo "sync-config sha=${SYNC_SHA} bytes=$(wc -c <"$BUNDLE") actor=${ACTOR}"
           ssh -i ~/.ssh/deploy_key \
