@@ -315,6 +315,6 @@ loki.process "caddy" {
 - [ ] `--profile logs ps alloy` 为 `running`，日志无 401/403/429
 - [ ] Explore 能查 `{cluster="tencent-seoul"}`，`service` 覆盖 10 个业务服务
 - [ ] 用一条请求的 `X-Request-ID` 能串起网关与下游
-- [ ] 三条告警规则 + Email 联系点已验证（窗口临时改 10m、停 Alloy 触发「采集断流」，收到邮件后改回 6h）
+- [ ] PromQL 三条告警规则 + 未捕获异常 LogQL + Email 联系点已验证
 - [ ] Usage → Logs 记录首日 written GB
 - [ ] `git status` 不含 `deploy/tencent/env/`（明文只在服务器）
