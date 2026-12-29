@@ -11,19 +11,20 @@ from typing import Annotated
 from urllib.parse import quote
 
 import httpx
+from common import tracing
 from common.errors import NotFoundError, UpstreamError
 from common.logging import bind_request_context, current_context
 from common.middleware import (
     REQUEST_ID_HEADER,
     TRACEPARENT_HEADER,
     current_traceparent,
-    normalize_path_template,
 )
 from common.security import SECRET_HEADER
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
+from api_gateway.api.blog_routes import blog_route_template
 from api_gateway.api.deps import get_client, get_settings, require_blog_login
 from api_gateway.api.proxy import Upstream, _base, _record_proxy
 from api_gateway.core.config import Settings
@@ -109,10 +110,14 @@ async def blog_private(
     upstream = resolve_blog_private_upstream(settings, path)
     if upstream is None:
         raise NotFoundError("api_gateway.route_not_found", "API 网关未配置该路由")
-    route = normalize_path_template("/api/blog/private/" + path)
+    route = blog_route_template(path, private=True)
     request.state.route_template = route
     request.state.upstream = upstream.service
     bind_request_context(upstream=upstream.service)
+    tracing.update_current_span(
+        f"{request.method} {route}",
+        {"http.route": route, "upstream": upstream.service},
+    )
     began = time.perf_counter()
     try:
         proxied = await client.request(

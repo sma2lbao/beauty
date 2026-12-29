@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import httpx
 import pytest
+import structlog
 from api_gateway.api.blog_public import resolve_blog_upstream
+from api_gateway.api.blog_routes import blog_route_template
 from api_gateway.main import create_app
+from common.metrics import http_requests_total, http_upstream_requests_total
 from fastapi.testclient import TestClient
+from structlog.testing import capture_logs
 
 from tests.conftest import handler, login, settings
 
@@ -174,3 +178,81 @@ def test_blog_has_separate_rate_limit_bucket() -> None:
         assert limited.status_code == 429
     assert blog_limiter.keys == ["testclient:blog"]
     assert user_limiter.keys == ["testclient:/api/v1/runs"]
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("feed.xml", "/api/blog/feed.xml"),
+        ("posts", "/api/blog/posts"),
+        ("posts/advanced-async-tests", "/api/blog/posts/{slug}"),
+        (
+            "posts/advanced-additional-responses/adjacent",
+            "/api/blog/posts/{slug}/adjacent",
+        ),
+        ("tags", "/api/blog/tags"),
+        ("tags/认证/posts", "/api/blog/tags/{tag}/posts"),
+        ("series", "/api/blog/series"),
+        ("series/学习笔记/posts", "/api/blog/series/{name}/posts"),
+        ("topics", "/api/blog/topics"),
+        ("topics/langgraph", "/api/blog/topics/{slug}"),
+        ("topics/langgraph/posts", "/api/blog/topics/{slug}/posts"),
+        ("archive", "/api/blog/archive"),
+        ("media/media/" + "a" * 32 + ".png", "/api/blog/media/{key}"),
+        ("media/2026/01/cover.png", "/api/blog/media/{key}"),
+        ("preview/posts/draft-one", "/api/blog/preview/posts/{slug}"),
+        ("posts/hello/extra", "/api/blog/_unmatched"),
+        ("posts/hello/adjacent/extra", "/api/blog/_unmatched"),
+        ("tags/认证", "/api/blog/_unmatched"),
+        ("series/学习笔记", "/api/blog/_unmatched"),
+        ("topics/langgraph/extra", "/api/blog/_unmatched"),
+        ("unknown", "/api/blog/_unmatched"),
+        ("posts/../admin", "/api/blog/_unmatched"),
+    ],
+)
+def test_blog_route_template_is_low_cardinality(path: str, expected: str) -> None:
+    assert blog_route_template(path) == expected
+
+
+@pytest.mark.parametrize("client", [blog_settings()], indirect=True)
+def test_blog_route_metrics_and_logs_use_template_not_slug(
+    client: TestClient,
+) -> None:
+    route = "/api/blog/posts/{slug}"
+    raw_route = "/api/blog/posts/advanced-async-tests"
+    before_request = http_requests_total.labels(
+        service="api-gateway", method="GET", route=route, status="404"
+    )._value.get()  # type: ignore[attr-defined]
+    before_upstream = http_upstream_requests_total.labels(
+        service="api-gateway", upstream="blog", route=route, status="404"
+    )._value.get()  # type: ignore[attr-defined]
+    with capture_logs(processors=[structlog.contextvars.merge_contextvars]) as logs:
+        response = client.get(raw_route)
+    assert response.status_code == 404
+    assert (
+        http_requests_total.labels(
+            service="api-gateway", method="GET", route=route, status="404"
+        )._value.get()
+        == before_request + 1
+    )  # type: ignore[attr-defined]
+    assert (
+        http_upstream_requests_total.labels(
+            service="api-gateway", upstream="blog", route=route, status="404"
+        )._value.get()
+        == before_upstream + 1
+    )  # type: ignore[attr-defined]
+    access = [entry for entry in logs if entry["event"] == "http_request"]
+    calls = [entry for entry in logs if entry["event"] == "proxy_call"]
+    assert access[-1]["route"] == route
+    assert calls[-1]["route"] == route
+    assert all(entry.get("route") != raw_route for entry in logs)
+
+
+@pytest.mark.parametrize("client", [blog_settings()], indirect=True)
+def test_blog_chinese_tag_route_is_normalized(client: TestClient) -> None:
+    with capture_logs(processors=[structlog.contextvars.merge_contextvars]) as logs:
+        response = client.get("/api/blog/tags/%E8%AE%A4%E8%AF%81/posts")
+    assert response.status_code == 404
+    access = [entry for entry in logs if entry["event"] == "http_request"]
+    assert access[-1]["route"] == "/api/blog/tags/{tag}/posts"
+    assert all(entry.get("route") != "/api/blog/tags/认证/posts" for entry in logs)

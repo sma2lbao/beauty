@@ -19,18 +19,19 @@ from typing import Annotated
 from urllib.parse import quote
 
 import httpx
+from common import tracing
 from common.errors import NotFoundError, UpstreamError
 from common.logging import bind_request_context, current_context
 from common.middleware import (
     REQUEST_ID_HEADER,
     TRACEPARENT_HEADER,
     current_traceparent,
-    normalize_path_template,
 )
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
+from api_gateway.api.blog_routes import blog_route_template
 from api_gateway.api.deps import get_client, get_settings, require_blog_login
 from api_gateway.api.proxy import Upstream, _base, _record_proxy
 from api_gateway.core.config import Settings
@@ -112,10 +113,14 @@ async def blog_public(
     # 预览链接是 bearer token,额外要求博客登录会话,避免只凭 URL 读取未发布内容。
     if path.strip("/").split("/", 1)[0] == "preview":
         require_blog_login(request)
-    route = normalize_path_template("/api/blog/" + path)
+    route = blog_route_template(path, private=False)
     request.state.route_template = route
     request.state.upstream = upstream.service
     bind_request_context(upstream=upstream.service)
+    tracing.update_current_span(
+        f"{request.method} {route}",
+        {"http.route": route, "upstream": upstream.service},
+    )
     began = time.perf_counter()
     try:
         proxied = await client.request(
