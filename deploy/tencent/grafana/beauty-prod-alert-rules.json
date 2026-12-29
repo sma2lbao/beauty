@@ -1,0 +1,212 @@
+[
+  {
+    "uid": "beauty-prod-5xx-ratio",
+    "title": "Beauty 5xx 比例过高",
+    "folderUID": "beauty",
+    "orgID": 1,
+    "ruleGroup": "beauty-prod",
+    "condition": "C",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-prom",
+        "queryType": "",
+        "relativeTimeRange": { "from": 600, "to": 0 },
+        "model": {
+          "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
+          "editorMode": "code",
+          "expr": "(sum(rate(http_requests_total{cluster=\"tencent-seoul\",status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{cluster=\"tencent-seoul\"}[5m]))",
+          "instant": true,
+          "range": false,
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "legendFormat": "__auto",
+          "refId": "A"
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "queryType": "",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": {
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "expression": "A",
+          "reducer": "last",
+          "refId": "B",
+          "type": "reduce"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "queryType": "",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": {
+          "conditions": [
+            {
+              "evaluator": { "params": [0.01], "type": "gt" },
+              "operator": { "type": "and" },
+              "query": { "params": ["C"] },
+              "reducer": { "type": "last" },
+              "type": "query"
+            }
+          ],
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "expression": "B",
+          "refId": "C",
+          "type": "threshold"
+        }
+      }
+    ],
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "for": "5m",
+    "annotations": {
+      "summary": "Beauty 生产 5xx 比例超过 1%（持续 5m）",
+      "description": "全站 5xx / 全部 HTTP 请求（5m 速率）> 1%。面板：https://cordialweevil1239.grafana.net/d/beauty-prod-overview"
+    },
+    "labels": { "severity": "warning", "team": "beauty" },
+    "isPaused": false
+  },
+  {
+    "uid": "beauty-prod-target-down",
+    "title": "Beauty 服务抓取失败",
+    "folderUID": "beauty",
+    "orgID": 1,
+    "ruleGroup": "beauty-prod",
+    "condition": "C",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-prom",
+        "queryType": "",
+        "relativeTimeRange": { "from": 600, "to": 0 },
+        "model": {
+          "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
+          "editorMode": "code",
+          "expr": "up{cluster=\"tencent-seoul\"}",
+          "instant": true,
+          "range": false,
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "legendFormat": "__auto",
+          "refId": "A"
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "queryType": "",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": {
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "expression": "A",
+          "reducer": "last",
+          "refId": "B",
+          "type": "reduce"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "queryType": "",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": {
+          "conditions": [
+            {
+              "evaluator": { "params": [1], "type": "lt" },
+              "operator": { "type": "and" },
+              "query": { "params": ["C"] },
+              "reducer": { "type": "last" },
+              "type": "query"
+            }
+          ],
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "expression": "B",
+          "refId": "C",
+          "type": "threshold"
+        }
+      }
+    ],
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "for": "2m",
+    "annotations": {
+      "summary": "Beauty 服务 {{ $labels.service }} 抓取失败（up=0，持续 2m）",
+      "description": "检查该服务是否存活、/internal/metrics 是否返回 200；面板：https://cordialweevil1239.grafana.net/d/beauty-prod-overview"
+    },
+    "labels": { "severity": "critical", "team": "beauty" },
+    "isPaused": false
+  },
+  {
+    "uid": "beauty-prod-metrics-absent",
+    "title": "Beauty 指标采集断流",
+    "folderUID": "beauty",
+    "orgID": 1,
+    "ruleGroup": "beauty-prod",
+    "condition": "C",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-prom",
+        "queryType": "",
+        "relativeTimeRange": { "from": 600, "to": 0 },
+        "model": {
+          "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
+          "editorMode": "code",
+          "expr": "absent_over_time(up{cluster=\"tencent-seoul\"}[10m])",
+          "instant": true,
+          "range": false,
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "legendFormat": "__auto",
+          "refId": "A"
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "queryType": "",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": {
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "expression": "A",
+          "reducer": "last",
+          "refId": "B",
+          "type": "reduce"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "queryType": "",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": {
+          "conditions": [
+            {
+              "evaluator": { "params": [0], "type": "gt" },
+              "operator": { "type": "and" },
+              "query": { "params": ["C"] },
+              "reducer": { "type": "last" },
+              "type": "query"
+            }
+          ],
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "expression": "B",
+          "refId": "C",
+          "type": "threshold"
+        }
+      }
+    ],
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "for": "0m",
+    "annotations": {
+      "summary": "Beauty 指标采集断流：10m 内没有 up 序列",
+      "description": "检查 Alloy 容器与 remote_write（Alloy UI / logs alloy）；面板：https://cordialweevil1239.grafana.net/d/beauty-prod-overview"
+    },
+    "labels": { "severity": "critical", "team": "beauty" },
+    "isPaused": false
+  }
+]
