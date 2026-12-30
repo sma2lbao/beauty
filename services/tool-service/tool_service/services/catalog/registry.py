@@ -7,6 +7,7 @@ from typing import Any
 
 from common.tools import ToolDescriptor
 
+from .doc_tools import DOCX_CREATE, PDF_CREATE, PPTX_CREATE, XLSX_CREATE
 from .file_tools import (
     CATALOG_VERSION,
     EDIT,
@@ -28,9 +29,9 @@ from .remote_tools import (
     WEB_SEARCH,
 )
 
-#: 全部工具:read、glob、grep、list_dir、write、edit、exec、run_code、
-#: search_knowledge、fetch、web_search、job_start、job_output、job_kill、
-#: ask_question。
+#: 全部工具:read、glob、grep、list_dir、write、edit、docx_create、xlsx_create、
+#: pptx_create、pdf_create、exec、run_code、search_knowledge、fetch、web_search、
+#: job_start、job_output、job_kill、ask_question。
 TOOLS: tuple[ToolDescriptor, ...] = (
     READ,
     GLOB,
@@ -38,6 +39,10 @@ TOOLS: tuple[ToolDescriptor, ...] = (
     LIST_DIR,
     WRITE,
     EDIT,
+    DOCX_CREATE,
+    XLSX_CREATE,
+    PPTX_CREATE,
+    PDF_CREATE,
     EXEC,
     RUN_CODE,
     SEARCH_KNOWLEDGE,

@@ -24,6 +24,8 @@ class Settings(ServiceSettings, ArtifactStoreSettings):
     # 默认 filesystem(dev/test);生产 WORKSPACE__ARTIFACT_STORE=cos。
     # 通用二进制对象(P3:skill 包 zip)单对象字节上限;超限返回 400 object.too_large
     object_max_bytes: int = 20 * 1024 * 1024
+    # 多产物打包下载的 zip 总字节上限;超限返回 413 artifact.package_too_large
+    artifact_package_max_bytes: int = 100 * 1024 * 1024
     default_workspace_name: str = "默认工作区"
     # 鉴权(架构 §10):auth_* 字段与启动校验继承自 ServiceSettings,
     # 与其他服务同一套 token→账号约定(自建 IdP)。

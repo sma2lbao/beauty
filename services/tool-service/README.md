@@ -1,6 +1,6 @@
 # tool-service(工具服务, :8008)
 
-内置工具的统一执行入口：模型侧只看到裸名工具，目录共 15 个（文件读写、沙箱执行、检索、后台作业、交互提问）——**完整清单与参数 schema 见 [工具目录](../../docs/reference/tool-catalog.md)，不要在这里复写**。执行、限额、审计、幂等与账号隔离都由本服务负责，orchestrator 通过 HTTP 客户端调用；契约见 [tool-service.md](../../docs/contracts/tool-service.md)。
+内置工具的统一执行入口：模型侧只看到裸名工具，目录共 19 个（文件读写、文档生成、沙箱执行、检索、后台作业、交互提问）——**完整清单与参数 schema 见 [工具目录](../../docs/reference/tool-catalog.md)，不要在这里复写**。执行、限额、审计、幂等与账号隔离都由本服务负责，orchestrator 通过 HTTP 客户端调用；契约见 [tool-service.md](../../docs/contracts/tool-service.md)。
 
 ## 职责边界
 

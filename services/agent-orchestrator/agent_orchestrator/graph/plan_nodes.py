@@ -31,7 +31,7 @@ PLAN_SYSTEM_PROMPT = (
     "末尾「## 验收标准」用「- [ ] 」清单逐条列出;"
     "若任务需要产出文件成品(网页、脚本、文档、图片等),追加「## 预期交付物」段,"
     "每行格式为「- [必选] 文件名 | 类型 | 说明」或「- [可选] ...」,"
-    "类型取 html/image/pdf/markdown/document/code/file;"
+    "类型取 html/image/pdf/markdown/document/spreadsheet/presentation/code/file;"
     "不需要文件成品时省略该段。不要输出计划之外的任何文字。"
 )
 

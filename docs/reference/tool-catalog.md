@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从 `services/tool-service/tool_service/services/catalog/` 生成，**不要手改**。
 > 改工具定义后跑 `python scripts/gen-docs.py`；CI 的 docs 门禁会校验新鲜度。
 
-`CATALOG_VERSION` = `2026-11-10.p8`，共 **15** 个工具。风险档：`read` 只读；`write` 受控写；`destructive` 危险，走逐次审批。
+`CATALOG_VERSION` = `2026-12-29.p9`，共 **19** 个工具。风险档：`read` 只读；`write` 受控写；`destructive` 危险，走逐次审批。
 
 | 工具 | 风险 | 执行方式 | 超时 | 参数 | 必填 | 默认 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -15,6 +15,10 @@
 | `list_dir` | read | sandbox | 20s | `path`, `depth`, `include_hidden`, `max_entries` | — | 开 |
 | `write` | write | sandbox | 30s | `path`, `content`, `overwrite`, `create_parents`, `expected_sha256` | `path`, `content` | 开 |
 | `edit` | write | sandbox | 30s | `path`, `old_string`, `new_string`, `replace_all`, `expected_sha256` | `path`, `old_string`, `new_string` | 开 |
+| `docx_create` | write | sandbox | 60s | `path`, `title`, `blocks` | `path`, `blocks` | 开 |
+| `xlsx_create` | write | sandbox | 60s | `path`, `sheets` | `path`, `sheets` | 开 |
+| `pptx_create` | write | sandbox | 90s | `path`, `title`, `subtitle`, `slides` | `path`, `slides` | 开 |
+| `pdf_create` | write | sandbox | 90s | `path`, `title`, `blocks` | `path`, `blocks` | 开 |
 | `exec` | destructive | sandbox | 60s | `command`, `cwd`, `timeout_seconds` | `command` | 开 |
 | `run_code` | destructive | sandbox | 60s | `code`, `cwd`, `timeout_seconds` | `code` | 开 |
 | `search_knowledge` | read | http | 20s | `query`, `limit` | `query` | 开 |
@@ -50,6 +54,22 @@
 ### `edit`
 
 在文件内做一次精确字符串替换;old_string 必须唯一匹配,多处替换需 replace_all=true。写前通常需要先 read 该文件。
+
+### `docx_create`
+
+生成 Word 文档(.docx)并写入工作区。blocks 是结构化内容:heading(text,level 1-4)、paragraph(text)、bullets(items)、table(rows,首行作表头)。需要交付 Word 报告/方案时使用。
+
+### `xlsx_create`
+
+生成 Excel 工作簿(.xlsx)并写入工作区。sheets 每项含 name 与 rows(二维数组,首行通常作表头)。需要交付表格/数据清单时使用。
+
+### `pptx_create`
+
+生成 PowerPoint 演示文稿(.pptx)并写入工作区。可选 title/subtitle 作封面,slides 每项含 title 与 bullets(要点字符串数组)。需要交付幻灯片时使用。
+
+### `pdf_create`
+
+生成 PDF 文档(.pdf)并写入工作区,支持中文。blocks 与 docx_create 相同:heading(text,level 1-4)、paragraph(text)、bullets(items)、table(rows)。
 
 ### `exec`
 

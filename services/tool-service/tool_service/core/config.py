@@ -111,6 +111,9 @@ class Settings(ServiceSettings):
     # (与 exec/run_code 同款),因此默认关闭;作业跑在既有工作区沙箱里,
     # 默认无网络,沙箱被回收时作业状态记为 lost(不保证 at-least-once)。
     jobs_enabled: bool = False
+    # P0-4:文档生成工具(docx/xlsx/pptx/pdf,risk=WRITE)。默认开启;
+    # 关闭后四个工具在目录/详情/执行三处一致地"不存在"。
+    documents_enabled: bool = True
     #: 单个作业最长运行秒数;超过后在下一次 job_output/job_kill 时标记 timeout 并终止。
     job_max_runtime_seconds: int = 600
     #: 单账号并发 running 作业上限;超限 job_start 回 tool.budget_exceeded。

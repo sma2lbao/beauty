@@ -35,6 +35,7 @@ class FakeSandbox:
     def __init__(self) -> None:
         self.ensured: list[dict[str, Any]] = []
         self.execs: list[dict[str, Any]] = []
+        self.files: list[dict[str, Any]] = []
         self.touched: list[str] = []
         self.closed = False
 
@@ -92,6 +93,18 @@ class FakeSandbox:
 
     async def touch(self, account_id: str, sandbox_id: str) -> None:
         self.touched.append(sandbox_id)
+
+    async def write_file(
+        self, account_id: str, sandbox_id: str, path: str, data: bytes
+    ) -> None:
+        self.files.append(
+            {
+                "account_id": account_id,
+                "sandbox_id": sandbox_id,
+                "path": path,
+                "data": data,
+            }
+        )
 
     async def aclose(self) -> None:
         self.closed = True

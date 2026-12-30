@@ -364,7 +364,12 @@ async def proxy(
             stream=False,
         )
     passthrough = {}
-    for header in ("content-disposition", "cache-control"):
+    for header in (
+        "content-disposition",
+        "cache-control",
+        "content-security-policy",
+        "x-content-type-options",
+    ):
         value = proxied.headers.get(header)
         if value:
             passthrough[header] = value

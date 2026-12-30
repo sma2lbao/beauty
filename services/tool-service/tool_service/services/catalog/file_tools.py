@@ -12,7 +12,7 @@ from tool_service.constants import (
 )
 
 #: 目录版本随镜像发布,写进 /v1/tools 响应与审计行。
-CATALOG_VERSION = "2026-11-10.p8"
+CATALOG_VERSION = "2026-12-29.p9"
 
 READ = ToolDescriptor(
     name="read",

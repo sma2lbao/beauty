@@ -38,16 +38,20 @@ def test_list_tools_exposes_function_slice(client: TestClient) -> None:
         "list_dir",
         "write",
         "edit",
+        "docx_create",
+        "xlsx_create",
+        "pptx_create",
+        "pdf_create",
         "search_knowledge",
         "ask_question",
     ]
     assert body["tools"][0]["executor"] == "sandbox"
     assert body["tools"][0]["risk"] == "read"
     assert body["tools"][4]["risk"] == "write"
-    assert body["tools"][6]["executor"] == "http"
-    assert body["tools"][6]["risk"] == "read"
-    assert body["tools"][7]["kind"] == "interaction"
-    assert body["tools"][7]["executor"] == "none"
+    assert body["tools"][10]["executor"] == "http"
+    assert body["tools"][10]["risk"] == "read"
+    assert body["tools"][11]["kind"] == "interaction"
+    assert body["tools"][11]["executor"] == "none"
 
 
 def test_list_tools_filters_by_kind_and_scope(client: TestClient) -> None:

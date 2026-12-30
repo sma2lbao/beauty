@@ -4,7 +4,7 @@
  *
  * 新的下载端点是带鉴权的二进制接口,图片要先取 Blob 再 `URL.createObjectURL`,
  * 因此组件既接受 `src`(`<img>` 源),也接受旧的 `content`(内联正文)。
- * PDF/Office 等二进制暂不做内嵌预览,提示用户下载。
+ * PDF/Office 的服务端预览由 `/changes` 页用预览端点 + iframe 单独渲染。
  */
 import { CodePreview } from '@/components/console/diff-view';
 import { Markdown } from '@/components/console/markdown';

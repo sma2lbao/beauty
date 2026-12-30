@@ -16,6 +16,8 @@ vi.mock('@/lib/workspace-api', () => ({
     artifacts: vi.fn(),
     artifact: vi.fn(),
     downloadArtifact: vi.fn(),
+    previewArtifact: vi.fn(),
+    packageArtifacts: vi.fn(),
     removeArtifact: vi.fn(),
   },
 }));
@@ -144,5 +146,60 @@ describe('ChangesPage', () => {
     renderPage();
 
     expect(await screen.findByText(/未登录或令牌已失效/)).toBeInTheDocument();
+  });
+
+  it('Office 产物走服务端预览并用沙箱 iframe 渲染', async () => {
+    const docx = {
+      ...markdownArtifact,
+      id: 'd1',
+      kind: 'document',
+      title: '季度报告',
+      filename: '季度报告.docx',
+      content_type:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      source: 'sandbox',
+    };
+    vi.mocked(workspaceApi.artifacts).mockResolvedValue([docx]);
+    vi.mocked(workspaceApi.previewArtifact).mockResolvedValue(
+      new Blob(['<html><body>季度报告</body></html>'], { type: 'text/html' }),
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    renderPage();
+
+    const frame = await screen.findByTitle('季度报告');
+    expect(workspaceApi.previewArtifact).toHaveBeenCalledWith('d1');
+    expect(frame).toHaveAttribute('src', 'blob:preview');
+    expect(frame).toHaveAttribute('sandbox', '');
+    expect(screen.getAllByText(/sandbox/).length).toBeGreaterThan(0);
+  });
+
+  it('勾选多个产物后打包下载 zip', async () => {
+    vi.mocked(workspaceApi.artifacts).mockResolvedValue([
+      diffArtifact,
+      markdownArtifact,
+    ]);
+    vi.mocked(workspaceApi.artifact).mockResolvedValue({
+      ...diffArtifact,
+      content: '@@ -1 +1 @@\n- a\n+ b',
+    });
+    vi.mocked(workspaceApi.packageArtifacts).mockResolvedValue(
+      new Blob(['zip'], { type: 'application/zip' }),
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:zip');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderPage();
+
+    await screen.findByText('周报.md');
+    screen.getByLabelText('选择 src/middleware/session-guard.ts').click();
+    screen.getByLabelText('选择 周报.md').click();
+    const button = screen.getByRole('button', { name: /打包下载\(2\)/ });
+    expect(button).toBeEnabled();
+    button.click();
+
+    await vi.waitFor(() =>
+      expect(workspaceApi.packageArtifacts).toHaveBeenCalledWith(['a1', 'a2']),
+    );
   });
 });

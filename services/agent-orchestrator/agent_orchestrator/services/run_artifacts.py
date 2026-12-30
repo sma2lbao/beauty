@@ -276,6 +276,7 @@ async def _mirror_artifacts(
                     content=data.decode("utf-8", "replace"),
                     filename=row.filename,
                     content_type=content_type,
+                    source=row.source,
                     run_id=run.id,
                     workspace_id=run.workspace_id,
                 )
@@ -287,6 +288,7 @@ async def _mirror_artifacts(
                     data=data,
                     filename=row.filename or artifacts.artifact_download_name(row),
                     content_type=content_type,
+                    source=row.source,
                     run_id=run.id,
                     workspace_id=run.workspace_id,
                 )

@@ -10,19 +10,25 @@ filesystem 后端两者都进对象存储,行里只留 object_key。
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import io
+import json
 import re
+import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 from common.artifacts import DATABASE_BACKEND, ArtifactStore, build_artifact_key
-from common.errors import StorageError
+from common.errors import AppError, StorageError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_service.models.workspace import WorkspaceArtifact
 from workspace_service.repositories import ArtifactRepository
 from workspace_service.schemas.workspace import ArtifactCreate
 from workspace_service.services import workspaces as workspaces_service
+from workspace_service.services.preview import Preview, render_preview
 
 TEXT_CONTENT_TYPE = "text/markdown"
 BINARY_CONTENT_TYPE = "application/octet-stream"
@@ -39,6 +45,11 @@ _SUFFIX_BY_CONTENT_TYPE = {
     "application/xml": ".xml",
     "application/pdf": ".pdf",
     "application/zip": ".zip",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": (
+        ".pptx"
+    ),
     "application/octet-stream": ".bin",
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -52,6 +63,13 @@ _STRUCTURED_TEXT_TYPES = {
     "application/javascript",
 }
 _SAFE_EXT = re.compile(r"^\.[A-Za-z0-9_-]{1,16}$")
+_UNSAFE_FILENAME_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
+
+class PackageTooLargeError(AppError):
+    """多产物打包超过总字节上限。"""
+
+    status = 413
 
 
 def is_text_content_type(content_type: str | None) -> bool:
@@ -135,6 +153,7 @@ async def create_artifact(
         title=data.title,
         filename=filename,
         content_type=content_type,
+        source=data.source,
         storage=store.backend if store is not None else DATABASE_BACKEND,
         size_bytes=len(payload),
         # database 后端:文本进 content,二进制进 content_bytes
@@ -222,3 +241,104 @@ async def delete_artifact(
     if record.object_key and store is not None:
         await store.delete(record.object_key)
     await artifacts.delete(record)
+
+
+# ---- 预览与打包 ---------------------------------------------------------
+
+
+async def preview_artifact(
+    session: AsyncSession,
+    account_id: str,
+    artifact_id: str,
+    store: ArtifactStore | None,
+) -> Preview:
+    """生成服务端预览:PDF 原样返回,Office 解析为 HTML。"""
+    record = await require_artifact(session, account_id, artifact_id)
+    data = await load_bytes(record, store)
+    # 预览解析是同步 CPU 操作,放线程里避免阻塞事件循环。
+    return await asyncio.to_thread(
+        render_preview, data, record.content_type, artifact_filename(record)
+    )
+
+
+def _package_name(record: WorkspaceArtifact, used: set[str]) -> str:
+    """zip 内文件名:去路径与控制字符,重名时追加 (2)/(3)…。"""
+    raw = artifact_filename(record).replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = _UNSAFE_FILENAME_CHARS.sub("_", raw).strip(" .") or "artifact"
+    stem, dot, suffix = cleaned.rpartition(".")
+    if not dot:
+        stem, suffix = cleaned, ""
+    candidate = cleaned
+    counter = 2
+    while candidate.lower() in used:
+        candidate = f"{stem} ({counter}).{suffix}" if suffix else f"{stem} ({counter})"
+        counter += 1
+    used.add(candidate.lower())
+    return candidate
+
+
+def _build_package_zip(
+    items: list[tuple[str, bytes]], manifest: list[dict[str, object]]
+) -> bytes:
+    """纯内存打包(同步,供线程调用):逐件写入字节并附 manifest.json。"""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in items:
+            archive.writestr(name, data)
+        archive.writestr(
+            "manifest.json",
+            json.dumps(
+                {
+                    "generated_at": datetime.now(UTC).isoformat(),
+                    "artifacts": manifest,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+        )
+    return buffer.getvalue()
+
+
+async def package_artifacts(
+    session: AsyncSession,
+    account_id: str,
+    artifact_ids: list[str],
+    store: ArtifactStore | None,
+    *,
+    max_bytes: int,
+) -> bytes:
+    """把多个交付物打成 zip(附 manifest.json);任一 id 越权/不存在即 404。"""
+    ordered: list[str] = list(dict.fromkeys(artifact_ids))
+    records: list[WorkspaceArtifact] = []
+    for artifact_id in ordered:
+        records.append(await require_artifact(session, account_id, artifact_id))
+    used: set[str] = {"manifest.json"}
+    items: list[tuple[str, bytes]] = []
+    manifest: list[dict[str, object]] = []
+    total = 0
+    for record in records:
+        data = await load_bytes(record, store)
+        total += len(data)
+        if total > max_bytes:
+            raise PackageTooLargeError(
+                "artifact.package_too_large",
+                "打包内容超过大小上限",
+                details={"limit_bytes": max_bytes},
+            )
+        name = _package_name(record, used)
+        items.append((name, data))
+        manifest.append(
+            {
+                "id": record.id,
+                "name": name,
+                "title": record.title,
+                "kind": record.kind,
+                "filename": artifact_filename(record),
+                "content_type": record.content_type,
+                "source": record.source,
+                "run_id": record.run_id,
+                "size_bytes": record.size_bytes,
+            }
+        )
+    # 压缩是同步 CPU/内存操作,放线程里避免阻塞事件循环。
+    return await asyncio.to_thread(_build_package_zip, items, manifest)

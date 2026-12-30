@@ -41,7 +41,7 @@
 `plan` 阶段产出的 Markdown 计划包含「## 验收标准」与「## 预期交付物」两段。解析器从 Markdown 提取：
 
 - 验收标准列表：保留顺序、去重、裁剪空白；
-- 预期交付物列表：`filename`、`kind`（`html` / `image` / `pdf` / `markdown` / `document` / `code` / `file`）、`description`、`required`。
+- 预期交付物列表：`filename`、`kind`（`html` / `image` / `pdf` / `markdown` / `document` / `spreadsheet` / `presentation` / `code` / `file`）、`description`、`required`。
 
 规则：
 
@@ -253,3 +253,28 @@
 - **非 Git 大目录**：非 Git 工作区仍受归档上限；超大文件/目录不在快照内。
 - **快照内容敏感**：快照保存工作区文件内容与补丁，必须按账号隔离、受保留期与删除策略约束；凭据剥离与密钥扫描是必须项。
 - **远端私有仓凭据未接入**：远端 clone 兜底当前不注入连接器短时凭据；私有仓无可用 mirror / bundle 时可能恢复失败，按 `repo_restore_failed` 告警降级。
+
+## 10. 产物生成、预览与打包（P0-4）
+
+**生成（tool-service 文档工具）**：catalog 新增 `docx_create` / `xlsx_create` / `pptx_create` / `pdf_create`，风险档均为 `WRITE`（走审批策略，chat 模式不装配），能力开关 `TOOL__DOCUMENTS_ENABLED`（默认开）。工具在 tool-service 进程内生成字节：docx 用 python-docx、xlsx 用 openpyxl，pptx/pdf 用纯标准库生成（不引入 Pillow 等第三方依赖；PDF 使用 Adobe-GB1 预定义中文 CID 字体 `STSong-Light`），再经 workspace-service 沙箱 `write_file` 写入 `/workspace`；工具服务不直接访问宿主文件系统。
+
+- 参数：`docx_create` / `pdf_create` 接收 `path`、可选 `title` 与 `blocks`（`heading` / `paragraph` / `bullets` / `table`）；`xlsx_create` 接收 `path` 与 `sheets[{name, rows}]`；`pptx_create` 接收 `path`、可选 `title` / `subtitle` 与 `slides[{title, bullets}]`。
+- 路径：相对工作区路径或以 `/workspace/` 开头；拒绝 `..`、工作区外绝对路径、写入拒绝名单与控制字符；扩展名必须与工具匹配（`.docx` / `.xlsx` / `.pptx` / `.pdf`）。
+- 结果：`{ok, path, filename, bytes, content_type, kind, sha256, notes}`；成功写入计入单 run 写配额（`WRITE_TOOL_NAMES`），进度守卫按 `paths` 记为进展。单件生成上限 5 MiB（与交付物回收/默认写预算一致）；文档工具不走读前置门禁（整文件生成，审批策略与 WRITE 风险下限仍在），chat 路径不装配（产物需走 run 交付回收）。
+- 生成失败（渲染库异常、内容不合法）返回工具错误信封（`tool.invalid_args` / `tool.render_failed` / `tool.too_large`），不产生部分文件。
+
+**预览（workspace-service）**：`GET /v1/artifacts/{artifact_id}/preview`。
+
+- PDF：原样返回 `application/pdf`（`Content-Disposition: inline`），前端用 iframe 内嵌。
+- Office（docx / xlsx / pptx）：服务端用标准库（`zipfile` + ElementTree）解析为无脚本 HTML（标题 / 段落 / 列表 / 表格、工作表、幻灯片），响应带 `Content-Security-Policy: sandbox` 与 `X-Content-Type-Options: nosniff`，所有文本转义。预览是纯函数，不依赖沙箱存活或 LibreOffice。
+- 决策：不采用沙箱内 LibreOffice 转换——预览必须在沙箱回收/离线/多副本下可用，且避免为镜像增加数百 MB 依赖；复杂版式（图表、公式、精确分页）以下载原文件为准。
+- 错误：不支持的类型 415 `artifact.preview_unsupported`；文件损坏/缺部件 422 `artifact.preview_failed`；单部件超过 20 MiB 或解压总量超过 100 MiB 413 `artifact.preview_too_large`；跨账号 404。
+
+**打包（workspace-service）**：`POST /v1/artifacts:package`，请求体 `{ids: string[]}`（1–50 个，去重保序）。
+
+- 响应 `application/zip`，逐件写入原始字节，重名文件追加 ` (2)` / ` (3)` 后缀；附 `manifest.json` 记录每件的 `id/name/title/kind/filename/content_type/source/run_id/size_bytes`。
+- 任一 id 不存在或属于其它账号 → 404；zip 总字节超过 `WORKSPACE__ARTIFACT_PACKAGE_MAX_BYTES`（默认 100 MiB）→ 413 `artifact.package_too_large`。
+
+**元数据**：`workspace_artifacts` 新增 `source` 列（迁移 `d4a7c2e9f1b3`），`ArtifactCreate` / `ArtifactMeta` / `ArtifactRead` 均带 `source`；编排器镜像交付物时透传 run artifact 的 `source`（report / skill / mcp / sandbox / reply）。`content_type` 仍为 MIME 真源，新增 Office 三种 MIME 的后缀映射。
+
+**Web `/changes`**：列表显示 `source` 与 MIME；选中 PDF/Office 时调用预览端点（Blob + iframe，Office 预览 iframe 带 `sandbox=""`）；列表提供多选复选框与「打包下载」按钮，调用打包端点保存 zip。

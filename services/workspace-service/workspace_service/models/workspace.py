@@ -58,4 +58,6 @@ class WorkspaceArtifact(UUIDMixin, AccountMixin, TimestampMixin, Base):
     content: Mapped[str | None] = mapped_column(Text)
     filename: Mapped[str | None] = mapped_column(String(255))
     content_type: Mapped[str | None] = mapped_column(String(128))
+    # 产物来源(report/skill/mcp/sandbox/reply 等),由登记方传入,用于展示与溯源
+    source: Mapped[str | None] = mapped_column(String(32))
     content_bytes: Mapped[bytes | None] = mapped_column(LargeBinary)

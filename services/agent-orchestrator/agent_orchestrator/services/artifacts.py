@@ -55,6 +55,13 @@ _EXTENSION_BY_CONTENT_TYPE = {
     "text/csv": ".csv",
     "application/json": ".json",
     "application/pdf": ".pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (
+        ".docx"
+    ),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": (
+        ".pptx"
+    ),
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/webp": ".webp",
@@ -127,10 +134,22 @@ def is_text_artifact(row: RunArtifact) -> bool:
 
 
 def infer_kind(content_type: str | None) -> str:
-    """按 content_type 推导交付物种类(image/markdown/text/file)。"""
+    """按 content_type 推导交付物种类(image/pdf/office/markdown/text/file)。"""
     base = _base_content_type(content_type)
     if base.startswith("image/"):
         return "image"
+    if base == "application/pdf":
+        return "pdf"
+    if base == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ):
+        return "document"
+    if base == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+        return "spreadsheet"
+    if base == (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ):
+        return "presentation"
     if base in {"text/markdown", "text/x-markdown"}:
         return "markdown"
     if base.startswith("text/") or base == "application/json":

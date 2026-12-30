@@ -8,6 +8,9 @@ import {
   imageMimeOf,
   isImageArtifact,
   isMarkdownArtifact,
+  isOfficeArtifact,
+  isPdfArtifact,
+  isServerPreviewArtifact,
   isTextArtifact,
   pickPrimaryArtifact,
   primaryArtifactRank,
@@ -21,6 +24,39 @@ afterEach(() => {
 });
 
 describe('artifact helpers', () => {
+  it('识别 PDF/Office 并给出服务端预览与扩展名', () => {
+    const docx = {
+      title: '季度报告',
+      kind: 'file',
+      filename: '季度报告.docx',
+      content_type:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+    const pdf = {
+      title: '报告',
+      kind: 'file',
+      filename: '报告.pdf',
+      content_type: 'application/pdf',
+    };
+    expect(isOfficeArtifact(docx)).toBe(true);
+    expect(isPdfArtifact(pdf)).toBe(true);
+    expect(isServerPreviewArtifact(docx)).toBe(true);
+    expect(isServerPreviewArtifact(pdf)).toBe(true);
+    expect(isServerPreviewArtifact({ kind: 'markdown', content: '# a' })).toBe(
+      false,
+    );
+    expect(artifactExtension(docx)).toBe('docx');
+    // 历史上传的 generic MIME 需要回退扩展名识别
+    const legacyPdf = {
+      title: '报告',
+      kind: 'file',
+      filename: '报告.pdf',
+      content_type: 'application/octet-stream',
+    };
+    expect(isPdfArtifact(legacyPdf)).toBe(true);
+    expect(isServerPreviewArtifact(legacyPdf)).toBe(true);
+  });
+
   it('识别内联图片并忽略远程 URL/非法内容', () => {
     expect(imageMimeOf(PNG)).toBe('image/png');
     expect(imageMimeOf('data:image/jpeg;base64,AAAA')).toBe('image/jpeg');

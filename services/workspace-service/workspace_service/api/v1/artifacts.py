@@ -20,6 +20,7 @@ from workspace_service.models.workspace import WorkspaceArtifact
 from workspace_service.schemas.workspace import (
     ArtifactCreate,
     ArtifactMeta,
+    ArtifactPackageRequest,
     ArtifactRead,
 )
 from workspace_service.services import artifacts as artifacts_service
@@ -89,6 +90,58 @@ async def download_artifact(
     )
 
 
+@router.get("/artifacts/{artifact_id}/preview")
+async def preview_artifact(
+    artifact_id: str, session: DBSession, account_id: AccountId, store: StoreDep
+) -> Response:
+    """服务端预览:PDF 原样返回(inline),Office 转成无脚本 HTML。"""
+    preview = await artifacts_service.preview_artifact(
+        session, account_id, artifact_id, store
+    )
+    is_html = preview.media_type.startswith("text/html")
+    return Response(
+        content=preview.body,
+        media_type=preview.media_type,
+        headers={
+            "Content-Disposition": "inline",
+            "Cache-Control": "private, no-store",
+            # 预览内容只由服务端生成/原样 PDF;禁止脚本执行与外部资源加载
+            "Content-Security-Policy": (
+                ("sandbox; " if is_html else "")
+                + "default-src 'none'; style-src 'unsafe-inline'; "
+                "img-src data:; object-src 'none'; frame-ancestors 'self'"
+            ),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.post("/artifacts:package")
+async def package_artifacts(
+    body: ArtifactPackageRequest,
+    session: DBSession,
+    account_id: AccountId,
+    settings: SettingsDep,
+    store: StoreDep,
+) -> Response:
+    """多产物打包:返回 zip(含 manifest.json),跨账号/缺失 id 统一 404。"""
+    data = await artifacts_service.package_artifacts(
+        session,
+        account_id,
+        body.ids,
+        store,
+        max_bytes=settings.artifact_package_max_bytes,
+    )
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''artifacts.zip",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.delete("/artifacts/{artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_artifact(
     artifact_id: str, session: DBSession, account_id: AccountId, store: StoreDep
@@ -107,6 +160,7 @@ def _to_read(record: WorkspaceArtifact, content: str | None) -> ArtifactRead:
         title=record.title,
         filename=record.filename,
         content_type=record.content_type,
+        source=record.source,
         storage=record.storage,
         size_bytes=record.size_bytes,
         created_at=record.created_at,
