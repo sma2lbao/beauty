@@ -409,4 +409,4 @@ POST /v1/runs/{run_id}/answer
 
 ### 5.11 文档生成（P0-4）
 
-`docx_create` / `xlsx_create` / `pptx_create` / `pdf_create`，风险 `WRITE`，开关 `TOOL__DOCUMENTS_ENABLED`（默认开）。字节在 tool-service 进程内生成（python-docx / openpyxl / python-pptx / reportlab），经 workspace-service 沙箱 `write_file` 写入 `/workspace`；路径限工作区内、扩展名须与工具匹配，单件上限 5 MiB。文档工具不走读前置门禁（整文件生成，审批策略与 WRITE 风险下限仍在），chat 路径不装配。结果 `{ok,path,filename,bytes,content_type,kind,sha256,notes}`，计入单 run 写配额。预览与打包端点见 [workspace-deliverables.md](./workspace-deliverables.md) §10。
+`docx_create` / `xlsx_create` / `pptx_create` / `pdf_create`，风险 `WRITE`，开关 `TOOL__DOCUMENTS_ENABLED`（默认开）。字节在 tool-service 进程内生成（docx 用 python-docx、xlsx 用 openpyxl，pptx/pdf 为纯标准库生成），经 workspace-service 沙箱 `write_file` 写入 `/workspace`；路径限工作区内、扩展名须与工具匹配，单件上限 5 MiB。文档工具不走读前置门禁（整文件生成，审批策略与 WRITE 风险下限仍在），chat 路径不装配。结果 `{ok,path,filename,bytes,content_type,kind,sha256,notes}`，计入单 run 写配额。预览与打包端点见 [workspace-deliverables.md](./workspace-deliverables.md) §10。

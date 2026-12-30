@@ -256,7 +256,7 @@
 
 ## 10. 产物生成、预览与打包（P0-4）
 
-**生成（tool-service 文档工具）**：catalog 新增 `docx_create` / `xlsx_create` / `pptx_create` / `pdf_create`，风险档均为 `WRITE`（走审批策略，chat 模式不装配），能力开关 `TOOL__DOCUMENTS_ENABLED`（默认开）。工具在 tool-service 进程内用 python-docx / openpyxl / python-pptx / reportlab 生成字节（PDF 使用内置中文 CID 字体 `STSong-Light`），再经 workspace-service 沙箱 `write_file` 写入 `/workspace`；工具服务不直接访问宿主文件系统。
+**生成（tool-service 文档工具）**：catalog 新增 `docx_create` / `xlsx_create` / `pptx_create` / `pdf_create`，风险档均为 `WRITE`（走审批策略，chat 模式不装配），能力开关 `TOOL__DOCUMENTS_ENABLED`（默认开）。工具在 tool-service 进程内生成字节：docx 用 python-docx、xlsx 用 openpyxl，pptx/pdf 用纯标准库生成（不引入 Pillow 等第三方依赖；PDF 使用 Adobe-GB1 预定义中文 CID 字体 `STSong-Light`），再经 workspace-service 沙箱 `write_file` 写入 `/workspace`；工具服务不直接访问宿主文件系统。
 
 - 参数：`docx_create` / `pdf_create` 接收 `path`、可选 `title` 与 `blocks`（`heading` / `paragraph` / `bullets` / `table`）；`xlsx_create` 接收 `path` 与 `sheets[{name, rows}]`；`pptx_create` 接收 `path`、可选 `title` / `subtitle` 与 `slides[{title, bullets}]`。
 - 路径：相对工作区路径或以 `/workspace/` 开头；拒绝 `..`、工作区外绝对路径、写入拒绝名单与控制字符；扩展名必须与工具匹配（`.docx` / `.xlsx` / `.pptx` / `.pdf`）。

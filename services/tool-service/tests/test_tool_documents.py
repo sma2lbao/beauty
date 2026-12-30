@@ -9,7 +9,6 @@ from typing import Any
 
 from common.tools import ExecutorKind, ToolRisk
 from openpyxl import load_workbook
-from pptx import Presentation
 from pypdf import PdfReader
 from tool_service.services import catalog
 
@@ -116,16 +115,22 @@ async def test_pptx_create_writes_presentation(tmp_path: Path) -> None:
     )
 
     assert outcome.response.ok is True
-    presentation = Presentation(io.BytesIO(provider.written_files[0]["data"]))
-    assert len(presentation.slides) == 3  # 封面 + 两页
-    texts = [
-        shape.text_frame.text
-        for slide in presentation.slides
-        for shape in slide.shapes
-        if shape.has_text_frame
-    ]
+    data = provider.written_files[0]["data"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = set(archive.namelist())
+        assert "ppt/presentation.xml" in names
+        assert "ppt/slides/slide1.xml" in names
+        assert "ppt/slides/slide3.xml" in names
+        assert "ppt/slides/slide4.xml" not in names
+        presentation = archive.read("ppt/presentation.xml").decode("utf-8")
+        assert presentation.count("<p:sldId ") == 3  # 封面 + 两页
+        texts = "".join(
+            archive.read(f"ppt/slides/slide{index}.xml").decode("utf-8")
+            for index in (1, 2, 3)
+        )
     assert "年度复盘" in texts
-    assert "收入 +30%" in "\n".join(texts)
+    assert "收入 +30%" in texts
+    assert "扩展渠道" in texts
     assert outcome.response.result["kind"] == "presentation"
 
 
