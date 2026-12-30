@@ -21,7 +21,14 @@ from tool_service.schemas.tools import ToolCallRead
 
 PATH_LIST_PREFIX = "["
 #: 计入单 run 写配额的正式工具名。
-WRITE_TOOL_NAMES = ("write", "edit")
+WRITE_TOOL_NAMES = (
+    "write",
+    "edit",
+    "docx_create",
+    "xlsx_create",
+    "pptx_create",
+    "pdf_create",
+)
 
 
 def decode_paths(raw: str) -> list[str]:

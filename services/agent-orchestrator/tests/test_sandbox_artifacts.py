@@ -108,7 +108,25 @@ def test_content_type_and_kind_whitelist() -> None:
     assert sandbox_artifacts.kind_for("text/html") == "html"
     assert sandbox_artifacts.kind_for("text/html; charset=utf-8") == "html"
     assert sandbox_artifacts.kind_for("image/svg+xml") == "image"
-    assert sandbox_artifacts.kind_for("application/pdf") == "file"
+    assert sandbox_artifacts.kind_for("application/pdf") == "pdf"
+    assert (
+        sandbox_artifacts.kind_for(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        == "document"
+    )
+    assert (
+        sandbox_artifacts.kind_for(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        == "spreadsheet"
+    )
+    assert (
+        sandbox_artifacts.kind_for(
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
+        == "presentation"
+    )
 
 
 def test_capture_targets_only_successful_whitelisted_unique_paths() -> None:

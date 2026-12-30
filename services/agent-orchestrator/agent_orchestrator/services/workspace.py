@@ -44,6 +44,7 @@ class Workspace(Protocol):
         run_id: str | None = None,
         filename: str | None = None,
         content_type: str | None = None,
+        source: str | None = None,
         data: bytes | None = None,
         workspace_id: str | None = None,
     ) -> dict[str, Any]: ...
@@ -133,6 +134,7 @@ class WorkspaceClient:
         run_id: str | None = None,
         filename: str | None = None,
         content_type: str | None = None,
+        source: str | None = None,
         data: bytes | None = None,
         workspace_id: str | None = None,
     ) -> dict[str, Any]:
@@ -147,6 +149,7 @@ class WorkspaceClient:
             "kind": kind,
             "run_id": run_id,
             "workspace_id": workspace_id,
+            "source": source,
         }
         if data is not None:
             payload["content_base64"] = base64.b64encode(data).decode("ascii")

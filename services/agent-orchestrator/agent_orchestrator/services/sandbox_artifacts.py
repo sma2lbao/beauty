@@ -31,6 +31,13 @@ CONTENT_TYPE_BY_SUFFIX = {
     ".gif": "image/gif",
     ".webp": "image/webp",
     ".pdf": "application/pdf",
+    ".docx": (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ),
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ),
 }
 
 #: 单件上限:交付物还要进工作区镜像与前端预览,超大资产不适合逐件回读。
@@ -100,10 +107,9 @@ def content_type_for(filename: str) -> str | None:
 
 
 def kind_for(content_type: str) -> str:
-    """交付物种类:HTML 单独一类,前端据此给"直接打开"的预览,而不是当代码看。
+    """交付物种类:与 graph/workspace_changes.kind_for 同一口径。
 
-    services/artifacts.py:infer_kind 会把 text/html 归成通配的 text,
-    前端就没有可识别的信号;这里显式给 html。
+    前端据此给 HTML/Office/PDF 对应预览与徽标,而不是归成通配的 file。
     """
 
     base = content_type.split(";", 1)[0].strip().lower()
@@ -111,6 +117,20 @@ def kind_for(content_type: str) -> str:
         return "html"
     if base.startswith("image/"):
         return "image"
+    if base == "application/pdf":
+        return "pdf"
+    if base == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ):
+        return "document"
+    if base == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+        return "spreadsheet"
+    if base == (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ):
+        return "presentation"
+    if base in {"text/markdown", "text/x-markdown"}:
+        return "markdown"
     return "file"
 
 

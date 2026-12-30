@@ -31,7 +31,6 @@
   - **检索评测（K8）**：30 条 golden + recall@5/MRR/延迟基线进 CI；先有尺子再调算法与参数。
   - **配额与集合（K9）**：账号级文档数/字节配额与集合分组，超限 429/400 语义明确。
   - **语义化默认值**：生产默认走 `gateway` 嵌入，rerank 可配置开启；落点 `llm-gateway` 嵌入/重排、`evalkit` 检索评测。
-- **P0-4 产物生成/预览/打包**：现状只有单交付物下载，无 docx/xlsx/pptx/pdf 生成，无服务端预览与多文件打包。验收=四类文档可生成，PDF/Office 可预览，多产物可 zip 下载，artifact 带 MIME 与来源。落点=`tool-service` 文档工具、沙箱内 LibreOffice、`workspace-service` 预览/打包端点、Web `/changes`。
 - **P0-5 无人值守安全边界**：策略/规则校验/审计/`sandboxMs` 已落地（见上方「沙箱出网与计量」）；仍缺 sandboxd 侧 egress proxy 的实际拦截、凭据代理（真实 secret 不进沙箱，只发短时 opaque token）、工具/MCP 输出提示注入过滤。验收=allowlist 模式下默认拒绝、被拒连接可审计、沙箱内读不到明文凭据。落点=`workspace-service` sandboxd provider 与策略表、`tool-service` 输出过滤；契约见 [sandbox-egress.md](contracts/sandbox-egress.md)。
 - **P1-6 账号闭环**：现状无密码重置、无邮箱验证、无计费扣费（只有配额准入）。验收=邮箱验证 + 重置密码全流程；额度包/订阅与扣费口径明确。落点=`account-service` 认证与 usage ledger、`api-gateway` 回调、Web 登录/设置页。
 - **P1-7 分享/导出/会话分支**：现状分享只是复制 URL，无只读分享页、无会话导出、历史轮次不可编辑、无消息分支。验收=artifact/会话签名分享（可撤销、可过期）、会话导出、消息分支切换。落点=`workspace-service` 分享 token、`agent-orchestrator` 会话导出与分支、Web。
@@ -45,6 +44,7 @@
 
 ## 已完成（按时间倒序留档）
 
+- **~~P0-4 产物生成/预览/打包~~ ✅ 已落地（2026-12-29）**：`tool-service` 新增 `docx_create`/`xlsx_create`/`pptx_create`/`pdf_create`（risk=WRITE，开关 `TOOL__DOCUMENTS_ENABLED`），进程内用 python-docx/openpyxl/python-pptx/reportlab 生成后经沙箱 `write_file` 落盘；`workspace-service` 新增 `GET /v1/artifacts/{id}/preview`（PDF 原样、Office 标准库解析为无脚本 HTML，不依赖 LibreOffice）与 `POST /v1/artifacts:package`（zip + manifest.json），`workspace_artifacts.source` 迁移透传交付物来源；Web `/changes` 支持 PDF/Office 预览、多选打包下载与来源/MIME 展示。契约见 [workspace-deliverables.md](contracts/workspace-deliverables.md) §10。
 - **~~P0-2 定时/触发/主动任务~~ ✅ 已落地（2026-12-27）**：`agent-orchestrator` 新增 `automations` / `automation_triggers` / `automation_occurrences` / `automation_events` 表与调度循环，支持多触发器 OR（cron/单次/内部域事件/API 触发）、occurrence 幂等、每次触发 token/金额/墙钟预算、滚动限流、并发溢出队列、失败退避与自动暂停、计划自动批准、站内通知，以及 Web `/automations` 管理页（含触发器完整字段编辑与 cron 预览）与公开 API trigger 透传；契约见 [automations.md](contracts/automations.md)。残余：外部连接器事件源尚未接入。
 - **~~工作区持久化与交付物~~ ✅ 已完成（2026-12-15）**：计划解析/验收标准与预期交付物持久化、工作区 manifest 与变更 diff、确定性验收门禁 + 返工、execute 无进展纠正、`archive`/`git_overlay` 会话快照及重建自动恢复、快照保留期清理与工作区删除级联、`git_overlay` 宿主机 mirror / 对象存储 bundle 恢复（本地提交与无远端仓库可离线恢复）、正文代码块兜底提取、对话内成品卡片自动展开均已落地。残余风险：远端 clone 兜底的私有仓短时凭据未接入连接器。契约见 [workspace-deliverables.md](contracts/workspace-deliverables.md)。
 - **~~内置工具服务拆分~~ ✅ 已完成（2026-10-25，P0/P1/P2）**：把 tool registry 从 orchestrator 拆成独立 `tool-service`（:8008，catalog/执行/审计，沙箱经 workspace-service），装配开关 `TOOL_SERVICE_ENABLED`。P0 只读工具（`read/glob/grep/list_dir`）、P1 受控写（`write/edit` + 读前置 + per-run 配额 + 审计富字段）、P2 `ask_question` 全栈（`awaiting_input` + `ask_gate` + answer API + 前端提问卡片）与 `search_knowledge` 代理已落地，旧 `code_*` 工具与 alias 已下线；设计与验收见 [工具服务契约](contracts/tool-service.md)(contracts/tool-service.md)。

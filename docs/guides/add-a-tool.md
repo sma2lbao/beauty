@@ -7,6 +7,7 @@
 工具目录在 `services/tool-service/tool_service/services/catalog/`：
 
 - `file_tools.py`：在沙箱里读写文件（`read`/`write`/`edit`/`glob`/`grep`/`list_dir`/`exec`/`run_code`）；
+- `doc_tools.py`：文档生成（`docx_create`/`xlsx_create`/`pptx_create`/`pdf_create`）；
 - `remote_tools.py`：走 HTTP 或经由其他服务的工具（`search_knowledge`/`fetch`/`web_search`/`job_*`/`ask_question`）。
 
 放进对应文件，然后在 `registry.py` 的 `TOOLS` 元组里登记——**漏了登记等于没加**。

@@ -93,6 +93,18 @@ def handler(request: httpx.Request) -> httpx.Response:
             200,
             json={"access_token": "stream-token", "expires_in": 300},
         )
+    if path == "/v1/artifacts/p1/preview":
+        return httpx.Response(
+            200,
+            content=b"<html><body>preview</body></html>",
+            headers={
+                "content-type": "text/html; charset=utf-8",
+                "content-disposition": "inline",
+                "cache-control": "private, no-store",
+                "content-security-policy": "sandbox; default-src 'none'",
+                "x-content-type-options": "nosniff",
+            },
+        )
     if path == "/v1/artifacts/a1":
         return httpx.Response(
             200,

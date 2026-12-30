@@ -44,6 +44,7 @@ _settings = settings_factory(
         "run_code_enabled": False,
         "fetch_enabled": False,
         "search_enabled": False,
+        "documents_enabled": True,
         "connector_internal_secret": "",
     },
 )
@@ -109,6 +110,7 @@ class FakeSandboxProvider:
     def __init__(self) -> None:
         self.ensured: list[dict[str, Any]] = []
         self.exec_calls: list[dict[str, Any]] = []
+        self.written_files: list[dict[str, Any]] = []
         self.touched: list[str] = []
         self.closed = False
         self.sandbox_id = "sbx-1"
@@ -119,6 +121,7 @@ class FakeSandboxProvider:
         self.truncated = False
         self.ensure_error: Exception | None = None
         self.exec_error: Exception | None = None
+        self.write_error: Exception | None = None
         self.touch_error: Exception | None = None
 
     async def ensure(
@@ -165,6 +168,20 @@ class FakeSandboxProvider:
         self.touched.append(sandbox_id)
         if self.touch_error is not None:
             raise self.touch_error
+
+    async def write_file(
+        self, account_id: str, sandbox_id: str, path: str, data: bytes
+    ) -> None:
+        if self.write_error is not None:
+            raise self.write_error
+        self.written_files.append(
+            {
+                "account_id": account_id,
+                "sandbox_id": sandbox_id,
+                "path": path,
+                "data": data,
+            }
+        )
 
     async def aclose(self) -> None:
         self.closed = True

@@ -1,6 +1,6 @@
 /**
- * 变更与产物页的数据与交互模型:默认工作区 → 产物清单 → 选中产物正文/图片,
- * 以及 diff 视图模式、复制与下载等操作。页面只负责布局与组合。
+ * 变更与产物页的数据与交互模型:默认工作区 → 产物清单 → 选中产物正文/图片/
+ * PDF/Office 预览,以及 diff 视图模式、复制、下载与多选打包。
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -8,6 +8,8 @@ import { useMemo, useState } from 'react';
 import {
   artifactFileName,
   isImageArtifact,
+  isPdfArtifact,
+  isServerPreviewArtifact,
   isTextArtifact,
   saveBlob,
 } from '@/lib/artifacts';
@@ -21,6 +23,7 @@ export type ViewMode = 'inline' | 'split';
 
 export function useChangesModel() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [packIds, setPackIds] = useState<string[]>([]);
   const [view, setView] = useState<ViewMode>('inline');
   const [copied, setCopied] = useState(false);
 
@@ -46,11 +49,13 @@ export function useChangesModel() {
 
   const isImage = selected ? isImageArtifact(selected) : false;
   const isText = selected ? isTextArtifact(selected) : false;
+  const isServerPreview = selected ? isServerPreviewArtifact(selected) : false;
+  const isPdf = selected ? isPdfArtifact(selected) : false;
 
   const contentQuery = useQuery({
     queryKey: queryKeys.workspaceArtifact(selected?.id),
     queryFn: () => workspaceApi.artifact(selected?.id as string),
-    enabled: Boolean(selected?.id) && !isImage,
+    enabled: Boolean(selected?.id) && !isImage && !isServerPreview,
   });
   const content = contentQuery.data?.content ?? '';
   const imageQuery = useQuery({
@@ -60,14 +65,29 @@ export function useChangesModel() {
     retry: false,
   });
   const imageUrl = useBlobUrl(imageQuery.data ?? null);
+  const previewQuery = useQuery({
+    queryKey: queryKeys.workspaceArtifactPreview(selected?.id),
+    queryFn: () => workspaceApi.previewArtifact(selected?.id as string),
+    enabled: Boolean(selected?.id) && isServerPreview,
+    retry: false,
+  });
+  const previewUrl = useBlobUrl(previewQuery.data ?? null);
   const isDiff = Boolean(parseUnifiedDiff(content));
   const stats = diffStats(content);
   const totalBytes = artifacts.reduce((sum, item) => sum + item.size_bytes, 0);
   const runCount = new Set(artifacts.map((item) => item.run_id).filter(Boolean))
     .size;
+  // 产物刷新后把已删除的 id 从打包选择里剔掉
+  const selectedIds = useMemo(
+    () => packIds.filter((id) => artifacts.some((item) => item.id === id)),
+    [packIds, artifacts],
+  );
 
   const error =
-    workspaceQuery.error ?? artifactsQuery.error ?? contentQuery.error;
+    workspaceQuery.error ??
+    artifactsQuery.error ??
+    contentQuery.error ??
+    previewQuery.error;
   const unauthorized = isUnauthorized(error);
 
   const copy = async () => {
@@ -80,6 +100,14 @@ export function useChangesModel() {
     }
   };
 
+  const toggleSelectedId = (id: string) => {
+    setPackIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  };
+
   const downloadMutation = useMutation({
     mutationFn: async () => {
       if (!selected) return;
@@ -89,6 +117,15 @@ export function useChangesModel() {
   });
   const download = () => downloadMutation.mutate();
 
+  const packageMutation = useMutation({
+    mutationFn: async () => {
+      if (selectedIds.length === 0) return;
+      const blob = await workspaceApi.packageArtifacts(selectedIds);
+      saveBlob(blob, 'artifacts.zip');
+    },
+  });
+  const packageDownload = () => packageMutation.mutate();
+
   return {
     // 清单与选中
     artifacts,
@@ -97,6 +134,12 @@ export function useChangesModel() {
     setSelectedId,
     totalBytes,
     runCount,
+    // 多选打包
+    selectedIds,
+    toggleSelectedId,
+    packageDownload,
+    packagePending: packageMutation.isPending,
+    packageError: packageMutation.error,
     // 正文与预览
     content,
     contentPending: contentQuery.isPending,
@@ -104,6 +147,10 @@ export function useChangesModel() {
     imageUrl,
     isImage,
     isText,
+    isServerPreview,
+    isPdf,
+    previewQuery,
+    previewUrl,
     isDiff,
     stats,
     // diff 视图与操作

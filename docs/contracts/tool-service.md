@@ -1,6 +1,6 @@
 # 内置工具服务（tool-service）设计
 
-> 状态：**已落地**（服务 :8008；catalog 15 个内置工具，带账号凭据时并入该账号的连接器工具；`CATALOG_VERSION` 见 `docs/reference/tool-catalog.md`）。
+> 状态：**已落地**（服务 :8008；catalog 19 个内置工具，带账号凭据时并入该账号的连接器工具；`CATALOG_VERSION` 见 `docs/reference/tool-catalog.md`）。
 > 定位：本文是「工具服务」的单一真源——边界、目录与风险、线协议、执行模型、安全模型、数据与不变量。
 > 不在此重复：端点/配置项/迁移清单以 [reference/](../reference/) 为准；每个工具的 schema 与参数由 [tool-catalog.md](../reference/tool-catalog.md) 从代码生成，**不要手抄到本文**。
 > 机制分册：[exec](tool-execution.md)、[run_code](code-execution.md)、[job_*](background-jobs.md)、[web_search](web-search.md)、[search_knowledge](knowledge.md)、[连接器工具](connector.md)、[审批策略](tool-policy.md)。
@@ -44,17 +44,18 @@
 ```
 services/tool-service/tool_service/services/catalog/
 ├── file_tools.py    read / glob / grep / list_dir / write / edit / exec / run_code
+├── doc_tools.py     docx_create / xlsx_create / pptx_create / pdf_create
 ├── remote_tools.py  search_knowledge / fetch / web_search / job_start / job_output / job_kill / ask_question
 └── registry.py      TOOLS 元组、find_descriptor、catalog_version
 ```
 
-- **15 个内置工具**：`read` `glob` `grep` `list_dir`（read）、`write` `edit`（write）、`exec` `run_code` `job_start`（destructive）、`job_output`（read）、`job_kill`（write）、`search_knowledge` `fetch` `web_search` `ask_question`（read）。
+- **19 个内置工具**：`read` `glob` `grep` `list_dir`（read）、`write` `edit` `docx_create` `xlsx_create` `pptx_create` `pdf_create`（write）、`exec` `run_code` `job_start`（destructive）、`job_output`（read）、`job_kill`（write）、`search_knowledge` `fetch` `web_search` `ask_question`（read）。
 - **连接器工具动态并入**：`GET /v1/tools` 与 `GET /v1/tools/{name}` 在请求带账号凭据时，从 connector-service 拉取该账号已连接的工具（GitHub provider 与已启用的 MCP 连接，`executor=connector`，TTL 缓存 30s）；MCP 描述符的 `connector` 携带 `connection_id` 与 `tool_name`，执行转发到 `/v1/internal/mcp/connections/{id}/execute`；匿名请求只返回内置目录。
 - **风险三档**：`read` 自动执行；`write` 走审批策略（默认自动、账号可配确认、chat 模式不装配）；`destructive` 逐次人工确认。风险写在 catalog，审批决策仍在 orchestrator。
 - **kind**：`function` 返回结果；`interaction`（当前仅 `ask_question`）由 orchestrator 图内中断执行。
 - **executor**：`sandbox`（文件与执行类）、`http`（检索/抓取/搜索类）、`connector`（连接器转发）、`none`（interaction 校验）。
 - **能力开关即权限边界**：关闭的工具在目录、详情与执行三处一致地「不存在」（404 `tool.not_found`），不退化成可调用。
-  - `TOOL__FETCH_ENABLED`、`TOOL__EXEC_ENABLED`、`TOOL__RUN_CODE_ENABLED`、`TOOL__JOBS_ENABLED`，以及 `web_search` 需「开关 + 合法 provider + 密钥」三者齐备；`TOOL__CONNECTOR_INTERNAL_SECRET` 为空表示未启用连接器。
+  - `TOOL__FETCH_ENABLED`、`TOOL__EXEC_ENABLED`、`TOOL__RUN_CODE_ENABLED`、`TOOL__JOBS_ENABLED`、`TOOL__DOCUMENTS_ENABLED`，以及 `web_search` 需「开关 + 合法 provider + 密钥」三者齐备；`TOOL__CONNECTOR_INTERNAL_SECRET` 为空表示未启用连接器。
 - **alias 机制保留、当前为空**：`ToolDescriptor.aliases` 与 `find_descriptor()` 的别名解析留作未来改名迁移；历史 `code_*` 已下线，不再解析。
 
 ## 3. wire 契约
@@ -405,3 +406,7 @@ POST /v1/runs/{run_id}/answer
 - 检索类：[knowledge.md](knowledge.md)、[web-search.md](web-search.md)
 - 连接器：[connector.md](connector.md)；审批：[tool-policy.md](tool-policy.md)
 - 事件与中断：[event-taxonomy.md](event-taxonomy.md)、[recovery.md](recovery.md)
+
+### 5.11 文档生成（P0-4）
+
+`docx_create` / `xlsx_create` / `pptx_create` / `pdf_create`，风险 `WRITE`，开关 `TOOL__DOCUMENTS_ENABLED`（默认开）。字节在 tool-service 进程内生成（python-docx / openpyxl / python-pptx / reportlab），经 workspace-service 沙箱 `write_file` 写入 `/workspace`；路径限工作区内、扩展名须与工具匹配，单件上限 5 MiB。文档工具不走读前置门禁（整文件生成，审批策略与 WRITE 风险下限仍在），chat 路径不装配。结果 `{ok,path,filename,bytes,content_type,kind,sha256,notes}`，计入单 run 写配额。预览与打包端点见 [workspace-deliverables.md](./workspace-deliverables.md) §10。

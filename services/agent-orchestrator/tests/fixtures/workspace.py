@@ -60,6 +60,7 @@ class FakeWorkspace:
         run_id: str | None = None,
         filename: str | None = None,
         content_type: str | None = None,
+        source: str | None = None,
         data: bytes | None = None,
         workspace_id: str | None = None,
     ) -> dict:
@@ -74,6 +75,7 @@ class FakeWorkspace:
             "run_id": run_id,
             "filename": filename,
             "content_type": content_type,
+            "source": source,
             "data": data,
             "workspace_id": workspace_id,
         }

@@ -96,6 +96,24 @@ async def test_chat_keeps_write_builtin_tools() -> None:
     assert str(toolkit.risk("write")) == "write"
 
 
+async def test_chat_drops_document_generation_tools() -> None:
+    """文档生成产物需交付回收,chat 路径不装配,引导改用「任务」。"""
+
+    registry = ToolRegistry(
+        [
+            _spec("read", ToolRisk.READ),
+            _spec("write", ToolRisk.WRITE),
+            _spec("docx_create", ToolRisk.WRITE),
+            _spec("xlsx_create", ToolRisk.WRITE),
+            _spec("pptx_create", ToolRisk.WRITE),
+            _spec("pdf_create", ToolRisk.WRITE),
+        ]
+    )
+    toolkit = await _toolkit_for(lambda account: registry, None, "t-1", chat=True)
+    assert toolkit is not None
+    assert toolkit.names == ["read", "write"]
+
+
 async def test_chat_drops_danger_tools() -> None:
     """DANGER 在对话里一律不暴露(提示改用「任务」)。"""
 

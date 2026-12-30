@@ -8,7 +8,7 @@ from tool_service.services import catalog
 
 
 def test_catalog_version_is_exposed() -> None:
-    assert catalog.catalog_version() == catalog.CATALOG_VERSION == "2026-11-10.p8"
+    assert catalog.catalog_version() == catalog.CATALOG_VERSION == "2026-12-29.p9"
 
 
 def test_enabled_tools_are_the_function_slice() -> None:
@@ -20,6 +20,10 @@ def test_enabled_tools_are_the_function_slice() -> None:
         "list_dir",
         "write",
         "edit",
+        "docx_create",
+        "xlsx_create",
+        "pptx_create",
+        "pdf_create",
         "exec",
         "run_code",
         "search_knowledge",
@@ -49,6 +53,10 @@ def test_enabled_tools_are_the_function_slice() -> None:
         "list_dir",
         "write",
         "edit",
+        "docx_create",
+        "xlsx_create",
+        "pptx_create",
+        "pdf_create",
         "exec",
         "job_start",
         "job_output",
@@ -70,6 +78,10 @@ def test_interaction_tool_schema_is_decoupled() -> None:
         "list_dir",
         "write",
         "edit",
+        "docx_create",
+        "xlsx_create",
+        "pptx_create",
+        "pdf_create",
         "exec",
         "run_code",
         "search_knowledge",
@@ -197,7 +209,7 @@ def test_alias_mechanism_kept_but_catalog_has_no_legacy_aliases(
 
 def test_openai_tools_shape() -> None:
     tools = catalog.openai_tools()
-    assert len(tools) == 15
+    assert len(tools) == 19
     for item in tools:
         assert item["type"] == "function"
         function = item["function"]
@@ -216,6 +228,10 @@ def test_descriptors_payload_roundtrip() -> None:
         "list_dir",
         "write",
         "edit",
+        "docx_create",
+        "xlsx_create",
+        "pptx_create",
+        "pdf_create",
         "exec",
         "run_code",
         "search_knowledge",

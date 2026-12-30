@@ -74,6 +74,15 @@ def test_file_download_streams_bytes(client: TestClient) -> None:
     assert response.text == "# 周报"
 
 
+def test_proxy_passes_preview_security_headers(client: TestClient) -> None:
+    login(client)
+    response = client.get("/api/workspace/v1/artifacts/p1/preview")
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == "inline"
+    assert response.headers["content-security-policy"].startswith("sandbox;")
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
 def test_stream_token_requires_session(client: TestClient) -> None:
     csrf = login(client)
     response = client.post(
