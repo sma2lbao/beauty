@@ -330,9 +330,6 @@ async def test_gateway_client_stream_events_delta_then_tool_calls() -> None:
     )
 
 
-# ---- BYOK 头注入:账号来自 contextvars,内部密钥来自配置 ----
-
-
 async def test_gateway_client_injects_account_and_secret_headers() -> None:
     """绑定账号上下文且配置了密钥:两个头都随请求发出。"""
     captured: dict = {}

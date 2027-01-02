@@ -79,6 +79,24 @@ def test_models_uses_configured_list() -> None:
     assert [item["id"] for item in body["data"]] == ["deepseek/chat", "qwen/plus"]
 
 
+def test_models_include_context_window_metadata() -> None:
+    """已知模型带上下文窗口;未知/BYOK 自定义模型为 null(前端隐藏百分比)。"""
+    app = create_app(
+        Settings(
+            env="dev",
+            default_model="gpt-4o",
+            available_models=["gpt-4o", "custom/unknown-model-xyz"],
+            fallback_models=[],
+            _env_file=None,
+        )
+    )
+    with TestClient(app) as test_client:
+        body = test_client.get("/v1/models").json()
+    by_id = {item["id"]: item for item in body["data"]}
+    assert by_id["gpt-4o"]["context_window"] == 128000
+    assert by_id["custom/unknown-model-xyz"]["context_window"] is None
+
+
 def test_models_whitelist_rejects_unknown_model() -> None:
     """§3/A 白名单:列表非空时,不在列表内的模型在入口层直接 400。"""
     app = create_app(

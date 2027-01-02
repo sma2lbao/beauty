@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { StatusDot } from '@/components/console/ui';
 import { formatDuration } from '@/lib/presentation';
 
+import { TurnStatsLine } from './session-stats/turn-stats-line';
+import { formatTtft } from './session-stats/format-stats';
 import type { ChatPending } from './use-chat-stream';
 import { AgentBlock, UserBlock } from './message-bubbles';
 
@@ -26,11 +28,11 @@ function ThoughtBlock({
   active: boolean;
   startedAt: number | null;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (!active) return;
     // 只在思考进行中每秒刷新一次;初始 now 已足够算出第一秒
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setNow(performance.now()), 1000);
     return () => clearInterval(timer);
   }, [active]);
 
@@ -69,7 +71,67 @@ function ThoughtBlock({
   );
 }
 
-export function ChatPendingBlock({ pending }: { pending: ChatPending }) {
+/**
+ * 流式期间的统计反馈:等待首 token → 首 token 用时 + 生成中 → 服务端 stats 帧。
+ * 最终 TTFT/TPS 以服务端 stats 为准;这里的客户端 TTFT 只用于即时展示。
+ */
+function PendingStats({
+  pending,
+  active,
+}: {
+  pending: ChatPending;
+  active: boolean;
+}) {
+  const [now, setNow] = useState(() => performance.now());
+  // 只在「流进行中且尚未收到服务端 stats」时走表;失败/中断后 pending 若还在
+  // 渲染,计时器必须停掉,避免挂着一个无限走的假计时。
+  const ticking = active && !pending.stats;
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setNow(performance.now()), 200);
+    return () => clearInterval(timer);
+  }, [ticking]);
+  if (pending.stats) {
+    return <TurnStatsLine stats={pending.stats} />;
+  }
+  if (!active) return null;
+  const elapsed = Math.max(0, now - pending.startedAt);
+  if (pending.firstTokenAt != null) {
+    return (
+      <p className="font-mono text-[11px] text-ha-dim">
+        首 token {formatTtft(pending.firstTokenAt - pending.startedAt)} ·
+        生成中… ({(elapsed / 1000).toFixed(1)}s)
+      </p>
+    );
+  }
+  // 默认档位只有思考状态帧(reasoning 原文不下发):此时已进入模型生成阶段,
+  // 不能显示「等待首 token」;最终 TTFT 仍以服务端首个真实 token 增量口径为准。
+  if (pending.thinkingActive && pending.thinkingStartedAt != null) {
+    const thinkingSeconds = Math.max(
+      0,
+      (now - pending.thinkingStartedAt) / 1000,
+    );
+    return (
+      <p className="font-mono text-[11px] text-ha-dim">
+        思考中… ({thinkingSeconds.toFixed(1)}s)
+      </p>
+    );
+  }
+  return (
+    <p className="font-mono text-[11px] text-ha-dim">
+      等待首 token… ({(elapsed / 1000).toFixed(1)}s)
+    </p>
+  );
+}
+
+export function ChatPendingBlock({
+  pending,
+  active = true,
+}: {
+  pending: ChatPending;
+  /** 流是否仍在进行(sending):失败/收尾后停掉实时计时 */
+  active?: boolean;
+}) {
   const thinking = pending.thinkingActive || pending.thinking;
   return (
     <>
@@ -127,6 +189,7 @@ export function ChatPendingBlock({ pending }: { pending: ChatPending }) {
       >
         {pending.reply || (thinking ? '正在思考…' : '正在回答…')}
       </AgentBlock>
+      <PendingStats pending={pending} active={active} />
     </>
   );
 }

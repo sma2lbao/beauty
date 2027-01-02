@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
@@ -81,7 +82,22 @@ def _parse_tool_progress(payload: Any) -> ToolCallProgress | None:
     )
 
 
-def _parse_usage(raw: Any, model: str | None) -> usage_service.UsageSample | None:
+def _nonneg_int(value: Any) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _parse_usage(
+    raw: Any,
+    model: str | None,
+    *,
+    ttft_ms: int | None = None,
+    latency_ms: int | None = None,
+    generation_ms: int | None = None,
+    stream: bool = True,
+) -> usage_service.UsageSample | None:
     """网关 usage 三件套 → 用量样本(P0-1:计入 usage_events 的原始数据)。"""
     if not isinstance(raw, dict):
         return None
@@ -106,6 +122,12 @@ def _parse_usage(raw: Any, model: str | None) -> usage_service.UsageSample | Non
         total_tokens=max(total, 0),
         cost_usd=cost,
         billing_source=source if source in ("platform", "byok") else "platform",
+        cache_read_tokens=_nonneg_int(raw.get("cache_read_tokens")),
+        cache_write_tokens=_nonneg_int(raw.get("cache_write_tokens")),
+        ttft_ms=ttft_ms,
+        latency_ms=latency_ms,
+        generation_ms=generation_ms,
+        stream=stream,
     )
 
 
@@ -210,6 +232,7 @@ class GatewayClient:
         )
         attempt = 0
         while True:
+            call_started = time.perf_counter()
             try:
                 resp = await self._client.post("/v1/completions", json=payload)
             except httpx.TransportError as exc:
@@ -236,13 +259,19 @@ class GatewayClient:
                     status=resp.status_code,
                 )
             break
+        latency_ms = round((time.perf_counter() - call_started) * 1000)
         data = resp.json()
         # P1-G §6.2:网关发生模型回退时把跳数交给观察者(run 落事件/对话记日志)
         await notify_fallbacks(data.get("fallbacks"))
         calls = _parse_tool_calls(data.get("tool_calls"))
         # P0-1 用量闭环:网关回传的 usage 记进当前采集器(无采集器时 no-op)
         usage_service.record(
-            _parse_usage(data.get("usage"), data.get("model") or chosen)
+            _parse_usage(
+                data.get("usage"),
+                data.get("model") or chosen,
+                latency_ms=latency_ms,
+                stream=False,
+            )
         )
         log.info(
             "llm_call",
@@ -280,11 +309,21 @@ class GatewayClient:
         )
         chunks: list[str] = []
         calls: tuple[ToolCall, ...] = ()
-        usage_sample: usage_service.UsageSample | None = None
+        raw_usage: Any = None
+        usage_model: str | None = None
         attempt = 0
+        attempt_started = time.perf_counter()
+        attempt_ended = attempt_started
+        first_token_at: float | None = None
+        last_token_at: float | None = None
         while True:
             started = False  # 本轮是否已吐出增量
             retry_after: tuple[str, int | None] | None = None
+            raw_usage = None
+            usage_model = None
+            attempt_started = time.perf_counter()
+            first_token_at = None
+            last_token_at = None
             try:
                 async with self._client.stream(
                     "POST", "/v1/completions/stream", json=payload
@@ -321,9 +360,8 @@ class GatewayClient:
                                 # done 片:usage/tool_calls/fallbacks 都只在这里出现一次
                                 await notify_fallbacks(data.get("fallbacks"))
                                 if data.get("usage"):
-                                    usage_sample = _parse_usage(
-                                        data.get("usage"), data.get("model") or chosen
-                                    )
+                                    raw_usage = data.get("usage")
+                                    usage_model = data.get("model") or chosen
                                 calls = _parse_tool_calls(data.get("tool_calls"))
                             progress = _parse_tool_progress(data.get("tool_progress"))
                             if progress is not None:
@@ -331,12 +369,20 @@ class GatewayClient:
                                 yield LLMStreamEvent(tool_progress=progress)
                             delta = data.get("delta")
                             if isinstance(delta, str) and delta:
+                                now = time.perf_counter()
+                                if first_token_at is None:
+                                    first_token_at = now
+                                last_token_at = now
                                 started = True
                                 chunks.append(delta)
                                 yield LLMStreamEvent(text=delta)
                             # 推理增量:不算正文,单独事件交给调用方展示
                             reasoning = data.get("reasoning")
                             if isinstance(reasoning, str) and reasoning:
+                                now = time.perf_counter()
+                                if first_token_at is None:
+                                    first_token_at = now
+                                last_token_at = now
                                 yield LLMStreamEvent(reasoning=reasoning)
             except httpx.TransportError as exc:
                 if started or attempt >= self.retry_attempts:
@@ -345,9 +391,26 @@ class GatewayClient:
                     ) from exc
                 retry_after = ("llm.upstream_error", None)
             if retry_after is None:
+                attempt_ended = time.perf_counter()
                 break
             await self._backoff(log, attempt, *retry_after)
             attempt += 1
+        usage_sample = _parse_usage(
+            raw_usage,
+            usage_model,
+            ttft_ms=(
+                round((first_token_at - attempt_started) * 1000)
+                if first_token_at is not None
+                else None
+            ),
+            latency_ms=round((attempt_ended - attempt_started) * 1000),
+            generation_ms=(
+                round((last_token_at - first_token_at) * 1000)
+                if first_token_at is not None and last_token_at is not None
+                else None
+            ),
+            stream=True,
+        )
         usage_service.record(usage_sample)
         log.info(
             "llm_stream",
@@ -376,7 +439,7 @@ class GatewayClient:
             if event.text:
                 yield event.text
 
-    async def list_models(self) -> list[dict[str, str]] | None:
+    async def list_models(self) -> list[dict[str, Any]] | None:
         """网关可用模型(P1-G):失败/不可达/形状不对返回 None(调用方回退配置)。
 
         llm-gateway GET /v1/models 的形状是
@@ -393,19 +456,25 @@ class GatewayClient:
         raw = data.get("data") if isinstance(data, dict) else data
         if not isinstance(raw, list):
             return None
-        models: list[dict[str, str]] = []
+        models: list[dict[str, Any]] = []
         for item in raw:
             if not isinstance(item, dict):
                 continue
             model_id = item.get("id")
             if not model_id:
                 continue
-            models.append(
-                {
-                    "id": str(model_id),
-                    "owned_by": str(item.get("owned_by") or "beauty-moon"),
-                }
-            )
+            option: dict[str, Any] = {
+                "id": str(model_id),
+                "owned_by": str(item.get("owned_by") or "beauty-moon"),
+            }
+            context_window = item.get("context_window")
+            if (
+                isinstance(context_window, int)
+                and not isinstance(context_window, bool)
+                and context_window > 0
+            ):
+                option["context_window"] = context_window
+            models.append(option)
         return models
 
     async def aclose(self) -> None:

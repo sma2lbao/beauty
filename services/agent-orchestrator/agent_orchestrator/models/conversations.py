@@ -15,6 +15,7 @@ from database.base import AccountMixin, Base, TimestampMixin, UUIDMixin
 from sqlalchemy import (
     JSON,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -146,3 +147,59 @@ class Attachment(UUIDMixin, AccountMixin, TimestampMixin, Base):
     # 上传时解析出的文本(注入 Agent 上下文);解析失败只记错误,不拒绝附件
     extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     extraction_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class ChatMessageStats(UUIDMixin, AccountMixin, TimestampMixin, Base):
+    """每轮对话的统计快照(chat 直答路径;run 路径的统计走 run.usage.v1)。
+
+    以 ``user_message_id`` 为唯一键(一轮 = 一条 user 消息);``assistant_message_id``
+    指向落库的回复(失败轮可为空)。编辑重发/重新生成复用同一 user 消息时原地
+    更新该行。消息被删除时由服务层显式清理(SQLite 外键级联不保证开启)。
+    """
+
+    __tablename__ = "chat_message_stats"
+    __table_args__ = (
+        UniqueConstraint(
+            "account_id",
+            "user_message_id",
+            name="uq_chat_message_stats_user_message",
+        ),
+        Index(
+            "ix_chat_message_stats_account_conversation",
+            "account_id",
+            "conversation_id",
+        ),
+    )
+
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    user_message_id: Mapped[str] = mapped_column(
+        ForeignKey("chat_messages.id", ondelete="CASCADE")
+    )
+    assistant_message_id: Mapped[str | None] = mapped_column(
+        ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    run_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    model: Mapped[str] = mapped_column(String(128), default="")
+    calls: Mapped[int] = mapped_column(Integer, default=0)
+    tool_calls: Mapped[int] = mapped_column(Integer, default=0)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ttft_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    first_text_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    model_ms: Mapped[int] = mapped_column(Integer, default=0)
+    tool_ms: Mapped[int] = mapped_column(Integer, default=0)
+    generation_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    generated_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    tps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    context_used_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    context_window_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    context_breakdown: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
+    )
+    by_model: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)

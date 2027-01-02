@@ -17,6 +17,8 @@ import { useUiStore } from '@/stores/ui-store';
 import { RunFooterAction } from './approval-block';
 import { ChatComposer } from './composer';
 import { ChatMessageList } from './message-list';
+import { ComposerContextMeter } from './session-stats/composer-context-meter';
+import { SessionStatsButton } from './session-stats/session-stats-button';
 import { useChatActions } from './use-chat-actions';
 import { useChatQueries } from './use-chat-queries';
 import { useChatStream } from './use-chat-stream';
@@ -252,6 +254,13 @@ export function ChatPage() {
         status={queries.activeRunId ? queries.status : null}
         workspace={queries.activeWorkspace?.name ?? null}
         model={selectedModel || null}
+        statsSlot={
+          <SessionStatsButton
+            conversationId={activeConversationId}
+            messages={queries.messages}
+            modelId={selectedModel || null}
+          />
+        }
       />
       <div className="flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-1 flex-col bg-ha-bg">
@@ -269,27 +278,36 @@ export function ChatPage() {
             unauthorized={isUnauthorized(error)}
           />
           {queries.hasNoWorkspaces ? null : (
-            <ChatComposer
-              queries={queries}
-              stream={stream}
-              sendMode={sendMode}
-              onSendModeChange={setSendMode}
-              selectedSkill={selectedSkill}
-              onSkillChange={setSkillOverride}
-              selectedMcp={selectedMcp}
-              onMcpChange={setMcpOverride}
-              selectedModel={selectedModel}
-              onModelChange={changeModel}
-              repoRef={selectedRepoRef}
-              onRepoChange={changeRepo}
-              repoLocked={Boolean(activeConversationId)}
-              selectedConnectors={selectedConnectors}
-              onToggleConnector={toggleConnector}
-              connectorName={queries.connectorName}
-              workspaceId={queries.activeWorkspaceId}
-              sandboxId={sandbox.data?.id ?? null}
-              onNewConversation={startNewConversation}
-            />
+            <>
+              <div className="shrink-0 px-4 pt-1 sm:px-8 lg:px-12">
+                <ComposerContextMeter
+                  conversationId={activeConversationId}
+                  messages={queries.messages}
+                  modelId={selectedModel || null}
+                />
+              </div>
+              <ChatComposer
+                queries={queries}
+                stream={stream}
+                sendMode={sendMode}
+                onSendModeChange={setSendMode}
+                selectedSkill={selectedSkill}
+                onSkillChange={setSkillOverride}
+                selectedMcp={selectedMcp}
+                onMcpChange={setMcpOverride}
+                selectedModel={selectedModel}
+                onModelChange={changeModel}
+                repoRef={selectedRepoRef}
+                onRepoChange={changeRepo}
+                repoLocked={Boolean(activeConversationId)}
+                selectedConnectors={selectedConnectors}
+                onToggleConnector={toggleConnector}
+                connectorName={queries.connectorName}
+                workspaceId={queries.activeWorkspaceId}
+                sandboxId={sandbox.data?.id ?? null}
+                onNewConversation={startNewConversation}
+              />
+            </>
           )}
         </section>
         <ExecutionPanel

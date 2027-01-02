@@ -151,7 +151,9 @@ export function ChatMessageList({
           onRegenerate={onRegenerate}
         />
 
-        {pending ? <ChatPendingBlock pending={pending} /> : null}
+        {pending ? (
+          <ChatPendingBlock pending={pending} active={stream.sending} />
+        ) : null}
 
         {confirmations.length > 0 ? (
           <div className="flex flex-col gap-2.5">

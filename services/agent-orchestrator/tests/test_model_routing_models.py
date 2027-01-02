@@ -123,7 +123,7 @@ def test_models_endpoint_projects_gateway(tmp_path: Path) -> None:
     assert resp.status_code == 200
     assert resp.json() == {
         "default_model": "m1",
-        "models": [{"id": "m1", "owned_by": "beauty-moon"}],
+        "models": [{"id": "m1", "owned_by": "beauty-moon", "context_window": None}],
     }
 
 
@@ -148,8 +148,8 @@ def test_models_endpoint_falls_back_to_settings(tmp_path: Path) -> None:
     assert resp.json() == {
         "default_model": None,
         "models": [
-            {"id": "a", "owned_by": "settings"},
-            {"id": "b", "owned_by": "settings"},
+            {"id": "a", "owned_by": "settings", "context_window": None},
+            {"id": "b", "owned_by": "settings", "context_window": None},
         ],
     }
 

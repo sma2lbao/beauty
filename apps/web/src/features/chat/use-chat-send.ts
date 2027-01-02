@@ -91,6 +91,8 @@ export function useChatSend({
   const sendStreaming = async (text: string) => {
     const controller = new AbortController();
     abortRef.current = controller;
+    // 用户感知的流式起点:首个 delta/thinking 到达时记 firstTokenAt(即时 TTFT)
+    const startedAt = performance.now();
     // 发送失败要原样还回输入区:附件先记住当前状态,新会话暂存文件由 uploadStaged 补上
     let selectedAttachments = attachments.uploaded;
     // 上一轮中断的延迟刷新若还没触发,先取消:否则会在本轮流中进行时重拉消息,
@@ -163,13 +165,31 @@ export function useChatSend({
           name: mcpServerName(id),
         })),
         chatTools: [],
+        startedAt,
+        firstTokenAt: null,
+        stats: null,
       });
+      const markFirstToken = () => {
+        setPending((previous) =>
+          previous &&
+          previous.conversationId === targetConversationId &&
+          previous.firstTokenAt === null
+            ? { ...previous, firstTokenAt: performance.now() }
+            : previous,
+        );
+      };
       const baseHandlers = createChatStreamHandlers({
         conversationId: targetConversationId,
         queryClient,
         onRun: setManualRun,
-        onDelta: (delta) => buffer.push(delta),
-        onThinking: (chunk) => thinkingBuffer.push(chunk),
+        onDelta: (delta) => {
+          markFirstToken();
+          buffer.push(delta);
+        },
+        onThinking: (chunk) => {
+          markFirstToken();
+          thinkingBuffer.push(chunk);
+        },
         onThinkingStatus: (active) => {
           setPending((previous) =>
             previous && previous.conversationId === targetConversationId
@@ -178,12 +198,20 @@ export function useChatSend({
                   thinkingActive: active,
                   // 第一次开始思考时记起点;结束不清零,用来显示"已思考 N 秒"
                   thinkingStartedAt:
-                    previous.thinkingStartedAt ?? (active ? Date.now() : null),
+                    previous.thinkingStartedAt ??
+                    (active ? performance.now() : null),
                 }
               : previous,
           );
         },
         onTool: (call) => appendToolEvent(targetConversationId, call),
+        onStats: (stats) => {
+          setPending((previous) =>
+            previous && previous.conversationId === targetConversationId
+              ? { ...previous, stats }
+              : previous,
+          );
+        },
         onDone: () => {
           // 收尾前把缓冲区里最后一段交给 UI,再交给 settle 重拉落库消息
           buffer.flush();
@@ -261,6 +289,10 @@ export function useChatSend({
             refreshTimerRef.current = null;
             void queryClient.invalidateQueries({
               queryKey: queryKeys.conversationMessages(id),
+            });
+            // 断流后服务端在 finally 里补写统计快照,延迟刷新要一起重取
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.conversationStats(id),
             });
           }, INTERRUPTED_REFRESH_MS);
         }

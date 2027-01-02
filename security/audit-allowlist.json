@@ -3,18 +3,10 @@
     "W4 R-35 漏洞允许清单:登记无可用 fix(或 fix 需破坏性 --force 升级)的传递依赖,每条必须带 owner + expires。",
     "生产依赖(--omit=dev)原则上必须 0 漏洞;确无修复版本时按 docs/operations/security.md 登记并跟踪,不进长期状态。",
     "scripts/checks/audit-allowlist.mjs --check 会失败以强制复核,复核流程见 docs/operations/security.md。",
-    "pip:2026-11-16 已消解 filelock 13 条;2026-12-13 新增 orjson 4 条 PYSEC(上游 3.13.0 仍无修复,跟踪上游发布后删除)。"
+    "pip:2026-11-16 已消解 filelock 13 条;2026-12-13 新增 orjson 4 条 PYSEC(上游 3.13.0 仍无修复,跟踪上游发布后删除)。",
+    "2027-01-02 到期复核:axios(1.18.1)与 follow-redirects(1.16.0)已脱离允许区间,删除两条;其余无上游修复版本(orjson 3.12.0 / wcmatch 11.2 / smol-toml 1.6.1 / 嵌套 brace-expansion)延期至 2027-03-31。"
   ],
   "entries": [
-    {
-      "id": "GHSA-8j7c-j8ch-4j4c",
-      "advisory": "axios",
-      "ecosystem": "npm",
-      "range": ">=1.0.0 <1.13.0",
-      "reason": "dev 工具链传递依赖(rspress 文档站/vitest 链路),不影响生产运行面;上游 @rspress/@nx 尚未发布兼容的 axios 升级",
-      "owner": "lead",
-      "expires": "2026-12-31"
-    },
     {
       "id": "GHSA-6j4f-fj2g-mc7p",
       "advisory": "brace-expansion",
@@ -22,16 +14,7 @@
       "range": "<5.0.11",
       "reason": "nx 23.2.1 内嵌 brace-expansion 4.x(ReDoS),仅构建期 glob 展开,不在请求路径;升 nx major 待评估",
       "owner": "lead",
-      "expires": "2026-12-31"
-    },
-    {
-      "id": "GHSA-1x5v-j93q-4wxf",
-      "advisory": "follow-redirects",
-      "ecosystem": "npm",
-      "range": "<1.16.0",
-      "reason": "axios 传递依赖,同 axios 链,等上游更新",
-      "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     },
     {
       "id": "GHSA-7w5x-hrqm-74c2",
@@ -40,7 +23,7 @@
       "range": "<=1.8.0",
       "reason": "@nx/vitest 23.2.1 传递依赖(nx 配置 TOML 解析,DoS 仅影响本地工具),升级 @nx/vitest 需跨 minor,排 W4 后",
       "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     },
     {
       "id": "PYSEC-2026-4403",
@@ -49,7 +32,7 @@
       "range": ">=2.0.10 <=3.13.0",
       "reason": "langgraph/langsmith 运行时传递依赖;orjson.loads 键缓存哈希碰撞可串写字段,最新 3.13.0 仍无修复版本;跟踪上游发布后升级并删除本条",
       "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     },
     {
       "id": "PYSEC-2026-4404",
@@ -58,7 +41,7 @@
       "range": ">=2.0.10 <=3.13.0",
       "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
       "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     },
     {
       "id": "PYSEC-2026-4405",
@@ -67,7 +50,7 @@
       "range": ">=2.0.10 <=3.13.0",
       "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
       "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     },
     {
       "id": "PYSEC-2026-4406",
@@ -76,7 +59,7 @@
       "range": ">=2.0.10 <=3.13.0",
       "reason": "同 PYSEC-2026-4403:orjson 无修复版本的同一组哈希碰撞问题",
       "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     },
     {
       "id": "CVE-2026-141598",
@@ -85,7 +68,7 @@
       "range": ">=10.1 <13.0.0",
       "reason": "e2b 2.68.0 仅允许 wcmatch<13，上游尚无兼容 13.0.0 修复版的发布；跟踪 e2b 升级后移除",
       "owner": "lead",
-      "expires": "2026-12-31"
+      "expires": "2027-03-31"
     }
   ]
 }

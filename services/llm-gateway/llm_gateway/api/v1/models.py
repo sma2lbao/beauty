@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import secrets
+from functools import lru_cache
 from typing import Annotated
 
 from common.security import ACCOUNT_HEADER, SECRET_HEADER
@@ -23,6 +24,27 @@ router = APIRouter(prefix="/models", tags=["models"])
 
 AccountHeader = Annotated[str | None, Header(alias=ACCOUNT_HEADER)]
 SecretHeader = Annotated[str | None, Header(alias=SECRET_HEADER)]
+
+
+@lru_cache(maxsize=256)
+def _context_window(model: str) -> int | None:
+    """模型上下文窗口(token):来自 litellm 元数据,未知模型返回 None。
+
+    只读 ``max_input_tokens``(输入上下文上限);litellm 的 ``max_tokens`` 在部分
+    条目里表示输出上限,不能当作上下文窗口。结果按模型 id 缓存,元数据不常变。
+    """
+    try:
+        import litellm
+
+        info = litellm.get_model_info(model)
+    except Exception:  # noqa: BLE001 - 未知/BYOK 自定义模型没有元数据,降级为 None
+        return None
+    if not isinstance(info, dict):
+        return None
+    value = info.get("max_input_tokens")
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return None
+    return value
 
 
 def _can_read_custom_models(
@@ -39,7 +61,12 @@ def _can_read_custom_models(
 
 def _model_item(model: str, owned_by: str) -> dict:
     """模型条目的对外形状(与平台模型保持一致,只换归属方)。"""
-    return {"id": model, "object": "model", "owned_by": owned_by}
+    return {
+        "id": model,
+        "object": "model",
+        "owned_by": owned_by,
+        "context_window": _context_window(model),
+    }
 
 
 @router.get("")

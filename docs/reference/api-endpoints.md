@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 11 个服务，共 **356** 个端点。
+覆盖 11 个服务，共 **357** 个端点。
 
 ## account-service（:8001）
 
@@ -63,7 +63,7 @@
 
 ## agent-orchestrator（:8002）
 
-共 111 个端点。
+共 112 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -98,6 +98,7 @@
 | POST | `/api/v1/conversations/{conversation_id}/messages` |
 | POST | `/api/v1/conversations/{conversation_id}/messages/stream` |
 | POST | `/api/v1/conversations/{conversation_id}/messages/{message_id}/rewrite` |
+| GET | `/api/v1/conversations/{conversation_id}/stats` |
 | GET | `/api/v1/conversations/{conversation_id}/tool-calls` |
 | GET | `/api/v1/conversations/{conversation_id}/tool-calls/{tool_call_id}` |
 | POST | `/api/v1/conversations/{conversation_id}/tool-confirmations/{confirmation_id}/cancel` |

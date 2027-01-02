@@ -224,6 +224,9 @@ export function useChatQueries(activeConversationId: string | null) {
       queryKey: queryKeys.conversationMessages(conversationId),
     });
     await queryClient.invalidateQueries({
+      queryKey: queryKeys.conversationStats(conversationId),
+    });
+    await queryClient.invalidateQueries({
       queryKey: queryKeys.conversationAttachments(conversationId),
     });
     await queryClient.invalidateQueries({ queryKey: queryKeys.conversations });

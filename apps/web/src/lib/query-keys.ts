@@ -51,6 +51,9 @@ export const queryKeys = {
   conversation: (id: string) => ['conversation', id] as const,
   conversationMessages: (conversationId: string) =>
     ['conversation-messages', conversationId] as const,
+  /** 会话级统计聚合(SSE stats 帧到达后失效重取)。 */
+  conversationStats: (conversationId: string) =>
+    ['conversation-stats', conversationId] as const,
   conversationAttachments: (conversationId: string) =>
     ['conversation-attachments', conversationId] as const,
 

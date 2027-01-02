@@ -28,7 +28,11 @@ async def list_models(llm: LLM, settings: SettingsDep) -> ModelsRead:
     return ModelsRead(
         default_model=settings.llm_model,
         models=[
-            ModelOptionRead(id=option.id, owned_by=option.owned_by)
+            ModelOptionRead(
+                id=option.id,
+                owned_by=option.owned_by,
+                context_window=option.context_window,
+            )
             for option in options
         ],
     )

@@ -13,6 +13,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { siteUrl } from '@/lib/site-links';
 
 import { consoleButtonClass } from '@/components/console/button-class';
@@ -30,6 +31,7 @@ export function ConsoleTopbar({
   status,
   workspace,
   model,
+  statsSlot,
 }: {
   title: string;
   status?: RunStatus | null;
@@ -37,6 +39,8 @@ export function ConsoleTopbar({
   workspace?: string | null;
   /** 当前会话显式指定的模型;null/undefined = 未指定,显示平台默认模型 */
   model?: string | null;
+  /** 页面域插槽(如会话统计入口);console 外壳不反向依赖 features */
+  statsSlot?: ReactNode;
 }) {
   const accountQuery = useQuery({
     queryKey: queryKeys.authAccount,
@@ -147,6 +151,8 @@ export function ConsoleTopbar({
             空闲
           </span>
         )}
+
+        {statsSlot}
 
         <ThemeToggle />
 

@@ -17,6 +17,8 @@ import { runsBase as BASE } from '@/config/env';
 export type ModelInfo = {
   id: string;
   owned_by: string;
+  /** 模型上下文窗口(token);未知/旧后端缺省。 */
+  context_window?: number | null;
 };
 
 /** 模型目录:`default_model` 为 null 表示服务端没有配置默认模型(交给网关默认路由)。 */
