@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 import fnmatch
+import io
 import posixpath
+import zipfile
 from typing import Any
 
 #: 可回收交付物的扩展名 → content_type(与 sandbox_artifacts 同口径并扩展)
@@ -22,6 +24,13 @@ CONTENT_TYPE_BY_SUFFIX = {
     ".gif": "image/gif",
     ".webp": "image/webp",
     ".pdf": "application/pdf",
+    ".docx": (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ),
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ),
     ".md": "text/markdown",
     ".markdown": "text/markdown",
     ".txt": "text/plain",
@@ -83,6 +92,16 @@ def kind_for(content_type: str) -> str:
         return "image"
     if base == "application/pdf":
         return "pdf"
+    if base == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ):
+        return "document"
+    if base == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+        return "spreadsheet"
+    if base == (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ):
+        return "presentation"
     if base == "text/markdown":
         return "markdown"
     return "file"
@@ -266,6 +285,24 @@ def validate_file_content(
     elif base == "application/pdf":
         if not data.startswith(b"%PDF-"):
             errors.append(f"{filename} PDF 魔数不正确")
+    elif lower.endswith((".docx", ".xlsx", ".pptx")) or base in {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    }:
+        required = (
+            "word/document.xml"
+            if lower.endswith(".docx") or "wordprocessingml" in base
+            else "xl/workbook.xml"
+            if lower.endswith(".xlsx") or "spreadsheetml" in base
+            else "ppt/presentation.xml"
+        )
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if required not in archive.namelist():
+                    errors.append(f"{filename} 缺少 {required}")
+        except zipfile.BadZipFile:
+            errors.append(f"{filename} 不是合法的 Office 文档")
     elif lower.endswith(
         (".md", ".markdown", ".txt", ".csv", ".json")
     ) or base.startswith("text/"):

@@ -26,6 +26,11 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'application/json': 'json',
   'application/pdf': 'pdf',
   'application/zip': 'zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    'docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+    'pptx',
 };
 
 const TEXT_KINDS = new Set([
@@ -109,6 +114,52 @@ export function isTextArtifact(
   }
   if (artifact.content) return true;
   return TEXT_KINDS.has(artifact.kind.toLowerCase());
+}
+
+const OFFICE_MIME = new Set([
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+
+const OFFICE_EXTENSION = /\.(docx|xlsx|pptx)$/i;
+
+/** 是否 PDF:服务端预览原样返回 PDF 字节,前端用 iframe 内嵌。 */
+export function isPdfArtifact(
+  artifact: Pick<
+    ArtifactLike,
+    'kind' | 'content' | 'filename' | 'content_type'
+  >,
+): boolean {
+  const contentType = normalizeContentType(artifact.content_type);
+  if (contentType && contentType !== 'application/octet-stream') {
+    return contentType === 'application/pdf';
+  }
+  return /\.pdf$/i.test(artifact.filename?.trim() ?? '');
+}
+
+/** 是否 Office(docx/xlsx/pptx):服务端解析为 HTML 预览。 */
+export function isOfficeArtifact(
+  artifact: Pick<
+    ArtifactLike,
+    'kind' | 'content' | 'filename' | 'content_type'
+  >,
+): boolean {
+  const contentType = normalizeContentType(artifact.content_type);
+  if (contentType && contentType !== 'application/octet-stream') {
+    return OFFICE_MIME.has(contentType);
+  }
+  return OFFICE_EXTENSION.test(artifact.filename?.trim() ?? '');
+}
+
+/** 是否走服务端预览端点(PDF/Office)。 */
+export function isServerPreviewArtifact(
+  artifact: Pick<
+    ArtifactLike,
+    'kind' | 'content' | 'filename' | 'content_type'
+  >,
+): boolean {
+  return isPdfArtifact(artifact) || isOfficeArtifact(artifact);
 }
 
 /**

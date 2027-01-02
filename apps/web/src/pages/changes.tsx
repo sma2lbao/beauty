@@ -1,4 +1,4 @@
-import { Download, GitCompareArrows } from 'lucide-react';
+import { Download, GitCompareArrows, Package } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { consoleButtonClass } from '@/components/console/button-class';
@@ -25,6 +25,10 @@ export function ChangesPage() {
     runCount,
     download,
     downloadPending,
+    selectedIds,
+    packageDownload,
+    packagePending,
+    packageError,
     error,
     unauthorized,
   } = model;
@@ -44,6 +48,18 @@ export function ChangesPage() {
         }
         actions={
           <>
+            <ConsoleButton
+              variant="secondary"
+              size="md"
+              onClick={packageDownload}
+              disabled={selectedIds.length === 0 || packagePending}
+            >
+              <Package className="h-3.5 w-3.5" />
+              {packagePending
+                ? '正在打包…'
+                : '打包下载' +
+                  (selectedIds.length ? `(${selectedIds.length})` : '')}
+            </ConsoleButton>
             <ConsoleButton
               variant="secondary"
               size="md"
@@ -76,6 +92,12 @@ export function ChangesPage() {
       {error && !unauthorized ? (
         <p className="mx-6 mb-3 rounded-md border border-ha-danger-border bg-ha-danger-bg px-3 py-2.5 text-[12px] text-ha-danger sm:mx-8">
           产物加载失败:{error.message}
+        </p>
+      ) : null}
+
+      {packageError ? (
+        <p className="mx-6 mb-3 rounded-md border border-ha-danger-border bg-ha-danger-bg px-3 py-2.5 text-[12px] text-ha-danger sm:mx-8">
+          打包下载失败:{packageError.message}
         </p>
       ) : null}
 

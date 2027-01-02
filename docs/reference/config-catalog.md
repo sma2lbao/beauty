@@ -6,7 +6,7 @@
 > 环境变量名 = `前缀` + 字段名大写；改字段后跑 `python scripts/gen-docs.py`。
 > 带 `*` 的字段是密钥类，默认值一律显示为空，真实值只从环境变量读取。
 
-覆盖 11 个服务与 4 个共享库，共 **780** 个配置项。
+覆盖 11 个服务与 4 个共享库，共 **782** 个配置项。
 
 ## account-service
 
@@ -417,7 +417,7 @@
 
 ## workspace-service
 
-环境变量前缀：`WORKSPACE__`，共 104 项。
+环境变量前缀：`WORKSPACE__`，共 105 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -462,6 +462,7 @@
 | `auth_jwks_url` | str | None | — |
 | `auth_account_claim` | str | `account_id` |
 | `object_max_bytes` | int | `20971520` |
+| `artifact_package_max_bytes` | int | `104857600` |
 | `default_workspace_name` | str | `默认工作区` |
 | `sandbox_provider` | str | `microsandbox` |
 | `sandbox_default_image` | str | `python` |
@@ -629,7 +630,7 @@
 
 ## tool-service
 
-环境变量前缀：`TOOL__`，共 79 项。
+环境变量前缀：`TOOL__`，共 80 项。
 
 | 字段 | 类型 | 默认 |
 | --- | --- | --- |
@@ -707,6 +708,7 @@
 | `exec_enabled` | bool | `False` |
 | `run_code_enabled` | bool | `False` |
 | `jobs_enabled` | bool | `False` |
+| `documents_enabled` | bool | `True` |
 | `job_max_runtime_seconds` | int | `600` |
 | `job_max_concurrent_per_account` | int | `5` |
 | `job_output_default_chars` | int | `8000` |

@@ -26,6 +26,10 @@ export function ArtifactDetailPanel({ model }: { model: ChangesModel }) {
     imageUrl,
     isImage,
     isText,
+    isServerPreview,
+    isPdf,
+    previewQuery,
+    previewUrl,
     isDiff,
     stats,
     view,
@@ -45,6 +49,9 @@ export function ArtifactDetailPanel({ model }: { model: ChangesModel }) {
           </span>
           {selected ? (
             <ToneBadge tone="success">{selected.kind}</ToneBadge>
+          ) : null}
+          {selected?.source ? (
+            <ToneBadge tone="neutral">{selected.source}</ToneBadge>
           ) : null}
           {isDiff && stats ? (
             <span className="hidden items-center gap-2 font-mono text-[11px] font-bold sm:flex">
@@ -94,6 +101,29 @@ export function ArtifactDetailPanel({ model }: { model: ChangesModel }) {
               {imageQuery.error?.message ?? '图片读取失败。'}
             </p>
           )
+        ) : isServerPreview ? (
+          previewQuery.isPending ? (
+            <p className="p-6 text-[12px] text-ha-dim">生成预览…</p>
+          ) : previewUrl && selected ? (
+            isPdf ? (
+              <iframe
+                title={selected.title}
+                src={previewUrl}
+                className="h-[36rem] w-full border-0 bg-white"
+              />
+            ) : (
+              <iframe
+                title={selected.title}
+                src={previewUrl}
+                sandbox=""
+                className="h-[36rem] w-full border-0 bg-white"
+              />
+            )
+          ) : (
+            <p className="p-6 text-[12px] text-ha-danger">
+              {previewQuery.error?.message ?? '预览生成失败,请下载后查看。'}
+            </p>
+          )
         ) : contentPending ? (
           <p className="p-6 text-[12px] text-ha-dim">读取产物正文…</p>
         ) : content ? (
@@ -138,6 +168,7 @@ export function ArtifactDetailPanel({ model }: { model: ChangesModel }) {
                 : '工作区产物'
               : '未选择产物'}
             {selected ? ' · ' + relativeTime(selected.created_at) : ''}
+            {selected?.content_type ? ' · ' + selected.content_type : ''}
             {content ? ' · ' + content.length + ' 字符' : ''}
           </span>
         </span>

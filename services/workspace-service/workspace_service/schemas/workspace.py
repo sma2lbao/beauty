@@ -54,6 +54,8 @@ class ArtifactCreate(BaseModel):
     workspace_id: str | None = Field(default=None, max_length=32)  # 不传走默认工作区
     filename: str | None = Field(default=None, max_length=255)
     content_type: str | None = Field(default=None, max_length=128)
+    # 产物来源(如 report/skill/mcp/sandbox/reply);缺省视为未知
+    source: str | None = Field(default=None, max_length=32)
     content: str | None = Field(
         default=None, min_length=1, max_length=CONTENT_MAX_CHARS
     )
@@ -94,9 +96,16 @@ class ArtifactMeta(BaseModel):
     title: str
     filename: str | None
     content_type: str | None
+    source: str | None = None
     storage: str
     size_bytes: int
     created_at: datetime
+
+
+class ArtifactPackageRequest(BaseModel):
+    """多产物打包下载:按 id 列表打包成 zip(顺序保留,重复 id 去重)。"""
+
+    ids: list[str] = Field(min_length=1, max_length=50)
 
 
 class ArtifactRead(ArtifactMeta):

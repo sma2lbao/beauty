@@ -305,13 +305,21 @@ def _tool_kind(toolkit: ToolkitPort, name: str) -> str:
         return "function"
 
 
+#: 对话路径不装配的 WRITE 工具:文档生成产物落在会话沙箱里,但 chat
+#: 不建 run、不回收交付物,用户看不到成品;引导改用「任务」发送。
+CHAT_EXCLUDED_TOOLS = frozenset(
+    {"docx_create", "xlsx_create", "pptx_create", "pdf_create"}
+)
+
+
 def _chat_toolkit(toolkit: ToolkitPort | None) -> ToolkitPort | None:
     """裁剪出对话可见的**功能**工具(§10.9 + §6.7 就地确认)。
 
     - interaction 类工具(ask_question)需要用户回答,只随任务图的工具箱
       (with_interaction)暴露;对话侧即便工具箱里带了也必须过滤掉;
     - DANGER 类工具(不可逆/需人工确认)不在对话里暴露,引导走「任务」;
-    - READ/WRITE 保留:写操作由确认链路(chat_tool_confirmations)兜底,
+    - 文档生成类工具(产物需交付/回收)也不在对话里暴露,引导走「任务」;
+    - 其余 READ/WRITE 保留:写操作由确认链路(chat_tool_confirmations)兜底,
       模型发起时只落 pending,不直接执行。
     """
     if toolkit is None:
@@ -319,6 +327,8 @@ def _chat_toolkit(toolkit: ToolkitPort | None) -> ToolkitPort | None:
     allowed: list[str] = []
     for entry in toolkit.schemas():
         name = entry["function"]["name"]
+        if name in CHAT_EXCLUDED_TOOLS:
+            continue
         if _tool_kind(toolkit, name) != "function":
             continue
         if str(toolkit.risk(name)) == "danger":

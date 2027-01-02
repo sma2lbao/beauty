@@ -47,6 +47,7 @@ from tool_service.services.catalog import (
     find_descriptor,
 )
 from tool_service.services.connectors import ConnectorGateway
+from tool_service.services.documents import DOCUMENT_TOOL_NAMES
 from tool_service.services.execution import (
     ExecutionContext,
     ExecutionOutcome,
@@ -368,9 +369,14 @@ async def _read_gate(
     write 执行器会确认目标确实不存在,已存在则回 `tool.read_required`。
     不存在的文件永远读不出 `file_reads` 记录,若不这样放行,新建文件会与
     read(not_found) 互相锁死;放行的安全性由执行器的存在性检查兜底。
+
+    文档生成工具(docx/xlsx/pptx/pdf)是整文件生成而非局部编辑,目标路径通常
+    尚不存在,不走读前置;审批策略与风险下限(WRITE)仍在。
     """
 
     if context.run_id is None and context.conversation_id is None:
+        return None
+    if descriptor.name in DOCUMENT_TOOL_NAMES:
         return None
     path = _normalize_path(arguments.get("path"))
     if path is None:

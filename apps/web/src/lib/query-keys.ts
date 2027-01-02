@@ -88,6 +88,8 @@ export const queryKeys = {
     ['workspace-artifact', artifactId] as const,
   workspaceArtifactBlob: (artifactId: string | null | undefined) =>
     ['workspace-artifact-blob', artifactId] as const,
+  workspaceArtifactPreview: (artifactId: string | null | undefined) =>
+    ['workspace-artifact-preview', artifactId] as const,
   artifacts: ['artifacts'] as const,
 
   /** 账号域:当前账号资料与设备会话。 */

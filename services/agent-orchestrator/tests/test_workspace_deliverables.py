@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import io
+import zipfile
 from dataclasses import replace
 from typing import Any
 
@@ -182,11 +184,27 @@ def test_diff_manifests_reports_added_modified_deleted_and_filters() -> None:
     assert len(satisfied) == 1 and missing == []
 
 
+def _zip_bytes(parts: dict[str, str]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, text in parts.items():
+            archive.writestr(name, text)
+    return buffer.getvalue()
+
+
 def test_validate_file_content() -> None:
     assert validate_file_content("a.html", "text/html", SNAKE_HTML.encode()) == []
     assert validate_file_content("a.html", "text/html", b"<html><body>") != []
     assert validate_file_content("a.png", "image/png", b"not png") != []
     assert validate_file_content("a.md", "text/markdown", b"# ok") == []
+    docx = _zip_bytes({"word/document.xml": "<doc/>"})
+    xlsx = _zip_bytes({"xl/workbook.xml": "<workbook/>"})
+    pptx = _zip_bytes({"ppt/presentation.xml": "<presentation/>"})
+    assert validate_file_content("a.docx", None, docx) == []
+    assert validate_file_content("a.xlsx", None, xlsx) == []
+    assert validate_file_content("a.pptx", None, pptx) == []
+    assert validate_file_content("a.docx", None, b"not zip") != []
+    assert validate_file_content("a.xlsx", None, _zip_bytes({"x.xml": "<x/>"})) != []
 
 
 async def test_prepare_and_collect_nodes_use_workspace_port() -> None:

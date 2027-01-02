@@ -108,6 +108,20 @@ def test_parse_accepts_english_headings_and_lenient_item_forms() -> None:
     ]
 
 
+def test_parse_infers_spreadsheet_and_presentation_kinds() -> None:
+    markdown = """## 预期交付物
+- [必选] summary.xlsx | 数据汇总
+- [必选] slides.pptx | 演示稿
+- [可选] report.docx | Word 报告
+"""
+    deliverables = parse_expected_deliverables(markdown)
+    assert [item.kind for item in deliverables] == [
+        "spreadsheet",
+        "presentation",
+        "document",
+    ]
+
+
 def test_parse_deliverable_rejects_escaping_filename() -> None:
     markdown = """## 预期交付物
 - [必选] ../etc/passwd | file | 越界

@@ -5,7 +5,7 @@
 > 本页由 `scripts/gen-docs.py` 从各服务的 FastAPI 应用（`create_app().openapi()`）生成，**不要手改**。
 > 路径以服务自身的挂载前缀为准；经 api-gateway 暴露时再加 `/api`。
 
-覆盖 11 个服务，共 **355** 个端点。
+覆盖 11 个服务，共 **357** 个端点。
 
 ## account-service（:8001）
 
@@ -237,7 +237,7 @@
 
 ## workspace-service（:8005）
 
-共 39 个端点。
+共 41 个端点。
 
 | 方法 | 路径 |
 | --- | --- |
@@ -248,6 +248,8 @@
 | DELETE | `/v1/artifacts/{artifact_id}` |
 | GET | `/v1/artifacts/{artifact_id}` |
 | GET | `/v1/artifacts/{artifact_id}/download` |
+| GET | `/v1/artifacts/{artifact_id}/preview` |
+| POST | `/v1/artifacts:package` |
 | GET | `/v1/git-repos` |
 | PUT | `/v1/git-repos` |
 | POST | `/v1/git-repos:sync` |

@@ -43,6 +43,10 @@ class SandboxProvider(Protocol):
         timeout_seconds: int | None = None,
     ) -> SandboxExecResult: ...
 
+    async def write_file(
+        self, account_id: str, sandbox_id: str, path: str, data: bytes
+    ) -> None: ...
+
     async def touch(self, account_id: str, sandbox_id: str) -> None: ...
 
     async def aclose(self) -> None: ...
@@ -102,6 +106,11 @@ class HttpSandboxProvider:
             stdin=stdin,
             timeout_seconds=timeout_seconds,
         )
+
+    async def write_file(
+        self, account_id: str, sandbox_id: str, path: str, data: bytes
+    ) -> None:
+        await self.sandbox.write_file(account_id, sandbox_id, path, data)
 
     async def touch(self, account_id: str, sandbox_id: str) -> None:
         await self.sandbox.touch(account_id, sandbox_id)

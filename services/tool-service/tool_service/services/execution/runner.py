@@ -28,6 +28,7 @@ from tool_service.services import catalog
 from tool_service.services.connectors import ConnectorGateway
 from tool_service.services.execution.arguments import is_available
 from tool_service.services.execution.connector_path import ConnectorExecutionMixin
+from tool_service.services.execution.document_path import DocumentExecutionMixin
 from tool_service.services.execution.exec_path import ExecExecutionMixin
 from tool_service.services.execution.http_path import HttpExecutionMixin
 from tool_service.services.execution.job_path import JobExecutionMixin
@@ -49,6 +50,7 @@ from tool_service.services.sandbox import SandboxProvider
 class ToolRunner(
     ExecExecutionMixin,
     RunCodeExecutionMixin,
+    DocumentExecutionMixin,
     SandboxExecutionMixin,
     HttpExecutionMixin,
     ConnectorExecutionMixin,
@@ -143,6 +145,13 @@ class ToolRunner(
         if descriptor.name == "run_code":
             # 代码经 stdin 交给 python3 -,与 exec 同走沙箱直跑路径(设计 §2)。
             return await self._run_code(context, descriptor, arguments, started)
+        if descriptor.name in (
+            "docx_create",
+            "xlsx_create",
+            "pptx_create",
+            "pdf_create",
+        ):
+            return await self._run_document(context, descriptor, arguments, started)
         if descriptor.name == "job_start":
             # 后台作业:先启动进程再落库,超时/配额/日志见设计 §6。
             return await self._run_job_start(context, descriptor, arguments, started)

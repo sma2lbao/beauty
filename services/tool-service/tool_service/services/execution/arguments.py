@@ -45,6 +45,8 @@ def is_available(name: str, settings: Settings) -> bool:
         )
     if name in ("job_start", "job_output", "job_kill"):
         return bool(settings.jobs_enabled)
+    if name in ("docx_create", "xlsx_create", "pptx_create", "pdf_create"):
+        return bool(settings.documents_enabled)
     return True
 
 

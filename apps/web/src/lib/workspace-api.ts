@@ -73,6 +73,15 @@ export const workspaceApi = {
   /** 下载产物二进制(文本/图片/文档统一走这个端点,返回 Blob)。 */
   downloadArtifact: (artifactId: string): Promise<Blob> =>
     http.blob(`${PREFIX}/v1/artifacts/${artifactId}/download`),
+  /** 服务端预览:PDF 返回 PDF 字节,Office 返回可渲染的 HTML Blob。 */
+  previewArtifact: (artifactId: string): Promise<Blob> =>
+    http.blob(`${PREFIX}/v1/artifacts/${artifactId}/preview`),
+  /** 多产物打包下载:返回含 manifest.json 的 zip Blob。 */
+  packageArtifacts: (ids: string[]): Promise<Blob> =>
+    http.blob(`${PREFIX}/v1/artifacts:package`, {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
   removeArtifact: (artifactId: string) =>
     http.request<void>(`${PREFIX}/v1/artifacts/${artifactId}`, {
       method: 'DELETE',
