@@ -157,7 +157,7 @@ export function useChatRewrite({
                       thinkingActive: active,
                       thinkingStartedAt:
                         previous.thinkingStartedAt ??
-                        (active ? Date.now() : null),
+                        (active ? performance.now() : null),
                     }
                   : previous,
               );

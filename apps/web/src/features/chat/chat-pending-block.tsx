@@ -28,11 +28,11 @@ function ThoughtBlock({
   active: boolean;
   startedAt: number | null;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (!active) return;
     // 只在思考进行中每秒刷新一次;初始 now 已足够算出第一秒
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setNow(performance.now()), 1000);
     return () => clearInterval(timer);
   }, [active]);
 
@@ -109,7 +109,7 @@ function PendingStats({
   if (pending.thinkingActive && pending.thinkingStartedAt != null) {
     const thinkingSeconds = Math.max(
       0,
-      (Date.now() - pending.thinkingStartedAt) / 1000,
+      (now - pending.thinkingStartedAt) / 1000,
     );
     return (
       <p className="font-mono text-[11px] text-ha-dim">

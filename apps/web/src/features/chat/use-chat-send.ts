@@ -198,7 +198,8 @@ export function useChatSend({
                   thinkingActive: active,
                   // 第一次开始思考时记起点;结束不清零,用来显示"已思考 N 秒"
                   thinkingStartedAt:
-                    previous.thinkingStartedAt ?? (active ? Date.now() : null),
+                    previous.thinkingStartedAt ??
+                    (active ? performance.now() : null),
                 }
               : previous,
           );
