@@ -33,6 +33,7 @@
 | [byok.md](./byok.md)                                                   | BYOK：信任边界、解析与回退、信封 v2 与 KMS、轮换                              |
 | [cost-attribution.md](./cost-attribution.md)                           | 成本归因：网关价目表单源、缓存价、未计价语义、`billing_source`                |
 | [usage-delivery.md](./usage-delivery.md)                               | 用量投递：outbox 至少一次、`event_id` 幂等                                    |
+| [conversation-stats.md](./conversation-stats.md)                       | 会话统计：TTFT/TPS 口径、SSE `stats` 帧、上下文分项、持久化与聚合接口         |
 | [admin-plane.md](./admin-plane.md)                                     | 管理面：角色源、管理 API、append-only 审计                                    |
 | [interaction-closure.md](./interaction-closure.md)                     | 交互闭环：重生成/编辑重发、计划编辑、代码高亮、错误边界                       |
 | [notifications.md](./notifications.md)                                 | 站内通知：投影表、sweeper、游标分页、SSE 回放                                 |

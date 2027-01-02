@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -33,6 +34,7 @@ from agent_orchestrator.services.file_capture import FileDownloader
 from agent_orchestrator.services.llm import LLMClient
 from agent_orchestrator.services.llm_binding import model_for_conversation
 from agent_orchestrator.services.skills import SkillRegistry
+from agent_orchestrator.services.turn_stats_store import delete_stats_for_messages
 from agent_orchestrator.services.workspace import Workspace
 
 from .send import _prepare_turn
@@ -291,6 +293,7 @@ async def stream_rewrite(
     帧序列与 /messages/stream 完全一致(meta → delta/tool → done/error)。
     校验 + 覆盖/删除在首段事务里完成,流式段不占事务(与发消息口径一致)。
     """
+    turn_started_at = time.perf_counter()
     run: Run | None = None
     prompt: list[dict[str, Any]] = []
     resolved_model: str | None = None
@@ -309,6 +312,17 @@ async def stream_rewrite(
         messages = MessageRepository(session)
         for discarded in plan.discard:
             await messages.delete(discarded)
+        # 旧轮的统计快照随被丢弃消息一起清理;复用的 user 消息也要清(失败轮
+        # 可能只有 user 维度统计、没有可丢弃的 assistant 消息,重写又可能分流成
+        # task 不再写统计,不清理会残留脏行)。
+        await delete_stats_for_messages(
+            session,
+            account_id,
+            [
+                plan.user_message.id,
+                *(discarded.id for discarded in plan.discard),
+            ],
+        )
         message = plan.user_message
         if plan.content is not None:
             message.content = plan.content
@@ -378,5 +392,6 @@ async def stream_rewrite(
         toolkit_factory=toolkit_factory,
         extras_factory=extras_factory,
         settings=settings,
+        turn_started_at=turn_started_at,
     ):
         yield event

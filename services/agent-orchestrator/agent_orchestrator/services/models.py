@@ -28,6 +28,8 @@ class ModelOption:
 
     id: str
     owned_by: str
+    #: 模型上下文窗口(token);网关未提供/未知模型为 None。
+    context_window: int | None = None
 
 
 @dataclass(frozen=True)
@@ -52,15 +54,24 @@ def _from_settings(settings: Settings) -> tuple[ModelOption, ...]:
     )
 
 
-def _normalize(models: list[dict[str, str]]) -> tuple[ModelOption, ...]:
+def _normalize(models: list[dict[str, object]]) -> tuple[ModelOption, ...]:
     options: list[ModelOption] = []
     for item in models:
         model_id = str(item.get("id") or "")
         if not model_id:
             continue
+        context_window = item.get("context_window")
+        if (
+            isinstance(context_window, bool)
+            or not isinstance(context_window, int)
+            or context_window <= 0
+        ):
+            context_window = None
         options.append(
             ModelOption(
-                id=model_id, owned_by=str(item.get("owned_by") or "beauty-moon")
+                id=model_id,
+                owned_by=str(item.get("owned_by") or "beauty-moon"),
+                context_window=context_window,
             )
         )
     return tuple(options)
@@ -108,3 +119,16 @@ async def validate_model(
             f"模型不可用: {model}",
             details={"model": model},
         )
+
+
+async def context_window_for(
+    llm: LLMClient | None, settings: Settings | None, model: str | None
+) -> int | None:
+    """取模型的上下文窗口(token);模型未知/网关未提供时为 None。"""
+    if not model or settings is None:
+        return None
+    options = await available_models(llm, settings)
+    for option in options:
+        if option.id == model:
+            return option.context_window
+    return None

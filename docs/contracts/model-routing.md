@@ -138,7 +138,7 @@ run 创建时确定,后续改会话模型不影响已在跑的 run。
 
 ### 5.4 `/v1/models`
 
-返回 `default_model` 与平台可用列表;`AVAILABLE_MODELS` 为空时只返回默认模型。
+返回 `default_model` 与平台可用列表;每个模型条目带 `context_window`(int | null,来自 litellm `max_input_tokens`,未知模型为 null);`AVAILABLE_MODELS` 为空时只返回默认模型。
 带合法内部头(`X-Internal-Secret`)+ `X-Account-Id` 时额外合并该账号的 BYOK 自定义模型
 (`owned_by="byok"`,平台列表在前、去重);匿名调用只回平台列表,避免枚举他人模型。
 orchestrator 的 `/api/v1/models` 是它的投影(带 60s 缓存与网关不可达兜底),因为

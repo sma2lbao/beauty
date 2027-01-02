@@ -164,6 +164,12 @@ from agent_orchestrator.services.llm_binding import (
 from agent_orchestrator.services.skill_packages import SkillDefinition
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
 from agent_orchestrator.services.tools import ToolRegistry
+from agent_orchestrator.services.turn_stats_store import (
+    conversation_stats_payload as conversation_stats_payload,
+)
+from agent_orchestrator.services.turn_stats_store import (
+    message_stats_map as message_stats_map,
+)
 from agent_orchestrator.services.workspace import Workspace
 
 #: 对外保留的历史名字(调用方与测试按 ``services.conversations.<name>`` 取用)。
@@ -222,6 +228,8 @@ __all__ = [
     "encode_cursor",
     "list_conversations",
     "list_messages",
+    "conversation_stats_payload",
+    "message_stats_map",
     "logger",
     "post_message",
     "precheck_image_mode",

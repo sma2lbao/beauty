@@ -223,6 +223,9 @@ def _message_frames(
                         else None
                     ),
                 }
+            elif name == "stats":
+                # 轮级统计快照:在 done/error 之前发一次,旧客户端忽略未知帧
+                data = dict(payload)
             else:  # error
                 data = {"code": payload["code"], "message": payload["message"]}
             yield named_event_frame(name, data)

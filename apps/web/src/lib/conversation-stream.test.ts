@@ -43,6 +43,39 @@ describe('parseSseFrame', () => {
 });
 
 describe('streamTurn', () => {
+  it('stats 帧在 done 之前回调,不把流标记为终态', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          streamResponse([
+            'event: delta\ndata: {"text":"你好"}\n\n',
+            'event: stats\ndata: {"calls":1,"tps":311.2,"tokens":{"prompt":100,"completion":20,"total":120}}\n\n',
+            'event: done\ndata: {"mode":"chat","reply":null}\n\n',
+          ]),
+        ),
+    );
+    const onStats = vi.fn();
+    const onDone = vi.fn();
+    const handlers: StreamMessageHandlers = { onStats, onDone };
+
+    await expect(
+      streamTurn(
+        '/api/v1/conversations/c1/messages/stream',
+        '{}',
+        handlers,
+        fallback,
+      ),
+    ).resolves.toBeUndefined();
+    expect(onStats).toHaveBeenCalledWith({
+      calls: 1,
+      tps: 311.2,
+      tokens: { prompt: 100, completion: 20, total: 120 },
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('收到 done 后连接结束属正常收尾', async () => {
     vi.stubGlobal(
       'fetch',

@@ -13,6 +13,10 @@ import { ApiError, createHttpClient } from '@/lib/http';
 import { messageBody } from '@/lib/conversation-message-request';
 import type { SendMessageRequest } from '@/lib/conversation-message-request';
 import type { RepoRef } from '@/lib/git-repo-api';
+import type {
+  ConversationStats,
+  TurnStats,
+} from '@/lib/conversation-stats-types';
 import type { Run } from '@/lib/runs-api';
 import type { MessageToolCall, ToolCallMeta } from '@/lib/tool-meta';
 import { runsBase as BASE } from '@/config/env';
@@ -94,7 +98,18 @@ export type ChatMessage = {
   connector_providers?: string[];
   /** 本轮工具调用快照(旧消息缺省 = 没有过程项)。 */
   tool_calls?: MessageToolCall[];
+  /** 本轮统计快照(旧消息/任务投影消息缺省);assistant 消息才有。 */
+  stats?: TurnStats | null;
 };
+
+export type {
+  ConversationStats,
+  TurnContext,
+  TurnContextBreakdown,
+  TurnModelUsage,
+  TurnStats,
+  TurnTokens,
+} from '@/lib/conversation-stats-types';
 
 /** 发送方式:auto = 服务端自动分流(默认);chat = 直接回答;task = 作为任务。 */
 export type SendMode = 'auto' | 'chat' | 'task';
@@ -207,6 +222,11 @@ export const conversationsApi = {
   },
   get: (conversationId: string) =>
     http.request<Conversation>(`/api/v1/conversations/${conversationId}`),
+  /** 会话级统计聚合(token/耗时/TTFT/TPS/上下文快照)。 */
+  stats: (conversationId: string) =>
+    http.request<ConversationStats>(
+      `/api/v1/conversations/${conversationId}/stats`,
+    ),
   messages: (conversationId: string) =>
     http.request<ChatMessage[]>(
       `/api/v1/conversations/${conversationId}/messages`,
@@ -317,6 +337,8 @@ export type StreamMessageHandlers = {
     mode: MessagePostResult['mode'];
     reply: ChatMessage | null;
   }) => void;
+  /** 轮级统计快照:在 done/error 之前到达;旧后端不发该帧。 */
+  onStats?: (stats: TurnStats) => void;
   onError?: (error: { code: string; message: string }) => void;
   signal?: AbortSignal;
 };

@@ -4,7 +4,7 @@
  * 解析器只在这里维护一份(契约见 docs/contracts/interaction-closure.md §2)。
  */
 
-import type { StreamMessageHandlers } from '@/lib/conversations-api';
+import type { StreamMessageHandlers, TurnStats } from '@/lib/conversations-api';
 import { ApiError } from '@/lib/http';
 import { connectSse, parseSseFrameText } from '@/lib/sse';
 import { toolCallMetaFrom } from '@/lib/tool-meta';
@@ -73,6 +73,8 @@ function dispatchFrame(handlers: StreamMessageHandlers, raw: string): boolean {
       data as Parameters<NonNullable<StreamMessageHandlers['onDone']>>[0],
     );
     return true;
+  } else if (name === 'stats') {
+    handlers.onStats?.(data as unknown as TurnStats);
   } else if (name === 'error') {
     handlers.onError?.({
       code: typeof data.code === 'string' ? data.code : 'llm.upstream_error',

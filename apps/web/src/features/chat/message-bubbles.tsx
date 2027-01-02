@@ -8,7 +8,11 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Markdown } from '@/components/console/markdown';
-import type { Attachment, ChatMessage } from '@/lib/conversations-api';
+import type {
+  Attachment,
+  ChatMessage,
+  TurnStats,
+} from '@/lib/conversations-api';
 import { conversationsApi } from '@/lib/conversations-api';
 import {
   clockTime,
@@ -23,6 +27,7 @@ import {
   CONTEXT_KIND_LABELS,
 } from './composer/context-kinds';
 import { EditMessageForm, MessageActionRow } from './message-actions';
+import { TurnStatsLine } from './session-stats/turn-stats-line';
 import { ToolCallCard } from './tool-call-card';
 
 /** 最后一轮消息才挂上的操作(编辑重发 / 重新生成),busy 时全部禁用。 */
@@ -186,6 +191,7 @@ export function AgentBlock({
   conversationId,
   onOpenFile,
   actions,
+  stats,
 }: {
   meta: string;
   live?: boolean;
@@ -203,6 +209,8 @@ export function AgentBlock({
     error: string | null;
     onRegenerate: () => void;
   };
+  /** 本轮统计快照(有则显示消息级统计行) */
+  stats?: TurnStats | null;
 }) {
   return (
     <article className="group flex flex-col gap-3">
@@ -229,6 +237,7 @@ export function AgentBlock({
         </div>
       ) : null}
       <Markdown content={children} streaming={live} />
+      {stats ? <TurnStatsLine stats={stats} /> : null}
       {actions ? (
         <MessageActionRow
           text={children}
@@ -305,6 +314,7 @@ export function MessageBlock({
     <AgentBlock
       meta={meta}
       toolCalls={toolCallsFromMessage(message.tool_calls)}
+      stats={message.stats}
       conversationId={conversationId}
       onOpenFile={onOpenFile}
       actions={

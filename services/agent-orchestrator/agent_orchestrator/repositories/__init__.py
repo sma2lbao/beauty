@@ -98,6 +98,9 @@ from agent_orchestrator.repositories.memory import (
 from agent_orchestrator.repositories.message import (
     MessageRepository as MessageRepository,
 )
+from agent_orchestrator.repositories.message_stats import (
+    MessageStatsRepository as MessageStatsRepository,
+)
 from agent_orchestrator.repositories.notification import (
     NotificationRepository as NotificationRepository,
 )

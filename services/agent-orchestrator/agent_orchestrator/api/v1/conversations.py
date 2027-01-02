@@ -37,8 +37,10 @@ from agent_orchestrator.schemas.conversations import (
     ConversationDetail,
     ConversationPage,
     ConversationRead,
+    ConversationStatsRead,
     ConversationUpdate,
     MessageRead,
+    TurnStatsRead,
 )
 from agent_orchestrator.schemas.tool_calls import (
     ConversationToolCallPage,
@@ -197,7 +199,36 @@ async def list_messages(
     messages = await conversations_service.list_messages(
         session, account_id, conversation_id
     )
-    return [MessageRead.model_validate(item) for item in messages]
+    stats = await conversations_service.message_stats_map(
+        session, account_id, conversation_id
+    )
+    items: list[MessageRead] = []
+    for item in messages:
+        read = MessageRead.model_validate(item)
+        entry = stats.get(item.id)
+        if entry is not None:
+            read = read.model_copy(
+                update={"stats": TurnStatsRead.model_validate(entry)}
+            )
+        items.append(read)
+    return items
+
+
+@router.get("/{conversation_id}/stats", response_model=ConversationStatsRead)
+async def get_conversation_stats(
+    conversation_id: str, session: DBSession, account_id: AccountId
+) -> ConversationStatsRead:
+    """会话级统计聚合:token/耗时求和、TTFT 平均、加权 TPS、最新上下文快照。
+
+    无统计快照的旧会话返回零值/空列表,不 404(会话归属校验照常)。
+    """
+    await conversations_service.require_conversation(
+        session, account_id, conversation_id
+    )
+    payload = await conversations_service.conversation_stats_payload(
+        session, account_id, conversation_id
+    )
+    return ConversationStatsRead.model_validate(payload)
 
 
 @router.get("/{conversation_id}/tool-calls", response_model=ConversationToolCallPage)

@@ -137,6 +137,83 @@ class RewriteMessage(BaseModel):
     content: str | None = Field(default=None, max_length=2000)
 
 
+class TurnTokensRead(BaseModel):
+    """一轮/会话的 token 用量(缓存字段已包含在 prompt 内)。"""
+
+    prompt: int = 0
+    completion: int = 0
+    total: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+    uncached_input: int = 0
+    cache_hit_rate: float | None = None
+    cost_usd: float | None = None
+
+
+class TurnContextBreakdownRead(BaseModel):
+    """上下文分项(估算值,已按 prompt_tokens 归一)。"""
+
+    system_prompt: int = 0
+    tool_definitions: int = 0
+    conversation_messages: int = 0
+    other: int = 0
+    estimated: bool = True
+
+
+class TurnContextRead(BaseModel):
+    """本轮结束后的上下文基线:used = 最近一次调用 prompt + completion。"""
+
+    used_tokens: int | None = None
+    window_tokens: int | None = None
+    ratio: float | None = None
+    breakdown: TurnContextBreakdownRead | None = None
+
+
+class TurnModelUsageRead(BaseModel):
+    model: str
+    calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    cost_usd: float | None = None
+
+
+class TurnStatsRead(BaseModel):
+    """单轮统计快照(SSE stats 帧 / 消息回放 / 会话聚合共用)。"""
+
+    model: str = "unknown"
+    calls: int = 0
+    tool_calls: int = 0
+    ttft_ms: int | None = None
+    first_text_ms: int | None = None
+    model_ms: int = 0
+    tool_ms: int = 0
+    generation_ms: int | None = None
+    #: 有效解码子集(流式 + 有效 generation_ms)的输出 token;会话级 TPS 的分子
+    generated_tokens: int = 0
+    tps: float | None = None
+    tokens: TurnTokensRead = Field(default_factory=TurnTokensRead)
+    context: TurnContextRead | None = None
+    by_model: list[TurnModelUsageRead] = Field(default_factory=list)
+
+
+class ConversationStatsRead(BaseModel):
+    """会话级统计聚合(GET /conversations/{id}/stats)。"""
+
+    conversation_id: str
+    turns: int = 0
+    steps: int = 0
+    model_ms: int = 0
+    tool_ms: int = 0
+    avg_ttft_ms: int | None = None
+    tps: float | None = None
+    tokens: TurnTokensRead = Field(default_factory=TurnTokensRead)
+    by_model: list[TurnModelUsageRead] = Field(default_factory=list)
+    context: TurnContextRead | None = None
+
+
 class MessageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -151,6 +228,8 @@ class MessageRead(BaseModel):
     connector_providers: list[str] = Field(default_factory=list)
     # 本轮工具调用的展示快照(与 run.tool.called.v1 的展示字段同形);旧消息为空
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    # 本轮统计快照(旧消息/run 投影消息为空);刷新后回放用
+    stats: TurnStatsRead | None = None
     created_at: datetime
 
 

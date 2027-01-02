@@ -4,7 +4,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { StreamMessageHandlers } from '@/lib/conversations-api';
+import type { StreamMessageHandlers, TurnStats } from '@/lib/conversations-api';
 import { queryKeys } from '@/lib/query-keys';
 import type { ToolCallMeta } from '@/lib/tool-meta';
 
@@ -28,6 +28,8 @@ export type ChatStreamHandlerOptions = {
   onThinkingStatus: (active: boolean) => void;
   /** tool 帧:只读工具流水 / 待确认写工具。 */
   onTool: (call: ChatToolEvent) => void;
+  /** stats 帧:本轮统计快照(服务端权威值)。 */
+  onStats: (stats: TurnStats) => void;
   onDone: () => void;
   onError: (error: { code: string; message: string }) => void;
 };
@@ -57,6 +59,7 @@ export function createChatStreamHandlers({
     onThinking: (text) => events.onThinking(text),
     onThinkingStatus: (active) => events.onThinkingStatus(active),
     onTool: (call) => events.onTool(call),
+    onStats: (stats) => events.onStats(stats),
     onDone: () => events.onDone(),
     onError: (error) => events.onError(error),
   };

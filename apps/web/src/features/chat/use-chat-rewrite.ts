@@ -78,6 +78,7 @@ export function useChatRewrite({
     const previousRunId = activeRunId;
     const controller = new AbortController();
     abortRef.current = controller;
+    const startedAt = performance.now();
     setStreamError(null);
     setRewriteFailure(null);
     setSending(true);
@@ -94,7 +95,19 @@ export function useChatRewrite({
       connectors: [],
       mcpServers: [],
       chatTools: [],
+      startedAt,
+      firstTokenAt: null,
+      stats: null,
     });
+    const markFirstToken = () => {
+      setPending((previous) =>
+        previous &&
+        previous.conversationId === conversationId &&
+        previous.firstTokenAt === null
+          ? { ...previous, firstTokenAt: performance.now() }
+          : previous,
+      );
+    };
     const fail = (failure: unknown): void => {
       if ((failure as Error)?.name === 'AbortError') return;
       setRewriteFailure({
@@ -128,8 +141,14 @@ export function useChatRewrite({
             conversationId,
             queryClient,
             onRun: setManualRun,
-            onDelta: (delta) => buffer.push(delta),
-            onThinking: (chunk) => thinkingBuffer.push(chunk),
+            onDelta: (delta) => {
+              markFirstToken();
+              buffer.push(delta);
+            },
+            onThinking: (chunk) => {
+              markFirstToken();
+              thinkingBuffer.push(chunk);
+            },
             onThinkingStatus: (active) => {
               setPending((previous) =>
                 previous && previous.conversationId === conversationId
@@ -144,6 +163,13 @@ export function useChatRewrite({
               );
             },
             onTool: (call) => appendToolEvent(conversationId, call),
+            onStats: (stats) => {
+              setPending((previous) =>
+                previous && previous.conversationId === conversationId
+                  ? { ...previous, stats }
+                  : previous,
+              );
+            },
             onDone: () => {
               buffer.flush();
               thinkingBuffer.flush();

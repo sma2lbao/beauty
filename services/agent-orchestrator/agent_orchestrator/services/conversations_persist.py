@@ -103,19 +103,35 @@ async def _persist_assistant_message(
     content: str,
     *,
     tool_calls: list[dict[str, Any]] | None = None,
+    stats: dict[str, Any] | None = None,
 ) -> ChatMessage:
     """落 assistant 回复(直接对话;run 的回复由 runs 服务在终态时投影)。
 
     tool_calls 是本轮的过程项快照(可选):对话路径的执行过程因此能随消息
     一起回放,而不是只活在 SSE 帧里。
     """
-    return await _persist_assistant_content(
+    reply = await _persist_assistant_content(
         session,
         account_id=message.account_id,
         conversation_id=message.conversation_id,
         content=content,
         tool_calls=tool_calls,
     )
+    if stats is not None:
+        from agent_orchestrator.services.turn_stats_store import save_turn_stats
+
+        await save_turn_stats(
+            session,
+            account_id=message.account_id,
+            conversation_id=message.conversation_id,
+            user_message_id=message.id,
+            assistant_message_id=reply.id,
+            run_id=message.run_id,
+            stats=stats,
+        )
+        # 供 MessageRead(from_attributes) 直接带出本轮统计(非流式响应/SSE done)
+        reply.stats = stats
+    return reply
 
 
 async def _persist_assistant_content(
@@ -317,9 +333,10 @@ async def _persist_reply(
     text: str,
     *,
     tool_calls: list[dict[str, Any]] | None = None,
+    stats: dict[str, Any] | None = None,
 ) -> ChatMessage:
     """另一段短事务:落 assistant 回复(流式路径用)。"""
     async with session_scope(factory) as session:
         return await _persist_assistant_message(
-            session, message, text, tool_calls=tool_calls
+            session, message, text, tool_calls=tool_calls, stats=stats
         )

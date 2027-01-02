@@ -50,6 +50,16 @@ class UsageSample:
     cost_usd: float | None = None
     #: 平台 key 还是用户自带 key(platform/byok),成本归因用。
     billing_source: str = "platform"
+    #: 缓存读取/写入 token(已包含在 prompt_tokens 内;0 = provider 未返回)。
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    #: 计时(毫秒):ttft = 调用发起→首个 token;latency = 调用发起→调用结束;
+    #: generation = 首个 token→末个 token(TPS 分母)。非流式调用只有 latency。
+    ttft_ms: int | None = None
+    latency_ms: int | None = None
+    generation_ms: int | None = None
+    #: 是否流式调用(非流式没有增量时间点,不参与 TTFT/TPS 统计)。
+    stream: bool = True
 
 
 @dataclass
@@ -123,6 +133,8 @@ def _sample_payload(sample: UsageSample) -> dict[str, Any]:
         "model": sample.model,
         "prompt_tokens": sample.prompt_tokens,
         "completion_tokens": sample.completion_tokens,
+        "cache_read_tokens": sample.cache_read_tokens,
+        "cache_write_tokens": sample.cache_write_tokens,
         "cost_usd": sample.cost_usd,
         "billing_source": sample.billing_source,
     }

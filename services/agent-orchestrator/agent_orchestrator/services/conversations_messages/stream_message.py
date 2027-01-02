@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -73,6 +74,8 @@ async def stream_message(
     第一段事务只落用户消息与分流结论(chat 顺带读多轮上下文;task 建 run/排队),
     之后交给 _stream_turn 产增量;重写入口复用同一条流水线。
     """
+    # 用户感知的 TTFT 起点:进入服务即计时(含分流/上下文装配/持久化/排队)。
+    turn_started_at = time.perf_counter()
     # 第一段事务:用户消息 + 分流结论(chat 顺带读多轮上下文;task 建 run/排队)
     run: Run | None = None
     prompt: list[dict[str, Any]] = []
@@ -152,5 +155,6 @@ async def stream_message(
         toolkit_factory=toolkit_factory,
         extras_factory=extras_factory,
         settings=settings,
+        turn_started_at=turn_started_at,
     ):
         yield event

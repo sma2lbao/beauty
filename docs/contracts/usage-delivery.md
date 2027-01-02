@@ -37,7 +37,8 @@ UsageCollector（模型调用边界）
   → account POST /v1/usage/events → record_usage() 按 event_id 幂等落库
 ```
 
-- 事件类型：`usage.report.v1`；payload 为 `{"run_id": str | null, "samples": [{model, prompt_tokens, completion_tokens, cost_usd, billing_source}]}`。
+- 事件类型：`usage.report.v1`；payload 为 `{"run_id": str | null, "samples": [{model, prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens, cost_usd, billing_source}]}`。
+- 缓存字段进入 payload 供后续消费方使用；account-service 的 `UsageEventCreate` 目前未声明 `cache_read_tokens` / `cache_write_tokens`（Pydantic 默认忽略额外字段），这两项暂不落 `usage_events`；会话面板的缓存统计来自 orchestrator 的 `chat_message_stats`，不依赖该投递。
 - 消费者名：`usage-delivery`（`processed_events.consumer`）。
 - 一条 outbox 事件对应一次上报调用（可能含多个样本，例如整张 approve 图共用一个采集器）。
 

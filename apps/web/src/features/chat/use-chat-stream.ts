@@ -6,6 +6,7 @@ import type {
   Attachment,
   ContextRefInput,
   SendMode,
+  TurnStats,
 } from '@/lib/conversations-api';
 import type { RepoRef } from '@/lib/git-repo-api';
 import type { ToolCallMeta } from '@/lib/tool-meta';
@@ -48,6 +49,12 @@ export type ChatPending = {
   mcpServers: { id: string; name: string }[];
   /** 会话内只读工具调用(tool 事件流式累积;done 后随消息一起消失) */
   chatTools: ChatToolCall[];
+  /** 客户端发送起点(performance.now):流式期间即时 TTFT 计时用 */
+  startedAt: number;
+  /** 首个模型 token 到达时刻(客户端);null = 仍在等待 */
+  firstTokenAt: number | null;
+  /** 服务端 stats 帧(完成后权威值;旧后端为 null) */
+  stats: TurnStats | null;
 };
 
 /**

@@ -38,6 +38,7 @@ from agent_orchestrator.services.llm_binding import (
 )
 from agent_orchestrator.services.skill_packages import SkillDefinition
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
+from agent_orchestrator.services.turn_stats import build_turn_stats
 from agent_orchestrator.services.workspace import Workspace
 
 if TYPE_CHECKING:  # 仅用于类型标注,避免 services 层与工具层的导入环。
@@ -216,8 +217,20 @@ async def post_message(
                 )
             finally:
                 usage_service.unbind(usage_token)
+        stats: dict[str, Any] | None = None
+        if collector.samples:
+            # 非流式路径不跨服务查模型窗口:此时请求事务未提交,避免网络 IO
+            # 拉长事务;前端用模型目录的 context_window 补百分比。上下文分项
+            # 需要完整 prompt,这里没有保留,留空(见 conversation-stats.md 残余)。
+            stats = build_turn_stats(
+                collector.samples,
+                tool_calls=len(tool_events),
+                tool_ms=sum(
+                    int(event.get("duration_ms") or 0) for event in tool_events
+                ),
+            )
         reply = await _persist_assistant_message(
-            session, message, answer, tool_calls=tool_events
+            session, message, answer, tool_calls=tool_events, stats=stats
         )
         if not _schedule_usage_report(session, account_id, collector.samples):
             await usage_service.report(

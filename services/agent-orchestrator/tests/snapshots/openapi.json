@@ -1790,6 +1790,80 @@
         "title": "ConversationRead",
         "type": "object"
       },
+      "ConversationStatsRead": {
+        "description": "会话级统计聚合(GET /conversations/{id}/stats)。",
+        "properties": {
+          "avg_ttft_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Ttft Ms"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/TurnModelUsageRead"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnContextRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "model_ms": {
+            "default": 0,
+            "title": "Model Ms",
+            "type": "integer"
+          },
+          "steps": {
+            "default": 0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TurnTokensRead"
+          },
+          "tool_ms": {
+            "default": 0,
+            "title": "Tool Ms",
+            "type": "integer"
+          },
+          "tps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tps"
+          },
+          "turns": {
+            "default": 0,
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": ["conversation_id"],
+        "title": "ConversationStatsRead",
+        "type": "object"
+      },
       "ConversationToolCallPage": {
         "description": "一页审计行;degraded=true 表示 tool-service 不可达,前端回退本地重建。",
         "properties": {
@@ -3856,6 +3930,16 @@
             ],
             "title": "Run Id"
           },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnStatsRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tool_calls": {
             "items": {
               "additionalProperties": true,
@@ -3879,6 +3963,17 @@
       "ModelOptionRead": {
         "description": "可选模型:前端只用来展示/选择,语义由网关决定。",
         "properties": {
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -6451,6 +6546,300 @@
         "title": "TriggerUpdate",
         "type": "object"
       },
+      "TurnContextBreakdownRead": {
+        "description": "上下文分项(估算值,已按 prompt_tokens 归一)。",
+        "properties": {
+          "conversation_messages": {
+            "default": 0,
+            "title": "Conversation Messages",
+            "type": "integer"
+          },
+          "estimated": {
+            "default": true,
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "other": {
+            "default": 0,
+            "title": "Other",
+            "type": "integer"
+          },
+          "system_prompt": {
+            "default": 0,
+            "title": "System Prompt",
+            "type": "integer"
+          },
+          "tool_definitions": {
+            "default": 0,
+            "title": "Tool Definitions",
+            "type": "integer"
+          }
+        },
+        "title": "TurnContextBreakdownRead",
+        "type": "object"
+      },
+      "TurnContextRead": {
+        "description": "本轮结束后的上下文基线:used = 最近一次调用 prompt + completion。",
+        "properties": {
+          "breakdown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnContextBreakdownRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "used_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Tokens"
+          },
+          "window_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Tokens"
+          }
+        },
+        "title": "TurnContextRead",
+        "type": "object"
+      },
+      "TurnModelUsageRead": {
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "default": 0,
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": ["model"],
+        "title": "TurnModelUsageRead",
+        "type": "object"
+      },
+      "TurnStatsRead": {
+        "description": "单轮统计快照(SSE stats 帧 / 消息回放 / 会话聚合共用)。",
+        "properties": {
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/TurnModelUsageRead"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnContextRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_text_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Text Ms"
+          },
+          "generated_tokens": {
+            "default": 0,
+            "title": "Generated Tokens",
+            "type": "integer"
+          },
+          "generation_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Ms"
+          },
+          "model": {
+            "default": "unknown",
+            "title": "Model",
+            "type": "string"
+          },
+          "model_ms": {
+            "default": 0,
+            "title": "Model Ms",
+            "type": "integer"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TurnTokensRead"
+          },
+          "tool_calls": {
+            "default": 0,
+            "title": "Tool Calls",
+            "type": "integer"
+          },
+          "tool_ms": {
+            "default": 0,
+            "title": "Tool Ms",
+            "type": "integer"
+          },
+          "tps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tps"
+          },
+          "ttft_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttft Ms"
+          }
+        },
+        "title": "TurnStatsRead",
+        "type": "object"
+      },
+      "TurnTokensRead": {
+        "description": "一轮/会话的 token 用量(缓存字段已包含在 prompt 内)。",
+        "properties": {
+          "cache_hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Hit Rate"
+          },
+          "cache_read": {
+            "default": 0,
+            "title": "Cache Read",
+            "type": "integer"
+          },
+          "cache_write": {
+            "default": 0,
+            "title": "Cache Write",
+            "type": "integer"
+          },
+          "completion": {
+            "default": 0,
+            "title": "Completion",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "prompt": {
+            "default": 0,
+            "title": "Prompt",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "uncached_input": {
+            "default": 0,
+            "title": "Uncached Input",
+            "type": "integer"
+          }
+        },
+        "title": "TurnTokensRead",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -8866,6 +9255,79 @@
           }
         },
         "summary": "Rewrite Message",
+        "tags": ["conversations"]
+      }
+    },
+    "/api/v1/conversations/{conversation_id}/stats": {
+      "get": {
+        "description": "会话级统计聚合:token/耗时求和、TTFT 平均、加权 TPS、最新上下文快照。\n\n无统计快照的旧会话返回零值/空列表,不 404(会话归属校验照常)。",
+        "operationId": "get_conversation_stats_api_v1_conversations__conversation_id__stats_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Account-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Account-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationStatsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Conversation Stats",
         "tags": ["conversations"]
       }
     },

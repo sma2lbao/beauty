@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
@@ -15,7 +16,9 @@ from agent_orchestrator.models.runs import Run
 from agent_orchestrator.services import approval as approval_service
 from agent_orchestrator.services import chat, tool_confirmations
 from agent_orchestrator.services import hooks as hooks_service
+from agent_orchestrator.services import models as models_service
 from agent_orchestrator.services import usage as usage_service
+from agent_orchestrator.services.context_usage import build_context_breakdown
 from agent_orchestrator.services.conversations_context import _maybe_extract_memories
 from agent_orchestrator.services.conversations_persist import (
     _persist_reply,
@@ -24,6 +27,8 @@ from agent_orchestrator.services.conversations_persist import (
 from agent_orchestrator.services.llm import LLMClient, UpstreamError
 from agent_orchestrator.services.llm_binding import bind_dialogue_llm
 from agent_orchestrator.services.tool_context import ToolContext, bind_tool_context
+from agent_orchestrator.services.turn_stats import build_turn_stats
+from agent_orchestrator.services.turn_stats_store import persist_turn_stats
 
 if TYPE_CHECKING:  # 仅用于类型标注,避免 services 层与工具层的导入环。
     from collections.abc import Awaitable, Callable
@@ -51,6 +56,7 @@ async def _stream_turn(
     toolkit_factory: ToolkitFactory | None = None,
     extras_factory: ExtrasFactory | None,
     settings: Settings | None,
+    turn_started_at: float | None = None,
 ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
     """流式产出本轮增量(不占事务);发消息与重写共用第二段。
 
@@ -76,11 +82,18 @@ async def _stream_turn(
     # 第二段:流式产出增量(不占事务);顺带采集本轮用量(P0-1,run_id 为空)
     collector = usage_service.UsageCollector()
     usage_token = usage_service.bind(collector)
+    turn_started = (
+        turn_started_at if turn_started_at is not None else time.perf_counter()
+    )
     parts: list[str] = []
     tool_calls: list[dict[str, Any]] = []
     reasoning = ReasoningFrames(settings.reasoning_display if settings else None)
     failure: UpstreamError | None = None
     reply: ChatMessage | None = None
+    turn_stats: dict[str, Any] | None = None
+    first_token_at: float | None = None
+    first_text_at: float | None = None
+    toolkit = None
     try:
         # 对话内工具执行的来源上下文(stdio MCP 沙箱按对话复用);
         # 生成器被 aclose 时 with 会退出,reset contextvar,不跨请求泄漏
@@ -108,9 +121,16 @@ async def _stream_turn(
                 # 折成状态/摘要/原文帧,不进正文(也不落库)
                 async for event in llm.stream_events(prompt):
                     if event.reasoning:
+                        if first_token_at is None:
+                            first_token_at = time.perf_counter()
                         for frame in reasoning.feed(event.reasoning):
                             yield "thinking", frame
                     if event.text:
+                        now = time.perf_counter()
+                        if first_token_at is None:
+                            first_token_at = now
+                        if first_text_at is None:
+                            first_text_at = now
                         for frame in reasoning.idle():
                             yield "thinking", frame
                         parts.append(event.text)
@@ -143,12 +163,19 @@ async def _stream_turn(
                     },
                 ):
                     if kind == "delta":
+                        now = time.perf_counter()
+                        if first_token_at is None:
+                            first_token_at = now
+                        if first_text_at is None:
+                            first_text_at = now
                         for frame in reasoning.idle():
                             yield "thinking", frame
                         delta = str(payload["text"])
                         parts.append(delta)
                         yield "delta", {"text": delta}
                     elif kind == "thinking":
+                        if first_token_at is None:
+                            first_token_at = time.perf_counter()
                         for frame in reasoning.feed(str(payload["text"])):
                             yield "thinking", frame
                     elif kind == "tool":
@@ -164,14 +191,62 @@ async def _stream_turn(
         # (finally 里只允许 await,不能再 yield——断开时 yield 会 RuntimeError)
         usage_service.unbind(usage_token)
         text = "".join(parts)
+        samples = collector.samples
+        stats: dict[str, Any] | None = None
+        if samples:
+            tool_schemas: list[dict[str, Any]] = []
+            if toolkit is not None:
+                try:
+                    tool_schemas = list(toolkit.schemas())
+                except Exception:  # noqa: BLE001 - 统计分项失败不影响回复
+                    tool_schemas = []
+            breakdown = build_context_breakdown(
+                prompt, tool_schemas, prompt_tokens=samples[-1].prompt_tokens
+            )
+            window_tokens: int | None = None
+            if settings is not None:
+                try:
+                    window_tokens = await models_service.context_window_for(
+                        llm,
+                        settings,
+                        samples[-1].model or resolved_model,
+                    )
+                except Exception:  # noqa: BLE001 - 窗口未知只影响百分比展示
+                    window_tokens = None
+            stats = build_turn_stats(
+                samples,
+                turn_started_at=turn_started,
+                first_token_at=first_token_at,
+                first_text_at=first_text_at,
+                tool_calls=len(tool_calls),
+                tool_ms=sum(int(call.get("duration_ms") or 0) for call in tool_calls),
+                context_breakdown=breakdown,
+                context_window_tokens=window_tokens,
+            )
+            turn_stats = stats
         if text:
-            reply = await _persist_reply(factory, message, text, tool_calls=tool_calls)
+            reply = await _persist_reply(
+                factory, message, text, tool_calls=tool_calls, stats=stats
+            )
+        elif stats is not None:
+            # 没有正文(纯失败/取消)但已产生用量:统计仍落库,供会话面板看到消耗
+            await persist_turn_stats(
+                factory,
+                account_id=account_id,
+                conversation_id=conversation_id,
+                user_message_id=message.id,
+                assistant_message_id=None,
+                run_id=message.run_id,
+                stats=stats,
+            )
         await usage_service.report(
             account_id=account_id, run_id=None, samples=collector.samples
         )
     # 收尾补一帧"思考结束":正常结束/上游失败都让前端停掉思考计时
     for frame in reasoning.idle():
         yield "thinking", frame
+    if turn_stats is not None:
+        yield "stats", turn_stats
     if failure is not None:
         yield "error", {"code": failure.code, "message": failure.message}
         return
